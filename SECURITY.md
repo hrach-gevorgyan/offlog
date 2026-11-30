@@ -90,7 +90,7 @@ deliberately doesn't cover. The summary below is the short version.
   Android Keystore via `capacitor-native-biometric`. The plain web build
   keeps it in `localStorage`, which is why that build is out of scope
   above.
-- **Pairing** uses a single-use 6-digit code that expires after 5
+- **Pairing** uses a single-use 10-character code that expires after 5
   minutes and is destroyed after 8 wrong guesses. The code itself never
   crosses the network: the phone proves it knows the code with a
   PBKDF2-derived value, and the PC returns the password and the sync key

@@ -138,11 +138,21 @@ The mobile sidebar drawer is the odd one out: it is a CSS `transform` on
 survive being permanently mounted. It follows the same rules through the split
 described under *Asymmetry*.
 
+### Board cards, columns and inline forms
+`itemIn`/`itemOut`: a card or column arriving scales up from 0.92 over
+150ms (decelerate); leaving fades over 113ms (accelerate). `reflow` is the
+`animate:flip` that slides the rest into place, 200ms standard; the List
+view's rows use it too. `formIn`/`formOut` grow an inline form (add a task,
+add a status, the "+" between statuses) from 0.95 in place, 150/113ms. All
+are presets with duration getters, so Reduce motion zeroes them.
+
 ### Popovers, menus, dropdowns
 `popIn`/`popOut` — `y: 4`, 150/113ms. Short travel, short duration; they appear
 next to the control that opened them and the origin is already obvious from
 position. Used by `CustomSelect`, `CalendarPicker`, `FilterBar`, `CardDetail`,
 `KanbanBoard`, `SpaceManager`, and the phone's `project/ListPane.svelte`.
+Inside a menu, a ticked checkbox's check scales in over `--dur-small`
+(`--ease-standard`); the box's fill and edge use the hover pair.
 
 ### Toasts and transient feedback
 `toastIn`/`toastOut` rise 12px in and drop 8px out, 200/150ms; they are centred with

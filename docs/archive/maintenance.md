@@ -9,6 +9,55 @@ pass 22 and maintenance.md's scoping note.
 
 ---
 
+## 33rd run — 2026-11-30 (on `feat/custom-titlebar`, before 7.1.0)
+
+Asked for by the owner after a full audit the same session (security,
+correctness of the uncommitted redesign, maintainability, release
+readiness), whose fixes are part of the same 7.1.0 tree: the 7.0.3
+auto-backup closing the app's shared IndexedDB connection, a 10-character
+pairing code (a 6-digit code fell to one GPU in about a minute, and a fake
+host on the Wi-Fi never meets the PC's guess limit), the phone PIN pause
+skippable with Backspace or a restart, edited backups able to hard-delete
+or bring in oversized attachments, the release build's fallback to a
+build-machine NyxDB path, shared Settings helpers and undo snapshot, and
+the Windows-only code removed from `phone/`. Same three audits as the 32nd.
+Gates green by exit code before and after (check, zero-warning build,
+vitest 1538 → 1555, cargo build with no warnings).
+Fixed: pairing again before any task deleted the host's default spaces and
+Draft (only this device's own seed is cleared now, matched by revisions in
+`_local/offlog_seed`). Resolving a conflict on a project or on Fields
+dropped the other side's statuses or fields, which Repair then stripped
+from tasks; restoring a backup replaced a project's statuses wholesale
+(both now combine, via `mergeColumns`). A task on a status removed
+elsewhere vanished from both Boards until Repair (shows under the first
+status). The conflict scan read the whole database after every push (now
+only after a pull). The pairing listener spawned a handler per request
+even with no code on screen (turned away first now; the mutex no longer
+panics forever if poisoned). A task deleted while archived with its project
+came back hidden after the project was unarchived. Board and List motion
+ignored Reduce motion (shared presets). ACCESSIBILITY.md claimed axe ran in
+the tests: it now does, on six components, and found two unnamed dialogs
+and the Board card's menu nested inside the card's own button (moved
+beside it). View clicks wrote an unchanged `default_view`. Small leftovers:
+two never-trimmed maps, the phone's per-project view key, the legacy
+sidebar key, a repeated date helper.
+Docs: CLAUDE.md names `retirePlainServer()` as the one exception to
+"never another remote PouchDB"; stale baseline, pairing version and
+Cargo.toml comments corrected.
+Checked clean: no leak that grows with uptime (listeners, timers, change
+feed, Tauri listeners, Android alarms, Rust threads apart from the
+pairing note above), five unsafe kinds, npm audit 0, no `.env.local` value
+in `dist/`, every action pinned, docs links intact, wording, date
+locality, error handling.
+Size: dist 2.1 MB, unchanged. Installer and APK not built here.
+Left: the List view's rows have the same control-inside-a-control
+structure as the Board card had (needs a proper grid structure, a larger
+change); a tiny_http connection that stalls before its headers still holds
+a pool thread (only a listener with read timeouts fixes that); undo of a
+completion writes back the view's copy of date, reminder and checklist;
+`pruneOldDeletedTasks` trusts the deleting device's clock; an app from
+before `addColumn(beforeId)` still adds a status after the last one.
+
 ## 32nd run — 2026-11-26 (on `main`, before 7.0.3)
 
 Asked for by the owner ahead of schedule, after a dependency round (npm and

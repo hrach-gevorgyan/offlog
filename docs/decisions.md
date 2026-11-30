@@ -59,11 +59,13 @@ detail for anything summarized here lives in git history.
 - **Is NyxDB's flush a real flush to disk?** Each write is acknowledged
   after a flush. If that flush only reaches the OS cache, a PC losing power
   can roll back pushes it already acknowledged, and the pushing device
-  never re-sends them. Killing the process is safe either way. Answered
-  in NyxDB's source, not here.
+  never re-sends them. Killing the process is safe either way (Offlog
+  also asks NyxDB to stop before it kills it). Answered in NyxDB's
+  source, not here.
 - **Two costs that grow with data, waiting for the scale threshold below:**
-  the conflict scan after every finished sync reads every non-log doc
-  (`scanConflicts`), and pruning leaves tombstones that every range scan
+  the conflict scan reads every non-log doc (`scanConflicts`; now only after
+  a sync that pulled something, so no longer after each local edit's push),
+  and pruning leaves tombstones that every range scan
   still walks (`pruneOldLogs` scans all log tombstones weekly). Both are
   slight today; an incremental scan, and a "pruned up to" mark for the log
   prune, are the cheap fixes when measurements say so.
@@ -593,13 +595,29 @@ The hard-delete exceptions are closed and listed: `deleteProject` (see
 "Delete is soft for tasks and permanent for projects" above),
 `wipeAndReseed`, the Recycle bin's `deleteForever`/`emptyTrash`,
 `pruneOldDeletedTasks` (3 months after deletion), and
-`clearLocalSeedBeforeFirstPair`. The last runs from `pairWithHost()`
+`clearLocalSeedBeforeFirstPair`. The last removes only this device's own
+seed, matched by the revisions `seedIfEmpty()` recorded in the local-only
+`_local/offlog_seed` doc: defaults pulled from the host look just as
+pristine, and removing them on a second pairing would delete the host's
+spaces and Draft. A seed from before that marker is cleared only on a
+device that has never synced. It runs from `pairWithHost()`
 just before a device's first sync: every install seeds the same 4 fixed
 ids, so an untouched seed (no tasks, no user-created space or project, no
 seed doc edited) is removed so the pull takes the host's copies instead of
 forking a divergent revision history. Anything less than fully untouched
 is left alone, because setting up spaces and projects before adding a task
 is a normal way to start.
+
+The rule's reason (a deleted doc returning through sync) is about tasks.
+Other docs are removed outright, each safe for its own reason:
+- **A space** (`deleteSpace`): its projects move to Unsorted first, so
+  nothing points at it; a device that brings it back shows an empty space
+  the user can delete again.
+- **A tag colour** (`tag:` docs, on reset, rename or delete): only a
+  display override; if it returns, the tag shows that colour again.
+- **History** (`clearLogs`, `pruneOldLogs`): append-only records nothing
+  else refers to.
+- **Saved filters** of a project being deleted, which goes itself.
 
 ### Sub-projects and rethinking positional "done": both parked
 Nested project hierarchy touches the data model, every project-picker, and
@@ -734,9 +752,15 @@ plugin, and installing a trusted CA is worse UX than the status quo.
 Pairing runs over plain HTTP, so the code and credentials must not cross it
 as text. Both `pairing.rs` and `discovery.ts` derive a challenge proof and a response key from the
 code via PBKDF2 + AES-GCM, so a capture requires offline-brute-forcing
-the 6-digit space instead of just reading it. Still bounded by that
-entropy against a resourced attacker — same honest framing as the PIN
-lock's throttle, not a claim of airtight security.
+the code instead of just reading it. That makes the code's length the
+whole defence: one proof, captured on the Wi-Fi or collected by a fake
+host the phone was tricked into pairing with, lets anyone test codes
+without meeting the PC's expiry or guess limit, and six digits fall in
+about a minute on one GPU. So the code is 10 Crockford base32 characters
+(50 bits, centuries of GPU time). A password-authenticated key exchange
+(PAKE) would keep a 6-digit code safe, but means new crypto code on both
+sides and a new library; one longer code typed once per pairing was the
+smaller risk.
 
 ### Sync contents are end-to-end encrypted; the connection stays HTTP
 Every document leaves a device sealed with AES-256-GCM under one key the PC
@@ -803,6 +827,12 @@ on reinstall — a real product conflict with "no accounts, no telemetry,
 no implicit cloud dependency," and it also makes "uninstall and
 reinstall" not produce a fresh install. Sync (self-hosted, explicit,
 user-controlled) is this app's own backup mechanism.
+
+The flag doesn't stop Android 12+'s device-to-device transfer, so a
+phone-to-phone copy carries tasks, the sync key and the PIN hash (not the
+Keystore-bound sync password, so sync needs re-pairing). Left as is: it
+takes the old phone unlocked, where Offlog is already open to the holder,
+and some makers' transfer tools ignore `dataExtractionRules` anyway.
 
 ### An official `@capacitor/*` plugin's mechanism beats a custom native bridge event
 A hand-rolled bridge call for the Quick Add widget's launch intent fires

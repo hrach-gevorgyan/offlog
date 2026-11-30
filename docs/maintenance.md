@@ -4,10 +4,10 @@ A scheduled audit routine, tailored to this repo. **Not a feature
 session:** external behaviour must stay identical. Read this whole file
 before touching code.
 
-**Current pointer** — last pass: **32nd run** (2026-11-26, on `main`,
-see [archive/maintenance.md](archive/maintenance.md)): audit before
-7.0.3; its fixes ship in 7.0.3. Next pass due: **2027-02-26, or on
-the next bug hit in daily use, whichever comes first.**
+**Current pointer** — last pass: **33rd run** (2026-11-30, on
+`feat/custom-titlebar`, see [archive/maintenance.md](archive/maintenance.md)):
+audit before 7.1.0; its fixes ship in 7.1.0. Next pass due: **2027-03-02,
+or on the next bug hit in daily use, whichever comes first.**
 
 This pointer is the only tracker state in this file. Past passes are
 narrated in
@@ -161,7 +161,8 @@ don't grow this list with generic-audit filler.
 - **Size drift ledger.** Record `du -sh offlog-app/dist` plus the
   installer and APK sizes every pass. Unexplained growth beyond ~10% with
   no feature to blame is a finding; bloat only ever arrives gradually.
-  **Baseline (v6.5.0): dist 1.2MB, APK 4.72MB, Windows installer 4.96MB.**
+  Compare against the previous pass's figures in the archive, not a fixed
+  baseline: growth a pass already explained isn't drift.
 - **Optional deeper sweeps** — `npx knip` (unused files/exports) and
   `cargo machete` (unused crates). Both false-positive-prone on
   Svelte/Tauri; results are candidates, not findings. Run when a pass
@@ -191,12 +192,17 @@ owner-only.
   property lookup.
 - **`localStorage` contents** — nothing sensitive beyond the documented,
   accepted tradeoffs.
-- **`src-tauri/` unsafe blocks** — there should be exactly three *kinds*:
+- **`src-tauri/` unsafe blocks** — there should be exactly five *kinds*:
   the `TerminateJobObject` FFI in `lib.rs` (its `unsafe extern` block
-  plus the two call sites), the DPAPI calls in `secure_storage.rs`, and
+  plus the two call sites), the console calls in `sync_host.rs`'s
+  `stop_gracefully` (attach to NyxDB's console, send it Ctrl+Break, detach;
+  it takes only the child's own pid), the DPAPI calls in `secure_storage.rs`,
   `ShellExecuteW` in `open_web_link`, which only `is_web_link`-checked
-  http(s) addresses reach. Count kinds, not occurrences. Any fourth kind is
-  a finding. Confirm none is reachable
+  http(s) addresses reach, and the snap-layout overlay window in
+  `snap_layout.rs` (window class, `WM_NCHITTEST` handler, `SetWindowPos`;
+  it takes only a rect from the page). `debug_capture.rs` is
+  `#[cfg(debug_assertions)]` and never in a release build. Count kinds, not
+  occurrences. Any sixth kind is a finding. Confirm none is reachable
   with attacker-controlled input, and that `pairing.rs` logs outcomes,
   never code or credential values.
 - **`eval(`, `new Function(`, `innerHTML =`** outside the `{@html}` cases.

@@ -108,7 +108,8 @@ satisfy the compiler.
 cache, `logChange`, `subscribe`), `entities.ts` (spaces, projects, tasks,
 blocked-by, attachments, undo, trash), `sync.ts`, `encryptedFetch.ts`,
 `tags.ts`, `stats.ts`, `maintenance.ts`. **Always import from `./db`**, never
-a `db/` module directly. Dependencies run one way: `core` ← `entities` ←
+a `db/` module directly; the one exception is a test needing an internal the
+barrel deliberately keeps private (`getAllTasksRaw`, `encryptedFetch`). Dependencies run one way: `core` ← `entities` ←
 {`sync`, `tags`, `stats`}, `sync` ← `maintenance`, and `encryptedFetch` ←
 `sync` (it needs only `lib/syncCrypto.ts`). Projects and tasks share a module deliberately —
 `updateTask` needs a project's columns while `deleteProject` cascades into
@@ -121,7 +122,9 @@ tasks, so splitting them would be a cycle.
 - **Soft delete only** for tasks (`deleted: true`). Hard deletes break sync;
   the only exceptions are `deleteProject`, `wipeAndReseed`, the Recycle
   bin's `deleteForever`/`emptyTrash`, `pruneOldDeletedTasks` and
-  `clearLocalSeedBeforeFirstPair` (decisions.md). Never add another.
+  `clearLocalSeedBeforeFirstPair` (decisions.md). Never add another. Non-task
+  docs (spaces, tag colours, logs, saved filters) may be removed; decisions.md
+  lists each and why it is safe.
 - **`_taskCache` must be invalidated** (`invalidateTaskCache()`) inside every
   function that writes a task doc, on top of the central invalidation in
   `subscribe()`. New write path → add the invalidation.
@@ -131,7 +134,10 @@ tasks, so splitting them would be a cycle.
 - **Ordering** uses fractional positions (`posBetween`) — insert between
   neighbours without renumbering.
 - Every mutation writes a `log:` doc via `logChange()` (action ∈
-  create/update/move/delete).
+  create/update/move/delete). The deliberate exceptions: tag rename/delete
+  (`tags.ts`, one admin action across hundreds of tasks), a project's tasks
+  following it to another space (the project's own move is logged), position
+  and space reordering (display order only), and the retention prunes.
 - Document `_id` prefixes are the type system: `space:` / `project:` /
   `task:` / `log:`, plus `meta:` and `tag:` (tech.md's Data Model). Range
   scans depend on them — never change them.
@@ -142,7 +148,9 @@ tasks, so splitting them would be a cycle.
   `sync.ts`). Never open another remote PouchDB, or write to the server any
   other way, while `getSyncKey()` is set: it would store readable documents,
   or ones no device can open. `encryptedFetch` refuses anything but the
-  replicator's own requests; extend it, don't route around it.
+  replicator's own requests; extend it, don't route around it. The one
+  exception is `retirePlainServer()` (`sync.ts`): it pulls the old readable
+  database in once and destroys it, never writing to it.
 - **Conflict info lives on `row.doc._conflicts`, never
   `row.value.conflicts`** — the latter has never existed in PouchDB.
   `db.allDocs({conflicts:true})` also needs `include_docs: true`. When
@@ -162,7 +170,9 @@ through their parents; `phone/PhoneApp.svelte` has none of its own.
 `tests/App.test.ts` renders `App.svelte` against the real in-memory database
 for the App Lock gate and the Undo toast; `tests/AppShell.test.ts` checks the
 desktop chunk stays unloaded on a phone; `tests/layout.test.ts` fails if
-anything in `phone/` or `shared/` imports from `desktop/`.
+anything in `phone/` or `shared/` imports from `desktop/`, or if `phone/`
+holds Windows-only code (`isTauri`, `invokeTauri`, `@tauri-apps/`) outside
+`nav.ts`'s gate.
 
 In order of how often they save you:
 

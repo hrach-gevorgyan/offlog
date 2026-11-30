@@ -120,6 +120,12 @@ flowchart LR
   at z-index 650. Confirms on the phone are `phone/ConfirmSheet.svelte` (a
   `raised` sheet at 700, mounted in PhoneApp); `ConfirmDialog` is desktop-only. Shared phone
   styles are `phone/phone.css`, all scoped under `.phone-shell`/`.psheet`.
+  Its grid tokens place everything on three lines: box edge `--p-edge` (16px),
+  inner pad `--p-in` (16px, so icons and labels sit at 32) and the text line
+  `--p-lead` past it (34px: a 22px icon column + 12px gap, text at 66);
+  vertical gaps are `--p-gap-s/m/l` (8/16/24). Screen-only margins use
+  `:not(:where(.psheet .x))` so a component's own rule still wins. The `.i`
+  icon rule stays at two classes so a component can size its own icons.
   Only the top screen is mounted; a screen keeps state it wants back (board
   status, filters, sort, search query, Agenda month) on its stack entry via
   `nav.memo()`. Board/List is a per-device choice in localStorage
@@ -160,7 +166,8 @@ Paths are relative to `offlog-app/`. Every source file is listed except the phon
 per-screen sheets and pages, which are grouped by folder. The engine (database, stores,
 formatting, theme, notifications) sits at the root of `lib/`; `desktop/` and `phone/` are the
 two shells and `shared/` the screen pieces both use. `tests/layout.test.ts` fails if
-anything in `phone/` or `shared/` imports from `desktop/`.
+anything in `phone/` or `shared/` imports from `desktop/`, or if anything in `phone/` other
+than `nav.ts`'s gate checks for the Windows app (the phone shell never runs there).
 
 ```
 src/
@@ -184,13 +191,16 @@ src/
     types.ts                    SpaceDoc, ProjectDoc, TaskDoc, Column, CustomFieldDef
     syncCrypto.ts               End-to-end sync encryption: keys, ids, documents, attachments, checkpoints
     constants.ts                Priority colours/labels, default columns
+    completion.ts               What one status change can rewrite (COMPLETION_FIELDS); every Undo of a status change restores that snapshot
     utils.ts                    Date formatting and task filtering (see table below)
     theme.ts                    Light/dark/system, high contrast, reduce motion
     motion.ts                   Shared transition params (panels, toasts). Motion only where it shows origin or progress
     modalStack.ts               Back-button/Escape close ordering — closeOnBack(); a window Escape handler acts only when isTopLayer()
     focusTrap.ts                use:trapFocus action, shared by every modal
+    lockThrottle.ts             Wrong-PIN count and pause for both lock screens, kept in localStorage so a restart resets neither
     confirm.ts                  confirmAction() — promise wrapper; desktop ConfirmDialog or phone/ConfirmSheet answers it
     discovery.ts                mDNS host discovery + pairing handshake (device side)
+    pairingCode.ts              Pairing code entry: forgiving normalisation, completeness check, grouped display
     notifications.ts            Reminder scheduling, both platforms
     autoBackup.ts               Silent daily local backup, 7 kept
     attachments.ts              Attachment size cap and extension→mime map
@@ -213,24 +223,26 @@ src/
       iconPaths.ts                The one icon set (ICON): one shape per meaning, both shells; never redraw a shared meaning per shell
       taskHelpers.ts              Pure helpers: dates, summary text, image encoding
       focusRank.ts                Focus suggestions: scoring and the round-robin spread (both Focus screens)
+      mark.ts                     The Offlog mark's paths (both lock screens, the update window, the first-run prompt, phone Home/Welcome/Settings, vite.config.ts's launch cover)
       conflictFormat.ts           How Resolve conflicts shows each field's value (both Sync screens)
-      settingsHelpers.ts          Pure helpers: download, storage math, maint steps
+      settingsHelpers.ts          Settings logic both screens share: PIN rules, backup pick/name, restore summary, copy, download, storage math, maint steps
 
     desktop/                    Everything only the desktop uses; nothing on the phone path imports from here
       commands.ts                 Command palette action list (Ctrl+K)
       updateChecker.ts            Desktop update check (Tauri updater plugin)
       desktopViews.ts             The desktop views as one chunk; App.svelte imports it dynamically, never statically
-      Sidebar.svelte              Spaces, projects, sync indicator, bottom icon row
-      DashboardView.svelte        Home: project cards, pinned/overdue panels, daily brief
+      Sidebar.svelte              Spaces, projects, sync indicator, bottom icon row (in the Windows title bar); only the active space starts open; the resize grip shows while the pointer is over the sidebar
+      TitleBar.svelte             Windows app only: caption buttons, search, and slots the sidebar portals its logo row and icons into (portal.ts)
+      DashboardView.svelte        Home: date title + plain-language summary, daily brief, project cards ("Needs attention": overdue, pinned or due within 7 days; "All N projects" shows the rest), sticky Today (pinned rows under a divider, own count) and Overdue panels
       FocusView.svelte            Pick up to 3 tasks for the day; corkboard picker
-      KanbanBoard.svelte          Board view: drag-and-drop status columns (mouse + touch)
-      ListView.svelte             List/table with search, filter, sort, archive
-      AgendaView.svelte           Flat list (Overdue/Today/This week/Later) + month grid
+      KanbanBoard.svelte          Board view: drag-and-drop status columns (mouse + touch); a new status is added from the "+" that appears on hovering the gap between two columns (never after the last), or "+ Status" while a project has one status
+      ListView.svelte             List/table with search, filter, sort, archive; priority words and the overdue mark use the Board's colours; the View menu has switches for its two settings and drawn checkboxes for the columns (the switches' fill when ticked)
+      AgendaView.svelte           Flat list (Overdue/Today/This week/Later, Dashboard-style quiet headings; only Overdue keeps colour) + month grid; subtitle sums the groups in words
       FilterBar.svelte            Search + filter row shared by Board and List
-      TimeTravelView.svelte       History: log: docs grouped by day, 150 at a time
+      TimeTravelView.svelte       History: log: docs grouped by day (heading pinned while scrolling), 150 at a time; the task's name in bold, and a device named only when it isn't this one
       QuickAdd.svelte             Ctrl+N fast add; live-parses the title via nlpParse
-      GlobalSearch.svelte         Ctrl+K debounced search across all tasks
-      TrashView.svelte            Recycle bin: restore or delete forever
+      GlobalSearch.svelte         Ctrl+K (or Ctrl+F) debounced search across all tasks
+      TrashView.svelte            Recycle bin: restore or delete forever; a row's buttons replace its time on hover or focus (always shown on touch)
 
       CardDetail.svelte           Task editor shell: all card state, save(), history
       carddetail/
@@ -242,7 +254,7 @@ src/
         AttachmentsBlock.svelte     File attachments
         NotesBlock.svelte           Markdown notes, via MarkdownEditor
 
-      SettingsPanel.svelte        Settings shell: category nav, shared state, save/close
+      SettingsPanel.svelte        Settings shell, shared state, save/close; on desktop a home of topic tiles, each with its current state (glowing only when sync fails or has conflicts, or the last automatic backup is over a week old), opening one topic at a time with Back/Escape returning to the tiles
       settings/
         NotificationSettings.svelte Notifications
         SyncSettings.svelte         Sync and pairing
@@ -258,12 +270,12 @@ src/
       ArchivedProjectsManager.svelte  Archive and restore projects
 
       CustomSelect.svelte         Themed dropdown, replaces every native <select>
-      CalendarPicker.svelte       Desktop date pop-up: shortcut chips, round days, common times + a box for any other (the phone uses phone/Month.svelte)
+      CalendarPicker.svelte       Desktop date pop-up: plain-text shortcut chips (the task window's style), round days, common times + a box for any other (the phone uses phone/Month.svelte)
       TimePicker.svelte           Themed time picker
-      ConfirmDialog.svelte        Themed confirm(), driven by confirm.ts
-      NamePrompt.svelte           Desktop first run: device name + quick preferences + sync offer (the phone shows phone/Welcome.svelte)
-      UpdateModal.svelte          Desktop update available/downloading/failed
-      AppLock.svelte              PIN lock screen; Escape must not dismiss it
+      ConfirmDialog.svelte        Themed confirm(), driven by confirm.ts; the app's dialog buttons (Quick Add and Settings match): a plain pill to cancel, an outlined pill for the action, red-tinted (never solid) when it deletes
+      NamePrompt.svelte           Desktop first run: device name + quick preferences + sync offer, each step with the update window's head (the phone shows phone/Welcome.svelte)
+      UpdateModal.svelte          Desktop update available/downloading/ready/failed, one head (the mark + title) in every phase
+      AppLock.svelte              PIN lock screen: the Offlog mark on a flat glass panel over --ambient; Escape must not dismiss it
       ConfirmPinGate.svelte       Proves the current PIN before changing or removing it
       PinStar.svelte              The pin mark (a pushpin, as on the phone): pinned Board cards and List rows, and the pin menus
 
@@ -298,7 +310,7 @@ src/
       TimeWheels.svelte           Hour and minute wheels on one band (AM/PM in 12 h); TimeSheet and reminders
       Month.svelte                A full-width month to pick a day: today ringed, the picked day filled
       task/ReminderPicker.svelte  Reminder chips, month, time wheels and one confirm button (task screen and quick add)
-      mark.ts / icons.ts / format.ts  Logo paths, icon set, greeting and labels (shortDate)
+      icons.ts / format.ts        Icon set, greeting and labels (shortDate)
       agenda/month.ts             Month grid maths
       project/                    Board, list, bulk/filter/card/project menu sheets, actions, filter.ts
       quickadd/                   Quick add panels; memory.ts keeps the last keyboard height
@@ -335,7 +347,9 @@ One PouchDB database, `offlog`. The `_id` prefix is the document type.
 
 - **Done is positional.** A task is complete when its `column_id` is the
   project's **last** column. There is no `done` boolean, so a task can never
-  disagree with the column it sits in.
+  disagree with the column it sits in. A task whose status was removed on
+  another device shows under the first status on both Boards
+  (`shownColumnId` in `utils.ts`) until Repair or a move gives it a real one.
 - **Soft delete.** Deleting a task sets `deleted: true`; it sits in the
   Recycle bin and keeps its history. A real removal replicates as a
   tombstone, so only the paths CLAUDE.md lists remove a task: Delete forever,
@@ -361,8 +375,9 @@ One PouchDB database, `offlog`. The `_id` prefix is the document type.
   excerpts. Older entries may still hold full bodies; every view renders a
   notes change as "Notes updated" and never shows its text.
 - **Priority** is `1` low, `2` medium, `3` high. The desktop shows it as a
-  left border; the phone tints the finish ring for medium and high only, with
-  a screen-reader label.
+  left border; the phone gives medium and high a faint tint of the finish
+  ring (60% priority colour over `--check-ring`, never a fill; thin 18px rings,
+  22px beside an open task title), with a screen-reader label.
 - **Pinned** always sorts to the top.
 - **"Status" vs "Column".** Users see "Status". The stored field is
   `column_id` — a frozen legacy name.
@@ -507,6 +522,9 @@ are logged and retried next run — the timestamp only advances on success.
 A stored timestamp in the future (the clock was once set ahead) counts as
 due, as do the retention stamps; otherwise all three stall until real time
 catches up.
+It reads through the app's own `db` instance: a second `PouchDB('offlog')`
+shares the same IndexedDB connection, so closing it cuts the app off and every
+later read and write fails until a restart.
 Backup settings list the kept copies (`listAutoBackups()`, newest first) and
 open one in the same preview and restore as a picked file. `readAutoBackup()`
 takes only a name matching the copies' own pattern, never a path; the
@@ -521,7 +539,13 @@ only `{stub: true}` entries, a stub whose key the live doc still holds keeps
 that attachment rather than deleting it. `meta:custom_fields` is merged by
 field id (the backup's definition wins on the same id), never replaced: a
 field created after the backup keeps its definition, so Repair doesn't
-erase its values.
+erase its values. A project's statuses are combined the same way
+(`mergeColumns`): one added since the backup keeps its tasks.
+`_deleted` and `_revisions` are stripped (a real backup
+holds no deletions, so one can only come from an edited file and would
+hard-delete across devices), and new attachments follow the app's own
+limits: over `ATTACHMENT_MAX_BYTES` or past `ATTACHMENT_MAX_PER_TASK` is
+dropped.
 
 Each file is a full snapshot with attachments inlined as base64, so the
 folder grows with attachment size, not task count: 5.7 MB of attachments
@@ -583,7 +607,8 @@ round-trip counts are stable across machines and wall-clock times are not.
 ### CI (`.github/workflows/`)
 
 - **`ci.yml`** — on `offlog-app/**`: version consistency, type-check,
-  zero-warning build, tests.
+  zero-warning build (`svelte.config.js` turns any Svelte warning into an
+  error when `CI` is set), tests.
 - **`desktop-ci.yml`** — on `src-tauri/**` and the NyxDB fetch script: a
   real release `cargo build`, which also warms the cache release runs
   restore. Deliberately not all of `offlog-desktop/**` — dev-only scripts
@@ -722,9 +747,16 @@ can be real CouchDB or NyxDB (the small Rust server the desktop app embeds)
 survive and PouchDB picks a deterministic winner. The loser stays as a live
 branch until something resolves it — resolving means removing every losing
 revision explicitly, including one whose content you adopted. Conflicts are
-counted after each sync and shown as a badge; resolution is available in
-Settings. The screen passes the revisions it displayed to `resolveConflict()`,
-which refuses (`ConflictChangedError`) if sync changed them in the meantime.
+counted after a sync that pulled something (only a pull can bring one in;
+the first settle of a session always counts) and shown as a badge;
+resolution is available in Settings. The screen passes the revisions it
+displayed to `resolveConflict()`, which refuses (`ConflictChangedError`) if
+sync changed them in the meantime. On a project or `meta:custom_fields` it
+combines rather than replaces: the other sides' extra statuses are slotted
+in before the chosen side's last (`mergeColumns`), and their extra fields
+are kept, because tasks already use them and Repair would otherwise strip
+those values or move those tasks to the first status. A status deleted on
+one side can come back this way; nothing is lost.
 
 **End-to-end encryption.** With a sync key (`offlog_sync_key`, 32 bytes,
 base64, from the PC), the remote PouchDB gets `fetch: encryptedFetch(...)`
@@ -770,7 +802,7 @@ and checkpoint PUTs is refused instead of sent. `remote()` refuses an
 `/offlog` URL sets `offlog_plain_server_to_retire`, and
 `retirePlainServer()` (after a settled sync, from `markSynced`) pulls that
 database in, unchecked, destroys it and clears the flag. Only then: an
-older app can't recreate it, because pairing requires protocol `v: 2`
+older app can't recreate it, because pairing requires protocol `v: 3`
 (`pairing.rs` `PAIRING_VERSION`, 426 otherwise). A phone gets the key in
 the pairing reply; `clearPairedHost()` (Own server, a hand-typed desktop
 URL) drops it, so a server set up by hand syncs readable. `tests/encryptedSync.e2e.test.ts` runs two devices through a
@@ -848,15 +880,15 @@ low has no hue of its own (`--border-strong`), so green keeps meaning done. Deri
 | `--overdue-bg` / `--overdue-ink` | `#F8E4E4` / `#AB3730` | `#351A21` / `#EA7F8C` | late chips and counts |
 | `--toggle-knob` | `#FFFFFF` | `#FFFFFF` | fixed — track carries the theme swap |
 | `--inverse-surface` / `--on-inverse` / `--inverse-accent` | `#2B313D` / `#F3F4F6` / `#A9B0F0` | `#353B49` / `#F3F4F6` / `#A9B0F0` | phone snackbar and bulk-select bar; a raised grey in dark mode, never a near-white slab |
-| `--glass-fill` / `--glass-solid` | `--surface` 38% / `--surface` 96% + `--bg` | `--surface` 50% / same | Fluid glass: the see-through fill, and the solid one used when blur is missing or transparency is reduced |
-| `--glass-edge` / `--glass-hi` | `--text` 9% / `--surface` 70% | `--text` 10% / `--text` 7% | the glass hairline and its inset top highlight |
+| `--glass-fill` / `--glass-solid` | `--surface` 48% / `--surface` 96% + `--bg` | `--surface` 62% / same | Fluid glass: the see-through fill, and the solid one used when blur is missing or transparency is reduced |
+| `--glass-edge` / `--glass-hi` | `--text` 7% / `--surface` 45% | `--text` 7% / `--text` 3.5% | the glass hairline and its inset top highlight |
 | `--glass-edge-hover` | `--text` 18% | `--text` 20% | a glass panel's hairline on hover (glass never grows a shadow) |
-| `--glass-shadow` | 1px + 2px black at 3.5% / 2.5% | 16% / 10% | the hint of shadow under glass |
-| `--ambient` | 160° wash, `--accent` 6% → clear → 5% | 9% → clear → 7% | the one even light the desktop window sits on, so glass has something to show |
-| `--glass-blur` | `blur(10px) saturate(115%)` | same | the one blur: low enough that what is underneath reads as matte shapes; never animated |
-| `--pop-fill` / `--pop-blur` / `--pop-edge` / `--pop-hi` / `--pop-shadow` | `--surface` 42% / `blur(12px) saturate(150%)` / `--text` 14% / `--surface` 70% / 2px + 10px black at 6% / 8% | same / same / same / `--text` 18% / same | menus and drop-downs (`.glass.pop`): frosted, with a brighter edge and highlight than panel glass |
-| `--glow` | `--accent` 14% | `--accent` 18% | the halo of a selected item (`.is-selected`), kept faint on purpose |
-| `--sel-fill` / `--sel-ring` | `--text` 8% / 1px `--accent` 22% + 8px `--glow` | same | the selected pill and its glow, for components whose own scoped rules outrank `.is-selected` |
+| `--glass-shadow` | 1px + 2px black at 3% / 2% | 10% / 6% | the hint of shadow under glass |
+| `--ambient` | 160° wash, `--accent` 3% → clear → 2% | 4% → clear → 3% | the one even light the desktop window sits on, so glass has something to show |
+| `--glass-blur` | `blur(10px)`, no saturation boost | same | the one blur: low enough that what is underneath reads as matte shapes; never animated |
+| `--pop-fill` / `--pop-blur` / `--pop-edge` / `--pop-hi` / `--pop-shadow` | `--surface` 80% / `blur(16px)` / `--text` 14% / `--surface` 70% / 2px + 10px black at 6% / 8% | same / same / same / `--text` 18% / same | menus and drop-downs (`.glass.pop`): frosted, with a brighter edge and highlight than panel glass; opaque enough, and unsaturated, that coloured chips behind blur to a tint, not a smudge |
+| `--glow` | `--accent` 8% | `--accent` 9% | the halo of a selected item (`.is-selected`), kept faint on purpose |
+| `--sel-fill` / `--sel-ring` | `--text` 8% / 1px `--accent` 14% + 6px `--glow` | same | the selected pill and its glow, for components whose own scoped rules outrank `.is-selected` |
 | `--rail-bg` / `--rail-hover` | `--text` 6% / 7% | same | desktop header controls: a 34px rail (Board/List, List/Month, Search + Filters, List toolbar) or a lone 34px square, 26px buttons inside, the selected one a `--surface` pill with the glow; the phone's `.p-seg` is the same shape on `--col-bg` |
 | `--field-bg` | `--text` 5% | same | desktop fields and secondary buttons: a soft fill with a transparent 1px border (focus colours it), never an outline; home-screen cards and rows are `.glass`, other cards still `--surface` + `--elev-1`, dialogs keep only a `--glass-edge` hairline |
 | `--line` | `--text` 7% | same | the one divider tone. Lines only for dense tables (List), menu groups, the Board card footer, and pinned bars over scrolling content (sheet titles once scrolled); related rows get an inset line that starts at the text; never under a heading. History, Recycle bin, Settings, phone Home, sheets and the command palette have none |
@@ -864,7 +896,7 @@ low has no hue of its own (`--border-strong`), so green keeps meaning done. Deri
 | `--fs-2xs` … `--fs-t` | 10 / 11 / 12.5 / 13.5 / 15 / 17 / 20px | same | desktop type scale for new and restyled desktop text, and for shared components both shells render (the phone's own screens keep `--p-fs-*`) |
 | `--elev-1` / `--elev-2` / `--elev-3` | 1–3px soft / 12px soft / 32px 14% (+ `-up`, `-side` for sheets and side panels) | 1px `--text` 7% edge + darker shadows | the only shadows: resting content; floating chrome (glass, toasts, hover lift); overlays (menus = `.glass.pop`, sheets, dialogs, panels, +). Phone `--p-shadow` is `--elev-1`. Only switch knobs, scroll fades, the drag ghost and scrims keep their own |
 
-**Fluid glass** (`.glass` and `.is-selected` in app.css) covers floating chrome (bars, menus, dropdowns, the date picker, sheets, toasts, the main views' headers) and, on desktop, the sidebar, the home screen's focus strip, cards and rows, the Board's columns and cards, and the Agenda's groups, month grid and day panel (lined rows inside; the month fills the view until a day is open). The red error toast stays solid. Every main view — desktop Board, Dashboard, Agenda, Focus; phone Home, Today, Agenda, Search, Focus and a project — opens with its header as a `.fluid-panel` of glass. On desktop the whole window sits on one even light, `--ambient` on `.layout` (almost no colour), and the sidebar is a floating glass panel over it whose top lines up with the headers (both 14px): `.fluid-stage` in app.css on desktop, `TopBar panel` (sticky to its screen's scroller, so the list passes under the glass) and Home's hero on the phone. No screen has a solid colour band. Phone sheets sit over a dimming scrim, so they set `--glass-fill` to solid `--surface` locally and carry `.glass.solid`, which drops the blur they could not show; their sticky handle and title take the sheet's own fill. Primary buttons on both shells are neutral (`--text` fill, `--bg` ink); a destructive one is `--danger`. No filled action button is accent except the + buttons and Undo in a toast; the accent otherwise marks state and wayfinding (links, focus rings, switches that are on, checked boxes, the calendar's selected day, counts and progress) and the brand mark. The phone tab bar floats over the screens (`--tab-h`, measured, is the room each scroller adds at its end); Board and List panes stop above it instead, and the landscape rail stays in the layout. Glass inside glass has nothing to blur: it goes solid, except `.glass-inner` (Board cards in a glass column), a lighter see-through fill with no blur of its own; a small button on glass is a `.glass-chip` (faint fill, glass edge and highlight; the sidebar footer). No dashed lines anywhere: borders are solid. Never forms, and never glass over a dimming scrim (it turns muddy grey there: the palette, quick add, dialogs and phone sheets stay solid). It is solid by default and turns see-through only where `backdrop-filter` works and neither `prefers-reduced-transparency` nor Settings → Reduce transparency (`body.reduce-transparency`; Android feeds the media query nothing) asks otherwise. A parent with `opacity`, `filter` or `clip-path` confines the blur. A blurred element is also the containing block of its `position: fixed` descendants and walls off what a menu inside it can blur, so glass that nothing moves behind (desktop view headers, Board columns, Agenda panels) carries `.flat`: same fill, no blur. Menus and drop-downs (`.glass.pop`) are frosted (`--pop-*`) even inside other glass, so what is under them shows through blurred; a drop-down inside a menu goes solid. Glass is separated by its edge and top highlight, with only a hint of shadow (`--glass-shadow`, 1–2px); hover brightens the edge (`--glass-edge-hover`) and never grows the shadow. Selected means a neutral pill plus weight, with the faint accent glow on `::after`; hover never glows. That covers navigation (sidebar, tab bar), segmented controls (Board/List, List/Month, Settings choices, status pills) and choice chips; on a filled `--col-bg` track the pill is `--surface` with the ring, since the faint fill barely shows there. Calendars on both shells mark today with an accent ring and the selected day with a solid accent dot. Glass goes solid inside glass, under Reduce transparency, and under High contrast (Settings or the OS), where it also gets a 2px edge.
+**Fluid glass** (`.glass` and `.is-selected` in app.css) covers floating chrome (bars, menus, dropdowns, the date picker, sheets, toasts, the main views' headers) and, on desktop, the sidebar, the home screen's focus strip, cards and rows, the Board's columns and cards, and the Agenda's groups, month grid and day panel (lined rows inside; the month fills the view until a day is open). The red error toast stays solid. Every phone main view — Home, Today, Agenda, Search, Focus and a project — opens with its header as a `.fluid-panel` of glass; the desktop views (Board, Dashboard, Agenda, Focus) put their title straight on the page (`.fluid-panel.view-head`, no glass), lined up with the content below. On desktop the whole window sits on one even light, `--ambient` on `.layout` (almost no colour), and the sidebar is a floating glass panel over it whose top lines up with the headers (both 14px): `.fluid-stage` in app.css on desktop, `TopBar panel` (sticky to its screen's scroller, so the list passes under the glass) and Home's hero on the phone. No screen has a solid colour band. Phone sheets sit over a dimming scrim, so they set `--glass-fill` to solid `--surface` locally and carry `.glass.solid`, which drops the blur they could not show; their sticky handle and title take the sheet's own fill. Primary buttons on both shells are neutral (`--text` fill, `--bg` ink); a destructive one is `--danger`. No filled action button is accent except the + buttons and Undo in a toast; the accent otherwise marks state and wayfinding (links, focus rings, switches that are on, checked boxes, the calendar's selected day, counts and progress) and the brand mark. The phone tab bar floats over the screens (`--tab-h`, measured, is the room each scroller adds at its end); Board and List panes stop above it instead, and the landscape rail stays in the layout. Glass inside glass has nothing to blur: it goes solid, except `.glass-inner` (Board cards in a glass column), a lighter see-through fill with no blur of its own; a small button on glass is a `.glass-chip` (faint fill, glass edge and highlight; the sidebar footer). No dashed lines anywhere: borders are solid. Never forms, and never glass over a dimming scrim (it turns muddy grey there: the palette, quick add, dialogs and phone sheets stay solid). It is solid by default and turns see-through only where `backdrop-filter` works and neither `prefers-reduced-transparency` nor Settings → Reduce transparency (`body.reduce-transparency`; Android feeds the media query nothing) asks otherwise. A parent with `opacity`, `filter` or `clip-path` confines the blur. A blurred element is also the containing block of its `position: fixed` descendants and walls off what a menu inside it can blur, so glass that nothing moves behind (Board columns, Agenda panels) carries `.flat`: same fill, no blur. Menus and drop-downs (`.glass.pop`) are frosted (`--pop-*`) even inside other glass, so what is under them shows through blurred; a drop-down inside a menu goes solid. Glass is separated by its edge and top highlight, with only a hint of shadow (`--glass-shadow`, 1–2px); hover brightens the edge (`--glass-edge-hover`) and never grows the shadow. Selected means a neutral pill plus weight, with the faint accent glow on `::after`; hover never glows. That covers navigation (sidebar, tab bar), segmented controls (Board/List, List/Month, Settings choices, status pills) and choice chips; on a filled `--col-bg` track the pill is `--surface` with the ring, since the faint fill barely shows there. Calendars on both shells mark today with an accent ring and the selected day with a solid accent dot; the desktop month view also gives today's cell the faint `--glow` fill, and its task names are `--muted` so the day numbers lead. Glass goes solid inside glass, under Reduce transparency, and under High contrast (Settings or the OS), where it also gets a 2px edge.
 
 The saturated colours are deliberately muted (OKLCH chroma ×0.8, same hue and
 lightness, every text pair still AA). User-picked space and tag colours are
@@ -1059,6 +1091,37 @@ npm run build && npx cap sync android
 `frontendDist` points at `offlog-app/dist`, so it wraps the exact same build
 the browser and Android use. The only new code is Rust.
 
+**Title bar.** The window has no native frame (`decorations: false`), and
+`window_state_flags()` never saves or restores `DECORATIONS`, so an old state
+file can't bring the frame back. `desktop/TitleBar.svelte` (Windows app only,
+`useTitleBar` in App.svelte) is fixed above the page and above the lock
+screen: the sidebar's logo row and collapse toggle portal into its left
+slot, sized to the sidebar's width so the toggle rides its edge, and the
+sidebar footer (History, Recycle bin, Settings, sync) into its right slot
+(`desktop/portal.ts`). Those slots go inert while the lock screen or any
+modal is open; the caption buttons never do. Search (the same palette as
+Ctrl+K) is centred on the whole window, so it stays put when the sidebar is
+resized or collapsed, and kept 12px clear of the slots on either side; it
+hides the views' own search buttons (`body.has-titlebar .cmd-entry`). The
+bar (`--titlebar-h`, 40px) ends exactly where the panels' 14px top margin
+does, so every item in it centres on the band above them. Full-height side panels start under the
+bar via `--chrome-top`. Windows 11's snap layouts appear only over a window
+answering `WM_NCHITTEST` with `HTMAXBUTTON`, which WebView2's content never
+receives, so `snap_layout.rs` lays an invisible, never-painting child window
+over the HTML maximize button (TitleBar reports its rect on every resize and
+scale change, since a move to a monitor with another scale fires no page
+resize) and
+performs the click and hover itself; it must stay `WS_CHILD | WS_CLIPSIBLINGS`
+with no extended styles. In System theme `theme.ts` passes `setTheme(null)`:
+a forced window theme also forces the WebView's `prefers-color-scheme`, which
+would hide later Windows theme changes.
+
+**Debug page capture** (`debug_capture.rs`, debug builds only). Writing an
+output path into `%TEMP%\offlog-debug-capture.req` makes the app render its
+own page through WebView2's `CapturePreview` to that PNG. It only ever holds
+the page's pixels; never capture the screen to see the app, which picks up
+whatever window sits on top.
+
 **Embedded sync host** (`sync_host.rs`). On first launch it generates a
 random port, admin password and 32-byte sync key, saves them to
 `app_data_dir()/sync-host.json`, and spawns
@@ -1066,7 +1129,8 @@ random port, admin password and 32-byte sync key, saves them to
 configured entirely by environment variables — no config file. A Windows Job
 Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) ties that process to the app's
 lifetime on every exit path, including a crash. The binary is built by
-`scripts/fetch-nyxdb-win.ps1` from a pinned tag, checked against its commit id and built `--locked`, and is not committed.
+`scripts/fetch-nyxdb-win.ps1` from a pinned tag, checked against its commit id and built `--locked`, and is not committed. An installed app runs only the copy bundled with it;
+only a debug build falls back to `vendor/nyxdb-win` under the build folder.
 
 `sync-host.json` is the host's identity; regenerating it breaks every
 paired phone. It is written via temp file + rename. A file that won't
@@ -1127,7 +1191,13 @@ nothing is needed from them.
 Deliberate teardown — `terminate_nyxdb()` (tray Quit, `ExitRequested`) and
 debug `reset_sync_data` — sets `NYXDB_STOPPING` before killing, and the
 supervisor re-checks it under the `NyxdbProcess` lock before respawning,
-so a quit is never mistaken for a crash.
+so a quit is never mistaken for a crash. `terminate_nyxdb()` first asks
+NyxDB to stop (`sync_host::stop_gracefully`: Ctrl+Break, which NyxDB
+answers by flushing and exiting; NyxDB runs in its own process group,
+`CREATE_NEW_PROCESS_GROUP`, so nothing else receives it) and waits up to
+1.5 s, then kills the Job either way. NyxDB acknowledges a write only after
+flushing it, so a kill loses nothing today; the polite stop keeps quits safe
+without depending on that.
 
 **Debug vs release on one machine.** Both share the identifier, so
 `app_data_dir()` and `app_local_data_dir()` are the same folders. Every
@@ -1155,7 +1225,8 @@ so dev data written then lives in the release profile.
 **Discovery and pairing** (`discovery.rs`, `pairing.rs`, `discovery.ts`).
 The PC advertises `_offlog._tcp` over mDNS carrying a uuid and pairing port
 — deliberately no credentials over the air. Pairing is a separate
-single-endpoint HTTP server: the PC shows a 6-digit code, single-use, valid
+single-endpoint HTTP server: the PC shows a 10-character code (Crockford
+base32; the phone ignores case and dashes and reads O/I/L as 0/1), single-use, valid
 5 minutes; the phone posts a PBKDF2-derived proof of it (never the code
 itself) and gets the real credentials and the sync key back
 AES-256-GCM-encrypted under a key derived the same way — see [security.md §1](security.md#1-connecting-a-phone-to-your-pc-pairing)

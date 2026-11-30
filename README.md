@@ -152,7 +152,7 @@ app **is** the server: it bundles
 CouchDB-protocol server written for this project — configures itself on
 first launch, and your phone finds it automatically over the network.
 
-Pairing is a **six-digit code** shown on the PC. No typed IP addresses,
+Pairing is a **short code** shown on the PC. No typed IP addresses,
 no credentials sent before pairing, and if your PC's address changes the
 phone re-finds it instead of making you pair again.
 

@@ -34,7 +34,10 @@ what doesn't yet, and how to tell me when something gets in your way.
 - Messages such as "Task deleted" with Undo are announced.
 
 **How it's kept that way**
-- Automated accessibility checks (axe) run in the test suite.
+- Automated accessibility checks (axe) run in the test suite on the lock
+  screens, dialogs, Quick add and the Board. They can't judge colour
+  contrast or touch-target size (the test browser draws nothing), so those
+  are checked by hand in both themes.
 - The build fails if it finds an accessibility warning, so new problems
   can't ship quietly.
 

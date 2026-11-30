@@ -41,7 +41,7 @@ protected.
 
 | Area | What protects you | Section |
 |---|---|---|
-| Pairing a phone with your PC | The 6-digit code never crosses the network; the reply is encrypted; the code expires in 5 minutes, works once and dies after 8 wrong guesses; every failure looks the same; requests are small and capped; the check takes constant time; an app too old for encrypted sync is turned away | 1 |
+| Pairing a phone with your PC | The 10-character code never crosses the network; the reply is encrypted; the code expires in 5 minutes, works once and dies after 8 wrong guesses; every failure looks the same; requests are small and capped; the check takes constant time; an app too old for encrypted sync is turned away | 1 |
 | The stored sync password | Encrypted by Windows (DPAPI) and the Android Keystore; random per install; no built-in fallback | 2 |
 | What the sync server holds | Tasks, files and checkpoints are end-to-end encrypted (AES-256-GCM) under a key only your devices hold; the server can't read, forge or alter them; the encryption layer refuses anything it can't seal | 3 |
 | Someone picking up your device | App Lock: only a hash of the PIN is stored, no way around the lock screen, slowed-down guessing, fingerprint as an extra, a one-time recovery code, an optional hint, an optional privacy screen | 4 |
@@ -61,13 +61,13 @@ protected.
 have to hand it over across Wi-Fi — possibly a Wi-Fi other people are
 also on.
 
-**What you see.** The PC shows a 6-digit code. You type it into the
-phone. Done.
+**What you see.** The PC shows a code like `K7P2-9XQM-R4`. You type it
+into the phone (capitals, dashes and spaces don't matter). Done.
 
 **What actually happens.** The interesting part is what *doesn't* cross
 the network:
 
-- **The 6-digit code is never sent.** Not encrypted, not hashed — never
+- **The code is never sent.** Not encrypted, not hashed — never
   sent at all. Instead, both devices independently do 210,000 rounds of
   a slow calculation (PBKDF2-HMAC-SHA256) using the code plus a fresh
   random number, and the phone sends only the *result*. The PC does the
@@ -86,9 +86,17 @@ the network:
 
 **Example.** Someone sits in the same café, capturing all Wi-Fi traffic
 while you pair. They get: a random number, a 32-byte proof, and a blob
-of ciphertext. To get your password they'd have to guess the 6-digit
-code, and each guess costs them 210,000 rounds of PBKDF2. There are a
-million possible codes.
+of ciphertext. To get your password they'd have to guess the code, and
+each guess costs them 210,000 rounds of PBKDF2. There are about a
+quadrillion possible codes (32 choices for each of 10 characters), so one
+graphics card would need centuries.
+
+**Why it's that long.** A fake "PC" on the same Wi-Fi could get your phone
+to send it a proof, then test codes at leisure: the 5-minute expiry and
+the 8-guess limit live on your real PC, which it never talks to. With a
+6-digit code that took about a minute on one graphics card, and the reward
+was your sync password and key. The code's length is what makes both the
+café capture and the fake PC useless.
 
 **Extra locks on the code itself:**
 
@@ -98,15 +106,14 @@ million possible codes.
 | **Single use** | The first successful pairing consumes it. Generating a new code kills the old one. |
 | **8 wrong guesses and it's gone** | Someone spamming guesses at your PC over the network gets 8 tries, then the code self-destructs and you have to generate a new one. |
 | **Identical error every time** | Wrong code, expired code, already-used code, code that never existed — all return the same blank `403`. Nothing tells an attacker they're getting warmer. |
-| **Small requests only** | The pairing listener refuses request bodies over 4 KB and handles at most 8 requests at once; anything beyond that is turned away straight away, so clients that never finish sending can't tie up the PC. |
+| **Small requests only** | While no code is on screen the pairing listener turns every request away at once. With one showing, it refuses request bodies over 4 KB and handles at most 8 requests at once; anything beyond that is turned away straight away, so clients that never finish sending can't tie up the PC. |
 | **Constant-time comparison** | The check takes the same amount of time whether the first byte is wrong or only the last one is. Otherwise the timing itself would leak how much of a guess was right. |
 
-**Honest limit, stated in the code itself:** six digits is six digits.
-Someone who captures the exchange *can* try all million codes offline
-with enough computing power, and a correct guess unlocks the sync key
-(section 3) as well as the password. The maths raises the cost from "read
-them instantly" to "spend real effort" — it is not a substitute for
-TLS against a determined, resourced attacker. This is a handshake
+**Honest limit:** the protection is the code's length. Someone who
+captures the exchange can still try codes offline, and a correct guess
+would unlock the sync key (section 3) as well as the password; at 10
+characters that search is out of reach, but a code read off your screen
+by someone standing behind you is as good as yours. This is a handshake
 between two devices you own on your own Wi-Fi, and it's built for that.
 
 **One more safeguard.** The phone and the PC implement this crypto
@@ -259,9 +266,10 @@ on waking.
   As the code puts it: *a lock screen that closes on Escape isn't a
   lock.*
 - **Three wrong tries adds a 3-second pause**, to make rapid guessing
-  tedious. On a phone the lock screen has its own number pad: it opens as
-  soon as the digits match, and a pause on digits that don't match counts
-  as one wrong try. The PIN's length is not stored anywhere.
+  tedious. The count and the pause are saved on the device, so closing and
+  reopening the app resets neither. On a phone the lock screen has its own
+  number pad: it opens as soon as the digits match, and a pause on digits
+  that don't match counts as one wrong try, as does deleting them. The PIN's length is not stored anywhere.
 - **"Unlock with fingerprint or face" is additive, never a
   replacement** (Android only). It's a faster way in; the PIN remains
   the only thing that can change or remove the lock, and no new secret
@@ -392,7 +400,10 @@ untrusted input:
 - **10 MB per file, 10 files per task**, both checked twice — once when
   you pick the file, once again as it's written. The second check runs
   inside a queue so that two attachments added at the same moment can't
-  both look at "9 files" and produce 11.
+  both look at "9 files" and produce 11. Restoring a backup applies the
+  same two limits: a file over 10 MB, or past the tenth on a task, is left
+  out. Restore also ignores any deletion marks in the file, so an edited
+  backup can't delete your tasks on every synced device.
 - **Unknown file types are marked as plain binary data**, so the system
   offers them as a download rather than trying to display them.
 - **Images are re-encoded** — resized to at most 1600px and saved as
@@ -512,15 +523,26 @@ Verified in the code, not just claimed:
   stored sync credential, NyxDB data and WebView profile are explicitly
   denied. Files you export go through the system's own Save dialog, which
   grants access to exactly the file you chose.
-- **Only three kinds of memory-unsafe code exist** in the whole desktop
+- **Window control is limited to the app's own window.** Offlog draws its
+  own title bar, so it may minimize, maximize, close (which hides it to the
+  tray), start a window drag and read whether it is maximized, for its own
+  window only. Nothing else about the window or the system is granted.
+- **Only five kinds of memory-unsafe code exist** in the whole desktop
   app: the Windows call that shuts down the sync server (used on quit,
-  and by a reset that only debug builds allow), the two calls to Windows'
-  encryption facility, and the call that opens a link from a note in your
-  browser. Each is a handful of lines. The link call is the only one that
-  sees text from outside (a note can arrive by sync), so it accepts only a
-  plain `http://` or `https://` address, never a file or program path, and
-  a test holds it to that. Every maintenance pass counts them — a fourth
-  kind would be treated as a finding in itself.
+  and by a reset that only debug builds allow), the calls that first ask
+  it to stop on its own (a Ctrl+Break sent only to the sync server, by
+  its process id), the two calls to Windows'
+  encryption facility, the call that opens a link from a note in your
+  browser, and the small invisible window over the title bar's maximize
+  button that lets Windows 11 show its snap layouts there
+  (`snap_layout.rs`; it takes only a position and size from the page and
+  never paints). Each is a handful of lines. The link call is the only one
+  that sees text from outside (a note can arrive by sync), so it accepts
+  only a plain `http://` or `https://` address, never a file or program
+  path, and a test holds it to that. Debug builds also have a page-capture
+  helper (`debug_capture.rs`) that release builds never compile. Every
+  maintenance pass counts them — a sixth kind would be treated as a finding
+  in itself.
 
 ---
 
@@ -586,10 +608,9 @@ situation.
 - **The plain web version stores its password unencrypted**, because
   browsers offer nothing better. It's a development and testing surface
   and is formally out of scope.
-- **A 6-digit pairing code is a 6-digit pairing code.** Strong enough
-  that capturing the handshake means expensive offline work rather than
-  simply reading your password — not strong enough to stop someone with
-  serious resources who is specifically targeting you.
+- **Pairing over plain HTTP still shows that a pairing happened**, and
+  when. The code's length keeps what was exchanged secret; it doesn't hide
+  the exchange itself.
 - **The pairing endpoint accepts requests from any web origin.** It has
   to be reachable from your phone, and the secret protecting it is the
   code itself, not the origin.
