@@ -31,6 +31,27 @@ for (const m of s.matchAll(/## (v[\d.]+)\n+### In short\n([\s\S]*?)\n\n/g))
 
 ---
 
+## v7.1.0
+
+### In short
+
+A fresher look on phone and PC, and safer pairing: the PC now shows a 10-character code instead of 6 digits. To pair a phone with an updated PC, update the phone too; phones already paired keep syncing. On Windows, Offlog has its own title bar with snap layouts. Fixes for conflicts, restores and archived tasks. Your tasks stay exactly as they are.
+
+### New
+- Windows: Offlog's own title bar, with search in the middle and snap layouts on the maximize button.
+- Pairing uses a 10-character code, much harder to guess. Upper or lower case, spaces and dashes don't matter.
+- A restyled look on phone and PC.
+- Reduce motion now also calms the Board and List.
+
+### Fixed
+- Pairing a device again no longer removes the PC's starting spaces.
+- Picking a version after a sync conflict, or restoring a backup, no longer loses statuses or fields from the other side.
+- A task on a status deleted on another device no longer disappears; it shows under the first status.
+- A deleted task no longer comes back hidden when its archived project is restored.
+- The phone's PIN pause after wrong tries can't be skipped anymore.
+- A changed backup file can no longer delete tasks or bring in oversized files.
+- The Recycle bin panel slides in smoothly on Windows.
+
 ## v7.0.3
 
 ### In short

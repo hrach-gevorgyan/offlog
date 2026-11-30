@@ -17,6 +17,57 @@ exceeds 10 releases, move the oldest into the archive.
 
 ---
 
+## [7.1.0] — 2026-11-30
+
+The Windows app gets its own title bar with snap layouts, both shells get a
+restyling pass, and pairing moves to a 10-character code (protocol v3). The
+33rd maintenance pass ships with it. No storage, sync or backup format
+changed: an already-paired 7.0 phone keeps syncing, but pairing a phone with
+a 7.1 PC needs the 7.1 phone app (an older one gets HTTP 426).
+
+### Added
+- Custom Windows title bar (`TitleBar.svelte`, frameless window in
+  `tauri.conf.json`) with search in the middle and the snap-layout overlay
+  on the maximize button (`snap_layout.rs`, `set_snap_overlay`).
+- Debug builds only: `debug_capture.rs` renders the WebView's own page to a
+  PNG on request, so test captures never include other windows.
+- axe accessibility checks on six components in the tests.
+
+### Changed
+- Pairing code is 10 Crockford base32 characters shown as `K7P2-9XQM-R4`
+  (`pairing.rs` `CODE_LEN`, `pairingCode.ts`); typing ignores case, spaces
+  and dashes, and a 6-digit code from an older PC still pairs.
+  `PAIRING_VERSION` 2 → 3.
+- Desktop and phone screens restyled; the Board card's menu sits beside the
+  card instead of inside its button; Board and List motion use shared
+  presets that respect Reduce motion.
+- Phone holds no Windows-only code; Settings helpers and the undo snapshot
+  are shared between shells (`shared/settingsHelpers.ts`, `shared/mark.ts`).
+- Release builds bundle NyxDB and no longer fall back to a build-machine path.
+
+### Fixed
+- Pairing again before any task deleted the host's default spaces and Draft;
+  only this device's own seed is cleared now (`_local/offlog_seed`).
+- Resolving a project or Fields conflict, and restoring a backup, dropped
+  the other side's statuses or fields; both combine now (`mergeColumns`).
+- A task on a status removed elsewhere vanished from both Boards until
+  Repair; it shows under the first status.
+- A task deleted while archived with its project came back hidden after the
+  project was unarchived.
+- Auto-backup closed the app's shared IndexedDB connection.
+- The conflict scan ran after every push; now only after a pull.
+- Recycle bin panel animated as 480px wide; it is 560px.
+- Two unnamed dialogs; view clicks rewrote an unchanged `default_view`.
+
+### Security
+- A 6-digit code fell to one GPU in about a minute and a fake host never
+  meets the PC's guess limit; the 10-character code closes both.
+- The pairing listener turns requests away before spawning a handler when
+  no code is on screen; a poisoned mutex no longer panics forever.
+- The phone PIN pause can't be skipped with Backspace or a restart.
+- An edited backup can no longer hard-delete tasks or bring in oversized
+  attachments.
+
 ## [7.0.3] — 2026-11-26
 
 The 32nd maintenance pass and a dependency round, released together with
@@ -433,34 +484,9 @@ advisory in code the desktop app actually ships.
   CodeMirror bump could have broken note editing with every other gate
   still green.
 
-## [6.10.4] — 2026-08-29
-
-Maintenance pass 26, pulled forward by the just-shipped v6.10.3 crash: its
-root cause (`each_key_duplicate`) survived two earlier fix releases, so
-this pass's recurring-blind-spots sweep specifically hunted for the same
-bug shape elsewhere — an unguarded async call in `onMount`/a timer — and
-for the "flag set after an await" race that caused the mobile device-scan
-UI flash reported separately this session.
-
-### Fixed
-- `discovery.ts`'s `scanForHosts()` awaited a dynamic
-  `import('capacitor-zeroconf')` before setting `isScanning`/clearing
-  `discoveredHosts` — a real await point even on a warm module cache, so
-  Settings' "scan found nothing" state was briefly true right after
-  tapping "Find my computer," flashing that warning before the scan had
-  even started. Both stores are now set synchronously, before the import.
-- Five more unguarded async call sites found by this pass's sweep, same
-  shape as v6.10.3's root cause: `CardDetail.svelte`'s `onMount` (the
-  app's most-used modal); `SettingsPanel.svelte`'s `startPcPairPoll()`,
-  which calls `getDeviceLastSeen()` unguarded every 3s — the very
-  function v6.10.3 fixed, from a second call site; `App.svelte`'s
-  `listenForTrayEvents()`; `ListView.svelte`'s `onMount`; and
-  `TimeTravelView.svelte`'s `load()`, which additionally left `loading`
-  stuck `true` forever after any failed load, silently blocking every
-  load after the first failure.
-
 ---
 
+[7.1.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.0.3...v7.1.0
 [7.0.3]: https://github.com/hrach-gevorgyan/offlog/compare/v7.0.1...v7.0.3
 [7.0.2]: https://github.com/hrach-gevorgyan/offlog/commit/6b585fd
 [7.0.1]: https://github.com/hrach-gevorgyan/offlog/compare/v7.0.0...v7.0.1
@@ -470,4 +496,3 @@ UI flash reported separately this session.
 [6.12.0]: https://github.com/hrach-gevorgyan/offlog/compare/v6.11.0...v6.12.0
 [6.11.0]: https://github.com/hrach-gevorgyan/offlog/compare/v6.10.5...v6.11.0
 [6.10.5]: https://github.com/hrach-gevorgyan/offlog/compare/v6.10.4...v6.10.5
-[6.10.4]: https://github.com/hrach-gevorgyan/offlog/compare/v6.10.3...v6.10.4
