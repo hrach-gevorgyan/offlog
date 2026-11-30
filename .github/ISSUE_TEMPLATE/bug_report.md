@@ -6,7 +6,7 @@ labels: bug
 ---
 
 **Platform**: Web / Android / Windows desktop (Tauri)
-**Version**: (Android: top of Settings; Windows: Settings → Advanced; web: the commit you built from)
+**Version**: (Android: Settings → Advanced → About; Windows: Settings → Advanced; web: the commit you built from)
 
 **What happened**
 

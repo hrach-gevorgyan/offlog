@@ -1,21 +1,14 @@
 # Offlog — What Protects Your Data
 
-*Last updated: 2026-10-13*
+*Last updated: 2026-11-30*
 
-This page explains, in plain language, everything Offlog actually does to
-keep your data safe — and, just as importantly, the things it
-deliberately does **not** do.
+What Offlog does to keep your data safe — and what it deliberately does
+**not** do. To report a security bug, see [SECURITY.md](../SECURITY.md);
+for what data exists and where, see [privacy.md](privacy.md).
 
-**This is not the vulnerability-reporting page.** If you've found a
-security bug, see [SECURITY.md](../SECURITY.md) instead. If you want to
-know what data exists and where it lives, see
-[privacy.md](privacy.md). This page is the "how does it actually work"
-version.
-
-Everything below describes code that is in the app today. Where
-something is a deliberate compromise rather than a protection, it says
-so — the last section is nothing but honest limitations, and it's
-probably the most important part of this document.
+Everything here describes code in the app today. Deliberate compromises
+are labeled as such; the last section lists only honest limitations, and
+is probably the most important part.
 
 ---
 
@@ -23,28 +16,23 @@ probably the most important part of this document.
 
 Offlog has no accounts, no servers of ours, and no analytics. Your tasks
 live on your own devices, and sync, if you turn it on, goes to a server you
-run: normally the Offlog PC app, over your own Wi-Fi.
-That design removes most of the ways an app leaks data — there's no
-database of ours to breach, because there is no database of ours.
+run: normally the Offlog PC app, over your own Wi-Fi. There's no database
+of ours to breach, because there is no database of ours.
 
-What's left to protect is: the handoff when two of your devices first
-meet, the password that lets them keep talking, what the sync server
-holds, and the app itself on a device someone else picks up.
+What's left to protect: the handoff when two of your devices first meet,
+the password that lets them keep talking, what the sync server holds, and
+the app on a device someone else picks up.
 
 ---
 
 ## At a glance
-
-Every protection on this page, grouped. The sections after this one
-explain each in plain language; the last one lists what is *not*
-protected.
 
 | Area | What protects you | Section |
 |---|---|---|
 | Pairing a phone with your PC | The 10-character code never crosses the network; the reply is encrypted; the code expires in 5 minutes, works once and dies after 8 wrong guesses; every failure looks the same; requests are small and capped; the check takes constant time; an app too old for encrypted sync is turned away | 1 |
 | The stored sync password | Encrypted by Windows (DPAPI) and the Android Keystore; random per install; no built-in fallback | 2 |
 | What the sync server holds | Tasks, files and checkpoints are end-to-end encrypted (AES-256-GCM) under a key only your devices hold; the server can't read, forge or alter them; the encryption layer refuses anything it can't seal | 3 |
-| Someone picking up your device | App Lock: only a hash of the PIN is stored, no way around the lock screen, slowed-down guessing, fingerprint as an extra, a one-time recovery code, an optional hint, an optional privacy screen | 4 |
+| Someone picking up your device | App Lock: only a hash of the PIN is stored, no way around the lock screen, slowed-down guessing, fingerprint or face as an extra, a one-time recovery code, an optional hint, an optional privacy screen | 4 |
 | Hostile text or code | The app can't load anything from the internet; text from other devices is treated as untrusted; links from outside are checked | 5–7 |
 | Attachments | Size limits; unknown types kept as plain data; images re-saved; problem formats refused | 8 |
 | Nothing phones home | No analytics, crash reports or ads; no third-party servers; bundled font; on-device text parsing; Android cloud backup off; minimal permissions | 9 |
@@ -57,587 +45,446 @@ protected.
 
 ## 1. Connecting a phone to your PC (pairing)
 
-**The problem.** Your PC has a sync password. Your phone needs it. They
-have to hand it over across Wi-Fi — possibly a Wi-Fi other people are
-also on.
+The PC shows a code like `K7P2-9XQM-R4`; you type it into the phone
+(capitals, dashes and spaces don't matter). That hands the PC's sync
+password to the phone across Wi-Fi others may share.
 
-**What you see.** The PC shows a code like `K7P2-9XQM-R4`. You type it
-into the phone (capitals, dashes and spaces don't matter). Done.
+- **The code is never sent** — not encrypted, not hashed, not at all. Both
+  devices run 210,000 rounds of PBKDF2-HMAC-SHA256 over the code plus a
+  fresh random number; the phone sends only the 32-byte result, which the
+  PC checks against its own and which doesn't reveal the code.
+- **The password is never sent in the clear.** The PC's reply is encrypted
+  with AES-256-GCM under a key derived from the code, so only a device that
+  knew the code can open it. The reply also carries the **sync key**
+  (section 3) — the only way it ever leaves the PC.
+- **The proof and the decryption key are derived separately** (mixing in
+  `auth` and `enc`), so a captured proof can't decrypt the password.
 
-**What actually happens.** The interesting part is what *doesn't* cross
-the network:
-
-- **The code is never sent.** Not encrypted, not hashed — never
-  sent at all. Instead, both devices independently do 210,000 rounds of
-  a slow calculation (PBKDF2-HMAC-SHA256) using the code plus a fresh
-  random number, and the phone sends only the *result*. The PC does the
-  same maths and checks the results match. Someone watching the network
-  sees a 32-byte value that doesn't tell them the code.
-- **The password is never sent in the clear either.** The PC encrypts
-  its reply with AES-256-GCM, using a key derived from that same code.
-  Only a device that knew the code can unlock it. The same reply carries
-  the **sync key** (section 3), and that is the only way it ever leaves
-  the PC.
-- **Two different keys, from one code.** The value that proves "I know
-  the code" and the key that decrypts the password are derived
-  separately (by mixing in the words `auth` and `enc` respectively). So
-  even if someone captured the proof your phone sent, they still
-  couldn't use it to decrypt the password.
-
-**Example.** Someone sits in the same café, capturing all Wi-Fi traffic
-while you pair. They get: a random number, a 32-byte proof, and a blob
-of ciphertext. To get your password they'd have to guess the code, and
-each guess costs them 210,000 rounds of PBKDF2. There are about a
-quadrillion possible codes (32 choices for each of 10 characters), so one
-graphics card would need centuries.
-
-**Why it's that long.** A fake "PC" on the same Wi-Fi could get your phone
-to send it a proof, then test codes at leisure: the 5-minute expiry and
-the 8-guess limit live on your real PC, which it never talks to. With a
-6-digit code that took about a minute on one graphics card, and the reward
-was your sync password and key. The code's length is what makes both the
-café capture and the fake PC useless.
-
-**Extra locks on the code itself:**
+**Why 10 characters.** Someone capturing a pairing in a café gets a random
+number, a 32-byte proof and ciphertext; each code guess costs 210,000
+PBKDF2 rounds, over about a quadrillion codes (32 choices × 10
+characters): centuries on one graphics card. A fake "PC" on the same Wi-Fi
+could also get your phone to send it a proof and test codes at leisure,
+since the expiry and guess limit live on your real PC. A 6-digit code
+would fall in about a minute, giving away your sync password and key.
 
 | Protection | What it means |
 |---|---|
 | **Expires in 5 minutes** | A code left on screen from this morning is already dead. |
-| **Single use** | The first successful pairing consumes it. Generating a new code kills the old one. |
-| **8 wrong guesses and it's gone** | Someone spamming guesses at your PC over the network gets 8 tries, then the code self-destructs and you have to generate a new one. |
-| **Identical error every time** | Wrong code, expired code, already-used code, code that never existed — all return the same blank `403`. Nothing tells an attacker they're getting warmer. |
-| **Small requests only** | While no code is on screen the pairing listener turns every request away at once. With one showing, it refuses request bodies over 4 KB and handles at most 8 requests at once; anything beyond that is turned away straight away, so clients that never finish sending can't tie up the PC. |
-| **Constant-time comparison** | The check takes the same amount of time whether the first byte is wrong or only the last one is. Otherwise the timing itself would leak how much of a guess was right. |
+| **Single use** | The first successful pairing consumes it; generating a new code kills the old one. |
+| **8 wrong guesses and it's gone** | Then you generate a new one. |
+| **Identical error every time** | Wrong, expired, used or never-existing code: the same blank `403`. |
+| **Small requests only** | With no code on screen, every request is turned away at once. With one showing, bodies over 4 KB are refused and at most 8 requests are handled at once; more are turned away immediately, so clients that never finish sending can't tie up the PC. |
+| **Constant-time comparison** | Timing can't leak how much of a guess was right. |
 
-**Honest limit:** the protection is the code's length. Someone who
-captures the exchange can still try codes offline, and a correct guess
-would unlock the sync key (section 3) as well as the password; at 10
-characters that search is out of reach, but a code read off your screen
-by someone standing behind you is as good as yours. This is a handshake
-between two devices you own on your own Wi-Fi, and it's built for that.
+**Honest limit:** the protection is the code's length. A captured exchange
+can be attacked offline, and a correct guess unlocks the sync key as well
+as the password; at 10 characters that's out of reach, but a code read off
+your screen by someone behind you is as good as yours. It's built for a
+handshake between two devices you own on your own Wi-Fi.
 
-**One more safeguard.** The phone and the PC implement this crypto
-separately — one in TypeScript, one in Rust. A test on each side is pinned
-to the same known-good values, so a library update that quietly changed
-the output on one side fails loudly instead of breaking pairing for
-everyone.
+The phone (TypeScript) and PC (Rust) implement this crypto separately; a
+test on each side is pinned to the same known-good values, so a library
+change on one side fails loudly instead of breaking pairing.
 
 ---
 
 ## 2. Your sync password, while it's stored
 
-Once paired, each device keeps the sync password so it doesn't have to
-ask again. Where it keeps it depends on the platform, and each one uses
-the operating system's real mechanism rather than something invented:
-
-- **Windows:** encrypted with **DPAPI**, the OS's own facility, tied to
-  your Windows user account. Copy the file to another PC or another
-  Windows account and it's unreadable. There's no prompt and no master
-  password to remember — Windows handles it.
-- **Android:** encrypted with AES/GCM under a key held in the **Android
-  Keystore** (the key can't be exported), via the `capacitor-native-biometric`
-  plugin, and usable only while the device is unlocked. No fingerprint
-  prompt at sync time. **A known weakness:** the plugin uses a fixed IV
-  (nonce) for every encryption, and it encrypts both the username and the
-  password under the same key. GCM must never reuse a nonce: because the
-  username is the known word `offlog`, anyone who can already read the
-  app's private storage (a rooted phone, a forensic copy) can recover the
-  first six of the password's 24 characters without the key. The rest stays
-  protected. Fixing it needs a different storage plugin or an upstream fix.
-- **Plain web browser:** `localStorage`, unencrypted. See the
-  limitations section — this build is a development and testing surface,
-  not how the app is meant to be used.
-- **The PC's own copy is plain text.** The desktop app's built-in sync
-  server keeps its admin password, and the sync key (section 3), in
-  `sync-host.json` in the app's data folder, unencrypted. Anything running as your Windows user can read it.
-  The DPAPI protection above covers the password the app *uses to
-  connect*, not this server-side file.
-
-**Why not "encrypt it ourselves" in the browser too?** Because that
-would be theatre. Any code that can read the encrypted value can also
-read the key sitting next to it. The project's recorded position is that
-fake protection is worse than a documented gap, because it invites
-misplaced trust.
-
-Two related details:
-
+- **Windows:** encrypted with **DPAPI**, tied to your Windows user account;
+  copied to another PC or account it's unreadable. No prompt, no master
+  password.
+- **Android:** AES/GCM under a non-exportable **Android Keystore** key, via
+  the `capacitor-native-biometric` plugin, usable only while the device is
+  unlocked; no fingerprint prompt at sync time. **Known weakness:** the
+  plugin uses a fixed IV (nonce) for every encryption and encrypts username
+  and password under the same key. As the username is the known word
+  `offlog`, anyone who can already read the app's private storage (a rooted
+  phone, a forensic copy) can recover the first six of the password's 24
+  characters without the key; the rest stays protected. Fixing it needs a
+  different storage plugin or an upstream fix.
+- **Plain web browser:** `localStorage`, unencrypted — a development and
+  testing surface, not how the app is meant to be used (section 13).
+  Encrypting it ourselves would be theater, since code that can read the
+  value can read the key beside it, and fake protection invites misplaced
+  trust.
+- **The PC's own copy is plain text.** The built-in sync server keeps its
+  admin password and the sync key in `sync-host.json` in the app's data
+  folder, unencrypted; anything running as your Windows user can read it.
+  DPAPI covers the password the app *uses to connect*, not this file.
 - **Every install generates its own password** — 24 random characters,
-  created once on your PC. Nothing is baked into the downloaded app, so
-  there is no shared default password to look up.
-- **Nothing is hardcoded as a fallback.** If no credential is found, the
-  app sends an empty one and fails cleanly, rather than quietly trying
-  some built-in default.
+  created once on your PC. Nothing is baked into the download; there's no
+  shared default.
+- **No hardcoded fallback.** With no credential found, the app sends an
+  empty one and fails cleanly.
 
 ---
 
 ## 3. What the sync server can see
 
-**The problem.** Sync goes through a server: normally the Offlog PC app's
-built-in one, possibly one you run elsewhere. Anyone who can watch its
-traffic, or who learns the sync password, would otherwise read every task.
+What your devices send the sync server (normally the PC app's built-in
+one), and so what it stores, is end-to-end encrypted with **AES-256-GCM**
+under a key only your paired devices hold. Each device keeps its own copy
+readable; the app works the same.
 
-**What actually happens.** What your devices send to the server, and so
-what it stores, is encrypted end to end with **AES-256-GCM** under a key
-only your paired devices hold. Each device keeps its own copy readable;
-nothing changes in how the app looks or works.
-
-- **One key, made by your PC.** 32 random bytes, created once. It reaches
-  a phone only inside the encrypted pairing reply (section 1). You never
-  see it, type it or remember it.
-- **What the server can't read:** titles, notes, tags, dates, checklists,
-  file names, types or contents, or which task is which.
-- **What the server still sees:** the shape of your data. How many items
-  there are and how big each is; how long each item's id is (which hints
-  at its kind, a task or a tag, and a tag name's length); revision numbers
-  and the full edit and conflict history of each item; which items are
-  deleted; and when anything changes.
-- **Revision ids are fingerprints of the content.** PouchDB names each
-  version by a hash of what it holds, so for an item whose content is
-  easy to guess (a tag color, the starter spaces) someone with the server
-  data can confirm a guess. Tasks, with their random ids and free text,
-  aren't practically exposed this way.
-- **What the server can't do:** add, change or forge a task, move one
-  version's content onto another, strip a photo from a task, or invent
-  an edit history. Each encrypted document is bound to its id, revision,
-  deleted flag and full set of attachments, and carries its own history;
-  anything else fails to open. Your devices drop it, never store it, and
-  Settings → Sync says how many items were refused. Replication
-  checkpoints are sealed too, so the server can't make a device skip
-  changes by faking where it got to.
-- **What the server can still do:** hold things back. It can withhold a
-  new version, or an item, from a device; it can't make one up.
-- **It fails closed.** If anything ever asked the encryption layer to send
-  a request elsewhere, use any request it doesn't handle, or write in a
-  way it can't seal, it refuses rather than sending it readable.
-- **Where the key is kept:** in each app's own storage, beside your tasks,
-  and on the PC also in `sync-host.json` (section 2). Anyone who can read
-  those can read the tasks directly, so locking the key away more tightly
-  would protect nothing. For the same reason the encryption adds nothing
-  against someone reading the PC's own disk, where the readable app data
-  sits next to the server's files. It protects against the network and
-  against someone holding only the password.
+- **The key:** 32 random bytes, created once by your PC. It reaches a
+  phone only inside the encrypted pairing reply (section 1); you never see
+  or type it.
+- **The server can't read** titles, notes, tags, dates, checklists, file
+  names, types or contents, or which task is which.
+- **The server still sees the shape of your data:** how many items and how
+  big each is; each id's length (hinting at its kind, a task or a tag, and
+  a tag name's length); revision numbers and each item's full edit and
+  conflict history; which items are deleted; and when anything changes.
+- **Revision ids fingerprint the content** (PouchDB hashes each version),
+  so for easily guessed content (a tag color, the starter spaces) someone
+  with the server data can confirm a guess. Tasks, with random ids and
+  free text, aren't practically exposed.
+- **The server can't** add, change or forge a task, move one version's
+  content onto another, strip a photo from a task, or invent an edit
+  history. Each encrypted document is bound to its id, revision, deleted
+  flag and full set of attachments, and carries its own history; anything
+  else fails to open and is dropped, never stored, and Settings → Sync
+  says how many items were refused. Replication checkpoints are sealed
+  too, so the server can't make a device skip changes.
+- **The server can still hold things back** — withhold a new version, or
+  an item, from a device. It can't make one up.
+- **It fails closed.** Asked to send a request elsewhere, use a request it
+  doesn't handle, or write in a way it can't seal, the encryption layer
+  refuses rather than sending readable data.
+- **The key is kept** in each app's own storage beside your tasks, and on
+  the PC also in `sync-host.json` (section 2). Whoever can read those can
+  read the tasks directly, so locking the key away tighter would protect
+  nothing; for the same reason the encryption adds nothing against someone
+  reading the PC's own disk, where the readable app data sits next to the
+  server's files. It protects against the network and against
+  someone holding only the password.
 - **Only with your computer.** A server you set up yourself under "Own
   server" or the manual connection gets readable data; the app says so
   there.
 
-**Upgrading.** A device from before this change syncs with nothing
-encrypted. On first start the updated PC creates the key, changes the sync
-password, moves to a new encrypted database, and once its first sync is
-done copies in anything only the old readable database held and deletes
-it from the server. That removes its attachment files, but doesn't scrub
-the rest of the PC's disk: pieces of the old readable task text can stay in
-the server's database files until they are overwritten, next to the app's
-own readable copy anyway. An older phone app stops
-syncing and can't pair again: it only shows "Incorrect or expired code",
-while the PC's pairing screen says that a phone with an older Offlog
-tried. Once updated, each phone pairs again, once.
+**Upgrading.** A version from before end-to-end encryption syncs with
+nothing encrypted. On first start the updated PC creates the key, changes the
+sync password and moves to a new encrypted database; after its first sync
+it copies in anything only the old readable database held and deletes that
+database from the server. That removes its attachment files but doesn't
+scrub the disk: pieces of old readable task text can stay in the server's
+database files until overwritten, next to the app's own readable copy
+anyway. An older phone app stops syncing and can't pair again — it shows
+only "Incorrect or expired code", while the PC's pairing screen says a
+phone with an older Offlog tried. Each updated phone pairs again, once.
 
-If the PC can't read `sync-host.json` at startup it runs that session with
-a temporary identity: a new key and password, so phones ask to pair again
+If the PC can't read `sync-host.json` at startup, it runs that session with
+a temporary identity (new key and password): phones ask to pair again
 until the next normal start, and an extra encrypted database is left
 behind.
 
-**Honest limits.** The connection itself is still plain HTTP (section
-13): someone watching your Wi-Fi sees the sync password, so they could put
-junk on the server or hold back updates, but not read or forge tasks.
-Someone who records a pairing can try all million codes offline
-(section 1); succeeding gives them the sync key as well as the password,
-and so everything they captured or capture later. There is no forward
-secrecy; the key changes only if the PC's `sync-host.json` is rebuilt.
+**Honest limits.** On the plain-HTTP connection (section 13), someone
+watching your Wi-Fi sees the sync password, so they could put junk on the
+server or hold back updates, but not read or forge tasks. Someone who
+records a pairing and guesses the code offline (section 1) — out of reach
+at 10 characters — would get the sync key as well as the password, and so
+everything they captured or capture later. There is no forward secrecy;
+the key changes only if the PC's `sync-host.json` is rebuilt.
 
 ---
 
 ## 4. App Lock — the PIN on the app itself
 
-Optional. Off by default. Turn it on and Offlog asks for a PIN when you
-open it, and again after a time in the background or unused that you choose
-(5 minutes unless you change it, or Immediately: as soon as you leave the
-app). The time is read from the clock, so a PC that slept past it is locked
-on waking.
+Optional, off by default. Offlog asks for a PIN on opening and after a
+time in the background or unused that you choose (5 minutes unless
+changed, or Immediately: as soon as you leave). The time is read from the
+clock, so a PC that slept past it is locked on waking.
 
-- **The PIN itself is never stored.** Only a salted SHA-256 hash, with a
-  fresh random salt generated when you set it. That stops someone casually
-  reading the stored files from seeing it, but a PIN of 4 to 8 digits can
-  be guessed from its hash in seconds by anyone who copies those files off
-  the device. App Lock guards the screen, not the data at rest, so don't
-  reuse your phone's unlock PIN here.
-- **No escape hatch.** Unlike every other screen in the app, the lock
-  screen ignores the back button, the Escape key, and taps outside it.
-  As the code puts it: *a lock screen that closes on Escape isn't a
-  lock.*
-- **Three wrong tries adds a 3-second pause**, to make rapid guessing
-  tedious. The count and the pause are saved on the device, so closing and
-  reopening the app resets neither. On a phone the lock screen has its own
-  number pad: it opens as soon as the digits match, and a pause on digits
-  that don't match counts as one wrong try, as does deleting them. The PIN's length is not stored anywhere.
-- **"Unlock with fingerprint or face" is additive, never a
-  replacement** (Android only). It's a faster way in; the PIN remains
-  the only thing that can change or remove the lock, and no new secret
-  is stored for it. A failed or cancelled scan just drops you to the PIN
-  screen. Turning the feature on requires one real successful scan
-  first, so you can't end up locked out of a phone with nothing
-  enrolled.
-- **A recovery code is shown once**, in the format `XXXXX-XXXXX`, drawn
-  from an alphabet with no `0`/`O` or `1`/`I`/`L` so it can't be copied
-  down ambiguously. Only its salted hash is kept. Save it — "Forgot PIN"
-  requires it. Copy puts it on the clipboard; on the phone, Share also
-  hands it to an app you pick (a password manager, notes). Nothing sends
-  it anywhere on its own, and it can't be shown again later.
-- **An optional PIN hint** can be revealed from the lock screen. It's a
-  reminder you write yourself and it's stored as plain text, so don't
-  make it the PIN.
-- **If you never saved the code, the app tells you the truth**: there's
-  no way in. There's no server to prove your identity to, so a
-  "confirm and wipe" button would just be a lock anyone can pick.
-- **Optional privacy screen** (Android): hides the app's contents in the
-  app switcher. Separate toggle, because Android's flag for this also
-  blocks *all* screenshots while the app is open, and that's a trade you
-  should opt into knowingly.
+- **The PIN is never stored** — only a salted SHA-256 hash with a fresh
+  random salt. That stops casual reading of the stored files, but a 4–8
+  digit PIN can be guessed from its hash in seconds by anyone who copies
+  those files off the device. App Lock guards the screen, not the data at
+  rest; don't reuse your phone's unlock PIN.
+- **No escape hatch.** The lock screen ignores Back, Escape and taps
+  outside it.
+- **Three wrong tries add a 3-second pause**; count and pause are saved on
+  the device, so reopening the app resets neither. On a phone the lock
+  screen's own number pad opens as soon as the digits match; a pause on
+  non-matching digits counts as one wrong try, as does deleting them. The
+  PIN's length is not stored anywhere.
+- **Fingerprint or face unlock is additive, never a replacement**
+  (Android only). Only the PIN can change or remove the lock, and no new
+  secret is stored. A failed or canceled scan drops you to the PIN;
+  turning it on needs one real successful scan, so you can't be locked out
+  of a phone with nothing enrolled.
+- **A recovery code is shown once**, as `XXXXX-XXXXX`, with no `0`/`O` or
+  `1`/`I`/`L`. Only its salted hash is kept; "Forgot PIN" requires it.
+  Copy puts it on the clipboard; on the phone, Share hands it to an app you
+  pick. Nothing sends it anywhere on its own, and it can't be shown again.
+- **An optional PIN hint** can be revealed on the lock screen; it is
+  stored as plain text, so don't make it the PIN.
+- **Without the recovery code there's no way in**, and the app says so —
+  with no server to prove identity to, a "confirm and wipe" button would
+  be a lock anyone can pick.
+- **Optional privacy screen** (Android) hides the app in the app switcher.
+  It's a separate toggle because Android's flag for it also blocks *all*
+  screenshots while the app is open.
 
-**The one thing to understand:** the PIN gates the *app*, not the
-*data*. Your tasks are not encrypted on disk. Someone with real access
-to the device's filesystem can read them without ever seeing the lock
-screen. Encrypting the database properly would mean key management, a
-story for what happens when you forget the key, and every synced device
-agreeing on how encrypted data replicates — a much bigger feature than
-"stop a passer-by opening my task list", which is what this is for.
+**The PIN gates the *app*, not the *data*.** Tasks are not encrypted on
+disk; real filesystem access reads them without the lock screen. Database
+encryption (key management, forgotten keys, encrypted replication) is a
+much bigger feature than stopping a passer-by, which is what this is for.
 
 ---
 
 ## 5. The app can't load anything from the internet
 
-Offlog ships a **Content Security Policy** — a rule set the browser
-engine enforces, independent of the app's own code. The practical
-effect: even if a bug somewhere let hostile text reach the page, the
-usual next step is blocked at the platform level.
+A **Content Security Policy**, enforced by the browser engine
+independently of the app's code, blocks the usual next step even if
+hostile text reached the page.
 
 | Rule | What it stops |
 |---|---|
-| `script-src 'self'` | Any script that isn't part of the app. This is the one that matters — it's the payoff an injection attack is usually after. |
+| `script-src 'self'` | Any script that isn't part of the app — what an injection attack is usually after. |
 | `object-src 'none'` | Embedded Flash/applet/plugin content. |
-| `base-uri 'self'` | A trick where injected markup rewrites where every relative link on the page points. |
-| `form-action 'self'` | An injected form quietly posting your data somewhere else. |
-| `font-src 'self'` | Fonts from anywhere but the app itself — see privacy, below. |
+| `base-uri 'self'` | Injected markup rewriting where relative links point. |
+| `form-action 'self'` | An injected form posting your data elsewhere. |
+| `font-src 'self'` | Fonts from anywhere but the app (section 9). |
 | `frame-ancestors 'none'` | Other sites embedding the desktop app in a hidden frame (clickjacking). |
 
-Network connections are deliberately **not** restricted: `connect-src`
-allows any host on any port (`http://*:*` and `https://*:*`), because a sync server *you* chose can be at any
-address and port. The policy limits what can run, not where the app may
-connect.
-
-Two implementation notes worth recording: the policy is applied only to
-real builds, because the development server needs looser rules to work
-at all; and `frame-ancestors` is only present on desktop, because the
-specification says browsers must ignore that particular rule unless it
-arrives as a real HTTP header, so as a page tag it would do nothing.
+Connections are deliberately **not** restricted: `connect-src` allows any
+host on any port (`http://*:*` and `https://*:*`), since your sync server
+can be anywhere. The policy limits what can run, not where the app
+connects. It applies only to real builds (the dev server needs looser
+rules); `frame-ancestors` is on desktop only, because browsers ignore it
+unless it arrives as a real HTTP header.
 
 ---
 
 ## 6. Text from another device is treated as untrusted
 
-When your phone syncs a task to your PC, that title is *text from
-somewhere else*. Offlog renders search results and update notes as HTML
-so it can highlight matches and show formatting — which is exactly the
-situation where hostile text becomes a hostile page.
+Search results and update notes are rendered as HTML for highlighting.
+Every such place escapes the text **first**, then adds formatting (the
+other order would neutralize the highlight instead of the hostile text).
+Of well over a hundred HTML-rendering places, almost all show fixed
+built-in icons; exactly three handle real text (two search highlighters,
+one for release notes in the update dialog), and all three escape before
+adding markup.
 
-Every place that does this escapes the text **first**, then adds the
-formatting. There are well over a hundred such places in the app; almost all
-render fixed built-in icons and never touch your text at all. Exactly
-three handle real text — two for search-result highlighting, one for the
-release notes in the update dialog — and all three run everything
-through an escaping function before any markup is added. Escaping first
-and highlighting second is the part that matters; done the other way
-round, the escaping would neutralise the highlight markup instead of the
-hostile text.
+**Task notes don't go through HTML at all.** The markdown editor styles
+text in place over character ranges; note text never becomes markup, so
+there is no sanitizer to get wrong.
 
-**Task notes don't go through HTML at all.** Notes support markdown, and
-the obvious way to show that is to convert the text to HTML and sanitise
-it afterwards. Offlog doesn't: the editor styles the text *in place*,
-applying formatting as styling rules over ranges of characters rather
-than building HTML from what you typed. Your note text is never
-converted into markup, so there is no sanitiser to get wrong — the
-entire category of bug is absent rather than defended against.
+**Example.** A task named `<script>steal()</script>` shows up in search as
+that literal text and does not run; if it somehow got through, the CSP
+(section 5) would refuse to execute it.
 
-**Example.** Name a task `<script>steal()</script>` on your phone and
-search for it on your PC. It shows up as that literal text, with your
-search term highlighted. It does not run. And if it somehow did get
-through, the Content Security Policy above would refuse to execute it —
-two independent layers.
-
-**Links inside notes open only as web addresses.** A `[text](address)`
-link in a note opens when tapped (Ctrl+click while you are typing in the
-note), and only if the address is a plain `http://` or `https://` one.
-The phone hands it to the browser; on Windows the native command
-`open_web_link` checks the address again on its own (no spaces, quotes or
-control characters, at most 2048 characters) before Windows opens it, so a
-synced note can never ask your PC to open a file, a `file:` path or another
-app's custom link.
+**Links in notes open only as web addresses.** A `[text](address)` link
+opens when tapped (Ctrl+click while typing in the note), only if it's
+plain `http://` or `https://`. The phone hands it to the browser; on
+Windows the native `open_web_link` re-checks it (no spaces, quotes or
+control characters, at most 2048 characters), so a synced note can never
+make your PC open a file, a `file:` path or another app's custom link.
 
 ---
 
 ## 7. Links from outside the app
 
-Android widgets and shortcuts open the app with URLs like
-`com.offlog.app://focus`. The link is registered as BROWSABLE, so any
-app, and a web page in a browser, can invoke it; it's treated as
-untrusted input:
+Widgets and shortcuts open the Android app with URLs like
+`com.offlog.app://focus`. The link is BROWSABLE, so any app or web page can
+invoke it; it's treated as untrusted:
 
-- The URL is parsed with the standard parser inside a try/catch; a
-  malformed one does nothing at all.
-- Only **five** destinations are accepted, compared literally:
-  `quickadd`, `agenda`, `focus`, `dashboard`, `project`. There's no
-  lookup table indexed by whatever text arrived, no `eval`, no dynamic
-  property access — the classic ways this kind of handler turns into a
-  vulnerability.
-- The only parameter accepted anywhere is a project id, and it is
-  **checked against your actual project list before use**. A made-up or
-  hostile id is ignored.
+- Parsed with the standard parser in a try/catch; a malformed URL does
+  nothing.
+- Only **five** destinations, compared literally: `quickadd`, `agenda`,
+  `focus`, `dashboard`, `project`. No lookup by incoming text, no `eval`,
+  no dynamic property access.
+- The only parameter is a project id, **checked against your actual
+  project list before use**; anything else is ignored.
 
 ---
 
 ## 8. Attachments
 
-- **10 MB per file, 10 files per task**, both checked twice — once when
-  you pick the file, once again as it's written. The second check runs
-  inside a queue so that two attachments added at the same moment can't
-  both look at "9 files" and produce 11. Restoring a backup applies the
-  same two limits: a file over 10 MB, or past the tenth on a task, is left
-  out. Restore also ignores any deletion marks in the file, so an edited
-  backup can't delete your tasks on every synced device.
-- **Unknown file types are marked as plain binary data**, so the system
-  offers them as a download rather than trying to display them.
-- **Images are re-encoded** — resized to at most 1600px and saved as
-  JPEG. A useful side effect: re-encoding strips the photo's embedded
-  metadata, including **GPS coordinates**. A holiday photo attached to a
-  task doesn't carry the location it was taken.
-- **HEIC/HEIF photos are rejected**, purely for a technical reason — the
-  image engine can't reliably decode them for resizing.
+- **10 MB per file, 10 files per task**, checked when you pick the file
+  and again, inside a queue, as it's written (so two simultaneous additions
+  can't make 11). Restoring a backup applies the same limits (an
+  over-limit file is left out) and ignores deletion marks in the file, so
+  an edited backup can't delete your tasks on every synced device.
+- **Unknown file types are marked as plain binary data**, offered as a
+  download rather than displayed.
+- **Images are re-encoded** to JPEG, at most 1600px, which strips embedded
+  metadata including **GPS coordinates**.
+- **HEIC/HEIF photos are rejected**, only because the image engine can't
+  reliably decode them for resizing.
 
-There is deliberately **no allowed-file-type list**. The reasoning
-recorded in the code: attachments are only ever stored and downloaded,
-never executed, and anyone can rename a file anyway — so a type check
-would be curation dressed up as protection.
+There's deliberately **no allowed-file-type list**: attachments are only
+stored and downloaded, never executed, and any file can be renamed.
 
 ---
 
 ## 9. Nothing phones home
 
-Verified in the code, not just claimed:
+Verified in the code:
 
-- **No analytics, telemetry, crash reporting, or advertising library.**
-  The dependency list contains none — no Sentry, Firebase, Google
-  Analytics, Amplitude, Crashlytics.
-- **No third-party network calls.** The only two things Offlog ever
-  connects to are the sync server you configured and, on desktop,
-  GitHub's release feed for update checks (on by default; can be turned
-  off in Settings). The only other web addresses in the app are the
-  project's GitHub pages (the repository and its privacy policy), which
-  the phone's settings open in your own browser when you tap those links.
-- **The font is bundled, not fetched.** One typeface, shipped inside the
-  app. Loading it from a font CDN would tell that CDN your IP address
-  every time you opened the app.
-- **Typing a task like "pay rent friday" is parsed on-device** with
-  ordinary pattern matching. Sending keystrokes to a language model
-  would mean streaming the most sensitive text in the app to somebody
-  else's server.
-- **Android's automatic cloud backup is switched off.** Left on, Android
-  quietly uploads app data to the user's Google account — which would
-  undo the entire "nothing leaves your devices" premise without ever
-  telling you.
-- **The installed Android app holds 11 permissions**, eight declared by
-  Offlog and three added by the plugins it uses: internet; three
-  networking permissions needed to find your PC on the Wi-Fi;
-  notifications, exact alarms, restart-after-reboot and a wake lock for
-  reminders; biometrics and the older fingerprint permission for the
-  optional App Lock; and vibration for haptics. No location, camera,
-  contacts, storage or accounts.
+- **No analytics, telemetry, crash reporting or advertising library** (no
+  Sentry, Firebase, Google Analytics, Amplitude, Crashlytics).
+- **No third-party network calls.** Offlog connects only to the sync
+  server you configured and, on desktop, GitHub's release feed for update
+  checks (on by default; can be turned off in Settings). The only other
+  web addresses are the project's GitHub pages (repository and privacy
+  policy), opened in your browser when you tap those links in the phone's
+  settings.
+- **The font is bundled**, so no font CDN sees your IP address.
+- **Quick-add text** ("pay rent friday") is parsed on-device by pattern
+  matching, never sent to a language model.
+- **Android's automatic cloud backup is off**, so app data isn't uploaded
+  to your Google account.
+- **The Android app holds 11 permissions** (eight declared by Offlog,
+  three added by plugins): internet; three networking permissions to find
+  your PC on the Wi-Fi; notifications, exact alarms, restart-after-reboot
+  and a wake lock for reminders; biometrics and the older fingerprint
+  permission for optional App Lock; vibration for haptics. No location,
+  camera, contacts, storage or accounts.
 
 ---
 
 ## 10. Things that only matter if something goes wrong
 
-- **Deleting is never really deleting, at first.** A deleted task is
-  flagged, not destroyed, and goes to the Recycle bin. Beyond being
-  convenient, this is what makes sync safe: if a device that was offline
-  reconnects, a genuinely destroyed record would come back to life as a
-  brand-new one. Flagged deletions replicate correctly.
-- **Sync conflicts over real edits are never resolved silently.** If two
-  devices edited the same task while apart, Offlog shows you both and
-  asks. The recorded reasoning: whichever version the database "prefers"
-  is arbitrary rather than newest, so auto-resolving would silently throw
-  away one device's real work. The one exception is the starter spaces
-  and Draft project every fresh install creates: a copy of one that still
-  exactly matches what was first created is discarded without asking
-  when it conflicts, since it holds nothing anyone wrote. Two real edits are never
-  chosen between automatically.
-- **Automatic local backups**, on by default, at most daily, the newest
-  seven kept, written to the app's private storage and never uploaded.
-  Attachments are included in full rather than as references, because a
-  backup missing its attachment data fails to restore *entirely*.
-- **A built-in database check and repair** that looks for nine specific
-  kinds of inconsistency. It only applies fixes that are well understood
-  and safe; anything where the right answer is a judgement call is left
-  for you to decide rather than guessed at.
+- **Deleting flags first.** A deleted task is flagged, not destroyed, and
+  goes to the Recycle bin — which also keeps sync safe, since a destroyed record would
+  return as a new one when an offline device reconnects.
+- **Conflicts over real edits are never resolved silently.** Offlog shows
+  both versions and asks, because the database's preferred version is
+  arbitrary, not newest. The one exception: a starter space or Draft
+  project copy still exactly as a fresh install created it is discarded
+  without asking when it conflicts, since nobody wrote anything in it.
+- **Automatic local backups**, on by default: at most daily, newest seven
+  kept, in the app's private storage, never uploaded. Attachments are
+  included in full, because a backup missing them fails to restore
+  *entirely*.
+- **A built-in check and repair** looks for ten specific kinds of
+  inconsistency, sync conflicts among them, and applies only
+  well-understood, safe fixes; judgment calls are left to you.
 
 ---
 
 ## 11. The desktop app's own housekeeping
 
-- **The bundled sync server can't outlive the app.** On Windows it runs
-  inside a Job Object, which means the operating system kills it the
-  moment Offlog's process handle closes — including on a crash or a
-  force-kill from Task Manager, not just a clean quit. Otherwise a
-  stopped app could leave a database server running and holding your
-  data directory. If the server crashes and the app restarts it, the new
-  copy joins the same Job Object, so the guarantee still holds.
-- **Only one copy can run at a time**, enforced before anything else
-  starts. Two instances would each start a sync server on the same port
-  and data directory, advertise the same identity on your network, and
-  replicate against each other.
-- **The app warns you if it finds a second Offlog PC** on the same
-  network, since two independent hubs means devices silently splitting
-  into two sets of data that never merge.
-- **Development and release builds are kept apart**, with separate
-  identities, data folders, stored sync passwords and browser storage, so
-  a phone paired with one can't accidentally talk to the other's
-  database, and a test build never reads or changes your real tasks.
-- **A damaged sync settings file isn't silently replaced.** If the file
-  holding your PC's sync identity can't be read, Offlog keeps the broken
-  copy alongside (renamed `.bad-…`) and logs a warning before making a new
-  one, and it saves that file in a way a crash can't leave half-written.
-- **A damaged sync database doesn't stop sync for good.** If the built-in
-  sync server can't open its data twice in a row, Offlog moves that folder
-  aside (renamed `.damaged-…`, never deleted) and starts a fresh one; your
-  devices upload their full copies again on their next sync. Settings → Sync
-  says it happened and where the old folder is.
-- **The log records pairing outcomes, not secrets.** It notes that a
-  pairing succeeded or was rejected — never the code or anything derived
-  from it.
-- **Desktop updates are signature-checked** before installing. A
-  tampered or corrupted download is rejected.
+- **The bundled sync server can't outlive the app.** It runs in a Windows
+  Job Object, so the OS kills it when Offlog's process handle closes, even
+  on a crash or Task Manager force-kill; a restarted server joins the same
+  Job Object.
+- **Only one copy runs at a time**, enforced before anything else starts.
+- **A second Offlog PC on the network triggers a warning**, since two hubs
+  would split your devices into two sets of data that never merge.
+- **Development and release builds are kept apart** (identities, data
+  folders, stored sync passwords, browser storage), so a phone paired with
+  one can't reach the other's database and a test build never reads or
+  changes your real tasks.
+- **A damaged sync settings file is kept** (renamed `.bad-…`) with a logged
+  warning before a new one is made, and the file is saved so a crash can't
+  leave it half-written.
+- **A damaged sync database doesn't stop sync for good.** If the server
+  can't open its data twice in a row, the folder is moved aside (renamed
+  `.damaged-…`, never deleted) and a fresh one started; devices upload
+  their full copies on their next sync, and Settings → Sync says it happened
+  and where the old folder is.
+- **The log records pairing outcomes, not secrets** — never the code or
+  anything derived from it.
+- **Desktop updates are signature-checked** before installing; a tampered or corrupted download is
+  rejected.
 - **Installs are per-user and never ask for administrator rights.**
-- **File access is narrowly scoped.** The desktop app can create, list,
-  write, check and delete files only inside its own automatic-backups
-  folder, each action granted for that folder alone. It has no general read
+- **File access is narrow.** The app can create, list, write, check and
+  delete files only in its automatic-backups folder, each action granted
+  for that folder alone. It has no general read
   access, not even to its own app-data folders, and the sync identity,
   stored sync credential, NyxDB data and WebView profile are explicitly
-  denied. Files you export go through the system's own Save dialog, which
-  grants access to exactly the file you chose.
-- **Window control is limited to the app's own window.** Offlog draws its
-  own title bar, so it may minimize, maximize, close (which hides it to the
-  tray), start a window drag and read whether it is maximized, for its own
-  window only. Nothing else about the window or the system is granted.
-- **Only five kinds of memory-unsafe code exist** in the whole desktop
-  app: the Windows call that shuts down the sync server (used on quit,
-  and by a reset that only debug builds allow), the calls that first ask
-  it to stop on its own (a Ctrl+Break sent only to the sync server, by
-  its process id), the two calls to Windows'
-  encryption facility, the call that opens a link from a note in your
-  browser, and the small invisible window over the title bar's maximize
-  button that lets Windows 11 show its snap layouts there
-  (`snap_layout.rs`; it takes only a position and size from the page and
-  never paints). Each is a handful of lines. The link call is the only one
-  that sees text from outside (a note can arrive by sync), so it accepts
-  only a plain `http://` or `https://` address, never a file or program
-  path, and a test holds it to that. Debug builds also have a page-capture
-  helper (`debug_capture.rs`) that release builds never compile. Every
-  maintenance pass counts them — a sixth kind would be treated as a finding
-  in itself.
+  denied. Exports go through the system Save dialog, which grants access
+  to exactly the chosen file.
+- **Window control covers only its own window** — minimize, maximize,
+  close (to the tray), start a drag, read whether it's maximized — for its
+  custom title bar. Nothing else about the window or system is granted.
+- **Only five kinds of memory-unsafe code exist**, each a handful of lines:
+  shutting down the sync server (on quit, and by a debug-only reset);
+  first asking it to stop (a Ctrl+Break sent only to it, by process id);
+  the two calls to Windows' encryption facility; opening a note's link in
+  your browser — the only one seeing outside text, so it accepts only a
+  plain `http://` or `https://` address, never a file or program path, and
+  a test holds it to that; and the invisible window over the maximize
+  button for Windows 11 snap layouts (`snap_layout.rs`; takes only a
+  position and size, never paints). Debug builds also have a page-capture
+  helper (`debug_capture.rs`) release builds never compile. Every
+  maintenance pass counts them; a sixth kind is a finding in itself.
 
 ---
 
 ## 12. How the project itself is kept honest
 
-Security isn't only what's in the app; it's also what stops a bad change
-from reaching you.
-
-- **Every automated build step is pinned to an exact version** by its
-  full checksum, not a moving label. Labels can be repointed at new code
-  by whoever controls them; a checksum can't.
-- **Each automation has the minimum permissions it needs** — almost all
-  of them read-only. The exceptions are the one that publishes releases
-  (and even inside it, the steps that only run tests are narrowed back to
-  read-only), the code scanners, which may upload their results, the
-  website deploy, which may publish offlog.io, and the one-step trigger
-  that refreshes the website when a release is published.
-- **One install-time patch.** `npm install` runs
-  `scripts/patch-capacitor-app.js`, which edits one line of the
-  `@capacitor/app` plugin's Android source so Back reaches the app. It is
-  in this repo, idempotent, and touches nothing else. If the plugin's code
-  changes so the patch no longer applies, the install fails instead of
-  shipping without it.
-- **Nothing publishes without the tests passing on the exact released
-  code.** The release process re-runs the version check, type check and
-  full test suite against the tagged commit before it builds anything.
-- **Automatic code scanning** (CodeQL) runs over the TypeScript, the
-  Rust, the Android Java/Kotlin, *and* the automation files themselves,
-  on every change and weekly.
-- **Dependency updates are batched monthly so they actually get read**,
-  rather than arriving as a stream of notifications nobody reviews. But
-  **security advisories bypass that schedule entirely** and open
-  immediately.
-- **A recurring manual audit** with a written checklist. Some checks
-  exist because of specific past incidents — for instance, it requires
-  searching the *built output* for credentials, not just the source code,
-  because a source-only scan can miss credentials compiled into a build.
-- **Widening a permission is treated as a finding**, even when a feature
-  needed it, because permission lists grow quietly and nobody re-reads
-  them.
+- **Every automated build step is pinned to an exact version** by full
+  checksum, not a label
+  that could be repointed.
+- **Each automation has minimum permissions**, almost all read-only. The
+  exceptions: the release publisher (its test-only steps narrowed back to
+  read-only), the code scanners (may upload results), the website deploy
+  (may publish offlog.io), and the trigger that refreshes the website when
+  a release is published.
+- **One install-time patch:** `scripts/patch-capacitor-app.js`, run by
+  `npm install`, edits one line of `@capacitor/app`'s Android source so
+  Back reaches the app. It's in this repo, idempotent, touches nothing
+  else, and fails the install if it no longer applies.
+- **Nothing publishes without tests passing on the tagged commit**: the
+  version check, type check and full test suite, before anything is built.
+- **CodeQL scanning** covers the TypeScript, Rust, Android Java/Kotlin
+  *and* automation files, on every change and weekly.
+- **Dependency updates are batched monthly** so they get read; **security
+  advisories bypass that** and open immediately.
+- **A recurring manual audit** ([maintenance.md](maintenance.md)),
+  including a credentials search of the *built output*, since a
+  source-only scan can miss credentials compiled into a build.
+- **Widening a permission is a finding**, even when a feature needed it.
 
 ---
 
 ## 13. What Offlog does *not* protect against
 
-The honest list. None of these are bugs — they're recorded decisions,
-and knowing them is what lets you judge whether Offlog fits your
-situation.
+Recorded decisions, not bugs ([decisions.md](decisions.md) has the
+reasoning) — so you can judge whether Offlog fits your situation.
 
-- **The sync connection is plain HTTP.** Your tasks travel encrypted
-  (section 3), but the connection around them doesn't, and the password
-  goes as standard HTTP Basic authentication. Anyone able to monitor
-  traffic *on your own Wi-Fi* sees that password, and which items change
-  when. TLS for the connection was scoped and turned down: a certificate for a home IP address that
-  changes whenever your router feels like it can only be self-signed,
-  and shipping that means shipping an exception to your device's trust
-  settings — more risk than the problem it solves, for a connection that
-  never leaves your home network. If sync ever crossed a network you
-  don't control, this decision would have to be revisited.
+- **The sync connection is plain HTTP.** Tasks travel encrypted (section
+  3), but the password goes as standard HTTP Basic authentication; anyone
+  monitoring *your own Wi-Fi* sees it, and which items change when. TLS
+  was turned down: a home IP that keeps changing can only get a
+  self-signed certificate, which means shipping an exception to your
+  device's trust settings — more risk than it solves on a connection that
+  never leaves your home network. If sync ever crossed a network you don't
+  control, this would have to be revisited.
 - **Your tasks are not encrypted on disk.** App Lock is a door, not a
-  safe. Full-disk encryption on your phone or PC is what protects data
-  at rest, and both platforms offer it.
+  safe; full-disk encryption, offered on both platforms, protects data at
+  rest.
 - **The plain web version stores its password unencrypted**, because
-  browsers offer nothing better. It's a development and testing surface
-  and is formally out of scope.
+  browsers offer nothing better. It's a development and testing surface,
+  formally out of scope.
 - **Pairing over plain HTTP still shows that a pairing happened**, and
-  when. The code's length keeps what was exchanged secret; it doesn't hide
-  the exchange itself.
-- **The pairing endpoint accepts requests from any web origin.** It has
-  to be reachable from your phone, and the secret protecting it is the
-  code itself, not the origin.
-- **The sync server is reachable from your whole local network** — it
-  must be, for your phone to reach it — protected by that random
-  24-character password, which the PC itself stores in plain text
-  (section 2). With it, someone can store junk on the server, delete
-  what's there or hold back updates; your devices refuse what they
-  didn't write, and their own copies stay intact.
-- **The Android credential store uses a fixed IV** (section 2), a
-  weakness inherited from the plugin, not a choice Offlog made.
-- **Offlog has never had a third-party security audit.** It's a personal
-  project maintained by one person. The measures above are real and
-  deliberate, but they haven't been reviewed by an independent expert.
-- **One known dependency advisory is accepted**: a flaw in a Linux
-  graphics library that appears in the dependency list because the build
-  tool resolves every platform it *could* target. It is not compiled
-  into the Windows app that actually ships — verified by asking the
-  build tool directly.
+  when; the code keeps what was exchanged secret, not the exchange itself.
+- **The pairing endpoint accepts requests from any web origin.** It must
+  be reachable from your phone; the code protects it, not the origin.
+- **The sync server is reachable from your whole local network** (it must
+  be, for your phone), protected by the random 24-character password the
+  PC stores in plain text (section 2). With it, someone can store junk,
+  delete what's on the server or hold back updates; your devices refuse
+  what they didn't write, and their own copies stay intact.
+- **The Android credential store uses a fixed IV** (section 2), inherited
+  from the plugin, not chosen by Offlog.
+- **Offlog has never had a third-party security audit.** It's a one-person project; the
+  measures above are real and deliberate but not independently reviewed.
+- **One dependency advisory is accepted**: a flaw in a Linux graphics
+  library listed only because the build tool resolves every platform it
+  *could* target. It is not compiled into the shipped Windows app —
+  verified by asking the build tool directly.
 
 ---
 
 ## Related documents
 
-- [SECURITY.md](../SECURITY.md) — how to report a vulnerability, what's
-  in scope, supported versions.
+- [SECURITY.md](../SECURITY.md) — reporting a vulnerability, scope,
+  supported versions.
 - [privacy.md](privacy.md) — what data exists and where it lives.
-- [decisions.md](decisions.md) — the full reasoning behind the
-  tradeoffs above, and why alternatives were declined.
+- [decisions.md](decisions.md) — the reasoning behind these tradeoffs.
 - [maintenance.md](maintenance.md) — the recurring audit checklist.

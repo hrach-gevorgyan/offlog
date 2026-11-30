@@ -6,7 +6,7 @@
 - [ ] `npm test` — passing
 - [ ] `npm run version:check` — only if this touches a version source
 - [ ] `npx cap sync android` — only if this touches TypeScript, Vite,
-      Capacitor or Tauri (CI does not run it; see maintenance.md)
+      Capacitor or Tauri (the main CI workflow does not run it)
 - [ ] Every new task-mutating call site has `try/catch` + `showError()`
 - [ ] Verified in the browser (light and dark mode) if UI changed — the
       desktop layout, and the phone shell at phone width if it is affected

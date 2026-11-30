@@ -1,53 +1,41 @@
 # Offlog — Roadmap
 
-**Open, needed and doable. Nothing else.**
-
-There are only two kinds of open work: what is ours to do, and what is waiting on someone
-else. Those are the two sections below. There is no "later" bucket — a maybe
-is not work, and keeping one here only grows the file.
-
-Everything closed lives elsewhere, and is not repeated here:
+**Only work that is both needed and doable now.** Anything else is decided
+the day it comes up, as a one-entry decision in [decisions.md](decisions.md),
+or dropped. No "later" list, no open questions, no maybes.
 
 | what | where |
 |---|---|
-| Why a choice was made, reversed, or refused | [decisions.md](decisions.md) |
-| What happened, and old item ids (B39, C4…) | [archive/history.md](archive/history.md) |
+| Why a choice was made or refused | [decisions.md](decisions.md) |
+| Old item ids (B39, C4…) and past work | [archive/history.md](archive/history.md) |
 | What shipped | [changelog.md](changelog.md) |
 | When the next maintenance pass is due | [maintenance.md](maintenance.md) |
 
-**This file is meant to shrink.** An entry that stops being actionable moves
-out — closed to decisions.md, parked to archive/history.md. A section with
-nothing in it stays that way until real use puts something there.
-
-State as of 4 Oct 2026.
+An item leaves when it ships or stops being actionable. An empty section
+stays empty until real use puts something there.
 
 ---
 
 ## Waiting on someone else
 
-- **C3, Play Store listing.** Release signing is wired into CI
-  (`release.yml` writes `keystore.properties` from the `release`
-  environment's secrets) and the
-  privacy policy is [privacy.md](privacy.md). Waiting on Google's identity
-  verification and review. Whether local-network sync draws extra review
-  friction is an open question in decisions.md. Before submitting, the
-  listing draft and its screenshots (kept outside the repo, in the
-  git-ignored `brand kit/`) were redone on 3 Oct 2026 for the redesigned
-  phone app, with a `play-ready/` set at the 2:1 ratio Play requires.
+- **C3, Play Store listing.** Release signing is in CI; the privacy policy
+  is [privacy.md](privacy.md). Waiting on Google's identity verification
+  and review. Before submitting, redo the listing screenshots (git-ignored
+  `brand kit/`, 2:1 for Play): the current set predates the Fluid look.
 
 ## Ours to do
 
-- **Windows without the SmartScreen warning, at no cost.** decisions.md
-  rules out a paid certificate and SignPath declined us, so the search is
-  for a free way to distribute instead. Two routes to evaluate, smallest
-  first; check each one's current terms before starting:
-  1. **winget** (`winget install Offlog`). An installer winget downloads
-     doesn't carry the browser's download mark, so SmartScreen doesn't
-     step in, and unsigned installers are accepted. Each release is a pull
-     request to `microsoft/winget-pkgs`, which `release.yml` could open
-     with `wingetcreate`. The website download stays as it is.
-  2. **Microsoft Store, as MSIX.** The Store signs the package itself, and
-     registration is free for individual developers. Needs an MSIX build
-     (tauri-bundler doesn't make one), the self-updater off in that build
-     since the Store updates it, and a check that the bundled NyxDB server
-     and network discovery work inside an MSIX package.
+- **Windows without the SmartScreen warning, at no cost, via winget**
+  (`winget install Offlog`; decisions.md, "Windows code signing"). Check
+  winget's current terms first. Installers it downloads carry no download
+  mark, so SmartScreen doesn't step in, and unsigned installers are
+  accepted. Each release is a pull request to `microsoft/winget-pkgs`,
+  which `release.yml` can open with `wingetcreate`.
+- **Automatic backups also keep one weekly copy**, so a permanent delete
+  noticed after more than a week can still be recovered. Today
+  `offlog-app/src/lib/autoBackup.ts` keeps only the 7 newest daily files
+  (`KEEP_COUNT`, `filesToDelete()`, shared by Android and desktop). Make
+  the rotation spare one older copy, replaced by a newer one only once it
+  is over 14 days old, so recovery reaches back one to two weeks; extend
+  `tests/autoBackup.test.ts`. Cost: one more full copy on disk, since
+  attachments are inlined.

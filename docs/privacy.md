@@ -1,15 +1,15 @@
 # Offlog — Privacy Policy
 
-*Last updated: 2026-10-11*
+*Last updated: 2026-11-30*
 
-This page exists to satisfy app-store requirements (Google Play, and
-Windows/desktop distribution channels that ask for one) with something
-honest, not because Offlog collects anything that needs disclosing.
+This page meets app-store requirements (Google Play, and Windows/desktop
+channels that ask for one) honestly — not because Offlog collects anything
+that needs disclosing.
 
 **Who this policy is from.** Offlog is developed and published by
 **Hrach Gevorgyan**, an individual developer, as a free and open-source
-personal project. There is no company, no legal entity, and no third
-party involved in its development or distribution.
+personal project. No company, legal entity or third party is involved in
+its development or distribution.
 
 ## The short version
 
@@ -19,101 +19,94 @@ any third party, ever. Everything you enter into the app stays on your
 own device(s).
 
 Both apps show a short version of this page (phone: Settings → Advanced →
-Privacy; desktop: Settings → Privacy), with a link back here: what stays
+Privacy; desktop: Settings → Privacy) with a link back here: what stays
 private, and the limits to know from [security.md](security.md)'s "What
 Offlog does not protect against". The two are kept in step.
 
-This page covers *what data exists and where*. For how that data is
-protected — the pairing handshake, App Lock, where the sync password is
-stored, and the limits of each — see
-[security.md](security.md).
+This page covers *what data exists and where*. How it is protected — the
+pairing handshake, App Lock, where the sync password is stored, and the
+limits of each — is in [security.md](security.md).
 
 ## What data exists, and where it lives
 
 - **Your tasks, projects, and everything else you create** are stored
-  locally on your device, in the app's own local database (PouchDB).
-  Offlog (the developer) never has access to this data — it is never
-  uploaded anywhere by default.
+  locally in the app's own database (PouchDB) on your device. The
+  developer never has access to them; nothing is uploaded anywhere by
+  default.
 - **Sync between your own devices** (e.g. phone and PC) is optional:
   nothing syncs to another device until you pair one or enter a server
   address. (The desktop app replicates to its own built-in server on the
-  same PC from the start; that never leaves the machine.) Once set up,
-  it works by connecting directly to a
-  sync server that *you* run yourself — either the Windows desktop app
-  (which has one built in) or your own self-hosted server, at the address
-  you give it. With the desktop app that is your own local network
-  (Wi-Fi). No Offlog-operated server exists, is involved, or ever sees your
-  data — there is nothing for the developer to collect even if they
-  wanted to. What your devices send to that server is end-to-end
-  encrypted, so the server stores only scrambled data plus sizes and
-  timing; a server you set up by hand, or an older PC app, receives it
-  readable.
+  same PC from the start; that never leaves the machine.) Sync connects
+  directly to a server *you* run — the Windows desktop app (built in) over
+  your local network (Wi-Fi), or your own self-hosted server at the
+  address you give. No Offlog-operated server exists, is involved, or ever
+  sees your data, so there is nothing for the developer to collect. What
+  your devices send is end-to-end encrypted, so the server stores only
+  scrambled data plus sizes and timing; a server you set up by hand, or
+  an older PC app, receives it readable.
 - **Automatic backups** (on by default; can be turned off) are written
-  about once a day, keeping the last seven, only to the app's own
-  private storage on your device — never uploaded anywhere. Android's
-  own cloud backup of app data is switched off for Offlog.
+  about once a day, keeping the last seven, only to the app's private
+  storage on your device — never uploaded. Android's own cloud backup of
+  app data is switched off for Offlog.
 - **Shared exports.** A backup, CSV or attachment you share from the
   phone is written to the app's private cache for the share sheet; the
   next share replaces it, so at most one such copy stays there.
 - **Device name.** To tell your devices apart in sync and History, the
-  app reads your device's own name (Android's device name or model;
-  Windows' computer name) once, and you can change it. It is stored with
-  your data and goes only where your data goes: to your own devices or server.
-- **Reminders** are scheduled and shown entirely on-device using your
-  OS's own notification system; nothing goes through a server.
-- **Update checks** (Windows desktop app only, on by default, can be
+  app reads your device's name (Android's device name or model; Windows'
+  computer name) once; you can change it. It is stored with your data and
+  goes only where your data goes: your own devices or server.
+- **Reminders** are scheduled and shown on-device by your OS's
+  notification system; nothing goes through a server.
+- **Update checks** (Windows desktop app only; on by default, can be
   turned off in Settings) ask GitHub, where releases are published,
-  whether a newer version exists. Like any web request, that request
-  reaches GitHub with your IP address; it carries none of your data.
-  The Android app makes no update check of its own; you update it by
+  whether a newer version exists. The request reaches GitHub with your IP
+  address, like any web request, but carries none of your data. The
+  Android app makes no update check of its own; you update it by
   installing a newer APK, or through the Play Store once it is listed there.
 - **Links** such as "Full privacy policy" or "Source code" open GitHub
   in your browser only when you tap them.
 
 ## What Offlog does *not* do
 
-- No account or sign-up of any kind — there is nothing to create, so
-  there is no account data to store.
-- No analytics or usage tracking of any kind.
+- No account or sign-up of any kind, so no account data to store.
+- No analytics or usage tracking.
 - No crash/error reporting sent anywhere.
-- No advertising, and no advertising SDKs of any kind.
-- No data is sold, shared, or disclosed to any third party, because
-  none is ever collected in the first place.
+- No advertising or advertising SDKs.
+- No data sold, shared or disclosed to any third party — none is ever
+  collected.
 
 ## Permissions the app requests, and why
 
 On Android:
 
 - **Internet and local network access** (internet, Wi-Fi state, network
-  state, multicast): used only to discover and connect to the sync
-  server you set up.
-- **Notifications, exact alarms, restart after reboot, wake lock**: used
-  only to show reminders you've set for your own tasks on time.
-- **Biometrics / fingerprint**: only for the optional fingerprint unlock
-  of App Lock.
+  state, multicast): only to discover and connect to the sync server you
+  set up.
+- **Notifications, exact alarms, restart after reboot, wake lock**: only
+  to show reminders you've set for your own tasks on time.
+- **Biometrics / fingerprint**: only for App Lock's optional fingerprint
+  or face unlock.
 - **Vibration**: haptic feedback.
 
 Offlog requests no storage permission. It reads and writes only its own
 private app storage; exporting a file goes through the system's share
 sheet or save dialog, where you choose the destination.
 
-No permission is ever used to collect data for the developer — every
-one exists solely to make a feature you use work on your own device.
+No permission is ever used to collect data for the developer; each exists
+only to make a feature you use work on your own device.
 
 ## Children's privacy
 
-Offlog does not knowingly collect any personal information from
-anyone, of any age, because it does not collect personal information
-from anyone — there is no data-collection mechanism that would
-distinguish an adult user from a child.
+Offlog collects no personal information from anyone, of any age, so it
+does not knowingly collect any from children; there is no data-collection
+mechanism that would distinguish an adult user from a child.
 
 ## Google Play Data safety
 
-Google Play shows a separate **Data safety** section on the store listing,
-filled in through the Play Console. Its answers must match this policy: no
-data collected, no data shared, no data types declared. If this policy ever
-changes, that form has to be updated in the same pass — the two are checked
-against each other.
+The Play Store listing's separate **Data safety** section, filled in
+through the Play Console, must match this policy: no data collected, no
+data shared, no data types declared. If this policy changes, that form is
+updated in the same pass; the two are checked against each other.
 
 ## The website
 
@@ -126,12 +119,11 @@ Offlog never sees them.
 
 ## Changes to this policy
 
-If this policy ever needs to change (for example, if a genuinely new
-feature changes what's described above), this page will be updated and
-the "Last updated" date at the top will change. Given Offlog's design
-(no accounts, no telemetry, ever — see
-[docs/decisions.md](decisions.md)'s manifesto), no change is currently
-planned that would make this policy meaningfully different.
+If this policy changes (for example, because a new feature changes what's
+described above), this page will be updated along with the "Last updated"
+date. Given Offlog's design (no accounts, no telemetry, ever — see
+[docs/decisions.md](decisions.md)'s manifesto), no change is planned that
+would make it meaningfully different.
 
 ## Contact
 
