@@ -49,20 +49,34 @@ const lifts = $$('.lift').filter(below);
 lifts.forEach(el => el.classList.add('wait'));
 onSight(lifts, el => el.classList.remove('wait'), '0px 0px -6% 0px');
 
-// ── Hero demo: type a task, recognize its parts, drop it into the list ──
+// ── Hero demo: type a task, recognize its parts, file it in its project ──
 (() => {
-  const screen = $('#demo'), field = $('#d-field'), chips = $('#d-chips'), sheet = $('#d-sheet'), list = $('#d-list');
-  const left = $('#d-left'), fab = $('#d-fab'), send = $('#d-send'), stage = $('.demo-stage');
+  const screen = $('#demo'), field = $('#d-field'), chips = $('#d-chips'), sheet = $('#d-sheet');
+  const proj = $('#d-proj'), count = $('#d-count'), fab = $('#d-fab'), send = $('#d-send'), stage = $('.demo-stage');
   if (!field) return;
-  const ring = '<span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="m5 12 5 5 9-10"/></svg></span>';
+  // Today's date and greeting, written the way the app writes them.
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = d => `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]}`;
+  const now = new Date(), h = now.getHours();
+  $('#d-hi').textContent = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  $('#d-date').textContent = day(now);
+  // "fri" means the coming Friday, never today.
+  const fri = new Date(now); fri.setDate(now.getDate() + ((5 - now.getDay() + 7) % 7 || 7));
+  const icon = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${p}</svg>`;
+  const I = {
+    date: icon('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4m6-4v4"/>'),
+    bell: icon('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>'),
+    flag: icon('<path d="M5 21V4h11l-2 4 2 4H5"/>'),
+  };
   // The words Quick Add recognizes, and the chip each becomes.
   const parts = [
     { text: 'Call plumber ' },
-    { text: 'fri', tok: true, chip: 'Fri 9 Oct' },
+    { text: 'fri', tok: true, chip: `${I.date}${day(fri)}` },
     { text: ' ' },
-    { text: '5pm', tok: true, chip: 'Fri 17:00' },
+    { text: '5pm', tok: true, chip: `${I.bell}${day(fri)}, 17:00` },
     { text: ' ' },
-    { text: '!high', tok: true, chip: 'High' },
+    { text: '!high', tok: true, chip: `${I.flag}High` },
   ];
   const draw = upto => {
     let n = upto, html = '';
@@ -76,17 +90,9 @@ onSight(lifts, el => el.classList.remove('wait'), '0px 0px -6% 0px');
     field.scrollLeft = field.scrollWidth;
   };
   const total = parts.reduce((a, p) => a + p.text.length, 0);
-  const start = list.innerHTML;
-  // A new task due Friday doesn't change today's count; ticking the
-  // overdue Passports does.
-  const insert = cls => {
-    const row = document.createElement('div');
-    row.className = cls;
-    row.innerHTML = `${ring}<span class="t">Call plumber</span><span class="pill hi">Fri</span>`;
-    list.children[0].after(row);
-    list.lastElementChild.remove();
-  };
-  const final = () => { sheet.classList.remove('open'); insert('row'); list.children[0].classList.add('done'); left.textContent = '2'; };
+  // A task due Friday joins its project; today's count doesn't change.
+  const filed = on => { proj.classList.toggle('glow', on); count.textContent = on ? '6' : '5'; };
+  const final = () => { sheet.classList.remove('open'); filed(true); };
   if (still) { final(); return; }
 
   // Every wait runs in short slices that stop while the phone is off screen,
@@ -107,7 +113,7 @@ onSight(lifts, el => el.classList.remove('wait'), '0px 0px -6% 0px');
 
   async function loop() {
     for (;;) {
-      list.innerHTML = start; left.textContent = '3'; chips.innerHTML = ''; draw(0);
+      filed(false); chips.innerHTML = ''; draw(0);
       screen.classList.remove('fade');
       await wait(1400);
       fab.classList.add('press'); await wait(160); fab.classList.remove('press');
@@ -121,11 +127,8 @@ onSight(lifts, el => el.classList.remove('wait'), '0px 0px -6% 0px');
       await wait(900);
       send.classList.add('press'); await wait(160); send.classList.remove('press');
       sheet.classList.remove('open'); await wait(380);
-      insert('row new');
-      await wait(1400);
-      list.children[0].classList.add('done');
-      left.textContent = '2';
-      await wait(2600);
+      filed(true);
+      await wait(3200);
       screen.classList.add('fade'); await wait(450);
     }
   }

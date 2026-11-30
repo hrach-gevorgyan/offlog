@@ -23,7 +23,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/HankenGrotesk-variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" as="image" href="img/dashboard.webp" imagesrcset="img/dashboard.webp 1400w, img/dashboard-2x.webp 2200w" imagesizes="min(1100px, 92vw)" fetchpriority="high">
+<link rel="preload" as="image" href="img/dashboard.webp" imagesrcset="img/dashboard.webp 1600w, img/dashboard-2x.webp 2400w" imagesizes="min(1100px, 92vw)" fetchpriority="high">
 <link rel="stylesheet" href="style.css">
 <!-- No softwareVersion: nothing stamps it at release time, so it would go stale. -->
 <script type="application/ld+json">
@@ -92,30 +92,34 @@
       </div>
 
       <div class="stage">
-        <div class="win" role="img" aria-label="Offlog for Windows: the Dashboard, with every project on one page">
-          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>Offlog for Windows</span></div>
-          <img src="img/dashboard.webp" srcset="img/dashboard.webp 1400w, img/dashboard-2x.webp 2200w" sizes="min(1100px, 92vw)" width="1400" height="875" alt="" decoding="async" fetchpriority="high">
+        <div class="win" role="img" aria-label="Offlog for Windows: the Dashboard, with the projects that need you first">
+          <img src="img/dashboard.webp" srcset="img/dashboard.webp 1600w, img/dashboard-2x.webp 2400w" sizes="min(1100px, 92vw)" width="1600" height="1000" alt="" decoding="async" fetchpriority="high">
         </div>
-        <div class="demo-stage" role="img" aria-label="A phone running Offlog: a task is typed, its date, reminder time and priority are picked out, and it joins the list.">
+        <div class="demo-stage" role="img" aria-label="A phone running Offlog: a task is typed, its date, reminder time and priority are picked out, and it joins its project.">
           <div class="device" aria-hidden="true">
             <div class="screen" id="demo">
-              <div class="hero-band">
-                <div class="hello">Good morning · Sat 3 Oct</div>
-                <div class="left"><b id="d-left">3</b><span>left today</span></div>
+              <div class="top"><b>Offlog</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
+              <div class="glass">
+                <div class="hello"><b id="d-hi">Good morning</b> · <span id="d-date">Mon 30 Nov</span></div>
+                <div class="left"><b id="d-left">6</b><span>left today</span></div>
+                <div class="bars" id="d-bars"><i></i><i></i><i></i><i></i><i></i><i></i></div>
               </div>
-              <div class="tiles"><span><b class="late">1</b>Overdue</span><span><b>1/3</b>Focus</span><span><b>2</b>Pinned</span></div>
-              <div class="sec">UP NEXT</div>
+              <div class="tiles">
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg><b class="late">3</b><em>Overdue</em></span>
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><b>1/3</b><em>Focus</em></span>
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4h6l-1 5 3 3H7l3-3zM12 15v5"/></svg><b>4</b><em>Pinned</em></span>
+              </div>
+              <div class="sec">New House<span>+</span></div>
               <div class="list" id="d-list">
-                <div class="row"><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="m5 12 5 5 9-10"/></svg></span><span class="t">Passports</span><span class="pill late">Overdue</span></div>
-                <div class="row"><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="m5 12 5 5 9-10"/></svg></span><span class="t">Plant new trees</span><span class="pill">Today</span></div>
-                <div class="row"><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="m5 12 5 5 9-10"/></svg></span><span class="t">Long run</span><span class="pill">Today</span></div>
-                <div class="row"><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="m5 12 5 5 9-10"/></svg></span><span class="t">Dry cleaning</span><span class="pill">Mon</span></div>
+                <div class="proj" id="d-proj"><i></i><span class="t">New House Build</span><span class="late-n">1 overdue</span><b id="d-count">5</b></div>
+                <div class="proj"><i></i><span class="t">Backyard &amp; Landscaping</span><b>3</b></div>
+                <div class="proj"><i></i><span class="t">Move-In Checklist</span><b>4</b></div>
               </div>
               <div class="fab" id="d-fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></div>
               <div class="tabbar">
                 <span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</span>
-                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4m6-4v4"/></svg>Today</span>
-                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Agenda</span>
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4m6-4v4"/><circle cx="12" cy="15" r="1.6"/></svg>Today</span>
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4m6-4v4M8 14h8M8 17h5"/></svg>Agenda</span>
                 <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Search</span>
               </div>
               <div class="sheet" id="d-sheet">
@@ -151,7 +155,6 @@
           </div>
         </div>
         <div class="window lift" id="views-panel" role="tabpanel" aria-labelledby="tab-board" aria-describedby="views-cap">
-          <div class="bar"><i></i><i></i><i></i><span>Offlog for Windows</span></div>
           <div class="views-stack">
             <picture class="on"><source media="(max-width: 760px)" srcset="img/tour/ph-2.webp 540w, img/tour/ph-2-2x.webp 810w" sizes="min(300px, 82vw)" width="540" height="1169"><img decoding="async" src="img/board.webp" srcset="img/board.webp 1600w, img/board-2x.webp 2400w" sizes="min(1232px, 92vw)" width="1600" height="1000" alt="Board: a project's tasks grouped by status, from Backlog to Done" loading="lazy"></picture>
             <picture aria-hidden="true"><source media="(max-width: 760px)" srcset="img/tour/ph-3.webp 540w, img/tour/ph-3-2x.webp 810w" sizes="min(300px, 82vw)" width="540" height="1169"><img decoding="async" src="img/list.webp" srcset="img/list.webp 1600w, img/list-2x.webp 2400w" sizes="min(1232px, 92vw)" width="1600" height="1000" alt="List: the same tasks in a sortable table" loading="lazy"></picture>
@@ -189,7 +192,7 @@
             <img decoding="async" class="mobile-shot" src="img/phone-home.webp" srcset="img/phone-home.webp 640w, img/phone-home-2x.webp 840w" sizes="min(280px, 80vw)" width="640" height="1385" alt="The phone's Home tab" loading="lazy">
           </div>
           <div class="step" data-shot="1">
-            <div class="k">Add a task</div><h3>Type it the way you'd say it.</h3><p>"Call plumber tomorrow 5pm !high" becomes a high-priority task due tomorrow, with a reminder at 17:00. No forms to fill in.</p>
+            <div class="k">Add a task</div><h3>Type it the way you'd say it.</h3><p>"Call plumber tomorrow 3pm !high" becomes a high-priority task due tomorrow, with a reminder at 15:00. No forms to fill in.</p>
             <img decoding="async" class="mobile-shot" src="img/phone-quickadd.webp" srcset="img/phone-quickadd.webp 640w, img/phone-quickadd-2x.webp 840w" sizes="min(280px, 80vw)" width="640" height="1385" alt="Quick Add: the date, reminder time and priority are picked out as you type" loading="lazy">
           </div>
           <div class="step" data-shot="2">
@@ -224,7 +227,7 @@
           <h2>Your phone finds your PC. Nothing else is involved.</h2>
           <p class="lede">The Windows app is your own private sync point. Pair once, and every change travels straight between your devices on your Wi-Fi, locked with a key only your devices hold.</p>
           <div class="pair">
-            <div class="dev pc" aria-hidden="true"><small>Offlog on your PC · Settings → Sync</small><div class="code">482917</div><div class="exp">Valid for 5 minutes, one-time use</div></div>
+            <div class="dev pc" aria-hidden="true"><small>Offlog on your PC · Settings → Sync</small><div class="code">K7P2-9XQM-R4</div><div class="exp">Valid for 5 minutes, one-time use</div></div>
             <div class="wire" aria-hidden="true">
               <div class="nocloud"><svg viewBox="0 0 54 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 32h24a9 9 0 0 0 1-17.9A12 12 0 0 0 17 12a10 10 0 0 0-2 20Z"/><path d="M8 4l38 32" stroke-width="3"/></svg>No cloud in the way</div>
               <span class="packet"><i></i>Call plumber</span>
@@ -234,7 +237,7 @@
           </div>
           <ol class="syncsteps">
             <li><h3>Install on Windows</h3><p>The Windows app keeps a full copy and hosts the sync.</p></li>
-            <li><h3>Get a code</h3><p>Settings → Sync → Generate a code. Ten characters, valid for five minutes.</p></li>
+            <li><h3>Get a code</h3><p>Settings → Sync → Connect a device → Generate a code. Ten characters, valid for five minutes.</p></li>
             <li><h3>Enter it on your phone</h3><p>Settings → Sync → Connect to my computer → Find my computer. Paired for good.</p></li>
           </ol>
           <p class="upgrade">Coming from an older version? Update the Windows app and each phone, then pair each phone again, once. Until then, an older phone stops syncing.</p>
@@ -271,7 +274,7 @@
             <div class="ln"><span>Servers of ours</span><span></span><b>0</b></div>
             <div class="ln"><span>Your tasks</span><span></span><b>yours</b></div>
             <hr>
-            <div class="total"><span>TOTAL</span><span>€0.00</span></div>
+            <div class="total"><span>TOTAL</span><span>$0.00</span></div>
             <p class="thanks">Free, with every feature. Always.</p>
             <div class="barcode"></div>
           </div>
@@ -310,13 +313,13 @@
         <figure><img decoding="async" src="img/tour/ph-9.webp" srcset="img/tour/ph-9.webp 540w, img/tour/ph-9-2x.webp 810w" sizes="clamp(200px, 22vw, 270px)" width="540" height="1169" alt="History: changes, newest first" loading="lazy"><figcaption><b>History</b>Six months of changes</figcaption></figure>
     </div>
     <div class="reel desk-reel" data-set="desktop" tabindex="0" role="region" aria-label="Windows screenshots" hidden>
-        <figure><img decoding="async" src="img/tour/dk-0.webp" srcset="img/tour/dk-0.webp 1200w, img/tour/dk-0-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="The Windows Dashboard with every project, today and pinned tasks" loading="lazy"><figcaption><b>Dashboard</b>Every project on one page</figcaption></figure>
+        <figure><img decoding="async" src="img/tour/dk-0.webp" srcset="img/tour/dk-0.webp 1200w, img/tour/dk-0-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="The Windows Dashboard: today's Focus, the projects that need attention, and today's and pinned tasks" loading="lazy"><figcaption><b>Dashboard</b>What needs you, at a glance</figcaption></figure>
         <figure><img decoding="async" src="img/tour/dk-1.webp" srcset="img/tour/dk-1.webp 1200w, img/tour/dk-1-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="Focus on Windows: suggested tasks to pick for today" loading="lazy"><figcaption><b>Focus</b>Suggestions, ranked</figcaption></figure>
         <figure><img decoding="async" src="img/tour/dk-2.webp" srcset="img/tour/dk-2.webp 1200w, img/tour/dk-2-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="The Agenda month on Windows with a day's tasks" loading="lazy"><figcaption><b>Agenda</b>The month and the day</figcaption></figure>
         <figure><img decoding="async" src="img/tour/dk-3.webp" srcset="img/tour/dk-3.webp 1200w, img/tour/dk-3-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="Search on Windows, showing where each result matched" loading="lazy"><figcaption><b>Search, Ctrl+K</b>Shows where it matched</figcaption></figure>
         <figure><img decoding="async" src="img/tour/dk-4.webp" srcset="img/tour/dk-4.webp 1200w, img/tour/dk-4-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="Quick Add on Windows reading a date, a tag and a priority from typed text" loading="lazy"><figcaption><b>Quick Add, Ctrl+N</b>From anywhere in the app</figcaption></figure>
-        <figure><img decoding="async" src="img/tour/dk-5.webp" srcset="img/tour/dk-5.webp 1200w, img/tour/dk-5-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="A task's extras: repeat, checklist, fields, related, blocked by, attachments, notes" loading="lazy"><figcaption><b>Task extras</b>Repeat, checklist, files and more</figcaption></figure>
-        <figure><img decoding="async" src="img/tour/dk-6.webp" srcset="img/tour/dk-6.webp 1200w, img/tour/dk-6-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="Fields on a task: a number, a choice and a date" loading="lazy"><figcaption><b>Fields</b>Your own: number, text, date, choice</figcaption></figure>
+        <figure><img decoding="async" src="img/tour/dk-5.webp" srcset="img/tour/dk-5.webp 1200w, img/tour/dk-5-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="A task's extras: repeat and reminder, steps, fields, related, blocked by, attachments" loading="lazy"><figcaption><b>Task extras</b>Repeat, steps, files and more</figcaption></figure>
+        <figure><img decoding="async" src="img/tour/dk-6.webp" srcset="img/tour/dk-6.webp 1200w, img/tour/dk-6-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="Fields on a task: a number and a choice" loading="lazy"><figcaption><b>Fields</b>Your own: number, text, date, choice</figcaption></figure>
         <figure><img decoding="async" src="img/tour/dk-7.webp" srcset="img/tour/dk-7.webp 1200w, img/tour/dk-7-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="Backup &amp; restore settings on Windows" loading="lazy"><figcaption><b>Backups</b>Daily, the last seven kept</figcaption></figure>
         <figure><img decoding="async" src="img/tour/dk-8.webp" srcset="img/tour/dk-8.webp 1200w, img/tour/dk-8-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="App lock settings on Windows, ready to set a PIN" loading="lazy"><figcaption><b>App lock</b>Lock it with a PIN</figcaption></figure>
         <figure><img decoding="async" src="img/tour/dk-9.webp" srcset="img/tour/dk-9.webp 1200w, img/tour/dk-9-2x.webp 1700w" sizes="min(820px, 92vw)" width="1200" height="750" alt="The Recycle bin with deleted tasks waiting to be restored" loading="lazy"><figcaption><b>Recycle bin</b>Restore, or let it go</figcaption></figure>
@@ -330,7 +333,7 @@
             <p class="eyebrow lift">Everything it does</p>
             <h2 class="lift">The whole showroom.</h2>
           </div>
-          <p class="tally lift"><b id="tally">62</b><span>features,<br>all free</span></p>
+          <p class="tally lift"><b id="tally">63</b><span>features,<br>all free</span></p>
         </div>
         <div class="filters" role="group" aria-label="Filter features">
           <button type="button" aria-pressed="true" data-cat="all">All</button>
@@ -352,7 +355,7 @@
           <li data-cat="plan"><i>Plan</i><b>Board</b><span>Drag tasks from one status to the next.</span></li>
           <li data-cat="plan"><i>Plan</i><b>List</b><span>A dense table with sorting on several columns, column choice and saved filters.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Agenda</b><span>Every deadline across every project, as a grouped list or a month.</span></li>
-          <li data-cat="plan"><i>Plan</i><b>Dashboard</b><span>All projects on one page, with what you finished in the past week.</span></li>
+          <li data-cat="plan"><i>Plan</i><b>Dashboard</b><span>The projects that need you first, every project one click away, and what you finished this week.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Project templates</b><span>Start a project from another one's statuses, and its open tasks if you like.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Rename and move</b><span>Rename a project or move it to another space in two taps.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Pin what matters</b><span>Pin projects and tasks to keep them in view.</span></li>
@@ -377,7 +380,7 @@
           <li data-cat="find"><i>Find</i><b>Search everything</b><span>Titles, notes, tags, steps and attachment names, with where it matched.</span></li>
           <li data-cat="find"><i>Find</i><b>Quick Add</b><span>Reads dates, times, #tags, !priority and @project from what you type.</span></li>
           <li data-cat="find"><i>Find</i><b>Command palette</b><span>On Windows, Ctrl+K opens one box to search, jump and run commands.</span></li>
-          <li data-cat="find"><i>Find</i><b>Keyboard first</b><span>Every control works from the keyboard on Windows.</span></li>
+          <li data-cat="find"><i>Find</i><b>Keyboard first</b><span>Almost everything works from the keyboard on Windows.</span></li>
           <li data-cat="phone"><i>Phone</i><b>Made for one hand</b><span>Four tabs: Home, Today, Agenda and Search, with + always in reach.</span></li>
           <li data-cat="phone"><i>Phone</i><b>A real task screen</b><span>Tap any row to change it. No tiny forms.</span></li>
           <li data-cat="phone"><i>Phone</i><b>Scroll-wheel times</b><span>Set times with your thumb, and pick dates from a full month.</span></li>
@@ -412,7 +415,7 @@
           <li data-cat="look"><i>Look and feel</i><b>Your calendar, your clock</b><span>Weeks start on Monday or Sunday. Time shows as 12- or 24-hour.</span></li>
           <li class="end"><b>All of it, free.</b><span>On every device you own. No paywall, ever.</span><a class="btn btn-primary" href="#download">Download Offlog</a></li>
         </ul>
-        <button type="button" class="btn btn-ghost more-btn" id="feats-more">Show all 62 features</button>
+        <button type="button" class="btn btn-ghost more-btn" id="feats-more">Show all 63 features</button>
     </div>
   </section>
 
@@ -448,22 +451,23 @@
         <p class="eyebrow lift">Download</p>
         <h2 class="lift">Two apps. One set of tasks.</h2>
         <p class="lede lift">Use either on its own, or both together.</p>
-        <p class="rel lift">Version <b data-rel="version">6.10.5</b> · released <time data-rel="date" datetime="2026-09-29">29 September 2026</time> · <a class="textlink" data-rel="notes" href="https://github.com/hrach-gevorgyan/offlog/releases/tag/v6.10.5">What's new</a></p>
+        <p class="rel lift">Version <b data-rel="version">7.0.3</b> · released <time data-rel="date" datetime="2026-11-26">26 November 2026</time> · <a class="textlink" data-rel="notes" href="https://github.com/hrach-gevorgyan/offlog/releases/tag/v7.0.3">What's new</a></p>
         <div class="get lift">
           <article class="plat">
             <div class="big-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 5.5 10 4.5v7H3zM11 4.4 21 3v8.5H11zM3 12.5h7v7l-7-1zM11 12.5h10V21l-10-1.4z"/></svg></div>
             <div><h3>Windows</h3><p class="req">64-bit Windows · installs for your user, no admin rights needed</p></div>
             <ul><li>Board, List, Agenda and Focus, with keyboard shortcuts</li><li>Lives in the tray, opens with Ctrl+Alt+O</li><li>Hosts sync for your phone, and tells you about updates</li></ul>
-            <a class="btn btn-primary" data-rel="exe" href="https://github.com/hrach-gevorgyan/offlog/releases/download/v6.10.5/Offlog_6.10.5_x64-setup.exe">
+            <a class="btn btn-primary" data-rel="exe" href="https://github.com/hrach-gevorgyan/offlog/releases/download/v7.0.3/Offlog_7.0.3_x64-setup.exe">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" focusable="false"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
               Download for Windows <small data-rel="exe-size">5.2 MB</small>
             </a>
             <details class="howto">
               <summary>How to install</summary>
               <ol>
-                <li>Open the downloaded <code data-rel="exe-name">Offlog_6.10.5_x64-setup.exe</code>.</li>
+                <li>Open the downloaded <code data-rel="exe-name">Offlog_7.0.3_x64-setup.exe</code>.</li>
                 <li>If Windows says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>. It warns because the installer isn't code-signed.</li>
                 <li>Follow the installer. Offlog opens, and stays in the tray when you close its window.</li>
+                <li>If Windows Firewall asks about <code>nyxdb.exe</code> and <code>Offlog.exe</code>, allow both on private networks: that's how your phone reaches the PC. Clicked Cancel? Allow them under Windows Security › Firewall &amp; network protection › Allow an app through firewall.</li>
               </ol>
             </details>
           </article>
@@ -489,7 +493,7 @@
           <img src="img/qr-apk.svg" width="112" height="112" alt="QR code linking to the Android APK download" loading="lazy" decoding="async">
           <p><b>Reading this on your PC?</b> Point your phone's camera at the code to download the APK there.</p>
         </div>
-        <p class="note lift">Updates are signature-checked before they install. Until the Google Play listing is live, the APK comes from GitHub, where every release and its source code are public. No iOS or Mac version.</p>
+        <p class="note lift">Windows updates are signature-checked before they install. Until the Google Play listing is live, the APK comes from GitHub, where every release and its source code are public. No iOS or Mac version.</p>
         <p class="note">Like Offlog? A <a href="https://github.com/hrach-gevorgyan/offlog">star on GitHub</a> helps other people find it.</p>
     </div>
   </section>
@@ -501,7 +505,7 @@
         <div class="faq">
           <details><summary>Is it really free?</summary><p>Yes. Every feature, on every device, with no paywall, no ads and no trial. Offlog is open source under the MIT license.</p></details>
           <details><summary>Do I need the Windows app?</summary><p>Only to sync. The phone app and the Windows app each work fully on their own. To keep them in step, the Windows app acts as the sync point, so two phones without a PC can't sync with each other.</p></details>
-          <details><summary>Does sync work away from home?</summary><p>No, and that's on purpose. Your devices sync when they're on the same network. Everything still works offline in the meantime, and catches up the next time they meet.</p></details>
+          <details><summary>Does sync work away from home?</summary><p>No, and that's on purpose. Your devices sync when they're on the same network. Everything still works offline in the meantime, and catches up the next time they meet. Advanced: you can point the app at your own CouchDB-compatible server instead, but that server sees your tasks unencrypted.</p></details>
           <details><summary>I updated and my phone stopped syncing. Why?</summary><p>Version 7.0 encrypts everything your devices sync, and the key is handed over when you pair. Update the phone too if it's still on an older version, then go to Settings → Sync and pair it with your PC again. You only do this once.</p></details>
           <details><summary>What if I lose my phone?</summary><p>If you sync, your tasks are also on your PC. For a copy off the phone, use Back up and keep the file somewhere else. The daily backups stay on the phone itself. App lock stops someone opening the app, but your tasks aren't encrypted on the phone.</p></details>
           <details><summary>Why does Windows warn me when I install it?</summary><p>The installer isn't code-signed. A certificate costs money every year, and this project won't pay for one. Click "More info", then "Run anyway". The app's own updates are checked against a signature before they install.</p></details>
