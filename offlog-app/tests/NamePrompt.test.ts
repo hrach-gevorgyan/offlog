@@ -36,6 +36,7 @@ vi.mock('../src/lib/notifications', () => ({
 }));
 
 import NamePrompt from '../src/lib/desktop/NamePrompt.svelte';
+import { expectNoAxeViolations } from './axe';
 
 const title = (c: HTMLElement) => c.querySelector('.prompt-title')!.textContent;
 const input = (c: HTMLElement) => c.querySelector('.prompt-input') as HTMLInputElement;
@@ -74,6 +75,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('NamePrompt step 1', () => {
+  it('passes the automatic accessibility checks', async () => {
+    const { container } = renderPrompt();
+    await expectNoAxeViolations(container);
+  });
+
   it('prefills the auto-generated device name', () => {
     const { container } = renderPrompt();
     expect(input(container).value).toBe('PC');

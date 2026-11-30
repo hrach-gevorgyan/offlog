@@ -108,6 +108,10 @@
   --r-xl: 20px;
   --radius: var(--r-l);
   --radius-sm: var(--r-m);
+  /* Height of the Windows app's own title bar (desktop/TitleBar.svelte). */
+  --titlebar-h: 40px;
+  /* Where full-height side panels start: under that bar when it is shown. */
+  --chrome-top: 0px;
   /* Desktop type scale (the phone has its own, --p-fs-*, in phone.css). */
   --fs-2xs: 10px;
   --fs-xs: 11px;
@@ -259,6 +263,7 @@ body.statusbar-hero { --statusbar-fill: var(--hero); }
    with a flat band of --top-tint, and the strip takes the same colour, so the
    header runs on under the clock. Declared on body for the theme's --bg. */
 body { --top-tint: color-mix(in srgb, var(--accent) 6%, var(--bg)); }
+body.has-titlebar { --chrome-top: var(--titlebar-h); }
 body.statusbar-glow { --statusbar-fill: var(--top-tint); }
 /* The strip's height is a fractional inset; a pixel of the same colour below
    it covers the rounding seam against the hero. */
@@ -301,28 +306,29 @@ body {
   /* Fluid glass: floating chrome only (bars, menus, sheets, toasts), never
      content. Text sits on it, so the fill stays mostly opaque. Light values
      here; body.dark below overrides. */
-  --glass-fill:  color-mix(in srgb, var(--surface) 38%, transparent);
+  --glass-fill:  color-mix(in srgb, var(--surface) 48%, transparent);
   --glass-solid: color-mix(in srgb, var(--surface) 96%, var(--bg));
-  --glass-edge:  color-mix(in srgb, var(--text) 9%, transparent);
+  --glass-edge:  color-mix(in srgb, var(--text) 7%, transparent);
   --glass-edge-hover: color-mix(in srgb, var(--text) 18%, transparent);
   /* Barely there: grounds a panel on the page without reading as a shadow. */
-  --glass-shadow: 0 1px 2px rgba(0,0,0,.035), 0 2px 6px rgba(0,0,0,.025);
-  --glass-hi:    color-mix(in srgb, var(--surface) 70%, transparent);
-  --glass-blur:  blur(10px) saturate(115%);
+  --glass-shadow: 0 1px 2px rgba(0,0,0,.03), 0 2px 6px rgba(0,0,0,.02);
+  --glass-hi:    color-mix(in srgb, var(--surface) 45%, transparent);
+  --glass-blur:  blur(10px);
   /* Menus and drop-downs (.glass.pop): frosted, so what is under them shows
-     through blurred; a brighter edge and highlight keep the outline crisp. */
-  --pop-fill:   color-mix(in srgb, var(--surface) 42%, transparent);
-  --pop-blur:   blur(12px) saturate(150%);
+     through blurred; a brighter edge and highlight keep the outline crisp.
+     Opaque enough that coloured chips behind blur to a tint, not a smudge. */
+  --pop-fill:   color-mix(in srgb, var(--surface) 80%, transparent);
+  --pop-blur:   blur(16px);
   --pop-edge:   color-mix(in srgb, var(--text) 14%, transparent);
   --pop-hi:     color-mix(in srgb, var(--surface) 70%, transparent);
   --pop-shadow: 0 2px 6px rgba(0,0,0,.06), 0 10px 28px rgba(0,0,0,.08);
-  --glow:        color-mix(in srgb, var(--accent) 14%, transparent);
+  --glow:        color-mix(in srgb, var(--accent) 8%, transparent);
   /* The light glass sits in: one even wash over the whole window, almost no
      colour, so every glass panel (sidebar, headers) shows the same ground.
      Without it, blur has nothing to show and glass reads flat. */
-  --ambient: linear-gradient(160deg, color-mix(in srgb, var(--accent) 6%, transparent) 0%, transparent 45%, color-mix(in srgb, var(--accent) 5%, transparent) 100%);
+  --ambient: linear-gradient(160deg, color-mix(in srgb, var(--accent) 3%, transparent) 0%, transparent 45%, color-mix(in srgb, var(--accent) 2%, transparent) 100%);
   --sel-fill:    color-mix(in srgb, var(--text) 8%, transparent);
-  --sel-ring:    0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 8px var(--glow);
+  --sel-ring:    0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 6px var(--glow);
   /* Header controls (desktop): a 34px rail on --rail-bg holding 26px
      buttons, or a lone 34px square on it; hover is --rail-hover. */
   --rail-bg:     color-mix(in srgb, var(--text) 6%, transparent);
@@ -348,14 +354,14 @@ body {
   --elev-3-side: 0 0 6px rgba(0,0,0,.06), 0 0 32px rgba(0,0,0,.14);
 }
 body.dark {
-  --glass-fill: color-mix(in srgb, var(--surface) 50%, transparent);
-  --glass-edge: color-mix(in srgb, var(--text) 10%, transparent);
+  --glass-fill: color-mix(in srgb, var(--surface) 62%, transparent);
+  --glass-edge: color-mix(in srgb, var(--text) 7%, transparent);
   --glass-edge-hover: color-mix(in srgb, var(--text) 20%, transparent);
-  --glass-shadow: 0 1px 2px rgba(0,0,0,.16), 0 2px 6px rgba(0,0,0,.10);
-  --glass-hi:   color-mix(in srgb, var(--text) 7%, transparent);
+  --glass-shadow: 0 1px 2px rgba(0,0,0,.10), 0 2px 6px rgba(0,0,0,.06);
+  --glass-hi:   color-mix(in srgb, var(--text) 3.5%, transparent);
   --pop-hi:     color-mix(in srgb, var(--text) 18%, transparent);
-  --glow:       color-mix(in srgb, var(--accent) 18%, transparent);
-  --ambient: linear-gradient(160deg, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 45%, color-mix(in srgb, var(--accent) 7%, transparent) 100%);
+  --glow:       color-mix(in srgb, var(--accent) 9%, transparent);
+  --ambient: linear-gradient(160deg, color-mix(in srgb, var(--accent) 4%, transparent) 0%, transparent 45%, color-mix(in srgb, var(--accent) 3%, transparent) 100%);
   --elev-1: 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent), 0 1px 2px rgba(0,0,0,.3);
   --elev-2: 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent), 0 4px 14px rgba(0,0,0,.35);
   --elev-3: 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent), 0 12px 36px rgba(0,0,0,.5);
@@ -423,6 +429,12 @@ body.high-contrast .glass-chip { border: 2px solid var(--border-strong); }
    is the sidebar's margin too (Sidebar.svelte), so the two tops line up. */
 .fluid-stage { flex-shrink: 0; padding: 14px 28px 6px; }
 .fluid-panel { border-radius: var(--r-xl); padding: 12px 18px; }
+/* A desktop view's header: no panel, the title sits on the page and lines
+   up with the content's left edge. */
+.fluid-panel.view-head { padding-left: 0; padding-right: 0; }
+/* The Windows title bar carries search (TitleBar.svelte), so the views' own
+   entry points would be a second copy there. */
+body.has-titlebar .cmd-entry { display: none; }
 /* Above a body that scrolls (with scrollbar-gutter: stable), the panel's
    right edge clears the 10px scrollbar so it lines up with the content. */
 .fluid-stage.over-scroll { padding-right: calc(28px + 10px); }

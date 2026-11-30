@@ -151,6 +151,20 @@ describe('ListView View menu', () => {
     await fireEvent.keyDown(window, { key: 'Escape' });
     expect(btn.getAttribute('aria-expanded')).toBe('false');
   });
+  it('a column checkbox shows and hides that column, and is remembered', async () => {
+    localStorage.removeItem('offlog_list_columns');
+    const { container, getByLabelText } = render(ListView, { project: mkProject(), tasks: [mkTask()] });
+    await fireEvent.click(getByLabelText('View: select rows, order, columns'));
+    const box = [...container.querySelectorAll<HTMLLabelElement>('.col-menu-item')]
+      .find(l => l.textContent!.trim() === 'Status')!.querySelector('input') as HTMLInputElement;
+    const heads = () => [...container.querySelectorAll('.grid-head > *')].map(h => h.textContent!.replace('↕', '').trim());
+    expect(box.checked).toBe(true);
+    expect(heads()).toContain('Status');
+    await fireEvent.click(box);
+    expect(box.checked).toBe(false);
+    expect(heads()).not.toContain('Status');
+    expect(JSON.parse(localStorage.getItem('offlog_list_columns')!).status).toBe(false);
+  });
 });
 
 describe('ListView bulk actions', () => {
@@ -265,6 +279,8 @@ describe('ListView due cell', () => {
     const { container } = render(ListView, { project: mkProject(), tasks: [mkTask({ column_id: 'col:todo', due_date: '2026-03-01' })] });
 
     expect(dueCell(container).textContent).toBe('Overdue · 1 Mar');
+    // Only the word carries the overdue ink; the date is dimmed back.
+    expect(dueCell(container).querySelector('.due-date')!.textContent).toBe(' · 1 Mar');
   });
 
   // A checked-off task kept its red "Overdue" label -- a false alarm on
@@ -285,5 +301,24 @@ describe('ListView due cell', () => {
 
     expect(inks).toContain('Overdue · 1 Mar=var(--overdue-ink)');
     expect(inks).toContain('Today=var(--muted)');
+  });
+});
+
+describe('ListView row marks', () => {
+  it('colours priority like the Board, leaving Low uncoloured', () => {
+    const { container } = render(ListView, { project: mkProject(), tasks: [
+      mkTask({ _id: 'task:h', title: 'H', priority: 3 }),
+      mkTask({ _id: 'task:m', title: 'M', priority: 2 }),
+      mkTask({ _id: 'task:l', title: 'L', priority: 1 }),
+    ] });
+    const inks = [...container.querySelectorAll<HTMLElement>('.cell-prio')].map(e => `${e.textContent}=${e.style.color}`);
+    expect(inks).toEqual(['High=var(--prio-high)', 'Medium=var(--prio-medium)', 'Low=']);
+  });
+
+  it('puts the pin after the title, so every title starts at the same place', () => {
+    const { container } = render(ListView, { project: mkProject(), tasks: [mkTask({ title: 'Pinned one', pinned: true })] });
+    const title = container.querySelector('.cell-title')!;
+    expect(title.firstChild!.textContent!.trim()).toBe('Pinned one');
+    expect(title.querySelector('.pin-mark')).not.toBeNull();
   });
 });

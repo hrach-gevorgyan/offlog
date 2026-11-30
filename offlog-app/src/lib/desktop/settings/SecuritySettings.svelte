@@ -50,16 +50,22 @@
   // typo becomes checkable is the moment Confirm PIN is at least as long
   // as New PIN (before that, of course it doesn't match yet).
   $: confirmMismatch = confirmPin.length >= newPin.length && confirmPin.length > 0 && confirmPin !== newPin;
+  const PIN_INTRO = "Require a PIN to open Offlog. This is a screen lock, not encryption — it keeps a passer-by from casually opening the app, not a substitute for your device's own lock.";
 </script>
 
               <div class="setting-group">
                 <div class="setting-section-title">PIN lock</div>
-                <p class="setting-hint">Require a PIN to open Offlog. This is a screen lock, not encryption — it keeps a passer-by from casually opening the app, not a substitute for your device's own lock.</p>
+                {#if !appLockEnabled && !showPinForm}
+                  <div class="setting-row">
+                    <p class="setting-hint pin-intro">{PIN_INTRO}</p>
+                    <button class="export-btn" on:click={openPinForm}>Set a PIN</button>
+                  </div>
+                {:else}
+                  <p class="setting-hint">{PIN_INTRO}</p>
+                {/if}
 
                 {#if !appLockEnabled}
-                  {#if !showPinForm}
-                    <button class="export-btn" on:click={openPinForm}>Set a PIN</button>
-                  {:else}
+                  {#if showPinForm}
                     <label class="field-label">
                       New PIN
                       <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} on:input={onNewPinInput} placeholder="4–8 digits" />

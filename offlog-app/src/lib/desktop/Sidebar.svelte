@@ -10,11 +10,14 @@
   import { confirmAction } from '../confirm';
   import { staleHostAlert } from '../discovery';
   import { fmtLastSynced } from '../utils';
+  // An older version kept which spaces were expanded here; nothing reads it now.
+  try { localStorage.removeItem('offlog_sidebar_expanded_spaces'); } catch { /* storage unavailable */ }
   import { isNativePlatform, getSyncUrl } from '../../config';
   import type { ProjectDoc } from '../types';
   import CustomSelect from './CustomSelect.svelte';
   import { getSpaceIconSvg } from '../spaceIcons';
   import { prefersReducedMotion } from '../theme';
+  import { portal } from './portal';
 
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   const dispatch = createEventDispatcher();
@@ -23,15 +26,20 @@
   export let showDashboard = false;
   export let showFocus = false;
   export let open = false;
+  // Set in the Windows app: the logo row and the footer buttons move into
+  // the title bar (TitleBar.svelte).
+  export let titleBarLeft: HTMLElement | null = null;
+  export let titleBarRight: HTMLElement | null = null;
+  $: inBar = !!titleBarRight;
   // A project is current only on its own page; Dashboard, Focus and Agenda
   // keep the last project id for coming back to it.
   $: onProject = (id: string) => $activeProjectId === id && !showDashboard && !showFocus && !showAgenda;
 
   // ── Collapsible + resizable sidebar ─────────────────────────────────────
   // Per-device (localStorage), same reasoning as every other sidebar/list
-  // preference in this app (expandedSpaces below, List view's saved
-  // columns, etc.) — not synced, since a phone and a PC may reasonably
-  // want different widths/collapse state.
+  // preference in this app (List view's saved columns, etc.) — not synced,
+  // since a phone and a PC may reasonably want different widths/collapse
+  // state.
   const WIDTH_KEY = 'offlog_sidebar_width';
   const COLLAPSED_KEY = 'offlog_sidebar_collapsed';
   const DEFAULT_WIDTH = 248;
@@ -347,40 +355,29 @@
   }
 
   // Spaces + Projects are one collapsible tree, not two flat lists.
-  // Expand state is per-device (localStorage), not synced — same reasoning
-  // as every other per-device sidebar/list preference in this app. The
-  // active project's space always starts expanded even if the user
-  // previously collapsed it, so switching projects never hides the one
-  // you're looking at.
-  const EXPANDED_KEY = 'offlog_sidebar_expanded_spaces';
+  // It starts calm: only the active space is open. Moving to another space
+  // opens that one and closes the one navigation opened before, but never a
+  // space the user opened by hand -- those stay open until closed.
   let expandedSpaces = new Set<string>();
-  // Tracks the space id this component last force-expanded for, so the
-  // force-expand only fires on an actual navigation (activeSpaceId
-  // changing), never as a standing constraint — otherwise collapsing the
-  // *currently* active space would immediately snap back open, since
-  // expandedSpaces changing would itself re-trigger the same reactive
-  // check.
+  // The space navigation opened, if the user hasn't touched it since.
+  let autoOpened: string | null = null;
+  // Fires only on an actual navigation, never as a standing constraint --
+  // otherwise collapsing the active space would snap straight back open.
   let lastForceExpanded: string | null = null;
-  onMount(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(EXPANDED_KEY) ?? 'null') as string[] | null;
-      if (saved) expandedSpaces = new Set(saved);
-    } catch {}
-    if ($activeSpaceId) {
-      lastForceExpanded = $activeSpaceId;
-      if (!expandedSpaces.has($activeSpaceId)) expandedSpaces = new Set([...expandedSpaces, $activeSpaceId]);
-    }
-  });
-  $: if ($activeSpaceId && $activeSpaceId !== lastForceExpanded) {
-    lastForceExpanded = $activeSpaceId;
-    if (!expandedSpaces.has($activeSpaceId)) expandedSpaces = new Set([...expandedSpaces, $activeSpaceId]);
+  function openForNavigation(spaceId: string) {
+    lastForceExpanded = spaceId;
+    const next = new Set(expandedSpaces);
+    if (autoOpened && autoOpened !== spaceId) next.delete(autoOpened);
+    if (next.has(spaceId)) { autoOpened = null; } else { next.add(spaceId); autoOpened = spaceId; }
+    expandedSpaces = next;
   }
+  $: if ($activeSpaceId && $activeSpaceId !== lastForceExpanded) openForNavigation($activeSpaceId);
 
   function toggleSpaceExpand(spaceId: string) {
     const next = new Set(expandedSpaces);
     if (next.has(spaceId)) next.delete(spaceId); else next.add(spaceId);
+    if (spaceId === autoOpened) autoOpened = null;
     expandedSpaces = next;
-    localStorage.setItem(EXPANDED_KEY, JSON.stringify([...next]));
   }
 
   function goToProject(project: ProjectDoc) {
@@ -493,12 +490,15 @@
   class:resizing
   class:expanding
   class:swapping
+  class:under-bar={inBar}
   style="--sidebar-w: {(!effectiveWidthCollapsed || expanding) ? sidebarWidth : COLLAPSED_WIDTH}px"
 >
-  <div class="sidebar-top">
+  <div class="sidebar-top" class:in-bar={inBar} class:rail={inBar && effectiveCollapsed} class:resizing
+    style={inBar ? `width: ${(!effectiveWidthCollapsed || expanding) ? sidebarWidth : COLLAPSED_WIDTH}px` : undefined}
+    use:portal={titleBarLeft}>
     {#if !effectiveCollapsed}<div class="logo">Offlog</div>{/if}
     {#if !isMobile}
-    <button class="collapse-toggle" on:click={toggleCollapsed} title={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+    <button class="collapse-toggle" class:in-bar={inBar} on:click={toggleCollapsed} title={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
       <!-- Two literal icon variants, not one icon rotated: the panel
            glyph's chevron has to flip sides, not just point the other
            way. -->
@@ -569,7 +569,7 @@
         <button
           class="space-icon-only"
           class:active={$activeSpaceId === space._id}
-          style="color:{soften(space.color)}; background:color-mix(in srgb, {soften(space.color)} 18%, transparent)"
+          style="color:color-mix(in srgb, {soften(space.color)} 60%, var(--muted)); background:color-mix(in srgb, var(--text) 6%, transparent)"
           title={space.name}
           aria-label={space.name}
           on:click={() => expandToSpace(space._id)}
@@ -592,7 +592,7 @@
                space-icon-only: that one needs more contrast against the
                bare rail, this one only has to distinguish spaces by
                color without adding visual noise to the tree. -->
-          <span class="space-icon" style="color:{soften(space.color)}; background:color-mix(in srgb, {soften(space.color)} 12%, transparent)">
+          <span class="space-icon" style="color:color-mix(in srgb, {soften(space.color)} 60%, var(--muted)); background:color-mix(in srgb, var(--text) 5%, transparent)">
             {@html getSpaceIconSvg(space)}
           </span>
           <span class="space-name">{space.name}</span>
@@ -703,19 +703,19 @@
   </div>
   {/if}
 
-  <div class="bottom">
+  <div class="bottom" class:in-bar={inBar} use:portal={titleBarRight}>
     <!-- Icon-only, one row, no text labels -- title attrs carry the
          label via tooltip, same pattern as the collapsed rail. The
          tooltip is the only place syncTooltip and the deleted count
          show, so they must stay folded into the title text below. -->
-    <div class="bottom-row" class:bottom-row-collapsed={effectiveCollapsed}>
-      <button class="icon-btn glass-chip" on:click={() => { openTimeTravel(); dispatch('navigate'); }} title="History" aria-label="History">
+    <div class="bottom-row" class:bottom-row-collapsed={effectiveCollapsed && !inBar}>
+      <button class="icon-btn" class:glass-chip={!inBar} on:click={() => { openTimeTravel(); dispatch('navigate'); }} title="History" aria-label="History">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.history}</svg>
       </button>
-      <button class="icon-btn glass-chip" on:click={() => { openTrash(); dispatch('navigate'); }} title="Recycle bin{breakdown && breakdown.deletedTasks > 0 ? ` (${breakdown.deletedTasks})` : ''}" aria-label="Recycle bin{breakdown && breakdown.deletedTasks > 0 ? `, ${breakdown.deletedTasks} item${breakdown.deletedTasks === 1 ? '' : 's'}` : ''}">
+      <button class="icon-btn" class:glass-chip={!inBar} on:click={() => { openTrash(); dispatch('navigate'); }} title="Recycle bin{breakdown && breakdown.deletedTasks > 0 ? ` (${breakdown.deletedTasks})` : ''}" aria-label="Recycle bin{breakdown && breakdown.deletedTasks > 0 ? `, ${breakdown.deletedTasks} item${breakdown.deletedTasks === 1 ? '' : 's'}` : ''}">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
       </button>
-      <button class="icon-btn glass-chip" on:click={() => { openSettings(); dispatch('navigate'); }} title="Settings" aria-label="Settings">
+      <button class="icon-btn" class:glass-chip={!inBar} on:click={() => { openSettings(); dispatch('navigate'); }} title="Settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.gear}</svg>
       </button>
       {#if !syncNotConfigured}
@@ -727,7 +727,8 @@
              Clicking opens Settings' Sync category rather than syncing
              directly; "Sync now" lives inside that panel. -->
         <button
-          class="icon-btn glass-chip icon-btn-sync"
+          class="icon-btn icon-btn-sync"
+          class:glass-chip={!inBar}
           class:sync-synced={syncGlowState === 'synced'}
           class:sync-syncing={syncGlowState === 'syncing'}
           class:sync-error={syncGlowState === 'error'}
@@ -837,6 +838,7 @@
       box-shadow: none;
       visibility: hidden;
     }
+    .sidebar.under-bar { top: var(--titlebar-h); padding-top: 1.1rem; }
     .sidebar.mobile-open {
       transform: translateX(0);
       box-shadow: var(--elev-3-side);
@@ -857,6 +859,20 @@
   }
 
   .sidebar-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: .6rem; }
+  /* In the title bar the row is exactly as wide as the sidebar below it
+     (inline width, same transition), so the name lines up with the nav
+     labels and the toggle rides the sidebar's right edge. */
+  .sidebar-top.in-bar {
+    height: 100%; padding: 0 .3rem 0 calc(.75rem + .55rem - .35rem);
+    flex-shrink: 0; box-sizing: border-box;
+    transition: width var(--dur-medium) var(--ease-standard);
+  }
+  .sidebar-top.in-bar.resizing { transition: none; }
+  .sidebar-top.in-bar.rail { justify-content: center; padding: 0; }
+  .sidebar-top.in-bar .logo { line-height: 1; padding-top: 0; padding-bottom: 0; }
+  .collapse-toggle.in-bar { width: 30px; height: 30px; border-radius: 999px; border-color: transparent; }
+  .collapse-toggle.in-bar:hover { background: color-mix(in srgb, var(--text) 6%, transparent); border-color: transparent; }
+  .collapse-toggle.in-bar svg { width: 15px; height: 15px; }
   .sidebar.collapsed .sidebar-top { justify-content: center; }
   /* Ghost-until-hover in expanded mode, since it sits next to plain text
      (the logo) rather than the boxed icons the collapsed rail has. */
@@ -945,9 +961,10 @@
   /* Thin drag strip along the sidebar's own right edge -- absolutely
      positioned so it doesn't take up any layout space of its own (the
      border-right the sidebar already has is purely visual, 1px, so this
-     needs a slightly wider invisible hit target overlapping it). The
-     small always-visible grip mark is the affordance -- don't make it
-     invisible until hovered. */
+     needs a slightly wider invisible hit target overlapping it). The grip
+     mark appears while the pointer is anywhere over the sidebar, not only
+     the 6px strip, so it stays discoverable; the handle is mouse-only and
+     hidden on touch layouts by the media query below. */
   .resize-handle {
     position: absolute; top: 0; right: -3px; bottom: 0; width: 6px;
     cursor: col-resize; z-index: 5;
@@ -955,11 +972,12 @@
   }
   .resize-handle::before {
     content: ''; width: 3px; height: 28px; border-radius: 3px;
-    background: var(--border-strong); opacity: .6;
+    background: var(--border-strong); opacity: 0;
     transition: opacity var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
   }
+  .sidebar:hover .resize-handle::before { opacity: .6; }
   .resize-handle:hover, .resize-handle:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
-  .resize-handle:hover::before, .resize-handle:active::before { opacity: 1; background: var(--muted); }
+  .sidebar .resize-handle:hover::before, .sidebar .resize-handle:active::before { opacity: 1; background: var(--muted); }
   @media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
     .resize-handle { display: none; }
   }
@@ -982,7 +1000,7 @@
     width: 100%; border: none; cursor: pointer; text-align: left;
     padding: .42rem .55rem; border-radius: var(--radius-sm);
     background: none; color: var(--muted);
-    font-weight: 600; font-size: var(--fs-m); letter-spacing: -.01em;
+    font-weight: 500; font-size: var(--fs-m); letter-spacing: -.01em;
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
   }
   .nav-btn svg { flex-shrink: 0; opacity: .85; }
@@ -991,7 +1009,7 @@
   .nav-btn:hover { background: var(--hover); color: var(--text); box-shadow: var(--elev-1); }
   /* .is-selected (app.css) draws the glow; the pill is restated because
      the scoped :hover rule above would otherwise outrank it. */
-  .nav-btn.active, .nav-btn.active:hover { background: var(--sel-fill); color: var(--text); font-weight: 700; box-shadow: none; }
+  .nav-btn.active, .nav-btn.active:hover { background: var(--sel-fill); color: var(--text); font-weight: 600; box-shadow: none; }
   .nav-btn.active svg { opacity: 1; }
 
   .spaces-divider { height: 0; margin: .6rem 0; }
@@ -1022,7 +1040,7 @@
      alone is too subtle to spot at a glance, hence .space-name's 700
      weight as a second cue. */
   .space-header.active { color: var(--text); }
-  .space-header.active .space-name { font-weight: 700; }
+  .space-header.active .space-name { font-weight: 600; }
   .space-chevron { flex-shrink: 0; color: var(--faint); transition: transform var(--dur-small) var(--ease-standard), color var(--dur-hover) var(--ease-hover); }
   .space-chevron.open { transform: rotate(90deg); }
   .space-icon {
@@ -1030,7 +1048,7 @@
     border-radius: var(--r-s);
   }
   .space-icon :global(svg) { width: 13px; height: 13px; }
-  .space-name { font-size: var(--fs-m); font-weight: 600; flex: 1; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .space-name { font-size: var(--fs-m); font-weight: 500; flex: 1; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .space-projects {
     display: flex; flex-direction: column; gap: .02rem;
     padding: .1rem 0 .3rem 1.55rem;
@@ -1126,7 +1144,7 @@
      in this tree to mark passive "current state". */
   .add-project-btn {
     background: none; border: none; cursor: pointer;
-    color: var(--accent); font-size: var(--fs-m); font-weight: 500; text-align: left;
+    color: var(--faint); font-size: var(--fs-m); font-weight: 500; text-align: left;
     padding: .4rem .55rem; transition: color var(--dur-hover) var(--ease-hover);
   }
   .add-project-btn:hover { color: var(--text); }
@@ -1154,6 +1172,16 @@
      conditional, and a centered fixed-size group handles 3 or 4 buttons
      identically, where flex:1 would size buttons by how many there
      are. */
+  /* In the title bar: bare icons, no divider or chip boxes. */
+  .bottom.in-bar { margin-top: 0; padding-top: 0; border-top: none; height: 100%; justify-content: center; }
+  .bottom.in-bar .bottom-row { gap: .35rem; }
+  .bottom.in-bar .icon-btn {
+    width: 30px; height: 30px; background: none; border: 1px solid transparent;
+    border-radius: 999px; color: var(--faint);
+  }
+  .bottom.in-bar .icon-btn svg { width: 15px; height: 15px; opacity: 1; }
+  .bottom.in-bar .icon-btn:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+
   .bottom-row { display: flex; justify-content: center; gap: .4rem; }
   /* Wider gap for the horizontal (expanded) row only. Scoped with :not()
      rather than bumping the shared .bottom-row gap, so the collapsed

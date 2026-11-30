@@ -6,6 +6,7 @@
   import { getThemeMode, setThemeMode, type ThemeMode } from '../theme';
   import { permissionState, requestPermission } from '../notifications';
   import { trapFocus } from '../focusTrap';
+  import { MARK_PATHS } from '../shared/mark';
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -101,9 +102,9 @@
 {#if __introReady}
 <div class="prompt-scrim" on:click|self={decline} in:fade={scrimIn} out:fade={scrimOut}></div>
 {#if step === 1}
-  <div class="prompt-panel" role="dialog" aria-modal="true" use:trapFocus in:dialogIn out:dialogOut>
-    <p class="prompt-title">What should we call this device?</p>
-    <p class="prompt-hint">Shows up on this device's own edits when synced with others — changelog entries, task history. You can change this later in Settings, or skip for now.</p>
+  <div class="prompt-panel" role="dialog" aria-modal="true" aria-labelledby="prompt-title" use:trapFocus in:dialogIn out:dialogOut>
+    <div class="prompt-head"><svg class="prompt-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="prompt-title" id="prompt-title">What should we call this device?</p></div>
+    <p class="prompt-hint">Shown next to your changes when you sync. You can change it in Settings.</p>
     <!-- svelte-ignore a11y-autofocus -->
     <input class="prompt-input" bind:value={name} placeholder="PC" autofocus enterkeyhint="done" />
     <div class="prompt-actions">
@@ -112,8 +113,8 @@
     </div>
   </div>
 {:else if step === 2}
-  <div class="prompt-panel" role="dialog" aria-modal="true" use:trapFocus in:dialogIn out:dialogOut>
-    <p class="prompt-title">A couple of quick preferences</p>
+  <div class="prompt-panel" role="dialog" aria-modal="true" aria-labelledby="prompt-title" use:trapFocus in:dialogIn out:dialogOut>
+    <div class="prompt-head"><svg class="prompt-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="prompt-title" id="prompt-title">A couple of quick preferences</p></div>
     <p class="prompt-hint">All of this lives in Settings too, whenever you want to change it.</p>
 
     <div class="pref-row">
@@ -162,8 +163,8 @@
     </div>
   </div>
 {:else}
-  <div class="prompt-panel" role="dialog" aria-modal="true" use:trapFocus in:dialogIn out:dialogOut>
-    <p class="prompt-title">Sync across your devices?</p>
+  <div class="prompt-panel" role="dialog" aria-modal="true" aria-labelledby="prompt-title" use:trapFocus in:dialogIn out:dialogOut>
+    <div class="prompt-head"><svg class="prompt-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="prompt-title" id="prompt-title">Sync across your devices?</p></div>
     <p class="prompt-hint">
       Offlog can keep this device in sync with your other phones or a PC running the Offlog desktop app — everything stays local, there's no account or cloud involved. If you'd rather use this device on its own, that's the default and nothing else needs to change.
     </p>
@@ -185,12 +186,15 @@
   .prompt-panel {
     position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
     z-index: 701; width: min(360px, 90vw);
-    background: var(--surface); border: 1px solid var(--glass-edge); border-radius: var(--radius);
-    box-shadow: var(--elev-3);
-    padding: 1.35rem 1.5rem;
+    background: var(--surface); border: 1px solid var(--glass-edge); border-radius: var(--r-xl);
+    box-shadow: inset 0 1px 0 var(--glass-hi), var(--elev-3);
+    padding: 24px;
   }
 
-  .prompt-title { margin: 0 0 .4rem; font-size: var(--fs-l); font-weight: 600; color: var(--text); }
+  /* The same head as the update window: the mark beside the title. */
+  .prompt-head { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; }
+  .prompt-mark { width: 34px; height: 34px; flex-shrink: 0; fill: var(--accent); }
+  .prompt-title { margin: 0; font-size: var(--fs-l); font-weight: 600; color: var(--text); }
   .prompt-hint { margin: 0 0 .9rem; font-size: var(--fs-s); color: var(--muted); line-height: 1.5; }
   .prompt-input {
     width: 100%; box-sizing: border-box; padding: .5rem .7rem; margin-bottom: 1.2rem;

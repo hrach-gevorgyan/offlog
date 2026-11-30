@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import type { ProjectDoc, SpaceDoc, TaskDoc } from '../src/lib/types';
-import { localDateStr, fmtDay } from '../src/lib/utils';
+import { localDateStr, fmtDay, dayOf } from '../src/lib/utils';
 
 // The Daily Brief reads Focus's lock, which is keyed by today's date, and
 // the overdue rows render a date label — both pinned to a fixed clock.
@@ -11,11 +11,9 @@ const TODAY = '2026-03-11';
 const LOCK_KEY = 'offlog_focus_lock';
 
 const getDashboardData = vi.fn();
-const getStorageBreakdown = vi.fn().mockResolvedValue({ archivedTasks: 0 });
 const getTaskById = vi.fn().mockResolvedValue(null);
 vi.mock('../src/lib/db', () => ({
   getDashboardData: (...a: unknown[]) => getDashboardData(...a),
-  getStorageBreakdown: (...a: unknown[]) => getStorageBreakdown(...a),
   getTaskById: (...a: unknown[]) => getTaskById(...a),
   subscribe: vi.fn().mockReturnValue(() => {}),
   // reached only when a row is opened into CardDetail
@@ -107,11 +105,13 @@ function mkData(extra: Partial<Data> = {}): Data {
   } as Data;
 }
 
+// A heading's own name, without the count beside it.
+const headingName = (e: Element) => e.firstChild!.textContent!.trim();
 const sectionTitles = (c: HTMLElement) =>
-  [...c.querySelectorAll('.col-tasks .section-title')].map(e => e.textContent);
+  [...c.querySelectorAll('.col-tasks .section-title')].map(headingName);
 const sectionRows = (c: HTMLElement, name: string) => {
   const sec = [...c.querySelectorAll('.col-tasks .section')]
-    .find(s => s.querySelector('.section-title')!.textContent === name)!;
+    .find(s => headingName(s.querySelector('.section-title')!) === name)!;
   return { sec, titles: [...sec.querySelectorAll('.task-title')].map(e => e.textContent) };
 };
 
@@ -125,7 +125,6 @@ async function renderDash(data: Data, events: Record<string, (e: CustomEvent) =>
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  getStorageBreakdown.mockResolvedValue({ archivedTasks: 0 });
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(NOW);
 });
@@ -209,21 +208,36 @@ describe('DashboardView task sections', () => {
     expect(sectionTitles(container)).toEqual([]);
   });
 
-  it('renders Today, Pinned and Overdue with their project names', async () => {
+  it('renders Today (pinned tasks included) and Overdue with their project names', async () => {
     const { container } = await renderDash(mkData({
       todayTasks: [mkTask('task:t', { title: 'Due now', due_date: TODAY })],
       pinnedTasks: [mkTask('task:p', { title: 'Stuck up', pinned: true })],
       overdueTasks: [mkTask('task:o', { title: 'Late', due_date: '2026-03-01' })],
     }));
 
-    expect(sectionTitles(container)).toEqual(['Today', 'Pinned', 'Overdue']);
-    expect(sectionRows(container, 'Today').titles).toEqual(['Due now']);
+    expect(sectionTitles(container)).toEqual(['Today', 'Overdue']);
+    const today = sectionRows(container, 'Today');
+    expect(today.titles).toEqual(['Due now', 'Stuck up']);
+    expect(today.sec.querySelectorAll('.pin-mark')).toHaveLength(1);
+    // The heading counts only what is due today; pinned rows carry their own.
+    expect(today.sec.querySelector('.section-title .section-count')!.textContent).toBe('1');
+    expect(today.sec.querySelector('.list-divider')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Pinned 1');
     expect(sectionRows(container, 'Overdue').titles).toEqual(['Late']);
     expect(container.querySelector('.all-good')).toBeNull();
     expect(container.querySelector('.task-proj')!.textContent).toContain('Test Project');
   });
 
-  it('lists a pinned task once, in Today or Overdue when it is there', async () => {
+  it('colors only the overdue amount on an overdue row, never its date', async () => {
+    const { container } = await renderDash(mkData({
+      overdueTasks: [mkTask('task:o', { title: 'Late', due_date: '2026-03-01' })],
+    }));
+    const due = sectionRows(container, 'Overdue').sec.querySelector('.task-due')!;
+    expect(due.querySelector('.overdue')!.textContent).toBe('10d overdue');
+    expect(due.textContent!.replace(/\s+/g, ' ').trim())
+      .toBe(`· 10d overdue · ${fmtDay(dayOf('2026-03-01'), { weekday: true })}`);
+  });
+
+  it('lists a pinned task once: in Today or Overdue when due, else after Today\'s tasks', async () => {
     const dueNow = mkTask('task:t', { title: 'Pinned and due', due_date: TODAY, pinned: true });
     const late = mkTask('task:o', { title: 'Pinned and late', due_date: '2026-03-01', pinned: true });
     const plain = mkTask('task:p', { title: 'Just pinned', pinned: true });
@@ -231,8 +245,7 @@ describe('DashboardView task sections', () => {
       todayTasks: [dueNow], overdueTasks: [late], pinnedTasks: [dueNow, late, plain],
     }));
 
-    expect(sectionRows(container, 'Pinned').titles).toEqual(['Just pinned']);
-    expect(sectionRows(container, 'Today').titles).toEqual(['Pinned and due']);
+    expect(sectionRows(container, 'Today').titles).toEqual(['Pinned and due', 'Just pinned']);
     expect(sectionRows(container, 'Overdue').titles).toEqual(['Pinned and late']);
   });
 
@@ -259,25 +272,25 @@ describe('DashboardView task sections', () => {
     expect(sectionRows(container, 'Today').sec.querySelector('.view-all')).toBeNull();
   });
 
-  // Pinned has no cross-project view to link out to, so its View all
-  // expands in place instead of dispatching.
-  it('expands and collapses the pinned list in place', async () => {
+  // Pinned tasks have no cross-project view to link out to, so their View
+  // all expands in place instead of dispatching.
+  it('expands and collapses the pinned rows in place', async () => {
     const pinnedTasks = Array.from({ length: 8 }, (_, i) =>
       mkTask('task:' + i, { title: 'P' + i, pinned: true }));
     const agenda = vi.fn();
     const { container } = await renderDash(mkData({ pinnedTasks }), { agenda });
 
-    const viewAll = () => sectionRows(container, 'Pinned').sec.querySelector('.view-all') as HTMLButtonElement;
-    expect(sectionRows(container, 'Pinned').titles).toHaveLength(6);
-    expect(viewAll().textContent).toContain('View all 8');
+    const viewAll = () => sectionRows(container, 'Today').sec.querySelector('.view-all') as HTMLButtonElement;
+    expect(sectionRows(container, 'Today').titles).toHaveLength(6);
+    expect(viewAll().textContent).toContain('View all 8 pinned');
 
     await fireEvent.click(viewAll());
-    expect(sectionRows(container, 'Pinned').titles).toHaveLength(8);
-    expect(viewAll().textContent).toContain('Show less');
+    expect(sectionRows(container, 'Today').titles).toHaveLength(8);
+    expect(viewAll().textContent).toContain('Show fewer pinned');
     expect(agenda).not.toHaveBeenCalled();
 
     await fireEvent.click(viewAll());
-    expect(sectionRows(container, 'Pinned').titles).toHaveLength(6);
+    expect(sectionRows(container, 'Today').titles).toHaveLength(6);
   });
 });
 
@@ -289,10 +302,13 @@ describe('DashboardView project cards', () => {
     }), { openProject: (e) => openProject(e.detail) });
 
     const card = container.querySelector('.proj-card') as HTMLElement;
-    // Overdue takes the due date's place on the one meta line.
-    expect(card.querySelector('.proj-meta')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('3/7 done 3 overdue');
+    // Overdue takes the due date's place on the one text line; the count
+    // lives on the bar's label.
+    expect(card.querySelector('.proj-meta')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('3 overdue');
+    expect(card.querySelector('.progress')!.getAttribute('aria-label')).toBe('3 of 7 done');
     expect((card.querySelector('.progress span') as HTMLElement).style.width).toBe('43%');
-    expect(card.querySelector('.pinned-stat')!.getAttribute('aria-label')).toBe('2 pinned');
+    // Pinned tasks have their own section; the card carries no pin counter.
+    expect(card.querySelector('.pinned-stat')).toBeNull();
     expect(card.querySelector('.overdue-stat')!.textContent).toBe('3 overdue');
 
     await fireEvent.click(card);
@@ -311,10 +327,17 @@ describe('DashboardView project cards', () => {
     expect(empty.container.querySelector('.proj-meta')!.textContent).toBe('No tasks yet');
   });
 
-  it('omits the pinned and overdue stats when they are zero', async () => {
+  it('leaves the text line empty when nothing is due, the bar still showing progress', async () => {
+    const { container } = await renderDash(mkData({
+      byProject: { 'project:1': { total: 3, open: 3, pinned: 0, overdue: 0, nextDue: null, lastColId: 'col:done' } },
+    }));
+    expect(container.querySelector('.proj-meta')!.textContent!.trim()).toBe('');
+    expect(container.querySelector('.progress')!.getAttribute('aria-label')).toBe('0 of 3 done');
+  });
+
+  it('omits the overdue stat when it is zero', async () => {
     const { container } = await renderDash(mkData());
 
-    expect(container.querySelector('.pinned-stat')).toBeNull();
     expect(container.querySelector('.overdue-stat')).toBeNull();
   });
 
@@ -326,38 +349,80 @@ describe('DashboardView project cards', () => {
   });
 });
 
-describe('DashboardView summary strip', () => {
-  it('pluralises the task/project counts and appends the archived count', async () => {
-    getStorageBreakdown.mockResolvedValue({ archivedTasks: 4 });
-    const { container } = await renderDash(mkData({ totalTasks: 1 }));
+describe('DashboardView projects that need attention', () => {
+  const names = (c: HTMLElement) => [...c.querySelectorAll('.proj-name')].map(e => e.textContent);
+  const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return localDateStr(d); };
+  const stats = (o: Record<string, unknown>) => ({ total: 2, open: 2, pinned: 0, overdue: 0, nextDue: null, lastColId: 'col:done', ...o });
 
-    await waitFor(() =>
-      expect(container.querySelector('.dash-sub')!.textContent).toContain('4 archived'));
-    expect(container.querySelector('.dash-sub')!.textContent)
-      .toContain('1 active task across 1 project');
+  it('shows only projects overdue, pinned or due within a week, with a way to see all', async () => {
+    const { container, getByText } = await renderDash(mkData({
+      allProjects: [
+        mkProject({ _id: 'project:1', name: 'Late' }),
+        mkProject({ _id: 'project:2', name: 'Pinned' }),
+        mkProject({ _id: 'project:3', name: 'Soon' }),
+        mkProject({ _id: 'project:4', name: 'Later' }),
+        mkProject({ _id: 'project:5', name: 'Quiet' }),
+      ],
+      byProject: {
+        'project:1': stats({ overdue: 1 }),
+        'project:2': stats({ pinned: 1 }),
+        'project:3': stats({ nextDue: inDays(7) }),
+        'project:4': stats({ nextDue: inDays(8) }),
+        'project:5': stats({}),
+      },
+    }));
+
+    expect(names(container)).toEqual(['Late', 'Pinned', 'Soon']);
+    expect(container.querySelector('.proj-head')!.textContent).toContain('Needs attention');
+
+    await fireEvent.click(getByText('All 5 projects ›'));
+    expect(names(container)).toEqual(['Late', 'Pinned', 'Soon', 'Later', 'Quiet']);
+    expect(container.querySelector('.proj-head')!.textContent).toContain('Projects');
+
+    await fireEvent.click(getByText('Show fewer'));
+    expect(names(container)).toHaveLength(3);
   });
 
-  it('omits the archived count when nothing is archived', async () => {
-    const { container } = await renderDash(mkData({ totalTasks: 2 }));
+  it('shows every project, with no toggle, when none needs attention', async () => {
+    const { container } = await renderDash(mkData({
+      allProjects: [mkProject({ _id: 'project:1', name: 'A' }), mkProject({ _id: 'project:2', name: 'B' })],
+      byProject: { 'project:1': stats({}), 'project:2': stats({}) },
+    }));
+    expect(names(container)).toEqual(['A', 'B']);
+    expect(container.querySelector('.proj-toggle')).toBeNull();
+  });
+});
 
-    expect(container.querySelector('.dash-sub')!.textContent).toContain('2 active tasks');
-    expect(container.querySelector('.dash-sub')!.textContent).not.toContain('archived');
+describe('DashboardView summary', () => {
+  const text = (c: HTMLElement, sel: string) => c.querySelector(sel)!.textContent!.replace(/\s+/g, ' ').trim();
+
+  it('says what today holds in plain words', async () => {
+    const t = (id: string) => mkTask(id, { due_date: TODAY });
+    const o = (id: string) => mkTask(id, { due_date: '2026-03-01' });
+    let r = await renderDash(mkData({ todayTasks: [t('task:1'), t('task:2')], overdueTasks: [o('task:3')] }));
+    expect(text(r.container, '.dash-day')).toBe('2 tasks due today and 1 overdue.');
+    cleanup();
+    r = await renderDash(mkData({ todayTasks: [t('task:1')] }));
+    expect(text(r.container, '.dash-day')).toBe('1 task due today.');
+    cleanup();
+    r = await renderDash(mkData({ overdueTasks: [o('task:3')] }));
+    expect(text(r.container, '.dash-day')).toBe('Nothing due today, but 1 overdue.');
+    cleanup();
+    r = await renderDash(mkData());
+    expect(text(r.container, '.dash-day')).toBe('Nothing due today.');
   });
 
-  it('names the busiest project alongside the weekly completed count', async () => {
+  it('names the busiest project alongside the week\'s finished count', async () => {
     const { container } = await renderDash(mkData({
       completedLast7Days: 5, busiestProjectName: 'Test Project',
     }));
 
-    expect(container.querySelector('.dash-week')!.textContent)
-      .toContain('5 completed this past week');
-    expect(container.querySelector('.dash-week')!.textContent).toContain('busiest: Test Project');
+    expect(text(container, '.dash-week')).toBe('5 tasks finished this week, mostly in Test Project.');
   });
 
-  it('says so when nothing was completed in the past week', async () => {
+  it('says so when nothing was finished this week', async () => {
     const { container } = await renderDash(mkData({ completedLast7Days: 0 }));
 
-    expect(container.querySelector('.dash-week')!.textContent)
-      .toContain('Nothing completed in the past week yet');
+    expect(text(container, '.dash-week')).toBe('Nothing finished yet this week.');
   });
 });

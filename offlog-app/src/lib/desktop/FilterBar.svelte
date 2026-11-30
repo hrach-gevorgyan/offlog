@@ -225,11 +225,12 @@
     border-radius: var(--r-s); font-size: var(--fs-2xs); font-weight: 700; line-height: 1;
   }
 
-  .menu-label { font-size: var(--fs-s); font-weight: 500; color: var(--faint); padding: 6px 2px 2px; }
-  .menu-divider { height: 1px; background: var(--line); margin: 8px -6px 0; }
+  /* The same quiet headings as Settings' sections. */
+  .menu-label { font-size: var(--fs-s); font-weight: 600; color: var(--faint); padding: 8px 4px 3px; }
+  .menu-divider { height: 1px; background: var(--line); margin: .4rem .35rem 0; }
   .col-menu {
     position: fixed; z-index: 210;
-    border-radius: var(--r-l); padding: 6px; min-width: 150px;
+    border-radius: var(--r-l); padding: .35rem .5rem .5rem; min-width: 150px;
     display: flex; flex-direction: column; gap: 2px;
     max-height: min(70vh, 420px); overflow-y: auto;
   }
@@ -266,10 +267,11 @@
   .field-filter-remove:hover { color: color-mix(in srgb, var(--danger) 82%, var(--text)); background: color-mix(in srgb, var(--danger) 10%, transparent); }
   .add-field-filter-btn {
     width: 100%; text-align: left; background: none; border: none; cursor: pointer;
-    color: var(--accent); font-size: var(--fs-s); font-weight: 600;
-    padding: .3rem .2rem; margin-top: 2px;
+    color: var(--muted); font-size: var(--fs-s); font-weight: 600;
+    padding: .3rem .25rem; margin-top: 2px;
+    transition: color var(--dur-hover) var(--ease-hover);
   }
-  .add-field-filter-btn:hover { text-decoration: underline; }
+  .add-field-filter-btn:hover { color: var(--text); }
 
   .clear-all {
     width: 100%;
@@ -285,16 +287,20 @@
     flex: 1; min-width: 0; font-size: var(--fs-s); height: 32px; padding: 0 12px;
     border: 1px solid var(--glass-edge); border-radius: 999px; background: none; color: var(--text);
   }
+  /* Settings' Done pill: outlined, a shade stronger, never a solid block. */
   .filter-save-btn {
-    background: var(--text); color: var(--bg); border: none; border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text);
+    border: 1px solid color-mix(in srgb, var(--text) 24%, transparent); border-radius: 999px;
     height: 32px; padding: 0 14px; font-size: var(--fs-s); font-weight: 600; cursor: pointer;
+    transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
   }
-  .filter-save-btn:disabled { opacity: .5; cursor: default; }
+  .filter-save-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 11%, transparent); border-color: color-mix(in srgb, var(--text) 34%, transparent); }
+  .filter-save-btn:disabled { opacity: .45; cursor: default; }
   .filter-list { display: flex; flex-direction: column; gap: 1px; margin-top: 6px; }
   .filter-row { display: flex; align-items: center; gap: 4px; }
   .filter-apply-btn {
     flex: 1; text-align: left; background: none; border: none; cursor: pointer;
-    padding: .35rem .5rem; border-radius: var(--r-s); font-size: var(--fs-s); color: var(--text);
+    padding: .42rem .6rem; border-radius: var(--r-m); font-size: var(--fs-s); font-weight: 500; color: var(--text);
   }
   .filter-apply-btn:hover { background: var(--hover); }
   .filter-del-btn {

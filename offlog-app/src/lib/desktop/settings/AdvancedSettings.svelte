@@ -26,10 +26,9 @@
               <div class="setting-group">
                 <div class="setting-section-title">Maintenance</div>
                 <button class="link-row link-row-compact" on:click={() => showMaintenanceModal = true}>
-                  <span class="link-row-title">Run maintenance</span>
+                  <span class="link-row-text"><span class="link-row-title">Run maintenance</span><span class="link-row-hint">Checks your data for problems, repairs what it safely can, and clears old history.</span></span>
                   <svg viewBox="0 0 8 14" width="7" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 7,7 1,13"/></svg>
                 </button>
-                <p class="setting-hint">Checks your data for problems, repairs what it safely can, and clears old history.</p>
               </div>
 
               {#if isTauri}

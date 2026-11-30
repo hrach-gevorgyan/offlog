@@ -1137,11 +1137,26 @@
   }
   .extras-panel :global(.remind-on-due-row:has(input:checked)) { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, var(--col-bg)); }
   .extras-panel :global(.remind-on-due-row:has(input:disabled)) { opacity: .55; cursor: default; }
+  /* Drawn like the List view's column boxes, never the browser's own. */
   .extras-panel :global(.remind-on-due-row input[type=checkbox]) {
-    accent-color: var(--accent); cursor: pointer; flex-shrink: 0;
-    width: 13px; height: 13px; margin: 0;
+    appearance: none; -webkit-appearance: none; margin: 0; flex-shrink: 0;
+    width: 15px; height: 15px; border-radius: 4px; position: relative; cursor: pointer;
+    border: 1.5px solid var(--check-ring); background: color-mix(in srgb, var(--text) 3%, transparent);
+    transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
   }
+  .extras-panel :global(.remind-on-due-row:hover input[type=checkbox]:not(:checked):not(:disabled)) { border-color: var(--glass-edge-hover); }
+  .extras-panel :global(.remind-on-due-row input[type=checkbox]:checked) {
+    background: var(--accent); border-color: var(--accent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .extras-panel :global(.remind-on-due-row input[type=checkbox]::after) {
+    content: ''; position: absolute; left: 3.5px; top: .5px; width: 3.5px; height: 7.5px;
+    border: solid var(--on-accent); border-width: 0 1.75px 1.75px 0;
+    transform: rotate(45deg) scale(0); transition: transform var(--dur-small) var(--ease-standard);
+  }
+  .extras-panel :global(.remind-on-due-row input[type=checkbox]:checked::after) { transform: rotate(45deg) scale(1); }
   .extras-panel :global(.remind-on-due-row input[type=checkbox]:disabled) { cursor: default; }
+  :global(body.high-contrast) .extras-panel :global(.remind-on-due-row input[type=checkbox]) { border-color: var(--text); }
   .extras-panel :global(.reminder-enable-btn) {
     background: none; border: none; padding: 0; cursor: pointer;
     color: var(--accent); font-weight: 600; font-size: inherit;
@@ -1381,12 +1396,14 @@
      -- that last one deletes the file permanently. */
   .extras-panel :global(.checklist-remove) {
     flex-shrink: 0; cursor: pointer; font-size: var(--fs-l); line-height: 1;
-    color: var(--muted); background: none; border: none; padding: 0;
+    color: var(--faint); opacity: .6; background: none; border: none; padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; margin: -4px -2px;
-    transition: color var(--dur-hover) var(--ease-hover);
+    transition: color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
   }
-  .extras-panel :global(.checklist-remove:hover) { color: var(--danger); }
+  /* Quiet until its row is pointed at, but never hidden: touch has no hover. */
+  .extras-panel :global(:hover > .checklist-remove), .extras-panel :global(.checklist-remove:focus-visible) { color: var(--muted); opacity: 1; }
+  .extras-panel :global(.checklist-remove:hover) { color: var(--danger); opacity: 1; }
   .extras-panel :global(.checklist-input) {
     border: 1px solid transparent; border-radius: var(--radius-sm);
     background: var(--field-bg); outline: none;
@@ -1447,18 +1464,18 @@
   .menu-trigger:hover { background: var(--hover); color: var(--text); }
   .actions-menu {
     position: absolute; top: calc(100% + 6px); right: 0;
-    width: 200px; border-radius: var(--radius-sm);
+    width: 200px; border-radius: var(--r-l);
     padding: .35rem; display: flex; flex-direction: column; z-index: 10;
   }
   .menu-item {
     display: flex; align-items: center; gap: 9px;
-    background: none; border: none; border-radius: var(--radius-sm);
-    padding: .45rem .6rem; font-size: var(--fs-m); font-weight: 500;
+    background: none; border: none; border-radius: var(--r-m);
+    padding: .42rem .6rem; font-size: var(--fs-m); font-weight: 500;
     color: var(--text); cursor: pointer; text-align: left;
   }
   .menu-item:hover { background: var(--hover); }
   .menu-item svg { flex-shrink: 0; color: var(--muted); }
-  .menu-divider { height: 1px; background: var(--border); margin: .3rem .2rem; }
+  .menu-divider { height: 1px; background: var(--line); margin: .3rem .35rem; }
   .menu-item-danger { color: var(--danger); }
   .menu-item-danger svg { color: var(--danger); }
   .menu-item-danger:hover { background: var(--overdue-bg); }

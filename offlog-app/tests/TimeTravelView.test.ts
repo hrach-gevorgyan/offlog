@@ -59,6 +59,7 @@ vi.mock('../src/config', () => ({
   isNativePlatform: () => false,
   isTauri: () => false,
   isHapticsEnabled: () => false,
+  getDeviceName: () => 'THIS-PC',
 }));
 
 vi.mock('../src/lib/notifications', () => ({
@@ -138,6 +139,23 @@ describe('TimeTravelView device', () => {
     ]);
     expect([...container.querySelectorAll('.entry-source')].map(e => e.textContent))
       .toEqual(["Hrach's S24 Ultra", 'HRACH-PC', 'Unknown device']);
+  });
+
+  it("leaves this device's own changes unnamed, showing only the time", async () => {
+    const { container } = await renderTT([
+      mkLog('log:1', { source: 'THIS-PC' }),
+      mkLog('log:2', { source: 'HRACH-PC' }),
+    ]);
+    expect([...container.querySelectorAll('.entry-source')].map(e => e.textContent)).toEqual(['HRACH-PC']);
+    expect(container.querySelectorAll('.entry-time')).toHaveLength(2);
+  });
+
+  it("sets the task's name apart without changing the sentence", async () => {
+    const { container } = await renderTT([mkLog('log:1', { source: 'THIS-PC' })]);
+    const desc = container.querySelector('.entry-desc')!;
+    const name = desc.querySelector('.entry-name');
+    expect(name).toBeTruthy();
+    expect(desc.textContent).toContain('"' + name!.textContent + '"');
   });
 });
 

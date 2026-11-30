@@ -4,6 +4,8 @@
   import { createEventDispatcher, onMount, tick } from 'svelte';
   import { verifyAppLockPin, clearAppLockPin, getAppLockHint, verifyAppLockRecoveryCode, hasAppLockRecoveryCode, isAppLockBiometricEnabled, isNativePlatform } from '../../config';
   import { trapFocus } from '../focusTrap';
+  import { MARK_PATHS } from '../shared/mark';
+  import { pauseLeft, recordMiss, clearMisses } from '../lockThrottle';
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -24,8 +26,8 @@
   let error = false;
   // Stays until the next keystroke; the shake alone is easy to miss.
   let wrong = false;
-  let wrongCount = 0;
   let cooldown = false;
+  let cooldownTimer: ReturnType<typeof setTimeout> | undefined;
   let inputEl: HTMLInputElement;
   let showHint = false;
   let showRecovery = false;
@@ -37,7 +39,16 @@
   const biometricEnabled = isNativePlatform() && isAppLockBiometricEnabled();
   let biometricBusy = false;
 
+  function unlock() { clearMisses(); dispatch('unlocked'); }
+  function startPause(ms: number) {
+    cooldown = true;
+    clearTimeout(cooldownTimer);
+    cooldownTimer = setTimeout(async () => { cooldown = false; await tick(); inputEl?.focus(); }, ms);
+  }
+
   onMount(async () => {
+    const left = pauseLeft();
+    if (left) startPause(left);
     await tick();
     inputEl?.focus();
     if (biometricEnabled) tryBiometric();
@@ -55,7 +66,7 @@
       const available = await NativeBiometric.isAvailable();
       if (!available.isAvailable) return;
       await NativeBiometric.verifyIdentity({ reason: 'Unlock Offlog', title: 'Unlock Offlog' });
-      dispatch('unlocked');
+      unlock();
     } catch {
       // Cancelled, failed, or lockout — fall through to the PIN screen.
     } finally {
@@ -67,20 +78,18 @@
     if (cooldown || !pin) return;
     const ok = await verifyAppLockPin(pin);
     if (ok) {
-      dispatch('unlocked');
+      unlock();
       return;
     }
     error = true;
     wrong = true;
-    wrongCount++;
     pin = '';
     // A light throttle, not real rate-limiting: this gates a UI, not a
     // vault — data on disk is unencrypted either way. The point is to
     // slow idle guessing, not to withstand a determined attacker.
-    if (wrongCount >= 3) {
-      cooldown = true;
-      setTimeout(() => { cooldown = false; wrongCount = 0; }, 3000);
-    }
+    // Counted in localStorage (lockThrottle.ts), so a restart doesn't reset it.
+    const ms = recordMiss();
+    if (ms) startPause(ms);
     setTimeout(() => { error = false; }, 400);
     await tick();
     inputEl?.focus();
@@ -111,7 +120,7 @@
       return;
     }
     clearAppLockPin();
-    dispatch('unlocked');
+    unlock();
   }
 
   function onRecoveryKey(e: KeyboardEvent) {
@@ -122,7 +131,7 @@
 {#if __introReady}
 <div class="lock-screen" use:trapFocus in:fade={scrimIn} out:fade={scrimOut}>
   {#if showRecovery}
-    <div class="lock-card" class:shake={!!recoveryError}>
+    <div class="lock-card glass flat" class:shake={!!recoveryError}>
       <div class="lock-title">Enter your recovery code</div>
       {#if recoveryExists}
         <div class="lock-sub lock-sub-wide">
@@ -154,10 +163,8 @@
       {/if}
     </div>
   {:else}
-    <div class="lock-card" class:shake={error}>
-      <div class="lock-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-      </div>
+    <div class="lock-card glass flat" class:shake={error}>
+      <svg class="lock-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg>
       <div class="lock-title">Offlog is locked</div>
       <div class="lock-sub">Enter your PIN to continue</div>
 
@@ -183,17 +190,16 @@
 
       <button class="lock-submit" on:click={submit} disabled={!pin || cooldown}>Unlock</button>
 
-      {#if biometricEnabled}
-        <button class="lock-forgot" on:click={tryBiometric} disabled={biometricBusy}>Try biometrics again</button>
-      {/if}
-      {#if hint}
-        {#if showHint}
-          <div class="lock-hint">Hint: {hint}</div>
-        {:else}
+      {#if hint && showHint}<div class="lock-hint">Hint: {hint}</div>{/if}
+      <div class="lock-links">
+        {#if biometricEnabled}
+          <button class="lock-forgot" on:click={tryBiometric} disabled={biometricBusy}>Try biometrics again</button>
+        {/if}
+        {#if hint && !showHint}
           <button class="lock-forgot" on:click={() => showHint = true}>Show hint</button>
         {/if}
-      {/if}
-      <button class="lock-forgot" on:click={() => showRecovery = true}>Forgot PIN?</button>
+        <button class="lock-forgot" on:click={() => showRecovery = true}>Forgot PIN?</button>
+      </div>
     </div>
   {/if}
 </div>
@@ -202,12 +208,12 @@
 <style>
   .lock-screen {
     position: fixed; inset: 0; z-index: 10001;
-    background: var(--bg); display: flex; align-items: center; justify-content: center;
+    background: var(--ambient), var(--bg); display: flex; align-items: center; justify-content: center;
     padding: 24px;
   }
   .lock-card {
     display: flex; flex-direction: column; align-items: center; gap: 4px;
-    width: min(320px, 100%);
+    width: min(380px, 100%); padding: 32px 32px 20px; border-radius: var(--r-xl);
   }
   .lock-card.shake { animation: shake var(--dur-large) var(--ease-standard); }
   @keyframes shake {
@@ -216,7 +222,7 @@
     30%, 50%, 70% { transform: translateX(-8px); }
     40%, 60% { transform: translateX(8px); }
   }
-  .lock-icon { color: var(--muted); margin-bottom: 6px; }
+  .lock-mark { width: 40px; height: 40px; fill: var(--accent); margin-bottom: 10px; }
   .lock-title { font-size: var(--fs-t); font-weight: 700; color: var(--text); }
   .lock-sub { font-size: var(--fs-m); color: var(--muted); margin-bottom: 18px; }
   .lock-input {
@@ -243,11 +249,13 @@
   }
   .lock-submit:disabled { opacity: .45; cursor: default; }
   .lock-submit:not(:disabled):hover { opacity: .88; }
+  .lock-links { display: flex; justify-content: center; gap: 4px; margin-top: 10px; }
   .lock-forgot {
-    margin-top: 14px; background: none; border: none; cursor: pointer;
-    font-size: var(--fs-s); color: var(--faint); text-decoration: underline;
+    padding: 6px 10px; background: none; border: none; border-radius: var(--r-s); cursor: pointer;
+    font-size: var(--fs-s); color: var(--muted);
+    transition: color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
   }
-  .lock-forgot:hover { color: var(--muted); }
+  .lock-forgot:hover { color: var(--text); background: var(--hover); }
 
   .lock-sub-wide { max-width: 280px; line-height: 1.5; margin-bottom: 22px; }
   .lock-confirm-row { display: flex; gap: 10px; width: 100%; }

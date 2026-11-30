@@ -4,7 +4,7 @@
   import { popIn, popOut } from '../motion';
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import TimePicker from './TimePicker.svelte';
-  import { fmtTime, fmtDay } from '../utils';
+  import { fmtTime, fmtDay, localDateStr } from '../utils';
   import { getWeekStartsMonday, getDefaultReminderTime } from '../../config';
 
   // Themed calendar/date picker replacing the native OS one (desktop; the
@@ -52,8 +52,7 @@
     if (!y) return null;
     return new Date(y, m - 1, d);
   }
-  const pad = (n: number) => String(n).padStart(2, '0');
-  function fmtDate(d: Date): string { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  const fmtDate = localDateStr;
   function isSameDay(a: Date, b: Date): boolean {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   }
@@ -245,11 +244,12 @@
   }
   .cal-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .cal-chip, .cal-time {
-    padding: .3rem .6rem; border: 0; border-radius: 999px; background: var(--col-bg); color: var(--text);
+    padding: .3rem .6rem; border: 0; border-radius: 999px; background: none; color: var(--muted);
     font: inherit; font-size: var(--fs-s); font-weight: 600; cursor: pointer;
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
-  .cal-chip:hover, .cal-time:hover { background: var(--hover); }
+  /* Plain text pills, like the task window's date shortcuts. */
+  .cal-chip:hover, .cal-time:hover { background: var(--hover); color: var(--text); }
   .cal-chip.on, .cal-time.on { background: var(--sel-fill); color: var(--text); box-shadow: var(--sel-ring); }
   .cal-header { display: flex; align-items: center; justify-content: space-between; padding: 2px 0 6px; }
   .cal-nav {

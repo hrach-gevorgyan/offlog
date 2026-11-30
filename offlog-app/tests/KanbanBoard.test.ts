@@ -16,6 +16,7 @@ const archiveColumnTasks = vi.fn().mockResolvedValue(['task:1']);
 // enough to assert the value is threaded through unchanged.
 const computeDropPosition = vi.fn().mockReturnValue(4242);
 const getTagColorOverrides = vi.fn().mockResolvedValue({});
+const addColumn = vi.fn();
 const changeFeed = new Set<() => void>();
 vi.mock('../src/lib/db', () => ({
   updateTask: (...args: unknown[]) => updateTask(...args),
@@ -23,7 +24,7 @@ vi.mock('../src/lib/db', () => ({
   computeGroupDropPosition: (...args: unknown[]) => computeDropPosition(...args),
   createTask: (...args: unknown[]) => createTask(...args),
   ensureFreshTagColor: vi.fn().mockResolvedValue(undefined),
-  addColumn: vi.fn().mockResolvedValue(undefined),
+  addColumn: (...args: unknown[]) => addColumn(...args),
   renameColumn: vi.fn().mockResolvedValue(undefined),
   reorderColumns: vi.fn().mockResolvedValue(undefined),
   removeColumn: vi.fn().mockResolvedValue(undefined),
@@ -73,6 +74,7 @@ vi.mock('../src/lib/confirm', () => ({
 
 import KanbanBoard from '../src/lib/desktop/KanbanBoard.svelte';
 import { get } from 'svelte/store';
+import { expectNoAxeViolations } from './axe';
 import { undoToasts, runUndo, dismissUndo } from '../src/lib/undoToast';
 
 const COLUMNS = [
@@ -122,6 +124,24 @@ describe('KanbanBoard tag colors', () => {
     getTagColorOverrides.mockResolvedValue({ home: '#3b82f6' });
     changeFeed.forEach(fn => fn());
     await waitFor(() => expect(dot()).not.toBe(before));
+  });
+});
+
+// Another device removed the status this task moved into: it shows under the
+// first status instead of vanishing until someone runs Repair.
+describe('KanbanBoard accessibility', () => {
+  it('passes the automatic accessibility checks', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask(), { ...mkTask(), _id: 'task:2', title: 'Pinned one', pinned: true, column_id: 'col:doing' }] });
+    await expectNoAxeViolations(container);
+  });
+});
+
+describe('KanbanBoard task on a removed status', () => {
+  it('shows under the first status', () => {
+    const { getByText } = render(KanbanBoard, { project: mkProject(), tasks: [{ ...mkTask(), column_id: 'col:gone', title: 'Stranded' }] });
+    const column = getByText('Stranded').closest('.column') as HTMLElement;
+    expect(column).not.toBeNull();
+    expect(column.textContent).toContain('Idea');
   });
 });
 
@@ -240,6 +260,57 @@ describe('KanbanBoard empty-submit forms', () => {
   });
 });
 
+describe('KanbanBoard adding a status between two', () => {
+  beforeEach(() => { addColumn.mockReset(); showError.mockReset(); });
+
+  it('offers a "+" in every gap, never after the last status, and no "+ Status" button', () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [] });
+    const labels = [...container.querySelectorAll('.gap-add')].map(b => b.getAttribute('aria-label'));
+    expect(labels).toEqual(['Add status before In Process', 'Add status before Completed']);
+    expect(container.querySelector('.add-col-btn')).toBeNull();
+  });
+
+  it('adds the new status exactly before the column whose gap was used', async () => {
+    const added = mkProject([COLUMNS[0], { id: 'col:new', name: 'Waiting' }, ...COLUMNS.slice(1)]);
+    addColumn.mockResolvedValue(added);
+    const updated = vi.fn();
+    const { container, getByPlaceholderText } = render(KanbanBoard, {
+      props: { project: mkProject(), tasks: [] },
+      events: { projectUpdated: (e: CustomEvent) => updated(e.detail) },
+    } as any);
+
+    await fireEvent.click(container.querySelector('[aria-label="Add status before In Process"]')!);
+    await fireEvent.input(getByPlaceholderText('Status name…'), { target: { value: 'Waiting' } });
+    await fireEvent.click(container.querySelector('.gap-form .add-btn')!);
+
+    expect(addColumn).toHaveBeenCalledWith('project:1', 'Waiting', 'col:doing');
+    await waitFor(() => expect(updated).toHaveBeenCalledWith(added));
+  });
+
+  it('says so when the status could not be saved', async () => {
+    addColumn.mockRejectedValue(new Error('disk full'));
+    const { container, getByPlaceholderText } = render(KanbanBoard, { project: mkProject(), tasks: [] });
+
+    await fireEvent.click(container.querySelector('[aria-label="Add status before Completed"]')!);
+    await fireEvent.input(getByPlaceholderText('Status name…'), { target: { value: 'Waiting' } });
+    await fireEvent.click(container.querySelector('.gap-form .add-btn')!);
+
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not add status. Please try again.'));
+  });
+});
+
+describe('KanbanBoard empty last status', () => {
+  it('hints where finished tasks go only while the last status is empty', () => {
+    let r = render(KanbanBoard, { project: mkProject(), tasks: [] });
+    expect(r.container.querySelectorAll('.col-empty-hint')).toHaveLength(1);
+    expect(r.container.querySelector('.col-empty-hint')!.textContent).toBe('Finished tasks land here.');
+    cleanup();
+
+    r = render(KanbanBoard, { project: mkProject(), tasks: [{ ...mkTask(), column_id: 'col:done' }] });
+    expect(r.container.querySelector('.col-empty-hint')).toBeNull();
+  });
+});
+
 describe('KanbanBoard due badge', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -255,6 +326,8 @@ describe('KanbanBoard due badge', () => {
 
     expect(badge(container).classList.contains('overdue')).toBe(true);
     expect(badge(container).textContent!.trim()).toBe('Overdue · 9 Mar');
+    // Only the word carries the overdue color; the date is dimmed back.
+    expect(badge(container).querySelector('.due-date')!.textContent).toBe(' · 9 Mar');
   });
 
   // A finished task has no deadline left. Flagging it red was a false

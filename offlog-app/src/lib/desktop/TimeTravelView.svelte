@@ -14,6 +14,16 @@
     delete: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON.trash}</svg>`,
   };
   import { fmtDay, localDateStr } from '../utils';
+  import { getDeviceName } from '../../config';
+  // This PC's own changes show only a time; another device's name is kept.
+  const thisDevice = getDeviceName();
+  // The first quoted part of a description is the task's name: it gets
+  // weight so names can be scanned; the text itself is unchanged.
+  function nameParts(desc: string): [string, string, string] | null {
+    const a = desc.indexOf('"');
+    const b = a < 0 ? -1 : desc.indexOf('"', a + 1);
+    return b < 0 ? null : [desc.slice(0, a + 1), desc.slice(a + 1, b), desc.slice(b)];
+  }
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { confirmAction } from '../confirm';
   import { trapFocus } from '../focusTrap';
@@ -208,6 +218,8 @@
           <div class="entries-list" role="list" aria-label="{g.entries.length} change{g.entries.length === 1 ? '' : 's'} on {g.label}">
           {#each g.entries as log (log._id)}
             {@const clickable = entityLabel(log) === 'task'}
+            {@const desc = describeLog(log)}
+            {@const parts = nameParts(desc)}
             {#if clickable}
               <div role="listitem">
               <div
@@ -218,9 +230,9 @@
                 on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEntry(log); } }}
               >
                 <span class="action-ic {log.action}" title={ACTION_LABEL[log.action] ?? log.action} aria-hidden="true">{@html ACTION_ICON[log.action] ?? ACTION_ICON.update}</span>
-                <span class="entry-desc">{describeLog(log)}</span>
+                <span class="entry-desc">{#if parts}{parts[0]}<span class="entry-name">{parts[1]}</span>{parts[2]}{:else}{desc}{/if}</span>
                 <span class="entry-meta">
-                  <span class="entry-source">{log.source ?? 'Unknown device'}</span>
+                  {#if log.source !== thisDevice}<span class="entry-source">{log.source ?? 'Unknown device'}</span>{/if}
                   <span class="entry-time">{fmt(log.ts).split(' · ')[1]}</span>
                 </span>
                 {#if log.project_name && entityLabel(log) !== 'project'}
@@ -233,9 +245,9 @@
                    never focusable since these entries have no click action. -->
               <div class="entry" role="listitem">
                 <span class="action-ic {log.action}" title={ACTION_LABEL[log.action] ?? log.action} aria-hidden="true">{@html ACTION_ICON[log.action] ?? ACTION_ICON.update}</span>
-                <span class="entry-desc">{describeLog(log)}</span>
+                <span class="entry-desc">{#if parts}{parts[0]}<span class="entry-name">{parts[1]}</span>{parts[2]}{:else}{desc}{/if}</span>
                 <span class="entry-meta">
-                  <span class="entry-source">{log.source ?? 'Unknown device'}</span>
+                  {#if log.source !== thisDevice}<span class="entry-source">{log.source ?? 'Unknown device'}</span>{/if}
                   <span class="entry-time">{fmt(log.ts).split(' · ')[1]}</span>
                 </span>
                 <!-- Skipped for a project's own create/delete entry — its
@@ -273,7 +285,7 @@
   /* .scrim is defined globally in app.css */
 
   .panel {
-    position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw);
+    position: fixed; top: var(--chrome-top); right: 0; bottom: 0; width: min(560px, 100vw);
     background: var(--bg); border-left: 1px solid var(--glass-edge);
     box-shadow: var(--elev-3-side); z-index: 402;
     display: flex; flex-direction: column;
@@ -286,12 +298,14 @@
   }
   .panel-title { font-size: var(--fs-xl); font-weight: 700; flex: 1; letter-spacing: -.015em; }
 
+  /* The confirm box's delete pill: red-tinted, never solid. */
   .clear-btn {
-    background: none; border: 1px solid var(--glass-edge); border-radius: 999px;
-    cursor: pointer; font-size: var(--fs-s); font-weight: 600; color: var(--text);
-    height: 32px; padding: 0 14px; transition: color var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
+    border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    cursor: pointer; font-size: var(--fs-s); font-weight: 600; color: var(--danger);
+    height: 32px; padding: 0 14px; transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
-  .clear-btn:hover { color: var(--danger); border-color: var(--danger); }
+  .clear-btn:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); border-color: color-mix(in srgb, var(--danger) 62%, transparent); }
 
   .close-btn {
     background: none; border: none; cursor: pointer; font-size: var(--fs-m);
@@ -300,13 +314,14 @@
   }
   .close-btn:hover { color: var(--text); background: var(--hover); }
 
-  .tt-body { flex: 1; overflow-y: auto; padding: 8px 20px 20px; }
+  .tt-body { flex: 1; overflow-y: auto; padding: 0 20px 20px; }
   .empty { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 3rem; text-align: center; color: var(--faint); font-size: var(--fs-m); }
 
   .day-group { margin-bottom: 16px; }
+  /* Pinned while its day scrolls by; the page's own fill hides rows under it. */
   .day-head {
     display: flex; align-items: baseline; gap: 10px;
-    padding: 0 10px 6px;
+    padding: 8px 10px 6px; position: sticky; top: 0; z-index: 1; background: var(--bg);
   }
   .day-label { font-weight: 700; font-size: var(--fs-s); }
   .day-summary { font-size: var(--fs-xs); color: var(--faint); }
@@ -336,13 +351,13 @@
 
   /* The sentence names the action; the icon only helps the eye scan. */
   .action-ic {
-    width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    background: var(--field-bg); color: var(--muted);
+    width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+    color: var(--faint);
   }
-  .action-ic.delete { color: var(--overdue-ink); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 
   /* Wraps rather than truncating — this view exists to be read. */
-  .entry-desc { grid-column: 2; min-width: 0; color: var(--text); white-space: normal; word-break: break-word; }
+  .entry-desc { grid-column: 2; min-width: 0; color: var(--muted); white-space: normal; word-break: break-word; }
+  .entry-name { color: var(--text); font-weight: 600; }
   /* Own row directly under the description, column 2 only -- see the
      .entry comment above for why this isn't an inline suffix. */
   .entry-project {

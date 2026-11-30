@@ -11,6 +11,7 @@
   import { getWeekStartsMonday, WEEK_START_CHANGED } from '../../config';
   import CardDetail from './CardDetail.svelte';
   import type { TaskDoc, ProjectDoc } from '../types';
+  import { completionSnapshot } from '../completion';
   import { hapticToggle } from '../haptics';
   import { offerUndo, shortTitle } from '../undoToast';
 
@@ -124,6 +125,17 @@
   $: dueToday  = all.filter(t => t.due_date === today);
   $: thisWeek  = all.filter(t => t.due_date! > today && t.due_date! <= weekEnd);
   $: later     = all.filter(t => t.due_date! > weekEnd);
+  // "3d overdue · Wed 25 Nov" → ["3d overdue", " · Wed 25 Nov"]: only the
+  // first part carries the overdue colour.
+  function lateParts(due: string, day: string): [string, string] {
+    const [lateBy, ...when] = dueLabelLong(due, day).split(' · ');
+    return [lateBy, when.length ? ' · ' + when.join(' · ') : ''];
+  }
+  $: summary = [
+    overdue.length && `${overdue.length} overdue`,
+    dueToday.length && `${dueToday.length} today`,
+    (thisWeek.length + later.length) && `${thisWeek.length + later.length} coming up`,
+  ].filter(Boolean).join(', ') || 'Nothing due';
 
   function openDetail(t: DueTask) {
     detailOpenSession++;
@@ -146,9 +158,7 @@
     if (!proj) return;
     const lastCol = proj.columns.at(-1)?.id;
     if (!lastCol || t.column_id === lastCol) return;
-    // Finishing a repeating task also moves its date and resets its steps,
-    // so Undo restores all of them, not just the status.
-    const { _id: id, column_id, due_date, reminder_at, checklist } = t;
+    const id = t._id, before = completionSnapshot(t);
     try {
       await updateTask(id!, { column_id: lastCol });
       await load();
@@ -157,24 +167,24 @@
       showError('Could not update task. Please try again.');
       return;
     }
-    offerUndo(`done:${id}`, `Finished "${shortTitle(t.title)}"`, async () => { await updateTask(id!, { column_id, due_date, reminder_at, checklist }); await load(); });
+    offerUndo(`done:${id}`, `Finished "${shortTitle(t.title)}"`, async () => { await updateTask(id!, before); await load(); });
   }
 </script>
 
 <div class="agenda">
   <div class="fluid-stage over-scroll">
-  <div class="agenda-header fluid-panel glass flat">
+  <div class="agenda-header fluid-panel view-head">
     <button class="hamburger" on:click={() => dispatch('menu')} aria-label="Menu">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
     </button>
     <div class="title-block">
       <h1 class="agenda-title">Agenda</h1>
-      <span class="agenda-count">{all.length} task{all.length === 1 ? '' : 's'} with due dates</span>
+      <span class="agenda-count">{summary}</span>
     </div>
     <div class="agenda-header-actions">
       <!-- Same Command Palette button/icon as List view's top bar; Agenda
            has its own header rather than the shared board-header. -->
-      <button class="palette-btn" on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+      <button class="palette-btn cmd-entry" on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">{@html ICON.palette}</svg>
       </button>
       <div class="mode-toggle">
@@ -290,7 +300,7 @@
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
               </div>
               {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
-              <span class="due-chip overdue">{dueLabelLong(t.due_date!, today)}</span>
+              <span class="due-chip overdue">{lateParts(t.due_date!, today)[0]}<span class="due-date">{lateParts(t.due_date!, today)[1]}</span></span>
             </div>
           {/each}
         </section>
@@ -298,7 +308,7 @@
 
       {#if dueToday.length}
         <section class="glass flat">
-          <div class="group-label today-label">Today <span class="badge-count">{dueToday.length}</span></div>
+          <div class="group-label">Today <span class="badge-count">{dueToday.length}</span></div>
           {#each dueToday as t (t._id)}
             <div
               class="task-row"
@@ -321,7 +331,7 @@
 
       {#if thisWeek.length}
         <section class="glass flat">
-          <div class="group-label week-label">This week <span class="badge-count">{thisWeek.length}</span></div>
+          <div class="group-label">This week <span class="badge-count">{thisWeek.length}</span></div>
           {#each thisWeek as t (t._id)}
             <div
               class="task-row"
@@ -345,7 +355,7 @@
 
       {#if later.length}
         <section class="glass flat">
-          <div class="group-label later-label">Later <span class="badge-count">{later.length}</span></div>
+          <div class="group-label">Later <span class="badge-count">{later.length}</span></div>
           {#each later as t (t._id)}
             <div
               class="task-row"
@@ -514,6 +524,8 @@
   /* Same markers as the phone's Month: today is a ring on the number, the
      selected day a solid dot, its cell the Fluid selected fill. */
   .month-cell.selected { background: var(--sel-fill); }
+  /* Today's whole cell carries the faint accent glow, so it is found at a glance. */
+  .month-cell.today:not(.selected) { background: var(--glow); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
   /* min-height:20px (and the flex centering) must apply to EVERY day, not
      just "today": the fixed-size circle badge below only changes today's
      cell, so without it every other day's plain-text number is shorter and
@@ -543,7 +555,7 @@
      crammed into the cell itself. */
   .month-titles { display: flex; flex-direction: column; gap: 1px; width: 100%; }
   .month-title-chip {
-    font-size: var(--fs-xs); color: var(--text); width: 100%;
+    font-size: var(--fs-xs); color: var(--muted); width: 100%;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .month-more { font-size: var(--fs-2xs); color: var(--faint); }
@@ -583,7 +595,7 @@
 
   .agenda-body {
     flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
-    padding: 20px 28px 40px;
+    padding: 8px 28px 40px;
     width: 100%; box-sizing: border-box;
   }
 
@@ -592,33 +604,15 @@
   /* One glass panel per group, its tasks lined rows inside. */
   section { border-radius: var(--r-l); padding: 12px 16px 4px; margin-bottom: 16px; }
 
+  /* Same heading as the Dashboard's sections: quiet, sentence case, a plain
+     count. Only Overdue keeps a touch of colour. */
   .group-label {
-    font-family: var(--mono); font-size: var(--fs-2xs); text-transform: uppercase;
-    letter-spacing: .08em; font-weight: 700;
-    display: flex; align-items: center; gap: 8px;
+    font-size: var(--fs-s); font-weight: 600; color: var(--faint);
+    display: flex; align-items: baseline; gap: 6px;
     margin-bottom: 4px;
   }
   .overdue-label { color: var(--overdue-ink); }
-  .today-label   { color: var(--accent); }
-  .week-label    { color: var(--success-ink); }
-  .later-label   { color: var(--faint); }
-
-  .badge-count {
-    /* --on-accent, not a hardcoded #fff, which fails contrast badly on
-       most of these backgrounds in dark mode. --on-accent's white/dark
-       split matches --overdue-ink/--accent/--faint's per-theme lightness
-       swap; --success needs its own override below since it stays bright
-       in both themes rather than swapping. */
-    color: var(--on-accent); opacity: .9;
-    font-size: var(--fs-2xs); padding: 1px 5px; border-radius: 8px; font-weight: 700;
-  }
-  /* background can't use currentColor here — that would read the badge's
-     own `color` (white) rather than the parent label's color, so each
-     variant gets an explicit background matching its label */
-  .overdue-label .badge-count { background: var(--overdue-ink); }
-  .today-label   .badge-count { background: var(--accent); }
-  .week-label    .badge-count { background: var(--success); color: var(--ink-fixed-dark); }
-  .later-label   .badge-count { background: var(--faint); }
+  .badge-count { font-weight: 400; opacity: .8; font-variant-numeric: tabular-nums; }
 
   .task-row {
     /* Flex, not a grid: rows without a date keep priority at the right edge. */
@@ -654,6 +648,7 @@
   /* Dates as text, like a card's footer: only overdue takes a colour. */
   .due-chip { font-size: var(--fs-s); font-weight: 600; color: var(--muted); white-space: nowrap; }
   .due-chip.overdue { color: var(--overdue-ink); }
+  .due-chip .due-date { color: var(--muted); }
 
   @media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
     .hamburger { display: flex; }

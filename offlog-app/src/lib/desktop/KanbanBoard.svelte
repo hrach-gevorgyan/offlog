@@ -2,9 +2,8 @@
   import { ICON } from '../shared/iconPaths';
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import { fade, fly, scale } from 'svelte/transition';
-  import { popIn, popOut, easeDecelerate, easeAccelerate } from '../motion';
+  import { popIn, popOut, itemIn, itemOut, reflow, formIn, formOut } from '../motion';
   import { flip } from 'svelte/animate';
-  import { cubicOut } from 'svelte/easing';
   import type { ProjectDoc, TaskDoc } from '../types';
   import { createTask, updateTask, computeDropPosition, computeGroupDropPosition, addColumn, renameColumn, reorderColumns, removeColumn, archiveColumnTasks, archiveTask, unarchiveTask, duplicateTask, deleteTask, getTaskById, getTaskIdsWithRelatedLinks, getTaskIdsBlocked, getTagColorOverrides, ensureFreshTagColor, subscribe } from '../db';
   import { parseQuickAdd } from '../nlpParse';
@@ -13,7 +12,7 @@
   import { confirmAction } from '../confirm';
   import CardDetail from './CardDetail.svelte';
   import PinStar from './PinStar.svelte';
-  import { filterTasks, dueLabel, daysDiff, type CustomFieldFilter } from '../utils';
+  import { filterTasks, dueLabel, daysDiff, shownColumnId, type CustomFieldFilter } from '../utils';
   import { today } from '../today';
   import { hapticToggle, hapticDragStart, hapticDragDrop } from '../haptics';
   import { resolveTagColor, soften } from '../tagColors';
@@ -44,7 +43,7 @@
   $: tasksByCol = Object.fromEntries(
     project.columns.map(col => [
       col.id,
-      sortTasks(visibleTasks.filter(t => t.column_id === col.id)),
+      sortTasks(visibleTasks.filter(t => shownColumnId(t, project.columns) === col.id)),
     ])
   );
 
@@ -311,6 +310,7 @@
   let editingColName = '';
   let newColName = '';
   let addingCol = false;
+  let addColBefore: string | null = null;
 
   async function saveColRename(colId: string) {
     const name = editingColName.trim();
@@ -331,11 +331,12 @@
     // Same reasoning as quickAdd() above -- stay open on empty submit.
     if (!name) return;
     try {
-      const updated = await addColumn(project._id, name);
+      const updated = await addColumn(project._id, name, addColBefore ?? undefined);
       project = updated;
       dispatch('projectUpdated', updated);
       newColName = '';
       addingCol = false;
+      addColBefore = null;
     } catch {
       showError('Could not add status. Please try again.');
     }
@@ -579,17 +580,43 @@
 {/if}
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <div class="board" bind:this={boardEl} on:touchmove|nonpassive={onTouchMove} on:touchend={onTouchEnd} on:touchcancel={onTouchCancel}>
-  {#each project.columns as col (col.id)}
+  {#each project.columns as col, colIdx (col.id)}
     <div
       class="column glass flat"
       class:col-drag-over={dragOverCol === col.id}
       on:dragover={(e) => onColDragOver(e, col.id)}
       on:drop={(e) => onColDrop(e, col.id)}
       on:dragend={() => { dragCol = null; dragOverCol = null; }}
-      in:scale={{ duration: 150, start: 0.92, easing: easeDecelerate }}
-      out:fade={{ duration: 110, easing: easeAccelerate }}
-      animate:flip={{ duration: 200, easing: cubicOut }}
+      in:scale={itemIn}
+      out:fade={itemOut}
+      animate:flip={reflow}
     >
+      <!-- Lives inside the column, over the gap to its left: animate:flip
+           needs the column to be the each block's only child. -->
+      {#if colIdx > 0}
+        <div class="col-gap">
+          {#if addColBefore === col.id}
+            <div class="gap-form glass pop" in:scale={formIn} out:scale={formOut}>
+              <!-- svelte-ignore a11y-autofocus -->
+              <input
+                autofocus
+                class="col-name-input"
+                bind:value={newColName}
+                placeholder="Status name…"
+                on:keydown={(e) => { if (e.key === 'Enter') doAddCol(); if (e.key === 'Escape') addColBefore = null; }}
+              />
+              <div class="quick-add-actions">
+                <button class="add-btn" on:click={doAddCol}>Add</button>
+                <button on:click={() => addColBefore = null}>Cancel</button>
+              </div>
+            </div>
+          {:else}
+            <button class="gap-add" title="Add status here" aria-label="Add status before {col.name}" on:click={() => { addColBefore = col.id; addingCol = false; newColName = ''; }}>
+              <svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg>
+            </button>
+          {/if}
+        </div>
+      {/if}
       <!-- Column header — this is the drag handle for reordering columns -->
       <div
         class="col-header"
@@ -634,6 +661,10 @@
         on:drop={(e) => onCardListDrop(e, col.id)}
       >
         {#each tasksByCol[col.id] ?? [] as task, idx (task._id)}
+          <!-- The menu sits beside the card, not inside it: a button inside
+               the card's own role="button" is a control nested in a control,
+               which screen readers can't reach reliably. -->
+          <div class="card-slot" in:scale={itemIn} out:fade={itemOut} animate:flip={reflow}>
           <div
             class="card glass glass-inner"
             data-task-idx={idx}
@@ -649,54 +680,9 @@
             on:touchstart|nonpassive={(e) => onTouchStart(e, task, e.currentTarget)}
             on:click={() => { if (!touchGhost) openDetail(task); }}
             on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(task); } }}
-            in:scale={{ duration: 150, start: 0.92, easing: easeDecelerate }}
-            out:fade={{ duration: 110, easing: easeAccelerate }}
-            animate:flip={{ duration: 200, easing: cubicOut }}
           >
             <div class="card-top">
               <span class="card-title">{task.title}</span>
-              <div class="card-menu-wrap">
-                <button
-                  type="button"
-                  class="card-menu-trigger"
-                  bind:this={cardMenuTriggerEl}
-                  on:click|stopPropagation={() => openCardMenu = openCardMenu === task._id ? null : task._id!}
-                  aria-label="Task actions"
-                  aria-expanded={openCardMenu === task._id}
-                >
-                  <svg viewBox="0 0 14 14" width="13" height="13" fill="currentColor"><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="11" cy="7" r="1.2"/></svg>
-                </button>
-                {#if openCardMenu === task._id}
-                  <div class="card-menu glass pop" bind:this={cardMenuPanelEl} on:click|stopPropagation on:keydown={(e) => { onCardMenuKey(e); e.stopPropagation(); }} in:fly={popIn} out:fly={popOut}>
-                    <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; togglePin(task); }}>
-                      <PinStar size={12} filled={task.pinned} stroked />
-                      {task.pinned ? 'Unpin' : 'Pin to top'}
-                    </button>
-                    <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; cardArchive(task); }}>
-                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.archive}</svg>
-                      Archive
-                    </button>
-                    <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; cardDuplicate(task); }}>
-                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.copy}</svg>
-                      Duplicate
-                    </button>
-                    {#if project.columns.length > 1}
-                      <div class="card-menu-divider"></div>
-                      <div class="card-menu-label">Move to</div>
-                      {#each project.columns.filter(c => c.id !== task.column_id) as col (col.id)}
-                        <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; cardMove(task, col.id); }}>
-                          {col.name}
-                        </button>
-                      {/each}
-                    {/if}
-                    <div class="card-menu-divider"></div>
-                    <button type="button" class="card-menu-item card-menu-item-danger" on:click={() => { openCardMenu = null; cardDelete(task); }}>
-                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
-                      Delete
-                    </button>
-                  </div>
-                {/if}
-              </div>
             </div>
             {#if task.tags.length}
               <div class="card-tags">
@@ -709,9 +695,10 @@
               <div class="card-foot">
                 {#if task.pinned}<span class="foot-pin" title="Pinned" role="img" aria-label="Pinned"><PinStar size={12} filled={false} stroked /></span>{/if}
                 {#if task.due_date}
+                  {@const due = dueLabel(task.due_date, '', task.column_id === project.columns.at(-1)?.id, $today)}
                   <span class="foot-due {dueDateClass(task, $today)}">
                     <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.date}</svg>
-                    {dueLabel(task.due_date, '', task.column_id === project.columns.at(-1)?.id, $today)}
+                    {#if due.startsWith('Overdue · ')}Overdue<span class="due-date">{' · ' + due.slice('Overdue · '.length)}</span>{:else}{due}{/if}
                   </span>
                 {/if}
                 {#if task.priority >= 2 && PRIORITY_LABEL[task.priority]}<span class="foot-prio" style:color={PRIORITY_COLOR[task.priority]}>{PRIORITY_LABEL[task.priority]}</span>{/if}
@@ -741,11 +728,54 @@
               </div>
             {/if}
           </div>
+              <div class="card-menu-wrap">
+                <button
+                  type="button"
+                  class="card-menu-trigger"
+                  bind:this={cardMenuTriggerEl}
+                  on:click|stopPropagation={() => openCardMenu = openCardMenu === task._id ? null : task._id!}
+                  aria-label="Task actions"
+                  aria-expanded={openCardMenu === task._id}
+                >
+                  <svg viewBox="0 0 14 14" width="13" height="13" fill="currentColor"><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="11" cy="7" r="1.2"/></svg>
+                </button>
+                {#if openCardMenu === task._id}
+                  <div class="card-menu glass pop" bind:this={cardMenuPanelEl} on:click|stopPropagation on:keydown={(e) => { onCardMenuKey(e); e.stopPropagation(); }} in:fly={popIn} out:fly={popOut}>
+                    <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; togglePin(task); }}>
+                      <PinStar size={12} filled={task.pinned} stroked />
+                      {task.pinned ? 'Unpin' : 'Pin to top'}
+                    </button>
+                    <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; cardArchive(task); }}>
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.archive}</svg>
+                      Archive
+                    </button>
+                    <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; cardDuplicate(task); }}>
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.copy}</svg>
+                      Duplicate
+                    </button>
+                    {#if project.columns.length > 1}
+                      <div class="card-menu-divider"></div>
+                      <div class="card-menu-label">Move to</div>
+                      {#each project.columns.filter(c => c.id !== task.column_id) as col (col.id)}
+                        <button type="button" class="card-menu-item card-menu-move" on:click={() => { openCardMenu = null; cardMove(task, col.id); }}>
+                          {col.name}
+                        </button>
+                      {/each}
+                    {/if}
+                    <div class="card-menu-divider"></div>
+                    <button type="button" class="card-menu-item card-menu-item-danger" on:click={() => { openCardMenu = null; cardDelete(task); }}>
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
+                      Delete
+                    </button>
+                  </div>
+                {/if}
+              </div>
+          </div>
         {/each}
 
         {#if quickAddCol === col.id}
           <!-- svelte-ignore a11y-autofocus -->
-          <div class="quick-add-form" transition:scale={{ duration: 140, start: 0.95, easing: cubicOut }}>
+          <div class="quick-add-form" in:scale={formIn} out:scale={formOut}>
             <input
               autofocus
               class="quick-input"
@@ -762,15 +792,19 @@
         {:else if col.id !== project.columns.at(-1)?.id || project.columns.length === 1}
           <!-- Not on the done status: a task added there would be born finished. -->
           <button class="add-card-btn" on:click={() => quickAddCol = col.id}>+ Add task</button>
+        {:else if (tasksByCol[col.id]?.length ?? 0) === 0}
+          <p class="col-empty-hint">Finished tasks land here.</p>
         {/if}
       </div>
     </div>
   {/each}
 
-  <!-- Add column -->
+  <!-- Add column: only while there is no gap between two statuses to add
+       from; the gaps' "+" covers every other case. -->
+  {#if project.columns.length < 2}
   <div class="add-col-area">
     {#if addingCol}
-      <div class="add-col-form" transition:scale={{ duration: 140, start: 0.95, easing: cubicOut }}>
+      <div class="add-col-form" in:scale={formIn} out:scale={formOut}>
         <!-- svelte-ignore a11y-autofocus -->
         <input
           autofocus
@@ -788,6 +822,7 @@
       <button class="add-col-btn" on:click={() => { addingCol = true; newColName = ''; }}>+ Status</button>
     {/if}
   </div>
+  {/if}
 </div>
 
 {#if detailTask}
@@ -815,7 +850,7 @@
   .board {
     display: flex;
     gap: 1rem;
-    padding: 1.5rem 1.75rem;
+    padding: .75rem 1.75rem 1.5rem;
     overflow-x: auto;
     align-items: flex-start;
     min-height: 0;
@@ -837,6 +872,7 @@
   /* A .glass panel like the sidebar; its cards are .glass-inner, a lighter
      glass that needs no blur of its own (app.css). */
   .column {
+    position: relative;
     border-radius: var(--radius);
     width: 286px;
     min-width: 240px;
@@ -918,16 +954,20 @@
                 transform var(--dur) var(--ease),
                 opacity var(--dur) var(--ease);
   }
-  .card:hover {
+  .card-slot { position: relative; }
+  .card-slot:hover .card {
     border-color: var(--glass-edge-hover);
     transform: translateY(-2px);
   }
-  .card.dragging { opacity: .35; transition: none; transform: none; }
+  .card-slot .card.dragging { opacity: .35; transition: none; transform: none; }
   .card.insert-before { box-shadow: inset 0 2px 0 var(--accent), inset 0 1px 0 var(--glass-hi), var(--glass-shadow); }
 
   .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
-  .card-title { font-size: var(--fs-l); font-weight: 600; line-height: 1.4; color: var(--text); flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .card-menu-wrap { position: relative; flex-shrink: 0; margin: -5px -5px 0 0; }
+  /* Room for the menu button laid over the card's top-right corner. */
+  .card-title { font-size: var(--fs-l); font-weight: 600; line-height: 1.4; color: var(--text); flex: 1; min-width: 0; overflow-wrap: anywhere; padding-right: 22px; }
+  .card-menu-wrap { position: absolute; top: 9px; right: 9px; transition: transform var(--dur) var(--ease); }
+  .card-slot:hover .card-menu-wrap { transform: translateY(-2px); }
+  .card-slot:has(.card.dragging) .card-menu-wrap { transform: none; }
   .card-menu-trigger {
     display: flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; padding: 0;
@@ -935,25 +975,27 @@
     opacity: 0; transition: opacity var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
     cursor: pointer;
   }
-  .card:hover .card-menu-trigger, .card-menu-trigger:focus-visible { opacity: 1; }
+  .card-slot:hover .card-menu-trigger, .card-menu-trigger:focus-visible { opacity: 1; }
   .card-menu-trigger:hover { background: var(--hover); color: var(--text); }
   .card-menu {
     position: absolute; top: calc(100% + 2px); right: 0;
-    width: 168px; border-radius: var(--r-l);
-    padding: .3rem; display: flex; flex-direction: column; z-index: 10;
+    width: 190px; border-radius: var(--r-l);
+    padding: .35rem; display: flex; flex-direction: column; z-index: 10;
   }
   .card-menu-item {
-    display: flex; align-items: center; gap: 8px;
-    background: none; border: none; border-radius: var(--radius-sm);
-    padding: .4rem .55rem; font-size: var(--fs-s); font-weight: 500;
+    display: flex; align-items: center; gap: 9px;
+    background: none; border: none; border-radius: var(--r-m);
+    padding: .42rem .6rem; font-size: var(--fs-m); font-weight: 500;
     color: var(--text); cursor: pointer; text-align: left;
   }
   .card-menu-item:hover { background: var(--hover); }
   .card-menu-item svg { flex-shrink: 0; color: var(--muted); }
-  .card-menu-divider { height: 1px; background: var(--line); margin: .25rem .15rem; }
+  .card-menu-divider { height: 1px; background: var(--line); margin: .3rem .35rem; }
+  /* Text lines up with the icon rows' text: 13px icon + 9px gap. */
+  .card-menu-move { padding-left: calc(.6rem + 22px); }
   .card-menu-label {
-    font-size: var(--fs-s); font-weight: 500;
-    color: var(--faint); padding: .3rem .55rem .15rem;
+    font-size: var(--fs-s); font-weight: 600;
+    color: var(--faint); padding: .35rem .6rem .15rem;
   }
   .card-menu-item-danger { color: var(--danger); }
   .card-menu-item-danger svg { color: var(--danger); }
@@ -968,6 +1010,7 @@
   .foot-pin { display: inline-flex; color: var(--accent); }
   .foot-due { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--muted); }
   .foot-due.overdue { color: var(--overdue-ink); }
+  .foot-due.overdue .due-date { color: var(--muted); }
   .foot-prio { font-weight: 700; }
   .foot-marks { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
   .meta-badge {
@@ -986,10 +1029,12 @@
   }
   .card-tag-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 
+  .col-empty-hint { margin: 0; padding: .5rem 0 .2rem; text-align: center; font-size: var(--fs-s); color: var(--faint); }
+
   .add-card-btn {
-    border: 1.5px solid var(--border-strong); background: none; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--border-strong) 65%, transparent); background: none; cursor: pointer;
     color: var(--faint); font-size: var(--fs-m); font-weight: 500;
-    text-align: center; padding: .5rem;
+    text-align: center; padding: .36rem;
     border-radius: var(--radius-sm); width: 100%;
     transition: color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
@@ -1009,12 +1054,48 @@
   }
   .add-btn { background: var(--text) !important; color: var(--bg) !important; border-color: var(--text) !important; }
 
+  /* Spans the board's 1rem gap left of the column. The "+" shows on hover
+     or keyboard focus, and stays visible on touch screens, which can't hover. */
+  .col-gap {
+    position: absolute; top: 0; bottom: 0; left: calc(-1rem - 1px); width: 1rem;
+    display: flex; justify-content: center; z-index: 3;
+  }
+  /* The insertion line: marks where the new status will land. */
+  .col-gap::before {
+    content: ''; position: absolute; top: 46px; bottom: 16px; left: 50%; width: 1.5px;
+    transform: translateX(-50%); border-radius: 2px;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 40%, transparent), transparent);
+    opacity: 0; transition: opacity var(--dur-hover) var(--ease-hover);
+  }
+  .gap-add {
+    position: relative; margin-top: 10px; width: 26px; height: 26px; padding: 0; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--glass-edge); border-radius: 50%;
+    background: var(--glass-solid); box-shadow: inset 0 1px 0 var(--glass-hi), var(--elev-1);
+    color: var(--muted); cursor: pointer; opacity: 0; transform: scale(.85);
+    transition: opacity var(--dur-hover) var(--ease-hover), transform var(--dur-hover) var(--ease-hover),
+                color var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover),
+                background var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
+  }
+  .col-gap:hover::before, .col-gap:focus-within::before { opacity: 1; }
+  .col-gap:hover .gap-add, .gap-add:focus-visible { opacity: 1; transform: none; }
+  .gap-add:hover {
+    color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--glass-solid));
+    box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  @media (hover: none) { .gap-add { opacity: .7; transform: none; } }
+  .gap-form {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    width: 220px; padding: .6rem; border-radius: var(--radius); z-index: 20;
+    display: flex; flex-direction: column; gap: .45rem;
+  }
   .add-col-area { flex-shrink: 0; flex-grow: 0; display: flex; flex-direction: column; }
   .add-col-form { width: 220px; }
   .add-col-btn {
-    background: none; border: 1.5px solid var(--border-strong);
+    background: none; border: 1px solid color-mix(in srgb, var(--border-strong) 65%, transparent);
     border-radius: var(--radius); color: var(--faint); cursor: pointer;
-    padding: .7rem 1.2rem; font-size: var(--fs-m); font-weight: 600; white-space: nowrap;
+    padding: .5rem 1.1rem; font-size: var(--fs-m); font-weight: 500; white-space: nowrap;
     transition: border-color var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .add-col-btn:hover { border-color: var(--accent); color: var(--accent); }

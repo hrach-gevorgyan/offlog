@@ -175,7 +175,7 @@
   /* .scrim is defined globally in app.css */
 
   .panel {
-    position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw);
+    position: fixed; top: var(--chrome-top); right: 0; bottom: 0; width: min(420px, 100vw);
     background: var(--bg); border-left: 1px solid var(--glass-edge);
     box-shadow: var(--elev-3-side); z-index: 402;
     display: flex; flex-direction: column;

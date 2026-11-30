@@ -152,10 +152,12 @@
               {#if t.project_name}<span class="item-proj">{t.project_name}</span>{/if}
             </div>
             <span class="item-time">{timeAgo(t.updated_at)}</span>
+            <div class="item-actions">
             <button class="restore-btn" on:click={() => restore(t._id!)} aria-label="Restore {t.title}">Restore</button>
             <button class="forever-btn" on:click={() => removeForever(t)} title="Delete forever" aria-label="Delete forever: {t.title}">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
             </button>
+            </div>
           </div>
         {/each}
       </div>
@@ -168,7 +170,7 @@
   /* .scrim is defined globally in app.css */
 
   .panel {
-    position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100vw);
+    position: fixed; top: var(--chrome-top); right: 0; bottom: 0; width: min(560px, 100vw);
     background: var(--bg); border-left: 1px solid var(--glass-edge);
     box-shadow: var(--elev-3-side); z-index: 402;
     display: flex; flex-direction: column;
@@ -187,20 +189,22 @@
   }
 
   /* The task window's round buttons. */
+  /* The confirm box's pills: outlined for the action, red-tinted (never
+     solid) when it deletes. */
   .clear-btn {
-    background: none; border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent); border-radius: 999px;
     cursor: pointer; font-size: var(--fs-s); font-weight: 600; color: var(--danger);
-    height: 32px; padding: 0 14px; transition: background var(--dur-hover) var(--ease-hover); flex-shrink: 0;
+    height: 32px; padding: 0 14px; transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover); flex-shrink: 0;
   }
-  .clear-btn:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .clear-btn:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); border-color: color-mix(in srgb, var(--danger) 62%, transparent); }
   .clear-btn:disabled { opacity: .5; cursor: default; }
 
   .restore-all-btn {
-    background: none; border: 1px solid var(--glass-edge); border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 7%, transparent); border: 1px solid color-mix(in srgb, var(--text) 24%, transparent); border-radius: 999px;
     cursor: pointer; font-size: var(--fs-s); font-weight: 600; color: var(--text);
     height: 32px; padding: 0 14px; transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover); flex-shrink: 0;
   }
-  .restore-all-btn:hover { border-color: var(--glass-edge-hover); }
+  .restore-all-btn:hover { background: color-mix(in srgb, var(--text) 11%, transparent); border-color: color-mix(in srgb, var(--text) 34%, transparent); }
   .restore-all-btn:disabled { opacity: .5; cursor: default; }
 
   .close-btn {
@@ -231,17 +235,33 @@
     white-space: nowrap; flex-shrink: 0;
   }
 
+  /* A row's buttons take the time's place on hover or keyboard focus;
+     touch screens, which have no hover, show both, the buttons a shade fainter. */
+  .item-row { position: relative; }
+  /* As wide as the buttons, so they never cover a long title. */
+  .item-time { min-width: 118px; text-align: right; transition: opacity var(--dur-hover) var(--ease-hover); }
+  .item-actions {
+    position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+    display: flex; align-items: center; gap: 6px; opacity: 0; pointer-events: none;
+    transition: opacity var(--dur-hover) var(--ease-hover);
+  }
+  .item-row:hover .item-actions, .item-row:focus-within .item-actions { opacity: 1; pointer-events: auto; }
+  .item-row:hover .item-time, .item-row:focus-within .item-time { opacity: 0; }
+  @media (hover: none) {
+    .item-actions { position: static; transform: none; opacity: .75; pointer-events: auto; }
+    .item-time { min-width: 0; }
+  }
   .restore-btn {
     flex-shrink: 0; background: none; border: 1px solid var(--glass-edge); cursor: pointer;
     color: var(--text); font-size: var(--fs-s); font-weight: 600; height: 28px; padding: 0 12px;
-    border-radius: 999px; transition: border-color var(--dur-hover) var(--ease-hover);
+    border-radius: 999px; transition: border-color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
   }
   .restore-btn:hover { border-color: var(--glass-edge-hover); }
   .forever-btn {
     flex-shrink: 0; display: flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; background: none; border: none; cursor: pointer;
     color: var(--faint); padding: 0; border-radius: 999px;
-    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
   }
   .forever-btn:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: color-mix(in srgb, var(--danger) 82%, var(--text)); }
 </style>

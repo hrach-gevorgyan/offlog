@@ -70,6 +70,7 @@ vi.mock('../src/lib/store', () => ({
   showError: (...a: unknown[]) => showError(...a),
   modalOpen: writable(false),
   projects: writable([]),
+  spaces: writable([]),
   announceSyncHost: vi.fn(),
 }));
 
@@ -92,10 +93,11 @@ vi.mock('../src/lib/desktop/updateChecker', () => ({
 }));
 
 const getAutoBackupUsage = vi.fn().mockResolvedValue(null);
+const backup = vi.hoisted(() => ({ at: null as string | null }));
 const autoCopies = vi.hoisted(() => ({ list: [] as { name: string; at: string; bytes: number }[], read: vi.fn() }));
 vi.mock('../src/lib/autoBackup', () => ({
   isAutoBackupEnabled: () => true, setAutoBackupEnabled: vi.fn(),
-  getLastAutoBackupAt: () => null,
+  getLastAutoBackupAt: () => backup.at,
   listAutoBackups: async () => autoCopies.list, readAutoBackup: (...a: unknown[]) => autoCopies.read(...a),
   // loadBreakdown() reads this for the storage section. Omitting it left an
   // unhandled rejection that every test still "passed" through -- the exact
@@ -116,7 +118,8 @@ vi.mock('../src/lib/theme', () => ({
   prefersReducedMotion: () => false,
 }));
 
-import dbDefault, { importJSON } from '../src/lib/db';
+import dbDefault, { importJSON, syncState } from '../src/lib/db';
+import { spaces as spacesStore, projects as projectsStore } from '../src/lib/store';
 import { closeOnBack } from '../src/lib/modalStack';
 import SettingsPanel from '../src/lib/desktop/SettingsPanel.svelte';
 import { LIMITS, PRIVACY_URL } from '../src/lib/shared/privacyPoints';
@@ -247,7 +250,7 @@ describe('SettingsPanel Escape key', () => {
     // unwind this test's layer mid-test.
     await new Promise(r => setTimeout(r, 450));
     const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
-    render(SettingsPanel, { initialCategory: 'appearance' });
+    render(SettingsPanel);
     const stateBeforeTop = history.state;
     closeOnBack(vi.fn());
 
@@ -625,5 +628,84 @@ describe('SettingsPanel Privacy', () => {
     await fireEvent.click(getByText('Copy'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not copy the address. Please try again.'));
     vi.unstubAllGlobals();
+  });
+});
+
+// The desktop home: one tile per topic with how it stands right now; a tile
+// glows only when that topic needs the user.
+describe('SettingsPanel home', () => {
+  const tile = (c: HTMLElement, label: string) =>
+    [...c.querySelectorAll('.nav-item')].find(b => b.querySelector('.tile-label')?.textContent === label) as HTMLButtonElement;
+  const status = (c: HTMLElement, label: string) => tile(c, label).querySelector('.tile-status')!.textContent;
+
+  afterEach(() => {
+    cleanup();
+    (syncState as { status: string }).status = 'idle';
+    (syncState as { conflictCount?: number }).conflictCount = 0;
+    backup.at = null; appLock.on = false;
+    (spacesStore as unknown as { set: (v: unknown[]) => void }).set([]);
+    (projectsStore as unknown as { set: (v: unknown[]) => void }).set([]);
+  });
+
+  it('opens on the tiles, each saying how its topic stands', () => {
+    (spacesStore as unknown as { set: (v: unknown[]) => void }).set([{ _id: 'space:a' }, { _id: 'space:b' }]);
+    (projectsStore as unknown as { set: (v: unknown[]) => void }).set([{ _id: 'project:a' }]);
+    appLock.on = true;
+    const { container, getByText } = render(SettingsPanel);
+    getByText('Everything here is saved on this PC.');
+    expect(container.querySelector('.detail-title')).toBeNull();
+    expect(status(container, 'Organize')).toBe('2 spaces · 1 project');
+    expect(status(container, 'App lock')).toBe('On');
+    expect(status(container, 'Appearance')).toBe('System · Monday · 24h');
+  });
+
+  it('opens a topic with its own line, and Back and Escape return to the tiles', async () => {
+    const close = vi.fn();
+    const { container, getByText, getByLabelText } = render(SettingsPanel, { events: { close } } as any);
+    await fireEvent.click(tile(container, 'Sync'));
+    getByText('Keep your devices in step.');
+    await fireEvent.click(getByLabelText('Back to categories'));
+    await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull());
+    await fireEvent.click(tile(container, 'Privacy'));
+    getByText('What stays on this device, and what leaves it.');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull());
+    // Escape on a topic steps back to the tiles; it never closes Settings.
+    await new Promise(r => setTimeout(r, 500));
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('a topic opened directly steps back to the tiles on Escape, not out of Settings', async () => {
+    await new Promise(r => setTimeout(r, 450));
+    const close = vi.fn();
+    const { container, getByText } = render(SettingsPanel, { props: { initialCategory: 'sync' }, events: { close } } as any);
+    getByText('Keep your devices in step.');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull());
+    await new Promise(r => setTimeout(r, 500));
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('glows nothing when every topic is fine', () => {
+    backup.at = new Date().toISOString();
+    const { container } = render(SettingsPanel);
+    expect(container.querySelectorAll('.nav-item.needs')).toHaveLength(0);
+  });
+
+  it('glows Sync when it fails or has conflicts', () => {
+    (syncState as { status: string }).status = 'error';
+    const { container } = render(SettingsPanel);
+    expect(tile(container, 'Sync').classList.contains('needs')).toBe(true);
+    cleanup();
+    (syncState as { status: string }).status = 'idle';
+    (syncState as { conflictCount?: number }).conflictCount = 2;
+    const second = render(SettingsPanel).container;
+    expect(tile(second, 'Sync').classList.contains('needs')).toBe(true);
+  });
+
+  it('glows Backup & restore once the last automatic backup is over a week old', () => {
+    backup.at = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    const { container } = render(SettingsPanel);
+    expect(tile(container, 'Backup & restore').classList.contains('needs')).toBe(true);
   });
 });

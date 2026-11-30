@@ -2,14 +2,14 @@
   import { ICON } from '../shared/iconPaths';
   import { onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { toastIn, toastOut, revealIn, revealOut } from '../motion';
+  import { toastIn, toastOut, revealIn, revealOut, reflow } from '../motion';
   import { flip } from 'svelte/animate';
-  import { cubicOut } from 'svelte/easing';
   import type { ProjectDoc, TaskDoc, CustomFieldDef } from '../types';
+  import { completionSnapshot, type CompletionSnapshot } from '../completion';
   import { updateTask, unarchiveTask, getArchivedTasksForProject, getCustomFieldDefs, getTaskById, getTagColorOverrides, subscribe } from '../db';
   import { resolveTagColor, soften } from '../tagColors';
   import { reloadTasks, showError, projects } from '../store';
-  import { PRIORITY_LABEL as PRIO_LABEL } from '../constants';
+  import { PRIORITY_LABEL as PRIO_LABEL, PRIORITY_COLOR } from '../constants';
   import { dueLabel, dueInk, filterTasks, fmtDay, dayOf, type CustomFieldFilter } from '../utils';
   import { today } from '../today';
   import CardDetail from './CardDetail.svelte';
@@ -463,21 +463,12 @@
   // The mark-done circle is a single click with no confirmation, so the
   // task's prior state is remembered briefly and a mis-click can be undone
   // with one tap — same undo pattern as deletion (App.svelte's undo toast).
-  //
-  // The snapshot must cover due_date/reminder_at/checklist as well as
-  // column_id: completing a recurring task resets those in the same write
-  // (db.ts's updateTask() — one task object per series, not a new card per
-  // completion), so restoring only column_id would leave those changes
-  // stuck while the task looks "undone".
-  let undoMarkDone: {
-    id: string; title: string;
-    fromColId: string; fromDueDate: string | null; fromReminderAt: string | null;
-    fromChecklist: { text: string; done: boolean }[] | undefined;
-    timer: ReturnType<typeof setTimeout>;
-  } | null = null;
+  // The snapshot is completion.ts's: a repeating task's date, reminder and
+  // checklist change in the same write as its status.
+  let undoMarkDone: { id: string; title: string; before: CompletionSnapshot; timer: ReturnType<typeof setTimeout> } | null = null;
 
   async function markDone(task: TaskDoc) {
-    const { column_id: fromColId, due_date: fromDueDate, reminder_at: fromReminderAt, checklist: fromChecklist } = task;
+    const before = completionSnapshot(task);
     // lastColId() falls back to '' on a project with no columns; writing
     // that would orphan the task into a column that doesn't exist (which
     // checkIntegrity then flags as invalid_column). Every path that moves a
@@ -494,16 +485,16 @@
     }
     if (undoMarkDone) clearTimeout(undoMarkDone.timer);
     const timer = setTimeout(() => { undoMarkDone = null; }, 5000);
-    undoMarkDone = { id: task._id!, title: task.title, fromColId, fromDueDate, fromReminderAt, fromChecklist, timer };
+    undoMarkDone = { id: task._id!, title: task.title, before, timer };
   }
 
   async function undoLastMarkDone() {
     if (!undoMarkDone) return;
-    const { id, fromColId, fromDueDate, fromReminderAt, fromChecklist, timer } = undoMarkDone;
+    const { id, before, timer } = undoMarkDone;
     clearTimeout(timer);
     undoMarkDone = null;
     try {
-      await updateTask(id, { column_id: fromColId, due_date: fromDueDate, reminder_at: fromReminderAt, checklist: fromChecklist });
+      await updateTask(id, before);
       await reloadTasks();
     } catch {
       showError('Could not undo. Please try again.');
@@ -572,7 +563,7 @@
             <div class="menu-divider"></div>
             {#each colOrder as key (key)}
               <label class="col-menu-item">
-                <input type="checkbox" checked={cols[key]} on:change={() => toggleCol(key)} />
+                <input type="checkbox" class="col-check" checked={cols[key]} on:change={() => toggleCol(key)} />
                 {colLabel(key)}
               </label>
             {/each}
@@ -648,7 +639,7 @@
           on:click={() => selectionMode ? toggleRowSelect(task._id!) : openDetail(task)}
           on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectionMode ? toggleRowSelect(task._id!) : openDetail(task); } }}
           in:slide={revealIn} out:slide={revealOut}
-          animate:flip={{ duration: 200, easing: cubicOut }}
+          animate:flip={reflow}
         >
           {#if selectionMode}
             <button
@@ -674,8 +665,8 @@
             {/if}
           </button>
           <span class="cell-title" title={task.title}>
-            {#if task.pinned}<span class="pin-mark" title="Pinned" role="img" aria-label="Pinned"><PinStar size={11} filled={false} stroked /></span>{/if}
             {task.title}
+            {#if task.pinned}<span class="pin-mark" title="Pinned" role="img" aria-label="Pinned"><PinStar size={11} filled={false} stroked /></span>{/if}
             {#if task.recurrence}
               <span class="recur-mark" title="Repeats {task.recurrence}">
                 <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.repeat}</svg>
@@ -686,9 +677,10 @@
             {#if key === 'status'}
               <span class="cell-status">{colName(task.column_id)}</span>
             {:else if key === 'priority'}
-              <span class="cell-prio" class:quiet={task.priority < 2} class:high={task.priority === 3}>{PRIO_LABEL[task.priority]}</span>
+              <span class="cell-prio" class:quiet={task.priority < 2} style:color={task.priority >= 2 ? PRIORITY_COLOR[task.priority] : null}>{PRIO_LABEL[task.priority]}</span>
             {:else if key === 'due'}
-              <span class="cell-due" style="color:{listDueInk(dueInk(task.due_date, task.column_id === lastColId(), $today))}">{dueLabel(task.due_date, '—', task.column_id === lastColId(), $today)}</span>
+              {@const due = dueLabel(task.due_date, '—', task.column_id === lastColId(), $today)}
+              <span class="cell-due" style="color:{listDueInk(dueInk(task.due_date, task.column_id === lastColId(), $today))}">{#if due.startsWith('Overdue · ')}Overdue<span class="due-date">{' · ' + due.slice('Overdue · '.length)}</span>{:else}{due}{/if}</span>
             {:else if key === 'tags'}
               <span class="cell-tags">
                 {#each task.tags as tag}<span class="tag"><i style:background={tagColor(tag)}></i>{tag}</span>{/each}
@@ -795,7 +787,7 @@
     display: flex; align-items: center; gap: 7px;
     background: none; border: 1px solid var(--glass-edge);
     border-radius: 999px; height: 32px; box-sizing: border-box; padding: 0 12px;
-    flex: 0 1 auto; width: 280px; min-width: 110px;
+    flex: 0 1 auto; width: 280px; min-width: 110px; max-width: 360px;
   }
   /* The input drops its own outline, so the box carries the focus ring. */
   .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -828,19 +820,39 @@
   .action-btn:hover { color: var(--text); background: var(--rail-hover); }
   .action-btn.active { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
-  .menu-divider { height: 1px; background: var(--border); margin: 8px -6px 0; }
+  .menu-divider { height: 1px; background: var(--line); margin: .3rem .35rem; }
   .col-menu {
     position: absolute; top: calc(100% + 6px); right: 0; z-index: 20;
-    border-radius: var(--radius-sm); padding: 6px; min-width: 150px;
+    border-radius: var(--r-l); padding: .35rem; min-width: 150px;
     display: flex; flex-direction: column; gap: 2px;
-    max-height: min(70vh, 420px); overflow-y: auto;
+    max-height: min(78vh, 520px); overflow-y: auto;
   }
   .col-menu--fixed { position: fixed; right: auto; z-index: 210; width: 190px; }
   .col-menu-item {
-    display: flex; align-items: center; gap: 8px;
-    padding: .35rem .5rem; border-radius: var(--r-s); font-size: var(--fs-m); color: var(--text); cursor: pointer;
+    display: flex; align-items: center; gap: 9px;
+    padding: .42rem .6rem; border-radius: var(--r-m); font-size: var(--fs-m); font-weight: 500; color: var(--text); cursor: pointer;
   }
   .col-menu-item:hover { background: var(--hover); }
+  /* Drawn, not the browser's box: on is the switches' own fill (--accent)
+     with a soft glow; off is a faint ring (3:1, --check-ring). */
+  .col-check {
+    appearance: none; -webkit-appearance: none; margin: 0; flex-shrink: 0;
+    width: 17px; height: 17px; border-radius: 5px; position: relative; cursor: pointer;
+    border: 1.5px solid var(--check-ring); background: color-mix(in srgb, var(--text) 3%, transparent);
+    transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
+  }
+  .col-menu-item:hover .col-check:not(:checked) { border-color: var(--glass-edge-hover); }
+  .col-check:checked {
+    background: var(--accent); border-color: var(--accent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .col-check::after {
+    content: ''; position: absolute; left: 4.5px; top: 1px; width: 4px; height: 8.5px;
+    border: solid var(--on-accent); border-width: 0 2px 2px 0;
+    transform: rotate(45deg) scale(0); transition: transform var(--dur-small) var(--ease-standard);
+  }
+  .col-check:checked::after { transform: rotate(45deg) scale(1); }
+  :global(body.high-contrast) .col-check { border-color: var(--text); }
   .select-rows-item { justify-content: space-between; cursor: default; }
   .select-rows-item:hover { background: none; }
 
@@ -901,7 +913,6 @@
     position: sticky; top: 0; z-index: 2;
     padding: 0 16px;
     background: var(--glass-solid); border-bottom: 1px solid var(--line);
-    border-left: 3px solid transparent;
   }
   .head-spacer { width: 24px; }
   .th-btn {
@@ -933,7 +944,7 @@
   .grid-row:hover { background: var(--hover); }
   .grid-row.row-selected { background: var(--sel-fill); }
   /* Pinned: the same pushpin as a Board card and the phone, before the title. */
-  .pin-mark { display: inline-flex; color: var(--muted); vertical-align: -1px; margin-right: 4px; }
+  .pin-mark { display: inline-flex; color: var(--faint); vertical-align: -1px; margin-left: 5px; }
 
   .row-check {
     width: 16px; height: 16px; padding: 0; cursor: pointer;
@@ -994,10 +1005,10 @@
   .recur-mark { display: inline-flex; align-items: center; color: var(--muted); opacity: .75; vertical-align: middle; margin-left: 4px; }
 
   .cell-status { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
-  /* No colour: High is darker, Low fainter. */
-  .cell-prio { font-size: var(--fs-s); font-weight: 500; color: var(--muted); white-space: nowrap; }
-  .cell-prio.high { color: var(--text); font-weight: 600; }
+  /* Same words and colours as the Board's cards; Low stays faint. */
+  .cell-prio { font-size: var(--fs-s); font-weight: 600; color: var(--muted); white-space: nowrap; }
   .cell-prio.quiet { color: var(--faint); font-weight: 500; }
+  .cell-due .due-date { color: var(--muted); }
   .cell-due { font-size: var(--fs-s); white-space: nowrap; }
   .cell-date { font-family: var(--mono); font-size: var(--fs-xs); color: var(--faint); white-space: nowrap; text-transform: capitalize; }
 

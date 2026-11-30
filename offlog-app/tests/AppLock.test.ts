@@ -19,6 +19,7 @@ vi.mock('../src/config', () => ({
 }));
 
 import AppLock from '../src/lib/desktop/AppLock.svelte';
+import { expectNoAxeViolations } from './axe';
 
 function renderLock() {
   const unlocked = vi.fn();
@@ -31,11 +32,17 @@ beforeEach(() => {
   verifyAppLockPin.mockReset();
   verifyAppLockRecoveryCode.mockReset();
   clearAppLockPin.mockClear();
+  localStorage.removeItem('offlog_app_lock_misses');
 });
 
 afterEach(() => cleanup());
 
 describe('AppLock PIN entry', () => {
+  it('passes the automatic accessibility checks', async () => {
+    const { container } = renderLock();
+    await expectNoAxeViolations(container);
+  });
+
   it('unlocks on a correct PIN', async () => {
     verifyAppLockPin.mockResolvedValue(true);
     const { unlocked, getByLabelText, getByText } = renderLock();
@@ -95,6 +102,33 @@ describe('AppLock PIN entry', () => {
     verifyAppLockPin.mockClear();
     await fireEvent.click(getByText('Unlock'));
     expect(verifyAppLockPin).not.toHaveBeenCalled();
+  });
+
+  it('a pause outlives closing and reopening the lock screen', async () => {
+    verifyAppLockPin.mockResolvedValue(false);
+    const first = render(AppLock);
+    const input = first.getByLabelText('PIN') as HTMLInputElement;
+    for (let i = 0; i < 3; i++) {
+      await fireEvent.input(input, { target: { value: '0000' } });
+      await fireEvent.click(first.getByText('Unlock'));
+    }
+    first.unmount();
+    const again = render(AppLock);
+    await waitFor(() => expect((again.getByLabelText('PIN') as HTMLInputElement).disabled).toBe(true));
+  });
+
+  it('the right PIN clears the wrong-try count', async () => {
+    verifyAppLockPin.mockResolvedValue(false);
+    const { getByLabelText, getByText } = render(AppLock);
+    const input = getByLabelText('PIN') as HTMLInputElement;
+    for (let i = 0; i < 2; i++) {
+      await fireEvent.input(input, { target: { value: '0000' } });
+      await fireEvent.click(getByText('Unlock'));
+    }
+    verifyAppLockPin.mockResolvedValue(true);
+    await fireEvent.input(input, { target: { value: '1234' } });
+    await fireEvent.click(getByText('Unlock'));
+    await waitFor(() => expect(localStorage.getItem('offlog_app_lock_misses')).toBeNull());
   });
 
   it('Escape does not unlock or dismiss the lock screen', async () => {

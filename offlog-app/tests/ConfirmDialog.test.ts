@@ -7,6 +7,7 @@ import { render, fireEvent, cleanup, waitFor } from '@testing-library/svelte';
 // round-trip that modalStack drives.
 import ConfirmDialog from '../src/lib/desktop/ConfirmDialog.svelte';
 import { get } from 'svelte/store';
+import { expectNoAxeViolations } from './axe';
 import { confirmAction, confirmRequest } from '../src/lib/confirm';
 
 const panel = (c: HTMLElement) => c.querySelector('.confirm-panel') as HTMLDivElement | null;
@@ -26,6 +27,12 @@ beforeEach(() => confirmRequest.set(null));
 afterEach(cleanup);
 
 describe('ConfirmDialog result', () => {
+  it('passes the automatic accessibility checks while open', async () => {
+    const { container } = render(ConfirmDialog);
+    await ask(container);
+    await expectNoAxeViolations(container);
+  });
+
   it('resolves true when the confirm button is pressed', async () => {
     const { container } = render(ConfirmDialog);
     const { answer: p } = await ask(container);

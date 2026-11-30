@@ -10,7 +10,7 @@
   import SecuritySettings from './settings/SecuritySettings.svelte';
   import AdvancedSettings from './settings/AdvancedSettings.svelte';
   import PrivacySettings from './settings/PrivacySettings.svelte';
-  import { downloadBlob, freshMaintSteps, formatStorageEstimate, summarizeIssues, parseBackup, type MaintStep } from '../shared/settingsHelpers';
+  import { downloadBlob, freshMaintSteps, formatStorageEstimate, summarizeIssues, parseBackup, newPinError, restoreSummary, backupFileName, pickBackupFile, copyText, type MaintStep } from '../shared/settingsHelpers';
   import { isAutoBackupEnabled, setAutoBackupEnabled, getLastAutoBackupAt, getAutoBackupUsage, listAutoBackups, readAutoBackup, type AutoBackupFile } from '../autoBackup';
   import db, {
     syncState, syncNow, importJSON, analyzeImport, exportProjectDocs, exportTasksCSV,
@@ -22,10 +22,11 @@
     wipeAndReseed, type ImportedDoc,
   } from '../db';
   import { confirmAction } from '../confirm';
-  import { projects as projectsStore } from '../store';
+  import { projects as projectsStore, spaces as spacesStore } from '../store';
   import { getSyncUrl, setSyncUrl, clearPairedHost, getSyncCredentials, setSyncCredentials, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, getDefaultReminderTime, setDefaultReminderTime, getWeekStartsMonday, setWeekStartsMonday, getTimeFormat24h, setTimeFormat24h, getQuietHours, setQuietHours, getNotificationsEnabled, setNotificationsEnabled, getAutoUpdateCheckEnabled, setAutoUpdateCheckEnabled, isTauri as isTauriCheck, invokeTauri, isAppLockEnabled, setAppLockPin, clearAppLockPin, APP_LOCK_CHANGED, getAppLockTimeoutMinutes, setAppLockTimeoutMinutes, getAppLockHint, isNativePlatform, isAppLockBiometricEnabled, setAppLockBiometricEnabled, syncPrivacyScreen, isHapticsEnabled, setHapticsEnabled, isPrivacyScreenEnabled, setPrivacyScreenEnabled } from '../../config';
   import { fmtLastSynced, localDateStr } from '../utils';
   import { discoveredHosts, isScanning, scanForHosts, stopScan, pairWithHost, type DiscoveredHost } from '../discovery';
+  import { isPairingCodeComplete, formatPairingCode } from '../pairingCode';
   import { checkExactAlarmPermission, rescheduleAll } from '../notifications';
   import { updateState, showUpdateModal, checkForUpdate } from './updateChecker';
   import { showError, modalOpen, announceSyncHost } from '../store';
@@ -92,28 +93,20 @@
   // screen. Desktop: both panes visible at once, category just changes
   // which content shows.
   //
-  // Entering a detail view on mobile pushes a *second* history layer via
+  // Entering a topic from the tiles pushes a *second* history layer via
   // closeOnBack (on top of the one this component's own requestClose
   // already pushed for the whole panel) — so hardware/gesture back and
-  // Escape both step from detail back to the category list first, and
+  // Escape both step from the topic back to the tiles first, and
   // only close Settings entirely on a second press. See modalStack.ts.
   // Lets a caller (e.g. the post-first-run sync invite) open Settings
-  // straight into a specific tab instead of always landing on Appearance.
+  // straight into a specific tab instead of on the tiles.
   export let initialCategory: Category | null = null;
 
-  let isNarrow = false;
   let activeCategory: Category | null = null;
   let popDetailLayer: (() => void) | null = null;
   let panelEl: HTMLDivElement;
 
-  onMount(() => {
-    const mq = window.matchMedia('(max-width: 640px)');
-    isNarrow = mq.matches;
-    activeCategory = isNarrow ? null : (initialCategory ?? 'appearance');
-    const onChange = (e: MediaQueryListEvent) => { isNarrow = e.matches; };
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  });
+  onMount(() => { activeCategory = initialCategory; });
 
   async function selectCategory(key: Category) {
     if (key === activeCategory) return;
@@ -122,7 +115,7 @@
     // can't be transitioned directly. See the .settings-panel CSS comment.
     const fromHeight = panelEl?.getBoundingClientRect().height;
     activeCategory = key;
-    if (isNarrow && !popDetailLayer) {
+    if (!popDetailLayer) {
       popDetailLayer = closeOnBack(() => { activeCategory = null; popDetailLayer = null; });
     }
     if (!panelEl || !fromHeight) return;
@@ -142,6 +135,34 @@
     };
     panelEl.addEventListener('transitionend', onEnd);
   }
+  // One line per tile on the Settings home: how that topic stands right now.
+  $: tileStatus = {
+    appearance: `${themeMode === 'system' ? 'System' : themeMode === 'dark' ? 'Dark' : 'Light'} · ${weekStartsMonday ? 'Monday' : 'Sunday'} · ${timeFormat24h ? '24h' : '12h'}`,
+    notifications: !notificationsEnabled ? 'Off' : quietHours.enabled ? `On · quiet ${quietHours.start}–${quietHours.end}` : 'On',
+    sync: !syncEnabled ? 'Paused' : !syncUrl ? 'Not connected' : syncStatus === 'syncing' ? 'Syncing…' : syncStatus === 'offline' ? 'Offline' : syncStatus === 'error' ? 'Needs attention' : 'Up to date',
+    organize: `${$spacesStore.length} space${$spacesStore.length === 1 ? '' : 's'} · ${$projectsStore.length} project${$projectsStore.length === 1 ? '' : 's'}`,
+    data: !autoBackupEnabled ? 'Automatic backup off' : lastAutoBackupAt ? `Last backup ${fmtLastSynced(lastAutoBackupAt)}` : 'Automatic backup on',
+    security: appLockEnabled ? 'On' : 'Off',
+    privacy: 'What stays on this device',
+    advanced: appVersion ? `Version ${appVersion}` : 'Updates and maintenance',
+  } as Record<Category, string>;
+  // A tile glows only when that topic needs the user; everything else stays plain.
+  const BACKUP_STALE_MS = 7 * 24 * 60 * 60 * 1000;
+  $: needsAttention = {
+    sync: syncEnabled && !!syncUrl && (syncStatus === 'error' || conflictCount > 0),
+    data: autoBackupEnabled && !!lastAutoBackupAt && Date.now() - Date.parse(lastAutoBackupAt) > BACKUP_STALE_MS,
+  } as Partial<Record<Category, boolean>>;
+  const CATEGORY_SUB: Record<Category, string> = {
+    appearance: 'How Offlog looks on this PC.',
+    notifications: 'When and how Offlog reminds you.',
+    sync: 'Keep your devices in step.',
+    organize: 'Spaces, tags, fields and archived projects.',
+    data: 'Save a copy of your tasks, or bring one back.',
+    security: 'Ask for a PIN when Offlog opens.',
+    privacy: 'What stays on this device, and what leaves it.',
+    advanced: 'Updates, your own server and maintenance.',
+  };
+
   function backToList() {
     if (popDetailLayer) popDetailLayer();
     else activeCategory = null;
@@ -166,7 +187,7 @@
     // ConfirmPinGate is asking for the current PIN to change/remove it.
     if (pinGateMode) { pinGateMode = null; return; }
     if (showPinForm) { showPinForm = false; return; }
-    if (isNarrow && activeCategory) backToList();
+    if (activeCategory) backToList();
     else requestClose();
   }
 
@@ -297,15 +318,9 @@
   // navigator.clipboard on web/desktop, where @capacitor/clipboard's web
   // implementation already wraps it.
   async function copyRecoveryCode() {
-    if (!newRecoveryCode) return;
-    try {
-      const { Clipboard } = await import('@capacitor/clipboard');
-      await Clipboard.write({ string: newRecoveryCode });
-      recoveryCopied = true;
-      setTimeout(() => { recoveryCopied = false; }, 2000);
-    } catch {
-      // Best-effort — the code is still visible on screen either way.
-    }
+    if (!newRecoveryCode || !(await copyText(newRecoveryCode))) return;
+    recoveryCopied = true;
+    setTimeout(() => { recoveryCopied = false; }, 2000);
   }
 
   // Its own control, deliberately not tied to isAppLockEnabled() (see
@@ -387,11 +402,8 @@
   }
 
   async function savePin() {
-    if (!/^\d*$/.test(newPin)) { pinError = 'A PIN is digits only.'; return; }
-    if (newPin.length < 4) { pinError = 'PIN must be at least 4 digits.'; return; }
-    if (!/^\d+$/.test(newPin)) { pinError = 'PIN can only contain digits.'; return; }
-    if (newPin !== confirmPin) { pinError = "PINs don't match."; return; }
-    if (pinHint.trim() && pinHint.includes(newPin)) { pinError = "The hint can't contain the PIN itself."; return; }
+    const invalid = newPinError(newPin, confirmPin, pinHint);
+    if (invalid) { pinError = invalid; return; }
     pinSaving = true;
     try {
       const result = await setAppLockPin(newPin, pinHint);
@@ -914,21 +926,10 @@
 
   function handleImport() {
     if (importBusy) return;
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json,application/json';
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-
-      try {
-        previewBackup(parseBackup(await file.text()), file.name, file.lastModified ? new Date(file.lastModified).toISOString() : '');
-      } catch (e) {
-        importStatus = e instanceof Error ? e.message : "That doesn't look like an Offlog backup file.";
-        setTimeout(() => { importStatus = ''; }, 4000);
-      }
-    };
-    input.click();
+    pickBackupFile(previewBackup, message => {
+      importStatus = message;
+      setTimeout(() => { importStatus = ''; }, 4000);
+    });
   }
 
 
@@ -968,7 +969,7 @@
     try {
       importStatus = 'Importing…';
       const { ok, skipped } = await importJSON(docs);
-      importStatus = `Restored ${ok} item${ok === 1 ? '' : 's'}${skipped ? `, ${skipped} skipped` : ''}`;
+      importStatus = restoreSummary(ok, skipped);
     } catch {
       importStatus = 'Could not import. Please try again.';
       showError('Could not import. Please try again.');
@@ -998,8 +999,7 @@
         // autoBackup.ts's collectBackupJson() for why a stub makes the
         // whole restore fail, not just lose the file.
         : (await db.allDocs({ include_docs: true, attachments: true, binary: false })).rows.map(r => r.doc).filter(d => !!d && !d._id.startsWith('_'));
-      const name = backupScope ? ($projectsStore.find(p => p._id === backupScope)?.name.toLowerCase().replace(/\s+/g, '-') ?? 'project') : 'backup';
-      await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', `offlog-${name}-${localDateStr(new Date())}.json`);
+      await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', backupFileName(backupScope, $projectsStore));
     } catch {
       showError('Could not back up. Please try again.');
     }
@@ -1154,14 +1154,17 @@
 <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 {#if __introReady}
 <div class="settings-overlay" on:click|self={() => requestClose()} in:fade={scrimIn} out:fade={scrimOut}>
-  <div class="settings-panel" role="dialog" aria-modal="true" aria-label="Settings" bind:this={panelEl} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
+  <div class="settings-panel" class:home={activeCategory === null} role="dialog" aria-modal="true" aria-label="Settings" bind:this={panelEl} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
     <div class="settings-body" class:detail-open={activeCategory !== null}>
       <nav class="settings-nav" aria-label="Settings sections">
-        <h3 class="nav-title">Settings</h3>
+        <div class="nav-head">
+          <h3 class="nav-title">Settings</h3>
+          <p class="nav-sub">Everything here is saved on this PC.</p>
+        </div>
         {#each CATEGORIES as cat (cat.key)}
-          <button class="nav-item" class:active={activeCategory === cat.key} aria-current={activeCategory === cat.key ? 'page' : undefined} on:click={() => selectCategory(cat.key)}>
+          <button class="nav-item" class:active={activeCategory === cat.key} class:needs={needsAttention[cat.key]} aria-current={activeCategory === cat.key ? 'page' : undefined} on:click={() => selectCategory(cat.key)}>
             <svg viewBox={cat.vb ?? '0 0 18 18'} width="16" height="16" fill="none" stroke="currentColor" stroke-width={cat.vb ? 1.8 : 1.5} stroke-linecap="round" stroke-linejoin="round">{@html cat.icon}</svg>
-            <span>{cat.label}</span>
+            <span class="tile-text"><span class="tile-label">{cat.label}</span><span class="tile-status">{tileStatus[cat.key]}</span></span>
             {#if cat.key === 'sync' && conflictCount > 0}<span class="nav-badge">{conflictCount}</span>{/if}
             <svg class="chevron" viewBox="0 0 8 14" width="7" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 7,7 1,13"/></svg>
           </button>
@@ -1173,9 +1176,12 @@
           <div class="detail-head">
             <button class="back-btn" on:click={backToList} aria-label="Back to categories">
               <svg viewBox="0 0 8 14" width="9" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="7,1 1,7 7,13"/></svg>
-              Back
+              <span class="back-word">Back</span>
             </button>
-            <span class="detail-title">{CATEGORIES.find(c => c.key === activeCategory)?.label}</span>
+            <div class="detail-titles">
+              <span class="detail-title">{CATEGORIES.find(c => c.key === activeCategory)?.label}</span>
+              <span class="detail-sub">{CATEGORY_SUB[activeCategory]}</span>
+            </div>
           </div>
 
           <div class="detail-content">
@@ -1291,7 +1297,7 @@
             <p class="setting-hint">Enter the code shown on the "{selectedHost.name}" screen.</p>
             <label class="field-label">
               Pairing code
-              <input bind:value={pairingCode} placeholder="123456" inputmode="numeric" maxlength="6" disabled={pairingBusy} />
+              <input bind:value={pairingCode} placeholder="K7P2-9XQM-R4" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="16" disabled={pairingBusy} />
             </label>
             {#if pairingError}<p class="setting-hint setting-hint-warn">{pairingError}</p>{/if}
           {/if}
@@ -1310,7 +1316,7 @@
             <p class="setting-hint setting-hint-warn">This code has expired. Generate a new one below.</p>
           {:else if pcPairingCode}
             <p class="setting-hint">Enter this code on your phone (Settings → Sync → Find my computer):</p>
-            <p class="storage-info pairing-code">{pcPairingCode}</p>
+            <p class="storage-info pairing-code">{formatPairingCode(pcPairingCode)}</p>
             <p class="setting-hint">Valid for 5 minutes, one-time use — this updates automatically once your phone connects.</p>
             {#if pcOldAppRefused}<p class="setting-hint setting-hint-warn">A phone with an older Offlog tried this code. Update Offlog on the phone, then enter the code again.</p>{/if}
           {:else}
@@ -1331,7 +1337,7 @@
       {:else if isAndroid && selectedHost}
         <div class="mini-modal-actions">
           <button class="export-btn" on:click={() => { selectedHost = null; pairingCode = ''; pairingError = ''; pairingFailCount = 0; }} disabled={pairingBusy}>Cancel</button>
-          <button class="btn-primary" on:click={submitPairingCode} disabled={pairingBusy || pairingCode.trim().length !== 6}>
+          <button class="btn-primary" on:click={submitPairingCode} disabled={pairingBusy || !isPairingCodeComplete(pairingCode)}>
             {pairingBusy ? 'Connecting…' : 'Connect'}
           </button>
         </div>
@@ -1583,9 +1589,12 @@
     max-height: min(85vh, 640px);
     overflow: hidden;
   }
-  /* One steady size on desktop: tabs switch inside it instead of the panel
-     jumping to each tab's height. */
-  @media (min-width: 641px) { .settings-panel { height: min(85vh, 640px); } }
+  /* One steady size for every topic; the home of tiles fits its own height
+     instead, and selectCategory()'s measured transition grows it on open. */
+  @media (min-width: 641px) {
+    .settings-panel { height: min(85vh, 640px); width: min(760px, 92vw); }
+    .settings-panel.home { height: auto; }
+  }
 
   .settings-body { display: flex; flex: 1; min-height: 0; }
   /* The phone's grouped look: a tinted page under the tab, white cards on it. */
@@ -1595,7 +1604,9 @@
     width: 190px; flex-shrink: 0; display: flex; flex-direction: column; gap: .1rem;
     border-right: 1px solid var(--border); padding: 1.1rem .6rem; overflow-y: auto;
   }
-  .nav-title { margin: 0 0 .5rem; padding: 0 .5rem; font-size: var(--fs-xl); letter-spacing: -.01em; }
+  .nav-head { margin: 0 0 .5rem; padding: 0 .5rem; }
+  .nav-title { margin: 0; font-size: var(--fs-xl); letter-spacing: -.01em; }
+  .nav-sub, .detail-sub { margin: 3px 0 0; font-size: var(--fs-s); color: var(--faint); font-weight: 400; }
   .nav-item {
     display: flex; align-items: center; gap: .55rem;
     background: none; border: none; cursor: pointer; text-align: left;
@@ -1626,6 +1637,7 @@
 
   .settings-detail { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
   .detail-head { display: none; align-items: center; gap: .5rem; padding: 1rem 1.25rem .5rem; flex-shrink: 0; }
+  .detail-titles { display: flex; flex-direction: column; min-width: 0; }
   .detail-title { font-weight: 700; font-size: var(--fs-l); }
   .back-btn {
     display: none; align-items: center; gap: .2rem;
@@ -1641,6 +1653,71 @@
      Carries the flex/gap, since this wrapper holds the content. */
   .detail-fade {
     display: flex; flex-direction: column; gap: 1rem;
+  }
+
+  .tile-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .tile-status { font-size: var(--fs-xs); color: var(--faint); font-weight: 400; }
+  /* Desktop: a home of topic tiles, each with its current state; choosing
+     one swaps the whole panel to that topic, with Back to return. */
+  @media (min-width: 641px) {
+    .settings-nav {
+      width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-auto-rows: min-content; align-content: start; gap: 14px;
+      padding: 1.6rem 1.8rem; border-right: none;
+    }
+    .nav-head { grid-column: 1 / -1; margin: 0 0 .3rem; padding: 0; }
+    .nav-item {
+      flex-direction: column; align-items: flex-start; gap: 14px;
+      min-height: 112px; padding: 16px; border-radius: var(--r-l);
+      background: color-mix(in srgb, var(--text) 2.5%, transparent); border: 1px solid var(--glass-edge);
+      transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
+    }
+    .nav-item:hover { background: color-mix(in srgb, var(--text) 4.5%, transparent); border-color: var(--glass-edge-hover); }
+    .nav-item > svg:first-child { width: 20px; height: 20px; color: var(--muted); }
+    .tile-label { font-size: var(--fs-m); font-weight: 600; color: var(--text); }
+    .settings-detail { display: none; }
+    .settings-body.detail-open .settings-nav { display: none; }
+    .settings-body.detail-open .settings-detail { display: flex; width: 100%; }
+    /* Needs the user: a warm edge and glow plus a dot, never a filled tile. */
+    .nav-item.needs { border-color: color-mix(in srgb, var(--due-soon-ink) 38%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--due-soon-ink) 14%, transparent); }
+    .nav-item.needs .tile-status { color: var(--due-soon-ink); }
+    .nav-item.needs::after {
+      content: ''; position: absolute; top: 16px; right: 16px; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--due-soon-ink); box-shadow: 0 0 8px color-mix(in srgb, var(--due-soon-ink) 60%, transparent);
+    }
+    .nav-item { position: relative; }
+    .nav-item .nav-badge { position: absolute; top: 12px; right: 12px; }
+    /* The conflict count already marks the corner; the dot would sit under it. */
+    .nav-item.needs:has(.nav-badge)::after { content: none; }
+    .detail-head { display: flex; gap: .85rem; padding: 1.3rem 1.6rem .5rem; }
+    .detail-title { font-size: var(--fs-xl); line-height: 1.2; }
+    .back-btn {
+      display: inline-flex; justify-content: center; flex-shrink: 0; color: var(--muted);
+      width: 34px; height: 34px; padding: 0; border-radius: 50%;
+      background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid var(--glass-edge);
+      transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
+    }
+    .back-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); border-color: var(--glass-edge-hover); color: var(--text); }
+    .back-word { display: none; }
+    /* Content fades out under the footer instead of being cut by a line. */
+    .detail-content {
+      padding: 1rem 1.6rem 1.75rem;
+      mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
+      -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
+    }
+    .settings-panel .settings-actions { border-top: none; padding-top: .6rem; }
+    /* Open topic: the strip takes the page's own shade, so no edge shows. */
+    .settings-panel:not(.home) .settings-actions { background: var(--bg); }
+    /* Status lines read as quiet text with a dot, not as colored boxes. */
+    .settings-detail .detail-content :global(.success-hint), .settings-detail .detail-content :global(.setting-hint-warn) {
+      position: relative; background: none; padding: 0 0 0 15px; border-radius: 0; font-weight: 500;
+    }
+    .settings-detail .detail-content :global(.success-hint) { color: var(--muted); }
+    .detail-content :global(.success-hint)::before, .detail-content :global(.setting-hint-warn)::before {
+      content: ''; position: absolute; left: 0; top: .5em; width: 7px; height: 7px; border-radius: 50%;
+    }
+    .detail-content :global(.success-hint)::before { background: var(--success); box-shadow: 0 0 7px color-mix(in srgb, var(--success) 55%, transparent); }
+    .detail-content :global(.setting-hint-warn)::before { background: var(--due-soon-ink); box-shadow: 0 0 7px color-mix(in srgb, var(--due-soon-ink) 55%, transparent); }
   }
 
   /* Narrow: category list OR full-width detail, never both — see the
@@ -1684,8 +1761,9 @@
   .detail-content :global(.reveal-wrap) {
     display: flex; flex-direction: column; gap: 1rem;
   }
+  /* Quieter than the settings under it, like the Dashboard's section headings. */
   .detail-content :global(.setting-section-title) {
-    font-size: var(--fs-m); font-weight: 700; color: var(--text); margin-bottom: .05rem;
+    font-size: var(--fs-s); font-weight: 600; color: var(--faint); margin-bottom: .05rem;
   }
   .setting-row, .detail-content :global(.setting-row) { display: flex; align-items: center; gap: .75rem; }
   .setting-hint, .detail-content :global(.setting-hint) { margin: 0; font-size: var(--fs-xs); color: var(--faint); line-height: 1.5; }
@@ -1810,6 +1888,13 @@
   .detail-content :global(.link-row-title) { flex: 1; font-size: var(--fs-m); font-weight: 500; color: var(--text); }
   .detail-content :global(.link-row-compact .link-row-title) { font-weight: 500; }
   .detail-content :global(.link-row svg) { flex-shrink: 0; opacity: .5; }
+  /* A row with a description: both lines are the button, so the arrow
+     centres on the pair and a line starts the next row. */
+  .detail-content :global(.link-row-text) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: .45rem 0; }
+  .detail-content :global(.link-row-hint) { font-size: var(--fs-xs); color: var(--faint); line-height: 1.5; }
+  .detail-content :global(.link-row:has(.link-row-text) + .link-row:has(.link-row-text)) { position: relative; }
+  .detail-content :global(.link-row:has(.link-row-text) + .link-row:has(.link-row-text)::before) { content: ''; position: absolute; top: 0; left: .5rem; right: .5rem; height: 1px; background: var(--line); }
+  .detail-content :global(.setting-hint.pin-intro) { flex: 1; }
   .detail-content :global(.link-row .nav-badge) { flex-shrink: 0; }
 
   .conflict-item {
@@ -1871,16 +1956,25 @@
   }
   .integrity-row { font-size: var(--fs-s); color: var(--muted); line-height: 1.4; }
 
+  /* The hairline is the seam: the tinted detail page stops here, so the
+     footer reads as its own strip rather than a patch. */
   .settings-actions {
     display: flex; justify-content: flex-end; gap: .5rem;
     padding: .9rem 1.25rem; flex-shrink: 0;
+    border-top: 1px solid var(--border);
   }
   .settings-actions button {
     height: 34px; padding: 0 16px; border-radius: 999px;
     border: 1px solid var(--glass-edge); cursor: pointer;
     background: none; color: var(--text); font-size: var(--fs-m); font-weight: 600;
   }
-  .save-btn { background: var(--text) !important; color: var(--bg) !important; border-color: var(--text) !important; }
+  /* The main action: the same outlined pill, a shade stronger, not a solid block. */
+  .settings-actions .save-btn {
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    border-color: color-mix(in srgb, var(--text) 24%, transparent);
+    transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
+  }
+  .settings-actions .save-btn:hover { background: color-mix(in srgb, var(--text) 11%, transparent); border-color: color-mix(in srgb, var(--text) 34%, transparent); }
 
   /* Multi-step flows (device pairing, conflicts, maintenance run, import
      preview) open here instead of living permanently in a tab — .mini-modal

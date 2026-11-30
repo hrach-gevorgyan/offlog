@@ -171,6 +171,9 @@ describe('FocusView picker', () => {
     const { container } = await renderPicker([
       mkTask('task:1'), mkTask('task:2'), mkTask('task:3'), mkTask('task:4'),
     ]);
+    // Before any pick the disabled button says what to do, not just "Let's focus".
+    expect(commitBtn(container).disabled).toBe(true);
+    expect(commitBtn(container).textContent!.trim()).toBe('Pick up to 3 tasks');
 
     for (const n of notes(container)) await fireEvent.click(n);
 

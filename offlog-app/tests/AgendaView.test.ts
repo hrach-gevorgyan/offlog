@@ -187,6 +187,32 @@ describe('AgendaView due-date grouping', () => {
   });
 });
 
+describe('AgendaView header and overdue rows', () => {
+  it('sums the groups up in words, leaving out the empty ones', async () => {
+    getAllTasksDue.mockResolvedValueOnce([
+      mkTask('task:a', '2026-03-09'), mkTask('task:b', '2026-03-10'),
+      mkTask('task:d', '2026-03-13'), mkTask('task:e', '2026-03-20'),
+    ]);
+    const { container } = render(AgendaView);
+    await waitFor(() => expect(container.querySelector('.agenda-count')!.textContent).toBe('2 overdue, 2 coming up'));
+  });
+
+  it('says nothing is due when there is nothing', async () => {
+    getAllTasksDue.mockResolvedValueOnce([]);
+    const { container } = render(AgendaView);
+    await waitFor(() => expect(container.querySelector('.agenda-count')!.textContent).toBe('Nothing due'));
+  });
+
+  it('colours only how late a task is, not its date', async () => {
+    getAllTasksDue.mockResolvedValueOnce([mkTask('task:a', '2026-03-09')]);
+    const { container } = render(AgendaView);
+    await waitFor(() => expect(container.querySelector('.due-chip.overdue')).not.toBeNull());
+    const chip = container.querySelector('.due-chip.overdue')!;
+    expect(chip.firstChild!.textContent).toBe('2d overdue');
+    expect(chip.querySelector('.due-date')!.textContent).toBe(' · Mon 9 Mar');
+  });
+});
+
 describe('AgendaView mark done', () => {
   // Enter on the circle belongs to the circle: the row's own Enter (open the
   // task) must not catch it and cancel the button's click.

@@ -46,8 +46,8 @@
 {#if $confirmRequest}
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
   <div class="confirm-scrim" on:click|self={() => respond(false)} in:fade={scrimIn} out:fade={scrimOut}></div>
-  <div class="confirm-panel" role="alertdialog" aria-modal="true" use:trapFocus in:dialogIn out:dialogOut>
-    <p class="confirm-msg">{$confirmRequest.message}</p>
+  <div class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" use:trapFocus in:dialogIn out:dialogOut>
+    <p class="confirm-msg" id="confirm-msg">{$confirmRequest.message}</p>
     <div class="confirm-actions">
       <button class="cancel-btn" on:click={() => respond(false)}>{$confirmRequest.cancelLabel}</button>
       <!-- svelte-ignore a11y-autofocus -->
@@ -76,13 +76,16 @@
   .confirm-msg { margin: 0 0 1.2rem; font-size: var(--fs-l); color: var(--text); line-height: 1.5; white-space: pre-line; }
 
   .confirm-actions { display: flex; justify-content: flex-end; gap: .6rem; }
+  /* The app's dialog buttons: a plain pill to back out, an outlined pill a
+     shade stronger for the action, red-tinted (never solid) when it deletes. */
   .cancel-btn, .ok-btn {
-    padding: .5rem 1rem; border-radius: var(--radius-sm); font-size: var(--fs-m); font-weight: 600; cursor: pointer;
-    border: 1px solid transparent; background: var(--field-bg); color: var(--text);
-    transition: background var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
+    height: 34px; padding: 0 16px; border-radius: 999px; font-size: var(--fs-m); font-weight: 600; cursor: pointer;
+    border: 1px solid var(--glass-edge); background: none; color: var(--text);
+    transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
-  .cancel-btn:hover { background: var(--hover); }
-  .ok-btn { background: var(--text); border-color: var(--text); color: var(--bg); }
-  .ok-btn:hover { opacity: .88; }
-  .ok-btn.danger { background: var(--danger); border-color: var(--danger); }
+  .cancel-btn:hover { border-color: var(--glass-edge-hover); background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .ok-btn { background: color-mix(in srgb, var(--text) 7%, transparent); border-color: color-mix(in srgb, var(--text) 24%, transparent); }
+  .ok-btn:hover { background: color-mix(in srgb, var(--text) 11%, transparent); border-color: color-mix(in srgb, var(--text) 34%, transparent); }
+  .ok-btn.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 42%, transparent); }
+  .ok-btn.danger:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); border-color: color-mix(in srgb, var(--danger) 62%, transparent); }
 </style>

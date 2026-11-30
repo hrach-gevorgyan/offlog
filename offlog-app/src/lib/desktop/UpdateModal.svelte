@@ -4,6 +4,7 @@
   import { trapFocus } from '../focusTrap';
   import { updateState, showUpdateModal, downloadUpdate, installUpdate } from './updateChecker';
   import { escapeHtml } from '../utils';
+  import { MARK_PATHS } from '../shared/mark';
 
   // Desktop-only (App.svelte mounts it behind isTauri()). Renders
   // whichever phase updateChecker.ts's state machine is in: 'available',
@@ -67,7 +68,7 @@
   <div class="update-scrim" on:click|self={close} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div class="update-panel" role="dialog" aria-modal="true" use:trapFocus in:dialogIn out:dialogOut>
     {#if $updateState.phase === 'available'}
-      <p class="update-title">Offlog {$updateState.version} is available</p>
+      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Offlog {$updateState.version} is available</p></div>
       {#if $updateState.body}
         <div class="update-notes">{@html renderNotes($updateState.body)}</div>
       {/if}
@@ -76,20 +77,22 @@
         <button class="primary-btn" on:click={downloadUpdate}>Update</button>
       </div>
     {:else if $updateState.phase === 'downloading'}
-      <p class="update-title">Downloading {$updateState.version}…</p>
-      <div class="progress-track">
-        <div class="progress-fill" style="width: {$updateState.progress ?? 0}%"></div>
+      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Downloading {$updateState.version}…</p></div>
+      <div class="progress">
+        <div class="progress-track">
+          <div class="progress-fill" style="width: {$updateState.progress ?? 0}%"></div>
+        </div>
+        <p class="update-hint">{$updateState.progress ?? 0}%</p>
       </div>
-      <p class="update-hint">{$updateState.progress ?? 0}%</p>
     {:else if $updateState.phase === 'ready'}
-      <p class="update-title">Offlog {$updateState.version} is downloaded</p>
+      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Offlog {$updateState.version} is downloaded</p></div>
       <p class="update-hint">Restart now to install it, or keep working — it'll still be ready to install next time you check.</p>
       <div class="update-actions">
         <button class="later-btn" on:click={close}>Later</button>
         <button class="primary-btn" on:click={installUpdate}>Restart to install</button>
       </div>
     {:else if $updateState.phase === 'error'}
-      <p class="update-title">Update failed</p>
+      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Update failed</p></div>
       <p class="update-hint">{$updateState.error}</p>
       <div class="update-actions">
         <button class="primary-btn" on:click={close}>Close</button>
@@ -105,32 +108,49 @@
   }
   .update-panel {
     position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
-    z-index: 701; width: min(400px, 90vw);
-    background: var(--surface); border: 1px solid var(--glass-edge); border-radius: var(--radius);
-    box-shadow: var(--elev-3);
-    padding: 1.5rem 1.6rem 1.6rem;
+    z-index: 701; width: min(420px, 90vw);
+    background: var(--surface); border: 1px solid var(--glass-edge); border-radius: var(--r-xl);
+    box-shadow: inset 0 1px 0 var(--glass-hi), var(--elev-3);
+    padding: 24px;
   }
-  .update-title { margin: 0 0 .9rem; font-size: var(--fs-l); font-weight: 600; color: var(--text); }
+  /* The same head in every phase, so the window reads as one thing changing
+     state rather than a new dialog each time. */
+  .update-head { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
+  .update-mark { width: 34px; height: 34px; flex-shrink: 0; fill: var(--accent); }
+  .update-title { margin: 0; font-size: var(--fs-l); font-weight: 600; color: var(--text); }
+  /* Notes sit on the panel itself under a hairline, not in a box of their
+     own; the fade at the foot says the list scrolls. */
   .update-notes {
-    margin: 0 0 1.1rem; padding: .7rem .8rem; max-height: 200px; overflow-y: auto;
-    font-size: var(--fs-s); line-height: 1.5;
-    color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    margin: 0 0 4px; padding: 14px 0 18px; max-height: 220px; overflow-y: auto;
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-s); line-height: 1.55; color: var(--muted);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
   }
   .update-notes :global(p) { margin: 0 0 .5rem; }
   .update-notes :global(p:last-child) { margin-bottom: 0; }
-  .update-notes :global(.notes-heading) { color: var(--text); font-weight: 600; margin-top: .7rem; }
-  .update-notes :global(.notes-heading:first-child) { margin-top: 0; }
-  .update-notes :global(ul) { margin: 0 0 .5rem; padding-left: 1.1rem; }
-  .update-notes :global(ul:last-child) { margin-bottom: 0; }
-  .update-notes :global(li) { margin-bottom: .3rem; }
-  .update-notes :global(li:last-child) { margin-bottom: 0; }
-  .update-hint { margin: 0 0 1.1rem; font-size: var(--fs-s); color: var(--muted); line-height: 1.5; }
-  .progress-track {
-    height: 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--border);
-    overflow: hidden; margin-bottom: .5rem;
+  .update-notes :global(.notes-heading) {
+    margin: 14px 0 6px; font-family: var(--mono); font-size: var(--fs-2xs); font-weight: 600;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--faint);
   }
-  .progress-fill { height: 100%; background: var(--accent); transition: width var(--dur-small) var(--ease-standard); }
-  .update-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .8rem; }
+  .update-notes :global(.notes-heading:first-child) { margin-top: 0; }
+  .update-notes :global(ul) { margin: 0 0 .5rem; padding: 0; list-style: none; }
+  .update-notes :global(ul:last-child) { margin-bottom: 0; }
+  .update-notes :global(li) { position: relative; margin-bottom: .35rem; padding-left: 16px; color: var(--text); }
+  .update-notes :global(li::before) {
+    content: ''; position: absolute; left: 2px; top: .6em; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--faint);
+  }
+  .update-notes :global(li:last-child) { margin-bottom: 0; }
+  .update-hint { margin: 0 0 4px; font-size: var(--fs-s); color: var(--muted); line-height: 1.5; }
+  .progress { display: flex; align-items: center; gap: 12px; }
+  .progress .update-hint { margin: 0; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+  .progress-track { flex: 1; height: 6px; border-radius: 3px; background: var(--col-bg); overflow: hidden; }
+  .progress-fill {
+    height: 100%; border-radius: 3px; background: var(--accent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+    transition: width var(--dur-small) var(--ease-standard);
+  }
+  .update-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 18px; }
   .later-btn, .primary-btn {
     padding: .5rem 1rem; border-radius: var(--radius-sm); font-size: var(--fs-m); font-weight: 600; cursor: pointer;
     border: 1px solid transparent; background: var(--field-bg); color: var(--text);

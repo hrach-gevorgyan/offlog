@@ -1,12 +1,12 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
-  import PinStar from './PinStar.svelte';
   import { soften } from '../tagColors';
   import { onMount, createEventDispatcher } from 'svelte';
-  import { getDashboardData, getStorageBreakdown, getTaskById, subscribe } from '../db';
+  import { getDashboardData, getTaskById, subscribe } from '../db';
   import { reloadTasks, showError } from '../store';
   import { PRIORITY_COLOR } from '../constants';
-  import { dueLabelLong, fmtDay, dayOf, daysDiff } from '../utils';
+  import PinStar from './PinStar.svelte';
+  import { fmtDay, dayOf, daysDiff } from '../utils';
   import { today, onNewDay } from '../today';
   import type { TaskDoc, ProjectDoc } from '../types';
   import CardDetail from './CardDetail.svelte';
@@ -21,25 +21,42 @@
   const dispatch = createEventDispatcher<{ openProject: string; menu: void; focus: void; search: void; agenda: void }>();
 
   // Dashboard is a glanceable overview, not a second task browser (that's
-  // List/Agenda's job), so Today/Pinned/Overdue are capped. Today/Overdue
-  // "View all" links out to Agenda; Pinned has no cross-project view
-  // anywhere else, so its "View all" expands the list in place.
+  // List/Agenda's job), so each list is capped. Today/Overdue "View all"
+  // links out to Agenda; pinned tasks (listed under Today) have no
+  // cross-project view anywhere else, so theirs expands in place.
   const TASK_CAP = 6;
   let pinnedExpanded = false;
 
   let data: Awaited<ReturnType<typeof getDashboardData>> | null = null;
-  // A task shows once, in its most pressing list: Pinned leaves out what
-  // Today and Overdue above already show.
+  // A task shows once, in its most pressing place: the pinned rows under
+  // Today leave out what Today and Overdue already show.
   $: shownAbove = new Set(data ? [...data.todayTasks.slice(0, TASK_CAP), ...data.overdueTasks.slice(0, TASK_CAP)].map(t => t._id) : []);
   $: pinnedRest = data ? data.pinnedAll.filter(t => !shownAbove.has(t._id)) : [];
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  function daySummary(today: number, overdue: number): string {
+    if (today && overdue) return `${count(today, 'task')} due today and ${overdue} overdue.`;
+    if (today) return `${count(today, 'task')} due today.`;
+    if (overdue) return `Nothing due today, but ${overdue} overdue.`;
+    return 'Nothing due today.';
+  }
+  function weekSummary(done: number, busiest: string | null): string {
+    if (!done) return 'Nothing finished yet this week.';
+    return `${count(done, 'task')} finished this week${busiest ? `, mostly in ${busiest}` : ''}.`;
+  }
+  // Projects that need attention now: something overdue, pinned, or due
+  // within a week. The rest are one click away ("All N projects").
+  let showAllProjects = false;
+  $: attention = data ? data.allProjects.filter(p => {
+    const st = data!.byProject[p._id];
+    return !!st && (st.overdue > 0 || st.pinned > 0 || (!!st.nextDue && daysDiff(st.nextDue, $today) <= 7));
+  }) : [];
+  $: shownProjects = data ? (showAllProjects || attention.length === 0 ? data.allProjects : attention) : [];
   let detailTask: TaskDoc | null = null;
   let detailProject: ProjectDoc | null = null;
   // See KanbanBoard.svelte's identical detailOpenSession for why this
   // exists -- {#key detailTask._id} alone doesn't change value on a fast
   // close-then-reopen of the same task.
   let detailOpenSession = 0;
-  // Glance-level count only; the full archived-task browser stays in List view.
-  let archivedCount = 0;
 
   // "Daily Brief" card: surfaces Focus's daily commitment lock, the one
   // piece of state only Focus otherwise has. Deliberately doesn't re-show
@@ -64,7 +81,6 @@
 
   async function load() {
     data = await getDashboardData();
-    archivedCount = (await getStorageBreakdown()).archivedTasks;
     await loadFocusSummary();
   }
 
@@ -105,30 +121,23 @@
 
 <div class="dash">
   <div class="fluid-stage over-scroll">
-  <div class="dash-header fluid-panel glass flat">
+  <div class="dash-header fluid-panel view-head">
     <button class="hamburger" on:click={() => dispatch('menu')} aria-label="Menu">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
     </button>
     <div class="title-block">
-      <h1 class="dash-title">Dashboard</h1>
+      <h1 class="dash-title">{fmtDay(dayOf($today), { long: true })}</h1>
       {#if data}
-        <span class="dash-sub">
-          {data.totalTasks} active task{data.totalTasks === 1 ? '' : 's'} across {data.allProjects.length} project{data.allProjects.length === 1 ? '' : 's'}
-          {#if archivedCount > 0}· {archivedCount} archived{/if}
-        </span>
-        <span class="dash-sub dash-week">
-          {#if data.completedLast7Days > 0}
-            {data.completedLast7Days} completed this past week {#if data.busiestProjectName}· busiest: {data.busiestProjectName}{/if}
-          {:else}
-            Nothing completed in the past week yet
-          {/if}
-        </span>
+        <p class="dash-sub">
+          <span class="dash-day">{daySummary(data.todayTasks.length, data.overdueTasks.length)}</span>
+          <span class="dash-week">{weekSummary(data.completedLast7Days, data.busiestProjectName)}</span>
+        </p>
       {/if}
     </div>
     <!-- Every full-page view needs a visible Command Palette entry point,
          not just the Ctrl+K shortcut — unreachable on mobile with no
          physical keyboard. -->
-    <button class="palette-btn" on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+    <button class="palette-btn cmd-entry" on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">{@html ICON.palette}</svg>
     </button>
   </div>
@@ -163,9 +172,16 @@
 
         <!-- Left: Project cards -->
         <div class="col-projects">
-          <div class="section-title">Projects</div>
+          <div class="section-title proj-head">
+            <span>{showAllProjects || attention.length === 0 ? 'Projects' : 'Needs attention'}</span>
+            {#if attention.length > 0 && attention.length < data.allProjects.length}
+              <button class="proj-toggle" on:click={() => showAllProjects = !showAllProjects}>
+                {showAllProjects ? 'Show fewer' : 'All ' + data.allProjects.length + ' projects ›'}
+              </button>
+            {/if}
+          </div>
           <div class="project-grid">
-            {#each data.allProjects as proj (proj._id)}
+            {#each shownProjects as proj (proj._id)}
               {@const stats = data.byProject[proj._id] ?? { total: 0, open: 0, pinned: 0, overdue: 0, nextDue: null }}
               {@const done = stats.total - stats.open}
               {@const space = data.allSpaces.find(s => s._id === proj.space_id)}
@@ -181,16 +197,14 @@
                     <span class="space-dot" style="background:{soften(space.color)}"></span>
                     <span class="space-name">{space.name}</span>
                   {/if}
-                  {#if stats.pinned}<span class="stat pinned-stat" title="{stats.pinned} pinned" role="img" aria-label="{stats.pinned} pinned"><PinStar size={11} filled={false} stroked />{stats.pinned}</span>{/if}
                 </div>
                 <div class="proj-name">{proj.name}</div>
                 {#if stats.total}
                   <div class="proj-meta">
-                    <span>{done}/{stats.total} done</span>
                     {#if stats.overdue}<span class="overdue-stat">{stats.overdue} overdue</span>
                     {:else if stats.nextDue}<span>{nextDueLabel(stats.nextDue, $today)}</span>{/if}
                   </div>
-                  <div class="progress" aria-hidden="true"><span style="width:{Math.round(done / stats.total * 100)}%"></span></div>
+                  <div class="progress" role="img" aria-label="{done} of {stats.total} done" title="{done}/{stats.total} done"><span style="width:{Math.round(done / stats.total * 100)}%"></span></div>
                 {:else}
                   <div class="proj-meta"><span>No tasks yet</span></div>
                 {/if}
@@ -202,57 +216,53 @@
           </div>
         </div>
 
-        <!-- Right: Pinned + Overdue -->
+        <!-- Right: Today (with pinned tasks) + Overdue -->
         <div class="col-tasks">
-          {#if data.todayTasks.length > 0}
+          {#if data.todayTasks.length > 0 || pinnedRest.length > 0}
             <section class="section">
-              <div class="section-title">Today</div>
-              <div class="task-list">
+              <div class="section-title">Today <span class="section-count">{data.todayTasks.length}</span></div>
+              <div class="task-list glass">
                 {#each data.todayTasks.slice(0, TASK_CAP) as t (t._id)}
                   <div
-                    class="task-row glass"
+                    class="task-row"
                     role="button"
                     tabindex="0"
                     on:click={() => openTask(t)}
                     on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
                   >
-                    <span class="prio-bar" style="background:{PRIORITY_COLOR[t.priority]}"></span>
+                    <span class="prio-bar" style="background:color-mix(in srgb, {PRIORITY_COLOR[t.priority]} 85%, transparent)"></span>
                     <div class="task-body">
                       <span class="task-title">{t.title}</span>
                       <span class="task-proj">{data.projCache[t.project_id] ?? '—'}</span>
                     </div>
+                    {#if t.pinned}<span class="pin-mark" title="Pinned" role="img" aria-label="Pinned"><PinStar size={14} filled={false} stroked /></span>{/if}
+                  </div>
+                {/each}
+                {#if data.todayTasks.length === 0}<div class="task-empty">Nothing due today</div>{/if}
+                {#if pinnedRest.length > 0}<div class="list-divider">Pinned <span class="section-count">{pinnedRest.length}</span></div>{/if}
+                {#each (pinnedExpanded ? pinnedRest : pinnedRest.slice(0, TASK_CAP)) as t (t._id)}
+                  <div
+                    class="task-row"
+                    role="button"
+                    tabindex="0"
+                    on:click={() => openTask(t)}
+                    on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
+                  >
+                    <span class="prio-bar" style="background:color-mix(in srgb, {PRIORITY_COLOR[t.priority]} 85%, transparent)"></span>
+                    <div class="task-body">
+                      <span class="task-title">{t.title}</span>
+                      <span class="task-proj">{data.projCache[t.project_id] ?? '—'}</span>
+                    </div>
+                    {#if t.pinned}<span class="pin-mark" title="Pinned" role="img" aria-label="Pinned"><PinStar size={14} filled={false} stroked /></span>{/if}
                   </div>
                 {/each}
               </div>
               {#if data.todayTasks.length > TASK_CAP}
                 <button class="view-all" on:click={() => dispatch('agenda')}>View all {data.todayTasks.length} in Agenda</button>
               {/if}
-            </section>
-          {/if}
-
-          {#if pinnedRest.length > 0}
-            <section class="section">
-              <div class="section-title pinned-title">Pinned</div>
-              <div class="task-list">
-                {#each (pinnedExpanded ? pinnedRest : pinnedRest.slice(0, TASK_CAP)) as t (t._id)}
-                  <div
-                    class="task-row glass"
-                    role="button"
-                    tabindex="0"
-                    on:click={() => openTask(t)}
-                    on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
-                  >
-                    <span class="prio-bar" style="background:{PRIORITY_COLOR[t.priority]}"></span>
-                    <div class="task-body">
-                      <span class="task-title">{t.title}</span>
-                      <span class="task-proj">{data.projCache[t.project_id] ?? '—'}</span>
-                    </div>
-                  </div>
-                {/each}
-              </div>
               {#if pinnedRest.length > TASK_CAP}
                 <button class="view-all" on:click={() => pinnedExpanded = !pinnedExpanded}>
-                  {pinnedExpanded ? 'Show less' : `View all ${pinnedRest.length}`}
+                  {pinnedExpanded ? 'Show fewer pinned' : 'View all ' + pinnedRest.length + ' pinned'}
                 </button>
               {/if}
             </section>
@@ -260,20 +270,20 @@
 
           {#if data.overdueTasks.length > 0}
             <section class="section">
-              <div class="section-title overdue-title">Overdue</div>
-              <div class="task-list">
+              <div class="section-title">Overdue <span class="section-count">{data.overdueTasks.length}</span></div>
+              <div class="task-list glass">
                 {#each data.overdueTasks.slice(0, TASK_CAP) as t (t._id)}
                   <div
-                    class="task-row glass"
+                    class="task-row"
                     role="button"
                     tabindex="0"
                     on:click={() => openTask(t)}
                     on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
                   >
-                    <span class="prio-bar" style="background:{PRIORITY_COLOR[t.priority]}"></span>
+                    <span class="prio-bar" style="background:color-mix(in srgb, {PRIORITY_COLOR[t.priority]} 85%, transparent)"></span>
                     <div class="task-body">
                       <span class="task-title">{t.title}</span>
-                      <span class="task-proj">{data.projCache[t.project_id] ?? '—'} <span class="task-due overdue">· {dueLabelLong(t.due_date!, $today)}</span></span>
+                      <span class="task-proj">{data.projCache[t.project_id] ?? '—'} <span class="task-due">· <span class="overdue">{Math.abs(daysDiff(t.due_date!, $today))}d overdue</span> · {fmtDay(dayOf(t.due_date!), { weekday: true })}</span></span>
                     </div>
                   </div>
                 {/each}
@@ -318,9 +328,9 @@
     flex-shrink: 0;
   }
   .title-block { min-width: 0; }
-  .dash-title { margin: 0 0 3px; font-size: var(--fs-t); font-weight: 700; letter-spacing: -.015em; }
-  .dash-sub { font-size: var(--fs-xs); color: var(--faint); display: block; }
-  .dash-week { margin-top: 2px; }
+  .dash-title { margin: 0 0 8px; font-size: calc(var(--fs-t) * 1.3); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+  .dash-sub { margin: 0; font-size: var(--fs-m); color: var(--text); opacity: .85; }
+  .dash-week { color: var(--muted); }
 
   .hamburger {
     display: none;
@@ -346,7 +356,13 @@
 
   .dash-body {
     flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
-    padding: 20px 28px 32px;
+    /* Lets .col-tasks size itself to this scroller's height (cqh). */
+    container-type: size;
+    /* The bottom room clears the floating + button (App.svelte's .fab). */
+    /* Spacing rhythm on this page: 8px within a group, 16px between items,
+       32px between sections. The header panel's own 12px + 6px bottom make
+       up the rest of the first 32. */
+    padding: 14px 28px 96px;
     display: flex; flex-direction: column;
   }
 
@@ -356,7 +372,7 @@
      edge, never a shadow or a solid fill. */
   .brief {
     border-radius: var(--r-l);
-    padding: 12px 18px; margin-bottom: 22px; cursor: pointer;
+    padding: 12px 18px; margin-bottom: 32px; cursor: pointer;
     display: flex; flex-direction: column; gap: 8px;
     transition: border-color var(--dur-hover) var(--ease-hover);
   }
@@ -366,7 +382,7 @@
   .brief-count { font-size: var(--fs-xs); color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
   .brief-empty { font-size: var(--fs-m); color: var(--muted); }
   .brief-row { display: flex; align-items: center; gap: 14px; }
-  .brief-go { margin-left: auto; font-size: var(--fs-s); font-weight: 600; color: var(--accent-ink); white-space: nowrap; }
+  .brief-go { margin-left: auto; font-size: var(--fs-s); font-weight: 600; color: var(--muted); white-space: nowrap; }
   .brief-tasks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
   .brief-task {
     font-size: var(--fs-m); color: var(--text); position: relative; padding-left: 16px;
@@ -382,12 +398,18 @@
   .dash-cols {
     display: grid;
     grid-template-columns: 1fr 320px;
-    gap: 24px;
+    gap: 32px;
     flex: 1;
   }
 
   .col-projects { display: flex; flex-direction: column; }
-  .col-tasks { display: flex; flex-direction: column; gap: 20px; }
+  /* Stays in view while a long project grid scrolls past; scrolls on its
+     own only when it is taller than the page. */
+  .col-tasks {
+    display: flex; flex-direction: column; gap: 32px;
+    position: sticky; top: 0; align-self: start;
+    max-height: 100cqh; overflow-y: auto; scrollbar-width: thin;
+  }
 
   .section { display: flex; flex-direction: column; }
 
@@ -401,16 +423,22 @@
   }
   .view-all:hover { opacity: 1; color: var(--muted); }
 
-  .section-title { font-size: var(--fs-s); font-weight: 600; color: var(--faint); margin-bottom: 10px; }
+  .section-title { font-size: var(--fs-s); font-weight: 600; color: var(--faint); margin-bottom: 8px; }
+  .proj-head { display: flex; align-items: baseline; }
+  .proj-toggle {
+    margin-left: auto; background: none; border: none; padding: 0; cursor: pointer;
+    font: inherit; font-weight: 500; color: var(--muted);
+    transition: color var(--dur-hover) var(--ease-hover);
+  }
+  .proj-toggle:hover { color: var(--text); }
+  .section-count { font-weight: 400; margin-left: 4px; opacity: .8; font-variant-numeric: tabular-nums; }
   /* Pinned/overdue are signalled through color alone here, matching every
      other view — no ★/⚠ glyphs. */
-  .pinned-title { color: var(--accent); }
-  .overdue-title { color: var(--danger); }
 
   .project-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 12px;
+    gap: 16px;
     align-content: start;
     /* Don't add align-items:start here. Cards must keep the default
        stretch so each row's cards match its tallest sibling — with an
@@ -418,63 +446,65 @@
        ragged grid. Title-height variance is already handled by
        .proj-name's min-height below. */
   }
+  /* Apple-style glass: rounder, roomier, with a soft light from the top. */
   .proj-card {
-    border-radius: var(--r-l);
-    padding: 14px 16px 16px; cursor: pointer;
+    border-radius: var(--r-xl);
+    padding: 16px 18px 18px; cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 28px 36px -28px color-mix(in srgb, var(--text) 6%, transparent), var(--glass-shadow);
     transition: border-color var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover), transform var(--dur-hover) var(--ease-hover);
     display: flex; flex-direction: column; gap: 6px;
   }
   .proj-card:hover { border-color: var(--glass-edge-hover); transform: translateY(-1px); }
 
-  /* Fixed height: a pin count must not push the title down on some cards. */
-  .proj-card-top { display: flex; align-items: center; gap: 6px; height: 16px; }
-  .space-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .proj-card-top { display: flex; align-items: center; gap: 7px; height: 18px; }
+  .space-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   /* Wrap, never truncate. min-width:0 is required for a flex child to wrap
      instead of overflowing its row (flex items default to a content-based
      min-width). The grid's grid-auto-rows: minmax(130px, auto) absorbs the
      resulting variable heights. */
-  .space-name { font-size: var(--fs-xs); color: var(--faint); min-width: 0; overflow-wrap: break-word; }
+  .space-name { font-size: var(--fs-s); font-weight: 500; color: var(--muted); min-width: 0; overflow-wrap: break-word; }
   /* min-height reserves 2 lines' worth of title height unconditionally, so
      every card budgets the same space whether or not its title wraps and
      the grid stays uniform without truncating 2-line titles. */
-  .proj-name { font-size: var(--fs-l); font-weight: 700; line-height: 1.3; color: var(--text); overflow-wrap: break-word; margin-bottom: auto; padding-bottom: 6px; }
-  /* Chips, not bare wrapped text — at narrow card widths plain text runs
-     wrap onto separate lines with uneven spacing. Pill chips still wrap,
-     but each reads as one self-contained unit. */
-  .stat {
-    font-size: var(--fs-xs); color: var(--muted);
-    display: inline-flex; align-items: center; gap: 3px;
-    padding: 2px 7px; border-radius: var(--r-xl); background: var(--hover);
-    white-space: nowrap;
-  }
+  .proj-name { font-size: var(--fs-l); font-weight: 500; line-height: 1.3; color: var(--text); overflow-wrap: break-word; margin-bottom: auto; padding-bottom: 6px; }
   .progress { height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow: hidden; }
   .progress span { display: block; height: 100%; border-radius: 4px; background: var(--success); }
-  .proj-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: var(--fs-s); color: var(--faint); }
-  .pinned-stat { margin-left: auto; color: var(--accent-ink); background: none; padding: 0; font-family: inherit; line-height: 1; }
+  /* The bar is the progress (its label carries the count); the one text
+     line is the due date or overdue, reserved even when empty so every card
+     keeps the same height. */
+  .proj-meta { min-height: 1.45em; line-height: 1.45; margin-bottom: 8px; font-size: var(--fs-s); color: var(--faint); }
   .overdue-stat { color: var(--overdue-ink); font-weight: 600; }
 
-  .task-list { display: flex; flex-direction: column; gap: 6px; }
+  /* One glass panel per section with lined rows, not a box per task. */
+  .task-list { display: flex; flex-direction: column; border-radius: var(--r-l); overflow: hidden; }
   .task-row {
-    display: flex; align-items: stretch; gap: 9px;
-    padding: 10px 12px; border-radius: var(--r-l);
-    cursor: pointer; transition: border-color var(--dur-hover) var(--ease-hover);
+    display: flex; align-items: stretch; gap: 10px;
+    padding: 10px 14px; cursor: pointer;
+    transition: background var(--dur-hover) var(--ease-hover);
   }
-  .task-row:hover { border-color: var(--glass-edge-hover); }
-  /* align-self:stretch, not a fixed height — titles wrap rather than
-     truncate, so row height varies; stretching keeps this a full edge
-     accent at any row height. */
-  .prio-bar { width: 3px; align-self: stretch; border-radius: 2px; flex-shrink: 0; }
+  .task-row + .task-row { border-top: 1px solid var(--glass-edge); }
+  .task-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  /* The left stripe is priority everywhere in the app (Board cards too);
+     stretched, not fixed, since titles wrap and rows vary in height. */
+  /* Pinned rows share Today's panel but not its meaning or its count. */
+  .list-divider {
+    padding: 8px 14px 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--faint);
+    border-top: 1px solid var(--glass-edge);
+  }
+  .task-empty { padding: 10px 14px; font-size: var(--fs-s); color: var(--faint); }
+  .pin-mark { margin-left: auto; align-self: center; color: var(--muted); display: inline-flex; flex-shrink: 0; }
+  .prio-bar { width: 2px; align-self: stretch; margin: 3px 0; border-radius: 999px; flex-shrink: 0; }
   /* Title on one line, project/date on a second (primary/secondary list-row
      pattern) — cramming all three onto one line inside the 320px right
      column forces heavy truncation. */
   .task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .task-title { font-size: var(--fs-m); font-weight: 500; color: var(--text); overflow-wrap: break-word; }
+  .task-title { font-size: var(--fs-m); font-weight: 400; color: var(--text); overflow-wrap: break-word; }
   .task-proj {
     font-size: var(--fs-xs); color: var(--faint);
     overflow-wrap: break-word;
   }
   .task-due { color: var(--muted); }
-  .task-due.overdue { color: var(--danger); }
+  .task-due .overdue { color: var(--danger); }
 
   .all-good { color: var(--faint); font-size: var(--fs-m); padding: 6px 0; }
   .no-projects { grid-column: 1 / -1; color: var(--faint); font-size: var(--fs-m); padding: 6px 0; }
@@ -488,7 +518,7 @@
        grows past its own container and clips the second card column with
        no way to reach it. */
     .dash-cols { grid-template-columns: minmax(0, 1fr); }
-    .col-tasks { gap: 16px; }
+    .col-tasks { gap: 16px; position: static; max-height: none; overflow: visible; }
   }
   @media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
     .hamburger { display: flex; }

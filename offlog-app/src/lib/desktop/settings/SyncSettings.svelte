@@ -39,7 +39,6 @@
 
               {#if syncEnabled}
                 <div class="setting-group">
-                  <div class="setting-section-title">Connect a device</div>
                   {#if isAndroid || isTauri}
                     <button class="link-row link-row-compact" on:click={() => showConnectModal = true}>
                       <span class="link-row-title">Connect a device</span>

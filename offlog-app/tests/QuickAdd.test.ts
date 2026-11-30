@@ -50,6 +50,7 @@ vi.mock('../src/lib/modalStack', () => ({
 let topLayer = true;
 
 import QuickAdd from '../src/lib/desktop/QuickAdd.svelte';
+import { expectNoAxeViolations } from './axe';
 
 function mkProject(id: string, name: string): ProjectDoc {
   return {
@@ -87,6 +88,11 @@ const titleInput = (utils: ReturnType<typeof render>) =>
   utils.container.querySelector('.title-input') as HTMLInputElement;
 
 describe('QuickAdd create pipeline', () => {
+  it('passes the automatic accessibility checks', async () => {
+    const { container } = render(QuickAdd);
+    await expectNoAxeViolations(container);
+  });
+
   it('is announced as a dialog named Quick add task', () => {
     const { getByRole } = render(QuickAdd);
     expect(getByRole('dialog', { name: 'Quick add task' })).toBeTruthy();

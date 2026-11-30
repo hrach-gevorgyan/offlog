@@ -301,13 +301,29 @@ describe('Sidebar navigation and preferences', () => {
     expect(localStorage.getItem('offlog_sidebar_collapsed')).toBe('false');
   });
 
-  it('persists which spaces are expanded', async () => {
-    const { getByText } = await renderTree([mkProject()]);
+  // Starts calm: only the active space is open; moving on closes the space
+  // navigation opened, never one the user opened by hand.
+  it('opens only the active space, and follows navigation without closing hand-opened spaces', async () => {
+    spacesStore.set([mkSpace(), mkSpace({ _id: 'space:home', name: 'Home', position: 1 }), mkSpace({ _id: 'space:fun', name: 'Fun', position: 2 })]);
+    projectsStore.set([
+      mkProject(),
+      mkProject({ _id: 'project:2', space_id: 'space:home', name: 'Kitchen' }),
+      mkProject({ _id: 'project:3', space_id: 'space:fun', name: 'Guitar' }),
+    ]);
+    activeSpaceId.set('space:work');
+    const { getByText, queryByText } = render(Sidebar);
 
-    await fireEvent.click(getByText('Work'));
+    await waitFor(() => getByText('Alpha'));
+    expect(queryByText('Kitchen')).toBeNull();
+    expect(queryByText('Guitar')).toBeNull();
 
-    await waitFor(() =>
-      expect(JSON.parse(localStorage.getItem('offlog_sidebar_expanded_spaces')!)).toEqual([]));
+    await fireEvent.click(getByText('Fun'));
+    await waitFor(() => getByText('Guitar'));
+
+    activeSpaceId.set('space:home');
+    await waitFor(() => getByText('Kitchen'));
+    expect(queryByText('Alpha')).toBeNull();
+    expect(getByText('Guitar')).toBeTruthy();
   });
 });
 
@@ -344,5 +360,19 @@ describe('Sidebar current item', () => {
     await rerender({ showDashboard: true });
     await waitFor(() => expect(getByText('Alpha').getAttribute('aria-current')).toBeNull());
     expect(getByText('Alpha').closest('.project-row')?.classList.contains('is-selected')).toBe(false);
+  });
+
+  it("moves the logo row and footer buttons into the title bar, and back out", async () => {
+    const left = document.createElement("div");
+    const right = document.createElement("div");
+    document.body.append(left, right);
+    const { container, getByLabelText, rerender } = render(Sidebar, { titleBarLeft: left, titleBarRight: right });
+    expect(left.textContent).toContain("Offlog");
+    expect(left.contains(getByLabelText("Collapse sidebar"))).toBe(true);
+    expect(right.contains(getByLabelText("History"))).toBe(true);
+    expect(container.querySelector("aside")?.contains(getByLabelText("History"))).toBe(false);
+    await rerender({ titleBarLeft: null, titleBarRight: null });
+    await waitFor(() => expect(container.querySelector("aside")?.contains(getByLabelText("History"))).toBe(true));
+    left.remove(); right.remove();
   });
 });

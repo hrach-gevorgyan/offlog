@@ -264,10 +264,11 @@
     width: 100%; border: 1px solid var(--glass-edge); border-radius: 999px;
     height: 42px; padding: 0 16px; font-size: var(--fs-l); font-family: inherit;
     background: none; color: var(--text); outline: none;
-    transition: background var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
+    transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
     box-sizing: border-box;
   }
-  .title-input:focus { border-color: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent), var(--sel-ring); }
+  /* Focus is a soft glow round a brighter edge, not a hard ring. */
+  .title-input:focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--glass-edge)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 18%, transparent); }
   .title-input::placeholder { color: var(--faint); }
 
   /* Live preview of what nlpParse.ts picked out of the title -- only
@@ -294,15 +295,17 @@
     height: 34px; padding: 0 16px; border-radius: 999px;
     border: 1px solid var(--glass-edge); cursor: pointer;
     background: none; color: var(--text); font-size: var(--fs-s); font-weight: 600;
+    transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
-  .cancel-btn:hover { border-color: var(--glass-edge-hover); }
+  .cancel-btn:hover { border-color: var(--glass-edge-hover); background: color-mix(in srgb, var(--text) 4%, transparent); }
 
+  /* Settings' Done pill: outlined, a shade stronger, never a solid block. */
   .add-btn {
-    height: 34px; padding: 0 16px; border-radius: 999px;
-    border: none; cursor: pointer;
-    background: var(--text); color: var(--bg); font-size: var(--fs-s); font-weight: 600;
-    transition: opacity var(--dur-hover) var(--ease-hover);
+    height: 34px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
+    background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); font-size: var(--fs-s); font-weight: 600;
+    transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
   }
   .add-btn:disabled { opacity: .45; cursor: default; }
-  .add-btn:not(:disabled):hover { opacity: .88; }
+  .add-btn:not(:disabled):hover { background: color-mix(in srgb, var(--text) 11%, transparent); border-color: color-mix(in srgb, var(--text) 34%, transparent); }
 </style>

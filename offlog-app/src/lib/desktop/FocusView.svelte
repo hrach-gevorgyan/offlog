@@ -6,6 +6,7 @@
   import { PRIORITY_COLOR as PRIO_COLOR, PRIORITY_LABEL as PRIO_LABEL } from '../constants';
   import CardDetail from './CardDetail.svelte';
   import type { TaskDoc, ProjectDoc } from '../types';
+  import { completionSnapshot } from '../completion';
   import { hapticToggle } from '../haptics';
   import { today, loadFocusLock, saveFocusLock, type FocusLock } from '../focusLock';
   import { onNewDay } from '../today';
@@ -184,9 +185,7 @@
     if (!target || target === t.column_id) return;
     const finishing = t.column_id !== lastCol;
     if (finishing) doneFromCol[t._id!] = t.column_id;
-    // Finishing a repeating task also moves its date and resets its steps,
-    // so Undo restores all of them, as in Agenda and List.
-    const { _id: id, column_id, due_date, reminder_at, checklist } = t;
+    const id = t._id, before = completionSnapshot(t);
     try {
       await updateTask(id!, { column_id: target });
       await refresh();
@@ -195,7 +194,7 @@
       showError('Could not update task. Please try again.');
       return;
     }
-    if (finishing) offerUndo(`done:${id}`, `Finished "${shortTitle(t.title)}"`, async () => { await updateTask(id!, { column_id, due_date, reminder_at, checklist }); await refresh(); });
+    if (finishing) offerUndo(`done:${id}`, `Finished "${shortTitle(t.title)}"`, async () => { await updateTask(id!, before); await refresh(); });
   }
 
   // Shared by allDone and the row template, so a done task actually reads
@@ -231,8 +230,9 @@
   }
   // A deliberately varied, mostly-non-zero spread: the corkboard character
   // is intentional, so don't flatten these. Only 1 of 8 buckets is dead
-  // flat; the rest vary in both directions but stay gentle.
-  const TILTS = [-2, -1.2, -0.5, 0, 0.7, 1.5, 2.2, -1.7];
+  // flat; the rest vary in both directions but stay gentle enough to look
+  // tidy.
+  const TILTS = [-1.2, -0.7, -0.3, 0, 0.4, 0.9, 1.3, -1];
   function noteTilt(t: TaskDoc): number {
     return TILTS[hashId(t._id!) % TILTS.length];
   }
@@ -241,13 +241,13 @@
   // than a ruled-off table.
   function noteJitter(t: TaskDoc): number {
     const h = hashId(t._id!);
-    return (h % 9) - 4; // -4..4 px
+    return (h % 5) - 2; // -2..2 px
   }
 </script>
 
 <div class="focus">
   <div class="fluid-stage over-scroll">
-  <div class="fc-header fluid-panel glass flat">
+  <div class="fc-header fluid-panel view-head">
     <button class="hamburger" on:click={() => dispatch('menu')} aria-label="Menu">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
     </button>
@@ -257,7 +257,7 @@
         {#if lock}
           Today's focus — knock these out, then everything else can wait
         {:else}
-          Select up to {MAX_COMMIT} tasks for today's commitment — they'll stay locked here until each is done
+          Pick up to {MAX_COMMIT} tasks for today. They stay here until done.
         {/if}
       </span>
     </div>
@@ -267,7 +267,7 @@
     <!-- Every full-page view needs a visible Command Palette entry point,
          not just the Ctrl+K shortcut — unreachable on mobile with no
          physical keyboard. -->
-    <button class="palette-btn" on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+    <button class="palette-btn cmd-entry" on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">{@html ICON.palette}</svg>
     </button>
   </div>
@@ -306,7 +306,6 @@
       {/if}
     {/if}
     {#if picking}
-      <p class="picker-hint">Suggested tasks carry a Pinned, Overdue, Due today, Due soon or High priority label. Click up to three, then Let's focus.</p>
       {#if pickable.length === 0}
         <div class="empty">No open tasks to pick from.</div>
       {:else}
@@ -346,7 +345,7 @@
     <div class="fc-footer">
       {#if adding}<button class="reset-btn" on:click={() => { adding = false; selected = []; }}>Cancel</button>{/if}
       <button class="commit-btn" disabled={!selected.length} on:click={commit}>
-        {#if adding}{selected.length ? `Add ${selected.length} to focus` : 'Add to focus'}{:else}{selected.length ? `Let's focus on ${selected.length} task${selected.length > 1 ? 's' : ''}` : "Let's focus"}{/if}
+        {#if adding}{selected.length ? `Add ${selected.length} to focus` : 'Add to focus'}{:else}{selected.length ? `Let's focus on ${selected.length} task${selected.length > 1 ? 's' : ''}` : `Pick up to ${MAX_COMMIT} tasks`}{/if}
       </button>
     </div>
   {/if}
@@ -414,7 +413,6 @@
     width: 100%; box-sizing: border-box;
   }
 
-  .picker-hint { color: var(--faint); font-size: var(--fs-s); margin: 0 0 16px; max-width: 640px; }
   .empty { color: var(--faint); font-size: var(--fs-m); padding: 12px 0; }
 
   /* The corkboard. flex-wrap, not a grid with fixed tracks, so

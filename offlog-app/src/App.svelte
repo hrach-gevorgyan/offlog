@@ -236,7 +236,8 @@
   function onKeydown(e: KeyboardEvent) {
     // On the phone layout (a phone or tablet with a keyboard) the shortcuts
     // go to the phone's own Search tab and quick-add sheet.
-    if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); if (get(isPhone)) switchTab('search'); else openSearch(); return; }
+    // Ctrl+F too: unhandled, it opens the browser engine's own find-on-page bar.
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'f')) { e.preventDefault(); if (get(isPhone)) switchTab('search'); else openSearch(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key === 'n') { e.preventDefault(); if (get(isPhone)) { if (!get(modalOpen)) phoneActions.quickAdd(); } else openQuickAdd(); return; }
     // Don't hijack "?" while the user is typing in a field.
     const el = e.target as HTMLElement;
@@ -542,6 +543,12 @@
   // desktop component below renders only once `Desktop` is set; a static
   // import of any of them here would put them all back in the main bundle.
   let Desktop: typeof import('./lib/desktop/desktopViews') | null = null;
+  // The Windows window has no native frame (tauri.conf.json); TitleBar draws
+  // the caption buttons and hosts the sidebar's logo row and footer buttons.
+  $: useTitleBar = isTauri() && !$isPhone;
+  $: document.body.classList.toggle('has-titlebar', useTitleBar);
+  let titleBarLeft: HTMLElement | null = null;
+  let titleBarRight: HTMLElement | null = null;
   let desktopLoad: Promise<void> | null = null;
   function loadDesktop(): Promise<void> {
     desktopLoad ??= import('./lib/desktop/desktopViews').then(m => { Desktop = m; }).catch(() => showError('Could not load the app. Please reopen it.'));
@@ -565,7 +572,8 @@
 
   async function setView(v: View) {
     currentView = v;
-    if (!$activeProject) return;
+    // An unchanged value would still write a revision that syncs everywhere.
+    if (!$activeProject || $activeProject.default_view === v) return;
     // Legacy field, no longer read back — the view switch above
     // already fully succeeded synchronously, so a failure here is a silent
     // background-persistence miss, not something the user needs an error
@@ -600,6 +608,10 @@
   {/if}
 {/if}
 
+{#if Desktop && useTitleBar}
+  <svelte:component this={Desktop.TitleBar} bind:left={titleBarLeft} bind:right={titleBarRight} {locked} on:search={openSearch} />
+{/if}
+
 {#if ready && ($isPhone || Desktop)}
   <!-- inert (not just visually covered by AppLock's z-index) so a
        keyboard user can't Tab past the lock screen into the app behind
@@ -607,11 +619,13 @@
        keeps this wrapper out of the flex/layout tree it sits inside. -->
   <div class="lock-gate" inert={locked}>
   <div class="status-bar-fill"></div>
-  <div class="layout">
+  <div class="layout" class:with-titlebar={useTitleBar}>
     {#if Desktop}
     <svelte:component
       this={Desktop.Sidebar}
       bind:this={sidebarRef}
+      titleBarLeft={useTitleBar ? titleBarLeft : null}
+      titleBarRight={useTitleBar ? titleBarRight : null}
       bind:showAgenda
       bind:showDashboard
       bind:showFocus
@@ -655,7 +669,7 @@
       {:else if Desktop && $activeProject}
       <div class="view-fade" in:fade={viewIn} out:fade={viewOut}>
         <div class="fluid-stage">
-        <header class="board-header fluid fluid-panel glass flat">
+        <header class="board-header fluid fluid-panel view-head">
           <button class="hamburger" on:click={() => sidebarOpen = true} aria-label="Menu">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
           </button>
@@ -672,6 +686,9 @@
 
           <div class="spacer"></div>
 
+          <!-- Under the title bar the search button is hidden, so in List
+               view the group would be an empty pill. -->
+          {#if !useTitleBar || currentView === 'kanban'}
           <div class="search-filter-group">
             <!-- One button and one modal either way: GlobalSearch folds
                  search and commands together. List view has its own local
@@ -680,7 +697,7 @@
                  reading as a second search; Kanban (no local search box)
                  keeps the plain search framing. -->
             <button
-              class="search-btn"
+              class="search-btn cmd-entry"
               on:click={openSearch}
               title={currentView === 'list' ? 'Commands and search (Ctrl+K)' : 'Search (Ctrl+K)'}
               aria-label={currentView === 'list' ? 'Commands and search (Ctrl+K)' : 'Search (Ctrl+K)'}
@@ -698,6 +715,7 @@
               <svelte:component this={Desktop.FilterBar} compact project={$activeProject} allTags={kbAllTags} tasks={$projectTasks} customFields={customFieldDefs} bind:search={kbSearch} bind:filterCol={kbFilterCol} bind:filterPrio={kbFilterPrio} bind:filterTag={kbFilterTag} bind:customFieldFilters={kbCustomFieldFilters} />
             {/if}
           </div>
+          {/if}
 
           <div class="view-seg">
             {#each VIEWS as v}
@@ -829,6 +847,7 @@
       </div>
       <div class="shortcuts-list">
         <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>K</kbd><span class="shortcut-desc">Commands and search</span></div>
+        <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>F</kbd><span class="shortcut-desc">Search (same as Ctrl+K)</span></div>
         <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>N</kbd><span class="shortcut-desc">Quick add task</span></div>
         {#if isTauri()}<div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>O</kbd><span class="shortcut-desc">Bring Offlog to the front, from any app</span></div>{/if}
         <div class="shortcut-row"><kbd>?</kbd><span class="shortcut-desc">Show this list</span></div>
@@ -882,6 +901,9 @@
     box-sizing: border-box;
     overflow: hidden;
   }
+  /* The panels' own 14px top margin ends exactly at the bar's lower edge, so
+     the bar's items sit centred in the band above the panels. */
+  .layout.with-titlebar { padding-top: calc(var(--titlebar-h) - 14px); }
   /* Grid, not flex, and every view lands in the SAME cell. During a view
      switch both are briefly mounted; as flex children they split the height
      and the incoming view snapped to full size when the outgoing one
@@ -908,7 +930,7 @@
 
   .board-header {
     display: flex; align-items: center; gap: 16px;
-    padding: 16px 24px 14px;
+    padding: 16px 24px 6px;
     border-bottom: 1px solid var(--border); flex-shrink: 0;
   }
   /* Fluid: a floating glass panel over a faint light of the space color. */
@@ -1017,12 +1039,15 @@
   .fab {
     position: fixed; bottom: 24px; right: 24px; z-index: 300;
     width: 50px; height: 50px; border-radius: 50%;
-    background: var(--accent); color: var(--on-accent); border: none; cursor: pointer;
-    box-shadow: var(--elev-3);
+    /* Neutral glass, not accent: the brightest thing on screen should be
+       content, not this button. */
+    background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text);
+    border: 1px solid var(--glass-edge); cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--glass-hi), var(--elev-2);
     display: flex; align-items: center; justify-content: center;
-    transition: transform var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
+    transition: transform var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
   }
-  .fab:hover { transform: scale(1.08); }
+  .fab:hover { transform: scale(1.08); border-color: var(--glass-edge-hover); }
   .fab:active { transform: scale(.96); }
 
   /* ── Shortcuts panel ── */
