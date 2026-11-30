@@ -178,10 +178,15 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// read-only resource dir (the binary) and a writable data dir under
 /// `app_data_dir()` instead — already the case here, since NyxDB's own
 /// data lives under `app_data_dir()`, never next to the binary.
+///
+/// A release build never falls back: CARGO_MANIFEST_DIR is the build
+/// machine's folder, and on another PC anyone able to create that folder
+/// would choose the exe the app runs. A missing bundled copy fails to spawn
+/// instead.
 pub fn nyxdb_binary_path(resource_dir: Option<PathBuf>) -> PathBuf {
     if let Some(dir) = resource_dir {
         let candidate = dir.join("nyxdb").join("nyxdb.exe");
-        if candidate.exists() {
+        if candidate.exists() || !cfg!(debug_assertions) {
             return candidate;
         }
     }
@@ -255,6 +260,9 @@ fn spawn_nyxdb_process(binary_path: &Path, data_dir: &Path, info: &SyncHostInfo)
 
     let _ = fs::create_dir_all(data_dir);
     const CREATE_NO_WINDOW: u32 = 0x08000000;
+    // Its own process group, so stop_gracefully() can send Ctrl+Break to
+    // NyxDB alone and not to everything else on that console.
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x00000200;
 
     // `.current_dir()` is required, not cosmetic — without it the
     // app-spawned process binds a different port than the one requested
@@ -274,11 +282,68 @@ fn spawn_nyxdb_process(binary_path: &Path, data_dir: &Path, info: &SyncHostInfo)
         // app's own WebView origin). Both must be listed or sync
         // requests from a phone are silently rejected.
         .env("NYXDB_CORS_ORIGINS", "http://tauri.localhost,https://localhost")
-        .creation_flags(CREATE_NO_WINDOW)
+        .creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
+}
+
+#[cfg(windows)]
+unsafe extern "system" {
+    fn AttachConsole(pid: u32) -> i32;
+    fn FreeConsole() -> i32;
+    fn GetConsoleWindow() -> isize;
+    fn GenerateConsoleCtrlEvent(event: u32, group: u32) -> i32;
+    fn SetConsoleCtrlHandler(handler: Option<unsafe extern "system" fn(u32) -> i32>, add: i32) -> i32;
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn ignore_ctrl(_: u32) -> i32 {
+    1
+}
+
+/// Asks NyxDB to stop with Ctrl+Break, which it answers by flushing its
+/// store to disk and exiting, then waits up to `timeout`. Returns true if
+/// it exited. NyxDB acknowledges a write only after flushing it, so a kill
+/// loses nothing today; this keeps a quit safe without relying on that.
+///
+/// Ctrl+Break only reaches processes on the sender's console, and the app
+/// has none of its own, so it attaches to NyxDB's hidden one for the send.
+/// The app's own handler must swallow the event while attached: the
+/// default handler for Ctrl+Break ends the process.
+#[cfg(windows)]
+pub fn stop_gracefully(child: &mut Child, timeout: Duration) -> bool {
+    const CTRL_BREAK_EVENT: u32 = 1;
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    if matches!(child.try_wait(), Ok(Some(_))) {
+        return true;
+    }
+    let pid = child.id();
+    let sent = unsafe {
+        let had_console = GetConsoleWindow() != 0;
+        SetConsoleCtrlHandler(Some(ignore_ctrl), 1);
+        FreeConsole();
+        let sent = AttachConsole(pid) != 0 && GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, pid) != 0;
+        FreeConsole();
+        if had_console {
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+        sent
+    };
+    if !sent {
+        log::warn!("sync_host: couldn't ask NyxDB to stop; stopping it at once");
+        return false;
+    }
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    log::warn!("sync_host: NyxDB didn't stop within {timeout:?}; stopping it at once");
+    false
 }
 
 /// Ready means the port answers with NyxDB's welcome document, not just a
@@ -692,5 +757,43 @@ mod tests {
         // Another store's folders are not this one's to remove.
         assert!(root.join("nyxdb-data-dev.damaged-50").exists());
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// NyxDB must answer the Ctrl+Break by exiting on its own, with every
+    /// write it acknowledged still there on the next start. (A kill right
+    /// after writing doesn't reliably lose data here, so `stopped` is what
+    /// tells the two apart.)
+    #[cfg(windows)]
+    #[test]
+    fn stops_on_ctrl_break_with_every_acknowledged_write() {
+        let binary = nyxdb_binary_path(None);
+        if !binary.exists() {
+            eprintln!("skipped: no vendored NyxDB (scripts/fetch-nyxdb-win.ps1)");
+            return;
+        }
+        let dir = temp_dir("graceful");
+        let data = dir.join("data");
+        let info = new_info();
+        let auth = format!("Basic {}", base64_encode(&format!("{}:{}", info.user, info.password)));
+        let db = format!("http://127.0.0.1:{}/{}", info.port, encrypted_db_name(&info.key));
+
+        let mut child = spawn_nyxdb_process(&binary, &data, &info).unwrap();
+        assert!(wait_ready(info.port, Duration::from_secs(20)));
+        ensure_database(&info);
+        for i in 0..40 {
+            ureq::put(&format!("{db}/d{i}")).header("Authorization", &auth).header("Content-Type", "application/json")
+                .send(format!("{{\"n\":{i}}}")).unwrap();
+        }
+        let stopped = stop_gracefully(&mut child, Duration::from_secs(5));
+        let _ = child.kill();
+        assert!(stopped, "NyxDB exits on Ctrl+Break");
+
+        let mut child = spawn_nyxdb_process(&binary, &data, &info).unwrap();
+        assert!(wait_ready(info.port, Duration::from_secs(20)));
+        let missing: Vec<i32> = (0..40).filter(|i| ureq::get(&format!("{db}/d{i}")).header("Authorization", &auth).call().is_err()).collect();
+        let _ = child.kill();
+        let _ = child.wait();
+        let _ = fs::remove_dir_all(&dir);
+        assert!(missing.is_empty(), "lost after the stop: {missing:?}");
     }
 }

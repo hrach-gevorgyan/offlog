@@ -19,6 +19,7 @@
         "minWidth": 640,
         "minHeight": 480,
         "resizable": true,
+        "decorations": false,
         "fullscreen": false,
         "maximized": true,
         "dragDropEnabled": false,

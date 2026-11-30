@@ -126,6 +126,7 @@ dependencies = [
  "tauri-winrt-notification",
  "tiny_http",
  "ureq",
+ "webview2-com",
  "win32job",
  "windows",
 ]

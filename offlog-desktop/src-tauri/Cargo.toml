@@ -45,7 +45,7 @@ rand = "0.10"
 ureq = "3"
 mdns-sd = "0.21"
 tiny_http = "0.12"
-# Pairing-handshake hardening (pairing.rs): the 6-digit code is now used
+# Pairing-handshake hardening (pairing.rs): the pairing code is now used
 # to authenticate and encrypt the /pair exchange instead of travelling
 # (and unlocking the credential response) in plain HTTP -- see that
 # module's own comment for the full threat model.
@@ -63,8 +63,7 @@ tauri-winrt-notification = "0.8"
 # current Windows user account, transparent, no prompt. Official
 # Microsoft-maintained crate; narrower than pulling in a whole
 # cross-platform keyring abstraction for a single OS-specific need.
-# tauri-winrt-notification pulls in its own older windows-core (confirmed
-# via `cargo tree -i windows-core`); this crate's Win32 calls don't share
-# its types, so a second windows-core version coexisting here is expected,
-# not a drift to chase down.
-windows = { version = "0.62", features = ["Win32_Security_Cryptography", "Win32_Foundation", "UI_Notifications", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows ={ version = "0.62", features = ["Win32_Security_Cryptography", "Win32_Foundation", "UI_Notifications", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_System_Com"] }
+# Used only by debug_capture.rs (debug builds), though compiled into every
+# build; must stay the version wry already uses.
+webview2-com = "0.39"

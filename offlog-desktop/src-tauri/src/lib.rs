@@ -2,6 +2,9 @@ mod discovery;
 mod pairing;
 #[cfg(windows)]
 mod secure_storage;
+mod snap_layout;
+#[cfg(debug_assertions)]
+mod debug_capture;
 mod sync_host;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,9 +39,11 @@ const SHORTCUT_OFF_FILE: &str = "global-shortcut-off";
 
 // Size, position and maximized state, restored by tauri-plugin-window-state.
 // Never VISIBLE: the window's visibility belongs to the start-up reveal and
-// the --minimized login start.
+// the --minimized login start. Never DECORATIONS: the frame is always off
+// (tauri.conf.json), and a state file saved with the native frame would
+// otherwise bring it back.
 fn window_state_flags() -> StateFlags {
-    StateFlags::all() & !StateFlags::VISIBLE
+    StateFlags::all() & !StateFlags::VISIBLE & !StateFlags::DECORATIONS
 }
 
 fn device_name() -> String {
@@ -290,17 +295,24 @@ fn terminate_nyxdb(app_handle: &tauri::AppHandle) {
     // same lock supervise_nyxdb() respawns under, so a restart racing this
     // either sees the flag or has its new Child taken and killed here.
     NYXDB_STOPPING.store(true, Ordering::SeqCst);
+    let mut child = app_handle
+        .try_state::<NyxdbProcess>()
+        .and_then(|state| state.0.lock().ok().and_then(|mut guard| guard.take()));
+    // Asked first so NyxDB can close its store itself; the Job kill below
+    // still runs either way, for anything it left behind.
+    if let Some(child) = child.as_mut() {
+        sync_host::stop_gracefully(child, NYXDB_STOP_GRACE);
+    }
     if let Some(job) = app_handle.try_state::<win32job::Job>() {
         let _ = unsafe { TerminateJobObject(job.handle(), 0) };
     }
-    if let Some(state) = app_handle.try_state::<NyxdbProcess>() {
-        if let Ok(mut guard) = state.0.lock() {
-            if let Some(mut child) = guard.take() {
-                let _ = child.kill();
-            }
-        }
+    if let Some(mut child) = child {
+        let _ = child.kill();
     }
 }
+
+// NyxDB's flush takes milliseconds; this only bounds a quit when it hangs.
+const NYXDB_STOP_GRACE: Duration = Duration::from_millis(1500);
 
 #[tauri::command]
 fn generate_pairing_code(state: tauri::State<Arc<pairing::PairingState>>) -> String {
@@ -593,6 +605,8 @@ pub fn run() {
                     .data_directory(app.path().app_local_data_dir()?.join("webview-dev"))
                     .build()?;
             }
+            #[cfg(debug_assertions)]
+            debug_capture::start(app.handle().clone());
 
             let app_data_dir = app.path().app_data_dir()?;
             // `app_data_dir()` depends only on the app identifier, not on
@@ -822,7 +836,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_sync_info, get_device_name,is_debug_build, generate_pairing_code, reset_sync_data, show_main_window, show_main_window_at_start, save_window_state, get_global_shortcut_enabled, set_global_shortcut_enabled, send_task_notification, check_desktop_notification_setting, open_web_link, get_detected_other_hosts, get_sync_data_set_aside, store_sync_secret, get_sync_secret])
+        .invoke_handler(tauri::generate_handler![get_sync_info, get_device_name,is_debug_build, generate_pairing_code, reset_sync_data, show_main_window, show_main_window_at_start, save_window_state, get_global_shortcut_enabled, set_global_shortcut_enabled, send_task_notification, check_desktop_notification_setting, open_web_link, get_detected_other_hosts, get_sync_data_set_aside, store_sync_secret, get_sync_secret, snap_layout::set_snap_overlay])
         .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {

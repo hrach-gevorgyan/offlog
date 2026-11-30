@@ -1,0 +1,142 @@
+<script lang="ts">
+  import { onMount, createEventDispatcher } from 'svelte';
+  const dispatch = createEventDispatcher<{ search: void }>();
+  import { openLayers } from '../modalStack';
+  import { showError } from '../store';
+  import { invokeTauri } from '../../config';
+
+  // Sidebar portals its logo row into `left` and its footer buttons into
+  // `right` (see portal.ts).
+  export let left: HTMLElement | null = null;
+  export let right: HTMLElement | null = null;
+  // The bar sits above the lock screen so the window can still be moved and
+  // closed, so the app's own buttons must go inert with it.
+  export let locked = false;
+
+  type Win = import('@tauri-apps/api/window').Window;
+  let win: Win | null = null;
+  let maximized = false;
+  let maxBtn: HTMLButtonElement;
+  // A native window over this button owns the mouse there (snap_layout.rs),
+  // so its hover arrives as an event instead of :hover.
+  let maxHover = false;
+
+  function placeSnapOverlay() {
+    if (!maxBtn) return;
+    const r = maxBtn.getBoundingClientRect();
+    invokeTauri('set_snap_overlay', { x: r.left, y: r.top, width: r.width, height: r.height }).catch(() => {});
+  }
+
+  onMount(() => {
+    let unlisten: (() => void) | undefined;
+    let unlistenHover: (() => void) | undefined;
+    let unlistenScale: (() => void) | undefined;
+    let gone = false;
+    placeSnapOverlay();
+    window.addEventListener('resize', placeSnapOverlay);
+    import('@tauri-apps/api/event').then(async ({ listen }) => {
+      const off = await listen<boolean>('snap-max-hover', e => { maxHover = e.payload; });
+      if (gone) off(); else unlistenHover = off;
+    }).catch(() => {});
+    import('@tauri-apps/api/window').then(async ({ getCurrentWindow }) => {
+      if (gone) return;
+      win = getCurrentWindow();
+      const sync = () => win?.isMaximized().then(m => { maximized = m; }, () => {});
+      sync();
+      const off = await win.onResized(sync);
+      if (gone) { off(); return; }
+      unlisten = off;
+      // The overlay is placed in physical pixels; a move to a monitor with
+      // another scale changes those without firing the page's resize.
+      const offScale = await win.onScaleChanged(() => placeSnapOverlay());
+      if (gone) offScale(); else unlistenScale = offScale;
+    }).catch(() => {});
+    return () => { gone = true; unlisten?.(); unlistenHover?.(); unlistenScale?.(); window.removeEventListener('resize', placeSnapOverlay); };
+  });
+
+  function run(action: (w: Win) => Promise<void>) {
+    if (!win) return;
+    action(win).catch(() => showError('Could not change the window. Please try again.'));
+  }
+
+  $: appInert = locked || $openLayers > 0;
+
+  // Search is centred on the whole window, so it stays put when the sidebar
+  // is resized or collapsed, but never closer than GAP to the items on
+  // either side.
+  const PAD_L = 14, GAP = 12;
+  let barW = 0, leftW = 0, rightW = 0, capW = 0, searchW = 0;
+  $: searchX = Math.max(
+    PAD_L + leftW + GAP + searchW / 2,
+    Math.min(barW / 2, barW - capW - rightW - GAP - searchW / 2),
+  );
+</script>
+
+<header class="titlebar" data-tauri-drag-region bind:clientWidth={barW}>
+  <div class="slot slot-left" class:dim={appInert} inert={appInert} bind:this={left} bind:clientWidth={leftW}></div>
+  <div class="spacer" data-tauri-drag-region></div>
+  <button class="search" class:dim={appInert} inert={appInert} bind:clientWidth={searchW} style:left={barW ? `${searchX}px` : null} on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg>
+    <span>Search</span>
+    <span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+  </button>
+  <div class="slot slot-right" class:dim={appInert} inert={appInert} bind:this={right} bind:clientWidth={rightW}></div>
+  <div class="caption" bind:clientWidth={capW}>
+    <button class="cap-btn" on:click={() => run(w => w.minimize())} title="Minimize" aria-label="Minimize">
+      <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><line x1="0" y1="5" x2="10" y2="5"/></svg>
+    </button>
+    <button class="cap-btn cap-max" class:hover={maxHover} bind:this={maxBtn} on:click={() => run(w => w.toggleMaximize())} title={maximized ? 'Restore' : 'Maximize'} aria-label={maximized ? 'Restore' : 'Maximize'}>
+      {#if maximized}
+        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><rect x="0.5" y="2.5" width="7" height="7" rx="1"/><path d="M2.5 2.5V1.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></svg>
+      {:else}
+        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" rx="1"/></svg>
+      {/if}
+    </button>
+    <button class="cap-btn cap-close" on:click={() => run(w => w.close())} title="Close" aria-label="Close">
+      <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><line x1="0.5" y1="0.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="0.5" x2="0.5" y2="9.5"/></svg>
+    </button>
+  </div>
+</header>
+
+<style>
+  /* Above the lock screen (10001) and every modal scrim: the window must stay
+     movable and closable whatever covers the page. */
+  .titlebar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10002;
+    height: var(--titlebar-h); display: flex; align-items: center;
+    padding-left: 14px; user-select: none;
+  }
+  .spacer { flex: 1; align-self: stretch; }
+  /* Every item is centred on the bar's own middle line. */
+  .slot { display: flex; align-items: center; align-self: stretch; transition: opacity var(--dur-hover) var(--ease-hover); }
+  .slot.dim, .search.dim { opacity: .35; }
+  /* Centred by searchX in the script (50% only until measured). A hairline
+     field with no fill, so it reads as part of the bar. */
+  .search {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: clamp(250px, 28vw, 400px); height: 28px; padding: 0 6px 0 11px;
+    display: flex; align-items: center; gap: 8px; box-sizing: border-box;
+    /* Half the strength of --field-bg: the bar is chrome, so its field stays
+       quieter than the inputs in the page. */
+    border: 1px solid transparent; border-radius: var(--r-s); cursor: pointer;
+    background: color-mix(in srgb, var(--text) 2.5%, transparent); color: var(--faint); font: inherit; font-size: var(--fs-s); line-height: 1;
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
+  }
+  .search:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--muted); }
+  .keys { margin-left: auto; display: flex; gap: 3px; }
+  .keys kbd {
+    font: inherit; font-size: var(--fs-2xs); line-height: 16px; padding: 0 5px;
+    border: none; border-radius: 4px; color: var(--faint);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
+  .slot-right { margin-right: 10px; }
+  .caption { display: flex; align-self: stretch; }
+  .cap-btn {
+    width: 46px; height: 100%; padding: 0; border: none; background: none; cursor: default;
+    display: flex; align-items: center; justify-content: center; color: var(--muted);
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
+  }
+  .cap-btn svg { fill: none; stroke: currentColor; stroke-width: 1; }
+  .cap-btn:hover, .cap-btn.hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+  .cap-close:hover { background: color-mix(in srgb, var(--danger) 85%, transparent); color: var(--on-accent); }
+</style>

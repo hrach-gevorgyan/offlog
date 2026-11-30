@@ -8,14 +8,12 @@
 //
 // The code itself never crosses the network, and neither does the
 // credential response in the clear: both are challenge-response'd through
-// PBKDF2 key stretching keyed by the code, so a passive eavesdropper who
-// captures the whole exchange still has to brute-force the 6-digit space
-// (1M candidates) offline to get anywhere, rather than reading the sync
-// password straight off the wire. That brute-force is still *feasible*
-// for someone motivated with real compute — six digits is six digits, no
-// KDF changes that — this raises the bar from "instant" to "costs an
-// attacker real effort," matching the threat model above; it isn't a
-// substitute for TLS if the real goal is defeating a resourced attacker.
+// PBKDF2 key stretching keyed by the code. Anyone holding one proof -- an
+// eavesdropper on the exchange, or a fake host the phone was tricked into
+// pairing with, which never meets this side's expiry or guess limit -- can
+// test codes offline, so the code's length is what protects the sync
+// password and key. It must stay at 50 bits or more: six digits fall in
+// about a minute on one GPU even at 210k rounds.
 use crate::sync_host::SyncHostInfo;
 use tauri::Emitter;
 use aes_gcm::aead::{Aead, KeyInit};
@@ -31,8 +29,8 @@ use tiny_http::{Response, Server};
 
 const CODE_TTL: Duration = Duration::from_secs(5 * 60);
 // Failed guesses are capped per generated code. Without a cap, a LAN
-// attacker could submit unlimited sequential guesses against the 6-digit
-// (1M-value) space inside the TTL window. This bounds any *online* (live
+// attacker could submit unlimited sequential guesses against the code
+// inside the TTL window. This bounds any *online* (live
 // request-by-request) brute-force attempt to a handful of tries, with no
 // rate-limiting machinery needed. It does not bound an *offline* attempt
 // against a captured exchange — see the module comment.
@@ -44,6 +42,12 @@ const MAX_ATTEMPTS: u32 = 8;
 // path while still meaningfully taxing an offline brute-force attempt
 // that has to pay it once per candidate code.
 const PBKDF2_ROUNDS: u32 = 210_000;
+
+// Crockford base32: no I, L, O or U, so nothing reads as another
+// character; the phone maps those back (discovery.ts normalizePairingCode).
+// 10 characters are 50 bits. 256 is a multiple of 32, so `% 32` is unbiased.
+const CODE_ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const CODE_LEN: usize = 10;
 
 struct PendingCode {
     code: String,
@@ -61,14 +65,27 @@ impl PairingState {
         Self { pending: Mutex::new(None), info }
     }
 
-    /// Generates a new 6-digit code, replacing (invalidating) any
+    // A panic while the lock was held must not leave every later pairing
+    // panicking on a poisoned mutex; the state itself is always consistent.
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<PendingCode>> {
+        self.pending.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// True while a code is on screen and can still be used. Outside that
+    /// window a request is turned away before a handler thread exists, so a
+    /// client that stalls its body can't pin threads between pairings.
+    fn has_live_code(&self) -> bool {
+        self.lock().as_ref().is_some_and(|p| p.expires_at > Instant::now())
+    }
+
+    /// Generates a new code, replacing (invalidating) any
     /// previous one. Single-use: consumed by the first successful
     /// /pair request, same as an expired one, so a stale code left
     /// showing on screen can't be reused after someone's already
     /// paired with it.
     pub fn generate_code(&self) -> String {
-        let code = format!("{:06}", rand::random::<u32>() % 1_000_000);
-        let mut pending = self.pending.lock().unwrap();
+        let code: String = (0..CODE_LEN).map(|_| CODE_ALPHABET[(rand::random::<u8>() % 32) as usize] as char).collect();
+        let mut pending = self.lock();
         *pending = Some(PendingCode { code: code.clone(), expires_at: Instant::now() + CODE_TTL, attempts: 0 });
         code
     }
@@ -79,7 +96,7 @@ impl PairingState {
     /// encryption key -- kept out of this function so the mutex isn't
     /// held across the AES-GCM work).
     fn try_consume(&self, nonce: &[u8], proof: &[u8]) -> Option<String> {
-        let mut pending = self.pending.lock().unwrap();
+        let mut pending = self.lock();
         let Some(p) = pending.as_mut() else { return None };
         if p.expires_at <= Instant::now() {
             *pending = None;
@@ -142,9 +159,11 @@ struct PairRequest {
 }
 
 /// 2: the client reads `key` from the reply. An older app would ignore it
-/// and sync readable documents to a database nothing else reads, so it is
-/// turned away (426) before its code or attempts are spent.
-const PAIRING_VERSION: u32 = 2;
+/// and sync readable documents to a database nothing else reads.
+/// 3: the client accepts the 10-character code; an older one only lets
+/// the user type six digits. Either is turned away (426) before its code
+/// or attempts are spent.
+const PAIRING_VERSION: u32 = 3;
 fn accepts_client(v: u32) -> bool { v >= PAIRING_VERSION }
 
 #[derive(Serialize)]
@@ -204,6 +223,10 @@ pub fn spawn_server(state: Arc<PairingState>, uuid: String, app_handle: tauri::A
     std::thread::spawn(move || {
         for request in server.incoming_requests() {
             use std::sync::atomic::Ordering;
+            if !state.has_live_code() {
+                let _ = request.respond(Response::empty(403).with_header(cors_header()));
+                continue;
+            }
             if in_flight.load(Ordering::SeqCst) >= MAX_IN_FLIGHT {
                 let _ = request.respond(Response::empty(503).with_header(cors_header()));
                 continue;
@@ -456,10 +479,35 @@ mod tests {
     }
 
     #[test]
+    fn a_code_is_live_only_until_it_is_used_or_expires() {
+        let state = PairingState::new(SyncHostInfo { port: 1, user: "u".into(), password: "p".into(), key: "k".into() });
+        assert!(!state.has_live_code());
+        let code = state.generate_code();
+        assert!(state.has_live_code());
+        let nonce = [5u8; 16];
+        assert!(state.try_consume(&nonce, &derive_key(&code, &nonce, b"auth")).is_some());
+        assert!(!state.has_live_code());
+        state.generate_code();
+        state.lock().as_mut().unwrap().expires_at = Instant::now();
+        assert!(!state.has_live_code());
+    }
+
+    #[test]
+    fn codes_are_ten_unambiguous_characters_and_vary() {
+        let state = PairingState::new(SyncHostInfo { port: 1, user: "u".into(), password: "p".into(), key: "k".into() });
+        let a = state.generate_code();
+        let b = state.generate_code();
+        assert_eq!(a.len(), CODE_LEN);
+        assert!(a.bytes().all(|c| CODE_ALPHABET.contains(&c)));
+        assert_ne!(a, b);
+    }
+
+    #[test]
     fn an_app_from_before_the_sync_key_is_turned_away() {
         assert!(!accepts_client(0));
         assert!(!accepts_client(1));
-        assert!(accepts_client(2));
+        assert!(!accepts_client(2));
+        assert!(accepts_client(3));
         let old: PairRequest = serde_json::from_str(r#"{"nonce":"bg==","proof":"cA=="}"#).unwrap();
         assert_eq!(old.v, 0);
     }
