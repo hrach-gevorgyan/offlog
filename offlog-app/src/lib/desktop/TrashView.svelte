@@ -33,7 +33,7 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.panel(480));
+    setTimeout(() => dispatch('close'), exitMs.panel(560));
   });
 
   type TrashedTask = TaskDoc & { project_name?: string };
@@ -126,9 +126,9 @@
 
 <!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
 {#if __introReady}
-<div class="scrim" on:click|self={() => requestClose()} in:fade={panelScrimIn(480)} out:fade={panelScrimOut(480)}></div>
+<div class="scrim" on:click|self={() => requestClose()} in:fade={panelScrimIn(560)} out:fade={panelScrimOut(560)}></div>
 
-<div class="panel" role="dialog" aria-modal="true" aria-label="Recycle bin" use:trapFocus in:fly={panelIn(480)} out:fly={panelOut(480)}>
+<div class="panel" role="dialog" aria-modal="true" aria-label="Recycle bin" use:trapFocus in:fly={panelIn(560)} out:fly={panelOut(560)}>
   <div class="panel-head">
     <span class="panel-title">Recycle bin</span>
     {#if items.length > 0}

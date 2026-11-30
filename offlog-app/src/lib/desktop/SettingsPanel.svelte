@@ -283,7 +283,7 @@
 
   // ── App Lock ───────────────────────────────────────────────────────────
   // Immediate-write buttons (like "Reset test data"/"Check for updates"
-  // above), not batched into the tab's Save button — PIN entry has its
+  // above), not buffered behind the footer button — PIN entry has its
   // own inline validation/error state that doesn't fit the generic
   // "collect every field, write them all on Save" flow the rest of this
   // panel uses.
@@ -1113,11 +1113,10 @@
 
   $: maintProgress = Math.round((maintSteps.filter(s => s.status === 'done' || s.status === 'skipped' || s.status === 'error').length / (maintSteps.length || 1)) * 100);
 
-  // Reload only when the sync URL/credentials actually changed. Every tab
-  // shares one footer Save button, but every OTHER tab's settings apply
-  // live on interaction (theme, reminders, App Lock all call their
-  // setters directly); only syncUrl/credentialUser/credentialPass are
-  // buffered waiting for Save. Reloading unconditionally forces a full
+  // Reload only when the sync URL/credentials actually changed. Every
+  // tab's settings apply live on interaction (theme, reminders, App Lock
+  // all call their setters directly); only syncUrl/credentialUser/
+  // credentialPass are buffered, behind Advanced's "Save & restart sync". Reloading unconditionally forces a full
   // page reload for nothing — and with App Lock on it re-triggers the
   // cold-start lock check, which reads as "Save opens the PIN screen".
   async function saveSettings() {
