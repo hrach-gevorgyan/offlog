@@ -16,4 +16,15 @@ describe('source layout', () => {
       .filter(reachesDesktop).map(f => path.relative(lib, f));
     expect(offenders).toEqual([]);
   });
+
+  // The phone shell never renders in the Windows app (phone/nav.ts's isPhone
+  // gate is the one place that checks), so Windows-only code under phone/
+  // can never run.
+  it('nothing in phone/ checks for or calls the Windows app', () => {
+    const offenders = files(path.join(lib, 'phone'))
+      .filter(f => path.relative(lib, f) !== path.join('phone', 'nav.ts'))
+      .filter(f => /\bisTauri\b|\binvokeTauri\b|@tauri-apps\/|__TAURI/.test(fs.readFileSync(f, 'utf8')))
+      .map(f => path.relative(lib, f));
+    expect(offenders).toEqual([]);
+  });
 });

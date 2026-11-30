@@ -83,7 +83,7 @@ export function applyTheme(): void {
   // in-app switch too, not only motion.ts's Svelte transitions.
   document.body.classList.toggle('reduce-motion', getReduceMotion());
   document.body.classList.toggle('reduce-transparency', getReduceTransparency());
-  syncTauriWindowTheme(dark);
+  syncTauriWindowTheme(getThemeMode() === 'system' ? null : dark);
   syncAndroidStatusBar(dark || onHero);
   syncBrowserThemeColor(dark);
 }
@@ -182,10 +182,14 @@ function syncBrowserThemeColor(dark: boolean): void {
 // mirrors config.ts's isTauri() without importing it — theme.ts intentionally
 // has no app-config dependency. No-op on web and Android, which have no
 // native window frame to sync.
-function syncTauriWindowTheme(dark: boolean): void {
+//
+// null in System mode, never the resolved theme: setTheme forces the
+// WebView's prefers-color-scheme too, so a forced value would hide every
+// later Windows theme change from watchSystemTheme() and System would stick.
+function syncTauriWindowTheme(dark: boolean | null): void {
   if (!window.__TAURI_INTERNALS__) return;
   import('@tauri-apps/api/window').then(({ getCurrentWindow }) => {
-    getCurrentWindow().setTheme(dark ? 'dark' : 'light').catch(() => {});
+    getCurrentWindow().setTheme(dark === null ? null : dark ? 'dark' : 'light').catch(() => {});
   }).catch(() => {});
 }
 

@@ -2,7 +2,8 @@
 // db/ module directly.
 //
 // Dependency order is strictly one-way:
-//   core <- entities <- { sync, tags, stats, maintenance }
+//   core <- entities <- { sync, tags, stats }, sync <- maintenance,
+//   encryptedFetch <- sync
 //
 // core.ts exports a handful of shared internals (db, currentSource, now, nanoid,
 // getAllTasksRaw, logChange, queueTaskWrite) purely so its siblings can reach

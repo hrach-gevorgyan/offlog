@@ -146,6 +146,16 @@ export const exitMs = {
 export const popIn = { y: 4, get duration() { return d(DUR.small); }, easing: easeDecelerate };
 export const popOut = { y: 4, get duration() { return d(OUT(DUR.small)); }, easing: easeAccelerate };
 
+// ── Board cards, columns and inline forms ────────────────────────────────────
+// A card or column arriving scales up from just under size; leaving fades.
+// `reflow` is the animate:flip that slides the rest into their new places.
+export const itemIn = { get duration() { return d(DUR.small); }, start: 0.92, easing: easeDecelerate };
+export const itemOut = { get duration() { return d(OUT(DUR.small)); }, easing: easeAccelerate };
+export const reflow = { get duration() { return d(DUR.medium); }, easing: easeStandard };
+// An inline form (add a task, a status) growing in place from its button.
+export const formIn = { get duration() { return d(DUR.small); }, start: 0.95, easing: easeDecelerate };
+export const formOut = { get duration() { return d(OUT(DUR.small)); }, start: 0.95, easing: easeAccelerate };
+
 // ── Inline reveals ───────────────────────────────────────────────────────────
 // Disclosure sections opening in place -- `slide` measures its own height, so
 // this only carries timing.

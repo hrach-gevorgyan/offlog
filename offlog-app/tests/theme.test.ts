@@ -11,7 +11,8 @@ vi.mock('@capacitor/status-bar', () => ({
   Style: { Dark: 'DARK', Light: 'LIGHT' },
 }));
 
-vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ setTheme: vi.fn(() => Promise.resolve()) }) }));
+const setTheme = vi.fn((_t: string | null) => Promise.resolve());
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ setTheme }) }));
 
 const nativeOn = () => {
   (window as unknown as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
@@ -152,5 +153,24 @@ describe('theme — native status bar', () => {
     expect(meta.getAttribute('content')).toBe('#f6f7f9');
 
     meta.remove();
+  });
+});
+
+// setTheme also forces the WebView's prefers-color-scheme, so System must
+// release it (null) or later Windows theme changes never reach the app.
+describe('theme — Windows window theme', () => {
+  const tauriOn = () => { (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}; };
+  const tauriOff = () => { delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__; };
+  beforeEach(() => { setTheme.mockClear(); localStorage.clear(); tauriOn(); });
+  afterEach(tauriOff);
+
+  it('forces Light and Dark but follows Windows in System', async () => {
+    const { applyTheme } = await import('../src/lib/theme');
+    setMode('dark'); applyTheme();
+    await vi.waitFor(() => expect(setTheme).toHaveBeenLastCalledWith('dark'));
+    setMode('light'); applyTheme();
+    await vi.waitFor(() => expect(setTheme).toHaveBeenLastCalledWith('light'));
+    setMode('system'); applyTheme();
+    await vi.waitFor(() => expect(setTheme).toHaveBeenLastCalledWith(null));
   });
 });

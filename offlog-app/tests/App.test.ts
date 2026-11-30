@@ -45,6 +45,14 @@ describe('App Lock keeps overlays shut', () => {
     await waitFor(() => expect(container.ownerDocument.querySelector('[role="dialog"][aria-label="Quick add task"]')).toBeTruthy());
   });
 
+  it('opens search from Ctrl+F instead of the browser engine find bar', async () => {
+    const { container } = await renderReady(false);
+    const ev = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    await waitFor(() => expect(container.ownerDocument.querySelector('.search-panel')).toBeTruthy());
+  });
+
   it('ignores Ctrl+K, Ctrl+N and ? while locked', async () => {
     const { container } = await renderReady(true);
     const doc = container.ownerDocument;

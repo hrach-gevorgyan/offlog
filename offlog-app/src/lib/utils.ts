@@ -105,10 +105,17 @@ export function timeAgo(iso: string): string {
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WD_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MO_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // One date style on phone and desktop: "Wed 30 Sep" or "30 Sep", in English
 // like the rest of the UI. The year is added when it isn't this year (a date
 // a year out must not read as this year), or always with `year: true`.
-export function fmtDay(d: Date, opts: { weekday?: boolean; year?: boolean } = {}): string {
+// `long`: a heading's full form, "Saturday, 28 November".
+export function fmtDay(d: Date, opts: { weekday?: boolean; year?: boolean; long?: boolean } = {}): string {
+  if (opts.long) {
+    const l = `${WD_LONG[d.getDay()]}, ${d.getDate()} ${MO_LONG[d.getMonth()]}`;
+    return opts.year || d.getFullYear() !== new Date().getFullYear() ? `${l} ${d.getFullYear()}` : l;
+  }
   const s = `${opts.weekday ? `${WD[d.getDay()]} ` : ''}${d.getDate()} ${MO[d.getMonth()]}`;
   return opts.year || d.getFullYear() !== new Date().getFullYear() ? `${s} ${d.getFullYear()}` : s;
 }
@@ -209,6 +216,13 @@ export function findDuplicateChecklistItems(items: { text: string }[]): string[]
     seen.add(key);
   }
   return [...dupes];
+}
+
+// The status a card shows under: its own, or the first one when its status
+// no longer exists (removed on another device while this task moved there).
+// Hiding it would make it vanish from the board until someone ran Repair.
+export function shownColumnId(task: { column_id: string }, columns: { id: string }[]): string | undefined {
+  return columns.some(c => c.id === task.column_id) ? task.column_id : columns[0]?.id;
 }
 
 export interface CustomFieldFilter { fieldId: string; value: string }

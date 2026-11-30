@@ -45,15 +45,49 @@ export async function clearLocalSeedBeforeFirstPair(): Promise<void> {
   // edited — renamed, recoloured, reordered, columns changed.
   if (rows.some(r => r.doc && !PRISTINE_DEFAULTS[r.id]?.(r.doc))) return;
 
+  // Only this device's own seed, matched by the exact revision seedIfEmpty
+  // wrote. A copy pulled from the host looks just as pristine, and removing
+  // it would build the tombstone on the host's revision and delete the host's
+  // spaces and Draft on the next sync (a second pairing, before any task).
+  const own = await getSeedMarker();
+  if (!own) {
+    // Seeded before the marker existed: only safe if this device has never
+    // synced, so nothing here can be a host copy. sync.ts owns this key.
+    if (localStorage.getItem('offlog_last_synced')) return;
+  }
   for (const id of SEED_IDS) {
     try {
       const doc = await db.get(id);
+      if (own && own.revs[id] !== doc._rev) continue;
       await db.remove(doc);
     } catch {
       // not present locally -- nothing to clear
     }
   }
   invalidateTaskCache();
+}
+
+// Statuses from two versions of one project: `chosen`'s order, with any status
+// only `other` has slotted in before chosen's last, so "done" stays the same
+// status. Dropping them instead leaves the tasks on them with no status: hidden
+// on the Board until Repair moves them to the first, unfinishing done ones.
+export function mergeColumns(chosen: Column[], other: Column[]): Column[] {
+  if (!chosen.length) return other;
+  const ids = new Set(chosen.map(c => c.id));
+  const extra = other.filter(c => c && typeof c.id === 'string' && !ids.has(c.id));
+  if (!extra.length) return chosen;
+  return [...chosen.slice(0, -1), ...extra, chosen[chosen.length - 1]];
+}
+
+// Local-only (never replicated): the revisions this device's own seed wrote.
+const SEED_MARKER = '_local/offlog_seed';
+type SeedMarker = { _id: string; _rev?: string; revs: Record<string, string> };
+async function getSeedMarker(): Promise<SeedMarker | null> {
+  try { return await db.get<SeedMarker>(SEED_MARKER); } catch { return null; }
+}
+async function setSeedMarker(revs: Record<string, string>): Promise<void> {
+  const prev = await getSeedMarker();
+  await db.put({ _id: SEED_MARKER, ...(prev?._rev ? { _rev: prev._rev } : {}), revs });
 }
 
 export async function wipeAndReseed(): Promise<void> {
@@ -65,15 +99,16 @@ export async function wipeAndReseed(): Promise<void> {
   invalidateTaskCache();
 
   // Seed fresh: one space + one project
-  await db.put<SpaceDoc>({
+  const s = await db.put<SpaceDoc>({
     _id: 'space:unsorted', type: 'space', name: 'Unsorted', color: '#6B7280',
     position: 0, updated_at: now(), source: currentSource(),
   });
-  await db.put({
+  const p = await db.put({
     _id: 'project:draft', type: 'project', space_id: 'space:unsorted',
     name: 'Draft', position: 0, columns: DEFAULT_COLS,
     default_view: 'kanban', updated_at: now(), source: currentSource(),
   });
+  await setSeedMarker({ [s.id]: s.rev, [p.id]: p.rev });
 }
 
 const SEEDED_KEY = 'offlog_seeded';
@@ -127,16 +162,20 @@ export async function seedIfEmpty() {
     { key: 'personal', name: 'Personal', color: '#10B981' },
     { key: 'work',     name: 'Work',     color: '#3B82F6' },
   ];
+  const revs: Record<string, string> = {};
   for (let i = 0; i < SPACES.length; i++) {
     const { key, name, color } = SPACES[i];
-    await db.put<SpaceDoc>({ _id: `space:${key}`, type: 'space', name, color, position: i, updated_at: now(), source: currentSource() });
+    const r = await db.put<SpaceDoc>({ _id: `space:${key}`, type: 'space', name, color, position: i, updated_at: now(), source: currentSource() });
+    revs[r.id] = r.rev;
   }
   // One starter project
-  await db.put({
+  const r = await db.put({
     _id: 'project:draft', type: 'project', space_id: 'space:unsorted',
     name: 'Draft', position: 0, columns: DEFAULT_COLS,
     default_view: 'kanban', updated_at: now(), source: currentSource(),
   });
+  revs[r.id] = r.rev;
+  await setSeedMarker(revs);
   localStorage.setItem(SEEDED_KEY, '1');
 }
 
@@ -356,11 +395,17 @@ export async function updateProject(id: string, changesOrFn: Partial<ProjectDoc>
   return updated;
 }
 
-// Inserted before the last status, never after it: the last status is "done",
-// so appending would make every finished task unfinished.
-export async function addColumn(projectId: string, name: string): Promise<ProjectDoc> {
+// Inserted before `beforeId` when given, else before the last status — never
+// after the last: it is "done", so appending would make every finished task
+// unfinished. Placed by id against the project as written, so a status
+// added or moved on another device meanwhile can't shift the slot.
+export async function addColumn(projectId: string, name: string, beforeId?: string): Promise<ProjectDoc> {
   const col = { id: `col:${nanoid()}`, name };
-  return updateProject(projectId, doc => ({ columns: [...doc.columns.slice(0, -1), col, ...doc.columns.slice(-1)] }));
+  return updateProject(projectId, doc => {
+    const found = beforeId ? doc.columns.findIndex(c => c.id === beforeId) : -1;
+    const at = found >= 0 ? found : doc.columns.length - 1;
+    return { columns: [...doc.columns.slice(0, at), col, ...doc.columns.slice(at)] };
+  });
 }
 
 export async function renameColumn(projectId: string, colId: string, name: string): Promise<ProjectDoc> {
@@ -1149,6 +1194,9 @@ export async function undoDelete(id: string): Promise<void> {
       column_id = proj.columns[0].id;
     }
     if (proj.archived && !archived) { archived = true; archivedWithProject = true; }
+    // Deleted while archived with its project, which has been unarchived since
+    // (unarchiveProject skips the Recycle bin): it comes back active with it.
+    else if (!proj.archived && archivedWithProject) { archived = false; archivedWithProject = false; }
   } catch { /* no project to check against; leave it for checkIntegrity */ }
 
   await db.put({ ...current, deleted: false, column_id, archived, archivedWithProject, updated_at: now(), source: currentSource() });

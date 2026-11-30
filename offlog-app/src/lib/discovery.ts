@@ -3,6 +3,7 @@ import { setSyncUrl, getSyncUrl, setSyncCredentials, getPairedHostUuid, setPaire
 import { encryptedDbName } from './syncCrypto';
 import { startSync, clearLocalSeedBeforeFirstPair, syncState } from './db';
 import { showError } from './store';
+import { normalizePairingCode } from './pairingCode';
 
 // Device-side half of "no human ever types an IP": listens for the PC app's
 // `_offlog._tcp` mDNS broadcast and surfaces found hosts so Settings can
@@ -107,10 +108,8 @@ interface PairResponse {
 // Mirrors pairing.rs exactly -- same tag strings, round count, and key
 // sizes -- so this and the Rust side derive identical keys from the same
 // (code, nonce) without either value crossing the network. See that
-// module's own comment for the full protocol and its honest limit (a
-// 6-digit code is still only a 6-digit code against a resourced offline
-// attacker; this raises the bar from "instant plaintext read" to "costs
-// real effort," not to "unbreakable").
+// module's own comment for the full protocol and why the code's length,
+// not the round count, is what holds against an offline attacker.
 const PBKDF2_ROUNDS = 210_000;
 
 function toBase64(bytes: Uint8Array): string {
@@ -149,7 +148,7 @@ async function deriveBits(code: string, nonce: Uint8Array, tag: string): Promise
 // code.
 export async function pairWithHost(host: DiscoveredHost, code: string): Promise<void> {
   if (!host.pairingPort) throw new Error('This computer is running an older version of the Offlog desktop app — update it and try again.');
-  const trimmedCode = code.trim();
+  const trimmedCode = normalizePairingCode(code);
   const nonce = crypto.getRandomValues(new Uint8Array(16));
   const proof = await deriveBits(trimmedCode, nonce, 'auth');
 
@@ -158,8 +157,8 @@ export async function pairWithHost(host: DiscoveredHost, code: string): Promise<
     res = await fetch(`http://${host.address}:${host.pairingPort}/pair`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      // v: pairing protocol 2, this app reads the sync key (pairing.rs).
-      body: JSON.stringify({ nonce: toBase64(nonce), proof: toBase64(proof), v: 2 }),
+      // v: pairing protocol 3 -- reads the sync key, takes the long code (pairing.rs).
+      body: JSON.stringify({ nonce: toBase64(nonce), proof: toBase64(proof), v: 3 }),
     });
   } catch {
     // fetch() itself rejects (not a non-ok response) when the host is

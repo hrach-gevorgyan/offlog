@@ -88,6 +88,10 @@ function onPopState(e: PopStateEvent) {
 // loop would close that new layer too.
 function closeFrom(i: number) {
   const gone = stack.splice(i);
+  // A dropped entry whose layer below has closed resolves to "not on the
+  // stack" whether or not it is remembered, so it can be forgotten.
+  const live = new Set(stack.map(e => e.id));
+  for (const [id, below] of dropped) if (below === undefined || (!live.has(below) && !dropped.has(below))) dropped.delete(id);
   sync();
   for (let k = gone.length - 1; k >= 0; k--) gone[k].close();
 }

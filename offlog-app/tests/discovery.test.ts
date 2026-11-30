@@ -54,6 +54,7 @@ vi.mock('../src/lib/db', () => ({
 
 import { ZeroConf } from 'capacitor-zeroconf';
 import { pairWithHost, scanForHosts, stopScan, isScanning, discoveredHosts, type DiscoveredHost } from '../src/lib/discovery';
+import { normalizePairingCode, isPairingCodeComplete, formatPairingCode } from '../src/lib/pairingCode';
 
 const host: DiscoveredHost = { name: 'PC', url: '', uuid: 'test-uuid', address: '127.0.0.1', pairingPort: 5000 };
 
@@ -77,6 +78,33 @@ function b64ToBytes(b64: string): Uint8Array {
 
 beforeEach(() => { vi.clearAllMocks(); vi.restoreAllMocks(); });
 
+describe('pairing code entry', () => {
+  it('ignores case, spaces and dashes, and reads O, I and L as 0, 1 and 1', () => {
+    expect(normalizePairingCode(' k7p2-9xqm-r4 ')).toBe('K7P29XQMR4');
+    expect(normalizePairingCode('O1IL')).toBe('0111');
+  });
+  it('accepts a full 10-character code, or six digits from an older PC, and nothing shorter', () => {
+    expect(isPairingCodeComplete('K7P2-9XQM-R4')).toBe(true);
+    expect(isPairingCodeComplete('482913')).toBe(true);
+    expect(isPairingCodeComplete('K7P2-9XQM-R')).toBe(false);
+    expect(isPairingCodeComplete('K7P2-9XQM-RU')).toBe(false);
+  });
+  it('shows the code in groups', () => {
+    expect(formatPairingCode('K7P29XQMR4')).toBe('K7P2-9XQM-R4');
+  });
+  it('derives the same proof however the code was typed', async () => {
+    const proofs: string[] = [];
+    for (const typed of ['K7P29XQMR4', 'k7p2 9xqm-r4']) {
+      stubNonce(b64ToBytes(FIXTURE.nonceB64));
+      const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 403 });
+      vi.stubGlobal('fetch', fetchMock);
+      await expect(pairWithHost(host, typed)).rejects.toThrow();
+      proofs.push(JSON.parse(fetchMock.mock.calls[0][1].body as string).proof);
+    }
+    expect(proofs[0]).toBe(proofs[1]);
+  });
+});
+
 describe('pairWithHost', () => {
   it('decrypts a real pairing.rs-produced response and stores the credentials', async () => {
     stubNonce(b64ToBytes(FIXTURE.nonceB64));
@@ -91,13 +119,13 @@ describe('pairWithHost', () => {
     // The request itself must carry the nonce and the correct auth proof
     // -- never the code -- so a passive capture of this exact call has
     // nothing to work with beyond what pairing.rs's own comment already
-    // accounts for (offline brute-force of the 6-digit space).
+    // accounts for (offline brute-force of the code's space).
     const [, init] = fetchMock.mock.calls[0];
     const sentBody = JSON.parse(init.body as string);
     expect(sentBody.nonce).toBe(FIXTURE.nonceB64);
     expect(sentBody.proof).toBe(FIXTURE.authProofB64);
     expect(sentBody).not.toHaveProperty('code');
-    expect(sentBody.v).toBe(2);
+    expect(sentBody.v).toBe(3);
     expect(JSON.stringify(sentBody)).not.toContain(FIXTURE.code);
 
     expect(setSyncCredentials).toHaveBeenCalledWith(FIXTURE.expected.user, FIXTURE.expected.password);

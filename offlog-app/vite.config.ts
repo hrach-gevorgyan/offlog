@@ -1,4 +1,4 @@
-import { MARK_PATHS } from './src/lib/phone/mark.ts';
+import { MARK_PATHS } from './src/lib/shared/mark.ts';
 import { defineConfig, type Plugin } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 

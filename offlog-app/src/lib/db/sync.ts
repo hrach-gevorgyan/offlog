@@ -5,8 +5,8 @@ import { getSyncUrl, getSyncCredentials, isSyncEnabled, getSyncKey, getPairedHos
 import { importSyncKey } from '../syncCrypto';
 import { encryptedFetch, EncryptedSyncError } from './encryptedFetch';
 import { db, invalidateTaskCache, now } from './core';
-import { PRISTINE_DEFAULTS, type PristineDoc } from './entities';
-import type { Source } from '../types';
+import { PRISTINE_DEFAULTS, mergeColumns, type PristineDoc } from './entities';
+import type { Source, Column } from '../types';
 
 // PouchDB.Core.Error minus the fields this file never reads, plus statusCode:
 // the HTTP adapter sets `status`, while a fetch-layer failure surfaces
@@ -19,7 +19,10 @@ export interface SyncError extends PouchDB.Core.Error {
 // Sync object exposes both sub-replications (see attachSyncHandlers below for
 // why they're load-bearing). Structural rather than PouchDB.Replication.Sync
 // so the tests' hand-rolled chainable-`.on` double satisfies it too.
+// What a Sync's 'change' event carries (PouchDB's replication change info).
+type SyncChange = { direction?: string; change?: { docs_written?: number } };
 interface SyncEmitter {
+  on(event: 'change', listener: (info?: SyncChange) => void): SyncEmitter;
   on(event: string, listener: (err?: SyncError) => void): SyncEmitter;
   push?: SyncEmitter;
   pull?: SyncEmitter;
@@ -178,11 +181,18 @@ function retireAfterSync() {
 }
 
 // Live sync pauses after every replicated batch, and a scan reads every
-// non-log doc, so a burst of pauses collapses into one scan.
+// non-log doc, so a burst of pauses collapses into one scan. Only a pull can
+// bring a conflict in, so a settle with nothing pulled since the last scan
+// skips it (the first settle of a session always scans).
 let _scanTimer: ReturnType<typeof setTimeout> | undefined;
+let _pulledSinceScan = true;
 function scheduleConflictScan() {
+  if (!_pulledSinceScan) return;
   clearTimeout(_scanTimer);
-  _scanTimer = setTimeout(() => { cleanPhantomsOnce().finally(() => scanConflicts().catch(() => {})); }, 1000);
+  _scanTimer = setTimeout(() => {
+    _pulledSinceScan = false;
+    cleanPhantomsOnce().finally(() => scanConflicts().catch(() => { _pulledSinceScan = true; }));
+  }, 1000);
 }
 
 function markError(err?: SyncError) {
@@ -378,7 +388,10 @@ export function attachSyncHandlers<H extends SyncEmitter>(handler: H, onSettle?:
   }
 
   handler
-    .on('change', () => { syncState.status = 'syncing'; notify(); })
+    .on('change', (info) => {
+      if (info?.direction === 'pull' && (info.change?.docs_written ?? 0) > 0) _pulledSinceScan = true;
+      syncState.status = 'syncing'; notify();
+    })
     .on('active', () => { syncState.status = 'syncing'; notify(); })
     .on('paused', (err) => {
       const real = err ?? pushErr ?? pullErr;
@@ -561,6 +574,29 @@ export async function getConflicts(): Promise<ConflictInfo[]> {
 // one between rendering and the click, which changes which revision is
 // current; acting anyway keeps content the person never chose and discards a
 // version they never saw. Any difference throws ConflictChangedError instead.
+// The fields to write over `chosen` so no status or custom field from the other
+// live revisions is lost, or null when nothing needs adding.
+async function mergeLosingSides(docId: string, chosen: ConflictContent, otherRevs: string[]): Promise<Partial<ConflictContent> | null> {
+  const isProject = chosen.type === 'project' && Array.isArray(chosen.columns);
+  const isFields = docId === 'meta:custom_fields' && Array.isArray(chosen.fields);
+  if (!isProject && !isFields) return null;
+  const others: ConflictContent[] = [];
+  for (const rev of otherRevs) {
+    try { others.push(await db.get<ConflictContent>(docId, { rev })); } catch { /* compacted away */ }
+  }
+  if (isProject) {
+    let columns = chosen.columns as Column[];
+    for (const o of others) if (Array.isArray(o.columns)) columns = mergeColumns(columns, o.columns as Column[]);
+    return columns === chosen.columns ? null : { columns };
+  }
+  const fields = [...(chosen.fields as { id?: unknown }[])];
+  const ids = new Set(fields.map(f => f?.id));
+  for (const o of others) for (const f of (Array.isArray(o.fields) ? o.fields : []) as { id?: unknown }[]) {
+    if (f && !ids.has(f.id)) { fields.push(f); ids.add(f.id); }
+  }
+  return fields.length === (chosen.fields as unknown[]).length ? null : { fields };
+}
+
 export async function resolveConflict(docId: string, keep: 'current' | 'other', otherRev?: string, shownRevs?: string[]): Promise<void> {
   const doc = await db.get<ConflictContent>(docId, { conflicts: true });
   const losingRevs: string[] = doc._conflicts ?? [];
@@ -573,9 +609,17 @@ export async function resolveConflict(docId: string, keep: 'current' | 'other', 
       throw err;
     }
   }
-  if (keep === 'other' && otherRev) {
-    const winning = await db.get<ConflictContent>(docId, { rev: otherRev });
-    await db.put({ ...winning, _id: docId, _rev: doc._rev });
+  // `_conflicts` is read-only metadata; writing it back is rejected.
+  const { _conflicts: _omit, ...current } = doc;
+  const chosen: ConflictContent = keep === 'other' && otherRev
+    ? await db.get<ConflictContent>(docId, { rev: otherRev })
+    : current;
+  // A project's statuses and the Fields list are combined, not replaced: the
+  // losing side's extra status or field still has tasks using it, and Repair
+  // would strip those values or move those tasks to the first status.
+  const merged = await mergeLosingSides(docId, chosen, [doc._rev, ...losingRevs].filter(r => r !== (chosen as { _rev?: string })._rev));
+  if (keep === 'other' && otherRev || merged) {
+    await db.put({ ...chosen, ...(merged ?? {}), _id: docId, _rev: doc._rev });
   }
   // Every conflicting revision needs explicit removal — PouchDB and the sync
   // server don't auto-prune losing branches when a new revision is written.

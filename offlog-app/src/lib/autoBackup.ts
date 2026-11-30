@@ -7,6 +7,7 @@
 // Native (Capacitor) and Tauri only -- deliberately a no-op on plain web,
 // which has no reliable silent local-file API and is a dev/test surface.
 import { isTauri, isNativePlatform, invokeTauri } from '../config';
+import db from './db';
 
 // The Windows app's copies, in its app-data folder. A debug build shares that
 // folder with the installed app (same identifier), and the newest-7 rotation
@@ -66,26 +67,22 @@ function backupFilename(now: Date): string {
   return `offlog-autobackup-${now.toISOString().replace(/[:.]/g, '-')}.json`;
 }
 
+// Reads through the app's own instance. Never open and close a second
+// PouchDB('offlog'): instances of one name share a single IndexedDB
+// connection, so closing the second one cuts the app's off too, and every
+// later read and write fails until a restart.
 async function collectBackupJson(): Promise<string> {
-  const PouchDBCtor = window.PouchDB;
-  // PouchDB keeps every instance until close(), and a tray session runs this
-  // once a day for weeks.
-  const db = new PouchDBCtor('offlog');
-  try {
-    // `attachments: true, binary: false` inlines each attachment as base64
-    // `data` instead of a `{stub: true}` placeholder. Without it, a backup
-    // containing any attachment doesn't merely lose the file -- restoring it
-    // fails *entirely*, because PouchDB rejects a whole bulkDocs batch with
-    // `missing_stub` when a stub has no matching blob, taking every
-    // space/project/task in the file down with it.
-    const all = await db.allDocs({ include_docs: true, attachments: true, binary: false });
-    // A row can carry no doc (a deletion tombstone); reading _id off it
-    // would throw mid-backup.
-    const docs = all.rows.map(r => r.doc).filter(d => !!d && !d._id.startsWith('_'));
-    return JSON.stringify(docs, null, 2);
-  } finally {
-    await db.close().catch(() => {});
-  }
+  // `attachments: true, binary: false` inlines each attachment as base64
+  // `data` instead of a `{stub: true}` placeholder. Without it, a backup
+  // containing any attachment doesn't merely lose the file -- restoring it
+  // fails *entirely*, because PouchDB rejects a whole bulkDocs batch with
+  // `missing_stub` when a stub has no matching blob, taking every
+  // space/project/task in the file down with it.
+  const all = await db.allDocs({ include_docs: true, attachments: true, binary: false });
+  // A row can carry no doc (a deletion tombstone); reading _id off it
+  // would throw mid-backup.
+  const docs = all.rows.map(r => r.doc).filter(d => !!d && !d._id.startsWith('_'));
+  return JSON.stringify(docs, null, 2);
 }
 
 async function runNative(json: string, now: Date): Promise<void> {

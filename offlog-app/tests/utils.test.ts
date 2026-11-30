@@ -1,5 +1,21 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { dueRelative, dueDateShort, localDateStr, filterTasks, fmtDay, dayOf, fmtFullTimestamp } from '../src/lib/utils';
+import { dueRelative, dueDateShort, localDateStr, filterTasks, fmtDay, dayOf, fmtFullTimestamp, shownColumnId } from '../src/lib/utils';
+import { columnTasks } from '../src/lib/phone/project/filter';
+
+describe('shownColumnId / phone columnTasks', () => {
+  const cols = [{ id: 'a' }, { id: 'b' }];
+  it('keeps a known status and puts a removed one under the first', () => {
+    expect(shownColumnId({ column_id: 'b' }, cols)).toBe('b');
+    expect(shownColumnId({ column_id: 'gone' }, cols)).toBe('a');
+    expect(shownColumnId({ column_id: 'gone' }, [])).toBeUndefined();
+  });
+  it('the phone board lists a stranded card under the first status', () => {
+    const t = (id: string, column_id: string) => ({ _id: id, column_id, position: 1, pinned: false }) as any;
+    const tasks = [t('x', 'a'), t('y', 'gone'), t('z', 'b')];
+    expect(columnTasks(tasks, 'a', cols).map(x => x._id).sort()).toEqual(['x', 'y']);
+    expect(columnTasks(tasks, 'b', cols).map(x => x._id)).toEqual(['z']);
+  });
+});
 
 function daysFromToday(n: number): string {
   const d = new Date();
@@ -88,6 +104,8 @@ describe('fmtDay: one date style on phone and desktop', () => {
     expect(fmtDay(dayOf('2026-09-30'), { weekday: true })).toBe('Wed 30 Sep');
     expect(fmtDay(dayOf('2027-01-05'), { weekday: true })).toBe('Tue 5 Jan 2027');
     expect(fmtDay(dayOf('2026-09-30'), { year: true })).toBe('30 Sep 2026');
+    expect(fmtDay(dayOf('2026-11-28'), { long: true })).toBe('Saturday, 28 November');
+    expect(fmtDay(dayOf('2027-01-05'), { long: true })).toBe('Tuesday, 5 January 2027');
     expect(dueDateShort('2026-09-30')).toBe('Wed 30 Sep');
     expect(fmtFullTimestamp(new Date(2026, 8, 30, 14, 5).toISOString())).toMatch(/^30 Sep 2026, /);
   });

@@ -2,7 +2,8 @@
 // Settings maintenance run, and backup import/export.
 import type { SpaceDoc, ProjectDoc, TaskDoc, Column } from '../types';
 import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, DEFAULT_COLS, bulkWrite } from './core';
-import { getProjects, getArchivedProjects, getSpaces, getCustomFieldDefs, createProject, tombstone } from './entities';
+import { getProjects, getArchivedProjects, getSpaces, getCustomFieldDefs, createProject, tombstone, mergeColumns, ATTACHMENT_MAX_PER_TASK } from './entities';
+import { ATTACHMENT_MAX_BYTES } from '../attachments';
 // repairDatabase() re-scans for conflicts after rewriting docs. maintenance ->
 // sync is the one edge beyond core <- entities; sync never imports back.
 import { scanConflicts, conflictBearingRows, syncState } from './sync';
@@ -127,6 +128,11 @@ function hasStub(d: ImportedDoc): boolean {
 // `local` is the same id's current local doc, when one exists and is needed.
 function sanitizeImportedDoc(d: ImportedDoc, local?: ImportedDoc): ImportedDoc {
   const out = { ...d };
+  // A backup never holds deletions (it is read from allDocs, and Offlog only
+  // soft-deletes), so a `_deleted` here can only come from an edited file;
+  // honouring it would hard-delete the doc on every synced device.
+  delete out._deleted;
+  delete out._revisions;
 
   if (out._id === CUSTOM_FIELDS_ID && Array.isArray(local?.fields)) {
     const incoming: { id?: unknown }[] = Array.isArray(out.fields) ? out.fields : [];
@@ -138,8 +144,13 @@ function sanitizeImportedDoc(d: ImportedDoc, local?: ImportedDoc): ImportedDoc {
     const kept: Record<string, ImportAttachment> = {};
     const localAtts: Record<string, ImportAttachment> = local?._attachments ?? {};
     for (const [key, att] of Object.entries<ImportAttachment | null>(out._attachments)) {
-      if (att && 'data' in att && typeof att.data === 'string') kept[key] = att; // real base64 payload
-      else if (localAtts[key]) kept[key] = localAtts[key];
+      if (localAtts[key] && !(att && 'data' in att && typeof att.data === 'string')) { kept[key] = localAtts[key]; continue; }
+      // The same limits as attaching a file in the app; an edited backup
+      // could otherwise bring in files of any size, which then sync.
+      if (!att || !('data' in att) || typeof att.data !== 'string') continue;
+      if (Object.keys(kept).length >= ATTACHMENT_MAX_PER_TASK) continue;
+      if (Math.floor(att.data.replace(/=+$/, '').length * 3 / 4) > ATTACHMENT_MAX_BYTES) continue;
+      kept[key] = att; // real base64 payload
     }
     if (Object.keys(kept).length) out._attachments = kept;
     else delete out._attachments;
@@ -157,6 +168,9 @@ function sanitizeImportedDoc(d: ImportedDoc, local?: ImportedDoc): ImportedDoc {
     // view reading columns.at(-1). Give it the standard starter set
     // rather than importing a landmine.
     out.columns = cols.length ? cols : DEFAULT_COLS;
+    // A status added here since the backup keeps the tasks created on it
+    // (they aren't in the file, so the restore leaves them in place).
+    if (local?.type === 'project' && Array.isArray(local.columns)) out.columns = mergeColumns(out.columns, local.columns);
     if (typeof out.name !== 'string') out.name = 'Untitled project';
   }
 
@@ -183,7 +197,7 @@ export async function importJSON(docs: ImportedDoc[]): Promise<{ ok: number; ski
       // A task pointing at no project can never be rendered anywhere.
       !(d.type === 'task' && typeof d.project_id !== 'string')
     );
-  const needLocal = candidates.filter(d => d._id === CUSTOM_FIELDS_ID || hasStub(d)).map(d => d._id as string);
+  const needLocal = candidates.filter(d => d._id === CUSTOM_FIELDS_ID || d.type === 'project' || hasStub(d)).map(d => d._id as string);
   const localById = new Map<string, ImportedDoc>();
   if (needLocal.length) {
     const r = await db.allDocs({ keys: needLocal, include_docs: true });

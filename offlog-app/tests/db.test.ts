@@ -25,6 +25,10 @@ import db, {
   subscribe,
   getSavedFilterRecords, putSavedFilterRecord, exportProjectDocs,
 } from '../src/lib/db';
+import { ATTACHMENT_MAX_BYTES } from '../src/lib/attachments';
+import { COMPLETION_FIELDS, completionSnapshot } from '../src/lib/completion';
+import { SEED_IDS, updateProject, mergeColumns, duplicateTask, archiveColumnTasks, clearReminderIfUnchanged, getAllActiveTasksWithReminders, getCustomFieldUsageCount, getTaskIdsWithRelatedLinks, ensureFreshTagColor } from '../src/lib/db';
+import { resolveTagColor, TAG_PALETTE } from '../src/lib/tagColors';
 import { findDuplicateChecklistItems, wordSet, wordSetSimilarity, localDateStr } from '../src/lib/utils';
 import type { SpaceDoc } from '../src/lib/types';
 
@@ -220,6 +224,20 @@ describe('project + task CRUD', () => {
     expect(updated.columns.at(-1)!.id).toBe(done.id);
     expect(updated.columns.at(-2)!.name).toBe('Waiting');
     expect((await getProjects('space:unsorted')).find(p => p._id === project._id)!.columns.at(-1)!.id).toBe((await getTaskById(task._id!))!.column_id);
+  });
+
+  it('addColumn places a status before the one named, and before done when that one is gone', async () => {
+    await seedSpace();
+    const project = await createProject('space:unsorted', 'Place Status');
+    const [first, second] = project.columns;
+    let updated = await addColumn(project._id, 'Waiting', second.id);
+    expect(updated.columns.map(c => c.name).indexOf('Waiting')).toBe(1);
+    expect(updated.columns[0].id).toBe(first.id);
+    expect(updated.columns[2].id).toBe(second.id);
+
+    updated = await addColumn(project._id, 'Later', 'col:removed-elsewhere');
+    expect(updated.columns.at(-2)!.name).toBe('Later');
+    expect(updated.columns.at(-1)!.id).toBe(project.columns.at(-1)!.id);
   });
 
   it('removeColumn keeps a status another device added while its tasks were moving', async () => {
@@ -612,6 +630,28 @@ describe('recurring tasks', () => {
     const stored = tasks[0];
     expect(stored.column_id).toBe(firstCol);
     expect(stored.due_date).toBe('2026-07-16');
+  });
+
+  // Every Undo of a status change restores completionSnapshot(); a field the
+  // recurrence reset writes but the snapshot misses would stay changed after
+  // Undo in all five places that offer it.
+  it('finishing a repeating task changes only COMPLETION_FIELDS, and their snapshot undoes it', async () => {
+    await seedSpace();
+    const project = await createProject('space:unsorted', 'Undo Project');
+    const task = await createTask(project._id, 'space:unsorted', project.columns[1].id, 'Stretch');
+    await updateTask(task._id!, { due_date: '2026-07-15', recurrence: 'daily', reminder_at: '2026-07-15T09:00:00.000Z', checklist: [{ text: 'a', done: true }] });
+    const before = await db.get(task._id!) as any;
+
+    await updateTask(task._id!, { column_id: project.columns.at(-1)!.id });
+    const after = await db.get(task._id!) as any;
+    const meta = new Set(['_rev', 'updated_at', 'source']);
+    const changed = Object.keys({ ...before, ...after }).filter(k => !meta.has(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+    expect(changed.length).toBeGreaterThan(1);
+    for (const k of changed) expect(COMPLETION_FIELDS).toContain(k);
+
+    await updateTask(task._id!, completionSnapshot(before));
+    const undone = await db.get(task._id!) as any;
+    for (const k of COMPLETION_FIELDS) expect(undone[k]).toEqual(before[k]);
   });
 
   it('advances weekly by 7 days and monthly by 1 month', async () => {
@@ -1399,6 +1439,70 @@ describe('sync conflict resolution', () => {
   });
 });
 
+// Picking one side of a conflict on a project or the Fields list keeps the
+// other side's extra statuses or fields: tasks already use them, and Repair
+// would otherwise strip their values or move them to the first status.
+describe('resolving a conflict combines statuses and fields', () => {
+  beforeEach(seedSpace);
+  const branch = (doc: any, tag: string, extra: object) => ({ ...doc, ...extra, _rev: `${parseInt(doc._rev, 10) + 1}-${tag.repeat(32)}` });
+
+  it('keeps the losing side\'s extra status before the last one, either way round', async () => {
+    for (const keep of ['current', 'other'] as const) {
+      const project = await createProject('space:unsorted', `Merge ${keep}`);
+      const doc = await db.get<any>(project._id);
+      const [a, b, done] = doc.columns;
+      await db.bulkDocs([
+        branch(doc, 'a', { columns: [a, b, { id: 'col:x', name: 'Review' }, done] }),
+        branch(doc, 'b', { columns: [a, { id: 'col:y', name: 'Blocked' }, b, done] }),
+      ], { new_edits: false } as any);
+      const conflict = (await getConflicts()).find(c => c.docId === project._id)!;
+      const pick = conflict.versions.find(v => !v.isCurrent)!;
+      await resolveConflict(project._id, keep, keep === 'other' ? pick.rev : undefined);
+      const resolved = await db.get<any>(project._id, { conflicts: true } as any);
+      expect(resolved._conflicts ?? []).toHaveLength(0);
+      const ids = resolved.columns.map((c: any) => c.id);
+      expect(ids).toEqual(expect.arrayContaining(['col:x', 'col:y']));
+      expect(ids.at(-1)).toBe(done.id);
+    }
+  });
+
+  it('keeps a field only the losing side defined', async () => {
+    await addCustomFieldDef('Base', 'text');
+    const doc = await db.get<any>('meta:custom_fields');
+    await db.bulkDocs([
+      branch(doc, 'a', { fields: [...doc.fields, { id: 'f:a', name: 'Cost', type: 'text' }] }),
+      branch(doc, 'b', { fields: [...doc.fields, { id: 'f:b', name: 'Owner', type: 'text' }] }),
+    ], { new_edits: false } as any);
+    await resolveConflict('meta:custom_fields', 'current');
+    const resolved = await db.get<any>('meta:custom_fields', { conflicts: true } as any);
+    expect(resolved._conflicts ?? []).toHaveLength(0);
+    expect(resolved.fields.map((f: any) => f.id)).toEqual(expect.arrayContaining(['f:a', 'f:b']));
+  });
+});
+
+describe('mergeColumns', () => {
+  const c = (id: string) => ({ id, name: id });
+  it('keeps the chosen order and last status, adding the other side\'s extras before it', () => {
+    expect(mergeColumns([c('a'), c('b'), c('done')], [c('a'), c('x'), c('done')]).map(x => x.id)).toEqual(['a', 'b', 'x', 'done']);
+    expect(mergeColumns([c('a'), c('done')], [c('a'), c('done')]).map(x => x.id)).toEqual(['a', 'done']);
+    expect(mergeColumns([], [c('a')]).map(x => x.id)).toEqual(['a']);
+  });
+});
+
+describe('restoring a backup over a project keeps statuses added since', () => {
+  beforeEach(seedSpace);
+  it('merges the local extra status in before the last one', async () => {
+    const project = await createProject('space:unsorted', 'Restored');
+    const backup = await db.get<any>(project._id);
+    const done = backup.columns.at(-1);
+    await updateProject(project._id, { columns: [...backup.columns.slice(0, -1), { id: 'col:new', name: 'Waiting' }, done] });
+    await importJSON([{ ...backup, _rev: undefined }]);
+    const after = await db.get<any>(project._id);
+    expect(after.columns.map((c: any) => c.id)).toContain('col:new');
+    expect(after.columns.at(-1).id).toBe(done.id);
+  });
+});
+
 describe('restoring from Recycle', () => {
   beforeEach(seedSpace);
 
@@ -1658,6 +1762,178 @@ describe('importJSON', () => {
     const after = await db.get('space:existing') as any;
     expect(after.name).toBe('New Name From Backup');
     expect(after.color).toBe('#222');
+  });
+});
+
+describe('importJSON from an edited backup file', () => {
+  it('never hard-deletes: a _deleted doc in the file is imported as a live doc', async () => {
+    const now = new Date().toISOString();
+    await db.put({ _id: 'space:keep', type: 'space', name: 'Keep', color: '#111', position: 0, updated_at: now, source: 'pc' });
+    await importJSON([{ _id: 'space:keep', type: 'space', name: 'Keep', color: '#111', position: 0, updated_at: now, source: 'pc', _deleted: true }]);
+    const after = await db.get('space:keep') as any;
+    expect(after.name).toBe('Keep');
+    expect(after._deleted).toBeUndefined();
+  });
+
+  it('drops attachments over the size cap and beyond the per-task count', async () => {
+    const now = new Date().toISOString();
+    const small = btoa('hello');
+    const huge = 'A'.repeat(Math.ceil((ATTACHMENT_MAX_BYTES + 1) * 4 / 3));
+    const atts: Record<string, unknown> = { 'att:huge': { content_type: 'text/plain', data: huge } };
+    for (let i = 0; i < ATTACHMENT_MAX_PER_TASK + 2; i++) atts['att:s' + i] = { content_type: 'text/plain', data: small };
+    await importJSON([
+      { _id: 'project:imp', type: 'project', name: 'P', space_id: 'space:x', columns: [{ id: 'c1', name: 'To do' }, { id: 'c2', name: 'Done' }], updated_at: now, source: 'pc' },
+      { _id: 'task:imp-att', type: 'task', title: 'T', project_id: 'project:imp', column_id: 'c1', position: 1, priority: 0, tags: [], updated_at: now, source: 'pc', _attachments: atts },
+    ]);
+    const t = await db.get('task:imp-att') as any;
+    const keys = Object.keys(t._attachments ?? {});
+    expect(keys).not.toContain('att:huge');
+    expect(keys.length).toBe(ATTACHMENT_MAX_PER_TASK);
+  });
+});
+
+// Functions the components only ever exercise against a mocked db.
+describe('real-database coverage for mocked-only functions', () => {
+  async function setup() {
+    await seedSpace();
+    const project = await createProject('space:unsorted', 'Coverage');
+    const first = project.columns[0].id, last = project.columns.at(-1)!.id;
+    return { project, first, last };
+  }
+
+  it('duplicateTask: a copy at the bottom of the same status, without reminder or pin', async () => {
+    const { project, first } = await setup();
+    const a = await createTask(project._id, 'space:unsorted', first, 'Plan trip');
+    await createTask(project._id, 'space:unsorted', first, 'Other');
+    await updateTask(a._id!, { pinned: true, reminder_at: '2026-12-01T09:00:00.000Z', tags: ['travel'] });
+    const copy = await duplicateTask(a._id!);
+    expect(copy._id).not.toBe(a._id);
+    expect(copy.title).toBe('Plan trip (copy)');
+    expect(copy.column_id).toBe(first);
+    expect(copy.tags).toEqual(['travel']);
+    expect(copy.pinned).toBe(false);
+    expect(copy.reminder_at).toBeNull();
+    const inCol = (await getTasksForProject(project._id)).filter(t => t.column_id === first);
+    expect(Math.max(...inCol.map(t => t.position))).toBe(copy.position);
+  });
+
+  it('duplicateTask copies a task that has an attachment', async () => {
+    const { project, first } = await setup();
+    const a = await createTask(project._id, 'space:unsorted', first, 'With file');
+    await addAttachment(a._id!, { filename: 'note.txt', base64Data: btoa('hello'), size: 5 });
+    const copy = await duplicateTask(a._id!);
+    const stored = await db.get(copy._id!) as any;
+    expect(stored.title).toBe('With file (copy)');
+    const key = stored.attachments[0].key;
+    expect(await attachmentText(await getAttachmentBlob(copy._id!, key) as any)).toBe('hello');
+  });
+
+  it('archiveColumnTasks archives only that status, skips the already archived, and returns what it archived', async () => {
+    const { project, first, last } = await setup();
+    const a = await createTask(project._id, 'space:unsorted', last, 'Done A');
+    const b = await createTask(project._id, 'space:unsorted', last, 'Done B');
+    const c = await createTask(project._id, 'space:unsorted', first, 'Open');
+    await archiveTask(b._id!);
+    const ids = await archiveColumnTasks(project._id, last);
+    expect(ids).toEqual([a._id]);
+    expect((await db.get(a._id!) as any).archived).toBe(true);
+    expect((await db.get(c._id!) as any).archived).toBeFalsy();
+    expect(await archiveColumnTasks(project._id, last)).toEqual([]);
+  });
+
+  it('clearReminderIfUnchanged clears the reminder it was given, never a newer one', async () => {
+    const { project, first } = await setup();
+    const t = await createTask(project._id, 'space:unsorted', first, 'Call');
+    await updateTask(t._id!, { reminder_at: '2026-12-01T09:00:00.000Z' });
+    await clearReminderIfUnchanged(t._id!, '2026-12-01T09:00:00.000Z');
+    expect((await db.get(t._id!) as any).reminder_at).toBeNull();
+
+    await updateTask(t._id!, { reminder_at: '2026-12-02T09:00:00.000Z' });
+    await clearReminderIfUnchanged(t._id!, '2026-12-01T09:00:00.000Z');
+    expect((await db.get(t._id!) as any).reminder_at).toBe('2026-12-02T09:00:00.000Z');
+  });
+
+  it('getAllActiveTasksWithReminders skips deleted, archived, done and archived-project tasks', async () => {
+    const { project, first, last } = await setup();
+    const at = '2026-12-01T09:00:00.000Z';
+    const mk = async (title: string, col: string) => { const t = await createTask(project._id, 'space:unsorted', col, title); await updateTask(t._id!, { reminder_at: at }); return t; };
+    const live = await mk('Live', first);
+    await mk('Done', last);
+    const del = await mk('Deleted', first); await deleteTask(del._id!);
+    const arch = await mk('Archived', first); await archiveTask(arch._id!);
+    await createTask(project._id, 'space:unsorted', first, 'No reminder');
+    const other = await createProject('space:unsorted', 'Shelved');
+    const shelved = await createTask(other._id, 'space:unsorted', other.columns[0].id, 'Shelved');
+    await updateTask(shelved._id!, { reminder_at: at });
+    await archiveProject(other._id);
+    const ids = (await getAllActiveTasksWithReminders()).map(t => t._id);
+    expect(ids).toEqual([live._id]);
+  });
+
+  it('getCustomFieldUsageCount counts tasks holding the field, the Recycle bin included', async () => {
+    const { project, first } = await setup();
+    const a = await createTask(project._id, 'space:unsorted', first, 'A');
+    const b = await createTask(project._id, 'space:unsorted', first, 'B');
+    await createTask(project._id, 'space:unsorted', first, 'C');
+    await updateTask(a._id!, { custom_values: { f1: 'x' } });
+    await updateTask(b._id!, { custom_values: { f1: 'y', f2: 'z' } });
+    await deleteTask(b._id!);
+    expect(await getCustomFieldUsageCount('f1')).toBe(2);
+    expect(await getCustomFieldUsageCount('f2')).toBe(1);
+    expect(await getCustomFieldUsageCount('f3')).toBe(0);
+  });
+
+  it('getTaskIdsWithRelatedLinks marks both ends of a link and nothing else', async () => {
+    const { project, first } = await setup();
+    const a = await createTask(project._id, 'space:unsorted', first, 'A');
+    const b = await createTask(project._id, 'space:unsorted', first, 'B');
+    const c = await createTask(project._id, 'space:unsorted', first, 'C');
+    await linkRelatedTask(a._id!, b._id!);
+    const ids = await getTaskIdsWithRelatedLinks();
+    expect(ids.has(a._id!)).toBe(true);
+    expect(ids.has(b._id!)).toBe(true);
+    expect(ids.has(c._id!)).toBe(false);
+  });
+
+  it('ensureFreshTagColor moves a new tag off a colour already in use, and leaves known tags alone', async () => {
+    const { project, first } = await setup();
+    const fresh = 'brand-new-tag';
+    const hashed = resolveTagColor(fresh, {});
+    const t = await createTask(project._id, 'space:unsorted', first, 'Tagged');
+    await updateTask(t._id!, { tags: ['existing'] });
+    await setTagColor('existing', hashed);
+    await ensureFreshTagColor(fresh);
+    const overrides = await getTagColorOverrides();
+    expect(overrides[fresh]).toBeDefined();
+    expect(overrides[fresh]).not.toBe(hashed);
+    expect(TAG_PALETTE).toContain(overrides[fresh]);
+
+    await ensureFreshTagColor('existing');
+    expect((await getTagColorOverrides()).existing).toBe(hashed);
+  });
+
+  it('undoDelete brings back a task archived with its project as active once the project is unarchived', async () => {
+    const { project, first } = await setup();
+    const t = await createTask(project._id, 'space:unsorted', first, 'Archived along');
+    await archiveProject(project._id);
+    await deleteTask(t._id!);
+    await unarchiveProject(project._id);
+    await undoDelete(t._id!);
+    const back = await db.get(t._id!) as any;
+    expect(back.deleted).toBe(false);
+    expect(back.archived).toBe(false);
+    expect(back.archivedWithProject).toBe(false);
+  });
+
+  it('ensureFreshTagColor counts the unsaved tags on the same card', async () => {
+    await seedSpace();
+    const fresh = 'second-tag';
+    const hashed = resolveTagColor(fresh, {});
+    await setTagColor('first-tag', hashed);
+    await ensureFreshTagColor(fresh, ['first-tag']);
+    const chosen = (await getTagColorOverrides())[fresh];
+    expect(chosen).toBeDefined();
+    expect(chosen).not.toBe(hashed);
   });
 });
 
@@ -2263,6 +2539,34 @@ describe('clearLocalSeedBeforeFirstPair()', () => {
 
   it('is a no-op when nothing has ever been seeded', async () => {
     await expect(clearLocalSeedBeforeFirstPair()).resolves.toBeUndefined();
+  });
+
+  // Pairing again before any task exists: the defaults here are the host's,
+  // pulled at the first pairing and just as pristine. Removing them would
+  // tombstone the host's own revisions and delete its spaces on the next sync.
+  it('never removes pristine defaults pulled from the host', async () => {
+    await seedIfEmpty();
+    const hostCopies = (await db.allDocs({ keys: SEED_IDS, include_docs: true })).rows.map((r: any) => r.doc);
+    await clearLocalSeedBeforeFirstPair();
+    await db.bulkDocs(hostCopies.map((d: any, i: number) => ({ ...d, _rev: `1-host${i}${'0'.repeat(20)}` })), { new_edits: false });
+    await expect(db.get('space:unsorted')).resolves.toBeTruthy();
+
+    await clearLocalSeedBeforeFirstPair();
+
+    await expect(db.get('space:unsorted')).resolves.toBeTruthy();
+    await expect(db.get('project:draft')).resolves.toBeTruthy();
+  });
+
+  it('a seed from before the marker existed is cleared only on a device that has never synced', async () => {
+    await seedIfEmpty();
+    await db.remove(await db.get('_local/offlog_seed'));
+    localStorage.setItem('offlog_last_synced', new Date().toISOString());
+    await clearLocalSeedBeforeFirstPair();
+    await expect(db.get('space:unsorted')).resolves.toBeTruthy();
+
+    localStorage.removeItem('offlog_last_synced');
+    await clearLocalSeedBeforeFirstPair();
+    await expect(db.get('space:unsorted')).rejects.toThrow();
   });
 });
 
