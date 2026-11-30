@@ -19,7 +19,7 @@
   import { localDateStr } from '../utils';
   import { onNewDay } from '../today';
   import { I } from './icons';
-  import { MARK_PATHS } from './mark';
+  import { MARK_PATHS } from '../shared/mark';
   import { markIn } from '../motion';
 
   type Data = Awaited<ReturnType<typeof getDashboardData>>;
@@ -232,7 +232,7 @@
 
   .appbar {
     position: absolute; top: 0; left: 0; right: 0; z-index: 6; height: 64px;
-    display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px;
+    display: flex; align-items: center; gap: 12px; padding: 0 20px 0 calc(var(--p-edge) + var(--p-in));
     background: color-mix(in srgb, var(--top-tint) calc(var(--t) * 100%), transparent);
     color: var(--text);
     box-shadow: 0 1px 0 color-mix(in srgb, var(--border) calc(var(--t) * 100%), transparent);
@@ -260,7 +260,7 @@
       radial-gradient(60% 70% at 95% 40%, color-mix(in srgb, var(--hero) 7%, transparent), transparent 70%),
       linear-gradient(var(--top-tint), var(--bg) 220px);
   }
-  .hpanel { position: relative; border-radius: 22px; padding: 16px 18px 18px; }
+  .hpanel { position: relative; border-radius: 22px; padding: var(--p-in); }
   /* stretch is spelled out: older WebViews give buttons align-items:
      flex-start, which collapses the tile rows and the progress track. */
   .hbody { position: relative; display: flex; flex-direction: column; align-items: stretch; width: 100%; color: inherit; }
@@ -277,11 +277,11 @@
   .track i { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 14%, transparent); transition: background var(--dur-medium) var(--ease-standard); }
   .track i.on { background: var(--accent); }
 
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 18px; position: relative; z-index: 2; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--p-gap-s); margin: 2px 0 0; position: relative; z-index: 2; }
   /* Before the first load the numbers would read as a real "nothing due /
      0 late" for a frame; the usual layout holds the space instead. */
   .hbody.pending > :not(.hi), .tiles.pending b { visibility: hidden; }
-  .tile { background: var(--surface); border-radius: 12px; box-shadow: var(--p-shadow); padding: 10px 12px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; transition: transform var(--dur-hover) var(--ease-hover); }
+  .tile { background: var(--surface); border-radius: 12px; box-shadow: var(--p-shadow); padding: 12px var(--p-in); display: flex; flex-direction: column; align-items: stretch; gap: 6px; transition: transform var(--dur-hover) var(--ease-hover); }
   .tile:active { transform: scale(.98); }
   .top { display: flex; justify-content: space-between; align-items: center; }
   .ic { display: flex; color: var(--faint); }
@@ -290,14 +290,19 @@
   .tile b.quiet { color: var(--faint); }
   .tile .lbl { font-size: var(--p-fs-s); font-weight: 600; color: var(--muted); }
 
-  .sec { justify-content: space-between; min-height: 32px; margin-bottom: 4px; }
-  .secadd { position: relative; width: 44px; height: 44px; margin: -6px -10px -6px 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--faint); transition: background var(--dur-hover) var(--ease-hover); }
+  /* The row is 32px for the + button, so the outer margins give back its extra
+     height: the name still sits a section gap below and a label gap above. */
+  .p-sec.sec { justify-content: space-between; min-height: 32px; margin: calc(var(--p-gap-l) - 8px) var(--p-in) 0; }
+  .secadd { position: relative; width: 44px; height: 44px; margin: -6px -14px -6px 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--faint); transition: background var(--dur-hover) var(--ease-hover); }
   .secadd:active { background: var(--col-bg); }
   /* 48px touch target around the 44px visual. */
   .ibtn::before, .secadd::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
-  .secadd :global(svg) { width: 20px; height: 20px; }
+  /* Lighter than the space name it sits beside; the 44px target stays. */
+  .secadd :global(svg.i) { width: 16px; height: 16px; }
   .p-row.add { font-size: var(--p-fs-m); min-height: 48px; }
-  .plus { display: flex; width: 8px; justify-content: center; }
+  /* Dot and + sit in the 22px icon column, so names start on the text line. */
+  .p-row > .p-dot { margin: 0 7px; }
+  .plus { display: flex; width: 22px; justify-content: center; }
   .plus :global(svg) { width: 18px; height: 18px; }
   /* Two lines before truncating: at large system font sizes one line cuts most names. */
   .p-row .lbl { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
@@ -310,7 +315,7 @@
   @media (orientation: landscape) and (max-height: 500px) {
     .appbar { height: 56px; }
     .hero { padding: 56px 16px 10px; }
-    .hpanel { padding: 12px 16px 14px; }
+    .hpanel { padding: 12px var(--p-in) 14px; }
     .hi { margin-bottom: 6px; }
     .count b { font-size: 40px; }
     .track { margin-top: 10px; }

@@ -11,6 +11,7 @@
   import { showToast } from '../nav';
   import { soften } from '../../tagColors';
   import { I } from '../icons';
+  import { forgetView } from '../project/actions';
 
   let active: ProjectDoc[] = [];
   let archived: ProjectDoc[] = [];
@@ -95,6 +96,7 @@
       showError('Could not delete project. Please try again.');
       return;
     }
+    forgetView(p._id!);
     await refresh();
   }
 </script>

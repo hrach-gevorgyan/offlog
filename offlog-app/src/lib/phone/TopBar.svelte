@@ -59,19 +59,21 @@
      actions stay in reach and the list passes under the glass. */
   .stage {
     position: sticky; top: 0; z-index: 3;
-    margin: 0 -16px 14px; padding: 10px 12px 6px;
+    margin: 0 calc(-1 * var(--p-edge)) 18px; padding: 10px var(--p-edge) 6px;
     background:
       radial-gradient(70% 110% at 10% 55%, color-mix(in srgb, var(--space, var(--accent)) 9%, transparent), transparent 70%),
       radial-gradient(50% 100% at 90% 50%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%),
       linear-gradient(var(--top-tint), var(--bg));
   }
-  .head { padding: 2px 10px 2px 14px; }
+  /* Title and sub on the content line; the last icon ends where card content does. */
+  .head { padding: 2px 4px 2px var(--p-in); }
+  .head .sub { margin-left: 0; margin-right: 0; }
   .head .sub { margin-bottom: 12px; }
   .head h1.root { margin-left: 0; }
   /* Sideways, a page keeps a centred column with a wider gutter (PhoneApp),
      so the stage stays inside it; a project screen keeps the 16px gutter. */
   @media (orientation: landscape) and (max-height: 500px) {
     .stage { margin-inline: 0; padding-inline: 0; }
-    :global(.screen.board) .stage { margin-inline: -16px; padding-inline: 12px; }
+    :global(.screen.board) .stage { margin-inline: calc(-1 * var(--p-edge)); padding-inline: var(--p-edge); }
   }
 </style>

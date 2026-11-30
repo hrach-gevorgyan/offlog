@@ -187,7 +187,7 @@
 
 <style>
   .today-row {
-    display: flex; align-items: center; width: 100%; gap: 12px; margin: 0 0 10px; padding: 12px 12px 12px 14px;
+    display: flex; align-items: center; width: 100%; gap: 8px; margin: 0 0 var(--p-gap-s); padding: 0 var(--p-in); min-height: 52px;
     background: var(--surface); color: var(--text); border: 0; border-radius: 14px; box-shadow: var(--p-shadow);
     font: inherit; font-size: var(--p-fs-l); font-weight: 600; text-align: left; cursor: pointer;
     transition: transform var(--dur-hover) var(--ease-hover);
@@ -213,8 +213,8 @@
     display: flex; align-items: center; justify-content: center;
     border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--text);
   }
-  .days button { height: 48px; flex-direction: column; gap: 2px; }
-  .n { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  .days button { height: 42px; flex-direction: column; gap: 1px; }
+  .n { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
     font-size: var(--p-fs-m); font-variant-numeric: tabular-nums;
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover); }
   .days button:not(.sel):active .n { background: var(--col-bg); }

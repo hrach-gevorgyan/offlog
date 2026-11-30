@@ -26,8 +26,8 @@
   $: cols = project.columns;
   $: if (ci > cols.length - 1) ci = Math.max(0, cols.length - 1);
   $: col = cols[ci];
-  $: shown = col ? columnTasks(tasks, col.id) : [];
-  $: counts = Object.fromEntries(cols.map(c => [c.id, tasks.filter(t => t.column_id === c.id).length]));
+  $: shown = col ? columnTasks(tasks, col.id, cols) : [];
+  $: counts = Object.fromEntries(cols.map(c => [c.id, columnTasks(tasks, c.id, cols).length]));
   // Adding to the last status would create a task that is already finished.
   $: lastPane = cols.length > 1 && ci === cols.length - 1;
 
@@ -138,14 +138,14 @@
 
 <style>
   /* Block padding: room inside the scroll clip for the selected pill's glow. */
-  .pills { display: flex; gap: 6px; margin: -4px -16px 4px; padding: 8px 16px; overflow-x: auto; scrollbar-width: none; }
+  .pills { display: flex; gap: 6px; margin: -8px calc(-1 * var(--p-edge)) var(--p-gap-s); padding: 8px var(--p-edge); overflow-x: auto; scrollbar-width: none; }
   .pills::-webkit-scrollbar { display: none; }
   .pills.fade-end {
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 56px), transparent);
     mask-image: linear-gradient(to right, black calc(100% - 56px), transparent);
   }
   .pills button {
-    position: relative; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 8px 13px; min-height: 36px; border-radius: 999px; border: 0; cursor: pointer;
+    position: relative; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 8px var(--p-in); min-height: 36px; border-radius: 999px; border: 0; cursor: pointer;
     font: inherit; font-size: var(--p-fs-s); font-weight: 600; background: none; color: var(--muted);
     box-shadow: inset 0 0 0 1px var(--glass-edge);
     transition: background var(--dur-small) var(--ease-standard), color var(--dur-small) var(--ease-standard);

@@ -149,7 +149,10 @@
   .chk.on { background: var(--accent); border-color: var(--accent); transition: background var(--dur-small) var(--ease-decelerate), border-color var(--dur-small) var(--ease-decelerate); }
   .chk.on::after { transform: rotate(45deg) scale(1); opacity: 1; transition: transform var(--dur-small) var(--ease-decelerate), opacity var(--dur-small) var(--ease-decelerate); }
   .x { transition: background var(--dur-hover) var(--ease-hover); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--faint); border-radius: 50%; flex-shrink: 0; background: none; border: 0; padding: 0; cursor: pointer; }
-  .x :global(svg.i) { width: 16px; height: 16px; }
+  /* Small and faint, so the steps don't read as a column of buttons; the
+     44px target stays. */
+  .x { opacity: .7; }
+  .x :global(svg.i) { width: 13px; height: 13px; }
   .x:active { background: var(--col-bg); }
   /* The + sits where a step's check circle does, so typed text lines up with the step labels. */
   .addrow { position: relative; background-image: linear-gradient(var(--line), var(--line)); background-size: calc(100% - 50px) 1px; background-position: 50px 0; background-repeat: no-repeat; }

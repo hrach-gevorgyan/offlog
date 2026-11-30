@@ -5,6 +5,7 @@
   // reminder rescheduling all happen inside updateTask()/the store reload.
   import { onMount, onDestroy } from 'svelte';
   import type { TaskDoc, CustomFieldDef } from '../types';
+  import { COMPLETION_FIELDS } from '../completion';
   import {
     getTaskById, updateTask, deleteTask, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, subscribe,
     getCustomFieldDefs, getTagColorOverrides, findTasksByTitleInProject, findSimilarNotes,
@@ -136,7 +137,7 @@
   async function saveUndoable(changes: Partial<TaskDoc>, text: string, err?: string) {
     if (!task) return;
     const keys = new Set(Object.keys(changes) as (keyof TaskDoc)[]);
-    if (keys.has('column_id')) for (const k of ['due_date', 'reminder_at', 'checklist'] as const) keys.add(k);
+    if (keys.has('column_id')) for (const k of COMPLETION_FIELDS) keys.add(k);
     const before: Partial<TaskDoc> = {};
     for (const k of keys) (before as Record<string, unknown>)[k] = task[k];
     const tid = task._id;
@@ -595,9 +596,11 @@
 {/if}
 
 <style>
-  .crumb { display: flex; align-items: center; gap: 6px; font-size: var(--p-fs-s); color: var(--faint); margin: 0 2px 8px; flex-wrap: wrap; }
+  .crumb { display: flex; align-items: center; gap: 6px; font-size: var(--p-fs-s); color: var(--faint); margin: 0 var(--p-in) 8px; flex-wrap: wrap; }
   .crumb .p-pill { margin-left: 4px; }
-  .ttl { display: flex; gap: 12px; align-items: flex-start; margin: 0 2px 6px; }
+  /* 22px ring + 2px margins + 8px gap = --p-lead: the title starts on the text line. The
+     ring centres on the first line's capitals (margin-top on .chk), not its line box. */
+  .ttl { display: flex; gap: 8px; align-items: flex-start; margin: 0 var(--p-in) 6px; }
   .ttl textarea {
     flex: 1; min-width: 0; border: 0; background: none; color: var(--text); resize: none; overflow: hidden;
     font: inherit; font-size: var(--p-fs-t); font-weight: 700; letter-spacing: -.015em; line-height: 1.22; padding: 0;
@@ -606,19 +609,19 @@
   .ttl textarea:focus { outline: none; box-shadow: 0 2px 0 var(--accent); }
   .ttl textarea::placeholder { color: var(--faint); }
   .chk {
-    width: 26px; height: 26px; margin-top: 3px; border-radius: 50%; flex-shrink: 0; position: relative; padding: 0; cursor: pointer;
-    background: none; border: 2px solid var(--check-ring);
+    width: 22px; height: 22px; margin: 1px 2px 0; border-radius: 50%; flex-shrink: 0; position: relative; padding: 0; cursor: pointer;
+    background: none; border: 1.5px solid var(--check-ring);
   }
-  .chk::before { content: ''; position: absolute; inset: -10px; }
+  .chk::before { content: ''; position: absolute; inset: -12px; }
   .chk:not(.on):active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   /* The fill and tick pop in (decelerate) and leave faster (accelerate). */
   .chk { transition: background var(--dur-small-out) var(--ease-accelerate), border-color var(--dur-small-out) var(--ease-accelerate); }
   .chk::after {
-    content: ''; position: absolute; left: 7.5px; top: 3.5px; width: 6px; height: 11px;
+    content: ''; position: absolute; left: 6.5px; top: 3px; width: 5px; height: 10px;
     border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(.4); opacity: 0;
     transition: transform var(--dur-small-out) var(--ease-accelerate), opacity var(--dur-small-out) var(--ease-accelerate);
   }
-  .chk.prio { border-color: var(--prio); background: color-mix(in srgb, var(--prio) 14%, transparent); }
+  .chk.prio { border-color: color-mix(in srgb, var(--prio) 60%, var(--check-ring)); }
   .chk.on { background: var(--accent); border-color: var(--accent); transition: background var(--dur-small) var(--ease-decelerate), border-color var(--dur-small) var(--ease-decelerate); }
   .chk.on::after { transform: rotate(45deg) scale(1); opacity: 1; transition: transform var(--dur-small) var(--ease-decelerate), opacity var(--dur-small) var(--ease-decelerate); }
   /* The fill and tick wait for the loop (phone.css .p-loop) to close. */
@@ -633,33 +636,39 @@
   .tbar :global(h1) { font-size: var(--p-fs-xl); opacity: 0; transition: opacity var(--dur-small-out) var(--ease-accelerate); }
   .tbar.stuck :global(h1) { opacity: 1; transition: opacity var(--dur-small) var(--ease-decelerate); }
   .hint { color: var(--faint); }
-  .indent { margin-left: 40px; }
+  .p-say.indent, .note.indent { margin-left: calc(var(--p-in) + var(--p-lead)); }
   .more-tags { font-size: var(--p-fs-s); color: var(--muted); }
   .blk { color: var(--overdue-ink); font-weight: 600; }
   /* A quiet line under the title that grows with its text; no box. */
-  .note { margin: 0 2px 16px; }
+  .note { margin: 0 var(--p-in) var(--p-gap-m); }
   .note :global(.md-editor), div.note:focus-within :global(.md-editor) { border: 0; border-radius: 0; background: none; min-height: 0; }
-  .note :global(.cm-content) { font-size: var(--p-fs-m); padding: 4px 0; }
+  /* .note doubled: the editor loads later and its own .md-editor padding
+     would otherwise win, pushing the note off the title's text line. */
+  .note.note :global(.cm-content) { font-size: var(--p-fs-m); padding: 4px 0; }
   /* 5px padding: room inside the scroll clip for the selected glow. */
   /* The desktop task window's status pills: no track around them. */
-  .stbar { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -10px 12px; padding: 5px 10px; scroll-behavior: smooth; }
+  .stbar { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -10px 11px; padding: 5px 10px; scroll-behavior: smooth; }
   .stbar::-webkit-scrollbar { display: none; }
   .stbar.fade-end {
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
     mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
   }
-  .stbar button { flex: 0 0 auto; padding: 8px 14px; border: 0; border-radius: 999px; background: none; cursor: pointer; white-space: nowrap;
+  .stbar button { flex: 0 0 auto; padding: 8px var(--p-in); border: 0; border-radius: 999px; background: none; cursor: pointer; white-space: nowrap;
     font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: var(--muted); transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover); }
   .stbar button.on { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
   /* Related rows: the line starts at the text, after the icon. */
-  .p-group.vals :global(.p-row + .p-row) { border-top: 0; background-image: linear-gradient(var(--line), var(--line)); background-size: calc(100% - 52px) 1px; background-position: 52px 0; background-repeat: no-repeat; }
+  .p-group.vals :global(.p-row + .p-row) { border-top: 0; background-image: linear-gradient(var(--line), var(--line)); background-size: calc(100% - 50px) 1px; background-position: 50px 0; background-repeat: no-repeat; }
   .vals .p-k > span { display: flex; align-items: center; gap: 6px; }
   .vals .p-k.late, .vals .p-k.today { font-weight: 600; }
   .vals .p-k.late { color: var(--overdue-ink); }
-  .vals .p-k.today { color: var(--accent-ink); }
+  /* Colour is for Overdue only; Today is bold text, as on the Board cards. */
+  .vals .p-k.today { color: var(--text); }
   .vals .p-k.empty, .vals .add { color: var(--faint); }
-  .vals .add { color: var(--accent); font-weight: 600; }
-  .vals .add .p-ico { color: var(--accent); }
-  .vals .tags { flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: center; }
+  /* An extra, not the screen's point: grey like the empty rows above it. */
+  .vals .add { color: var(--muted); font-weight: 500; }
+  .vals .add .p-ico { color: var(--faint); }
+  .vals .tags { flex-direction: row; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  /* Row-sized, like the other details: the cards' small tag style is for cards. */
+  .vals .tags .p-tag.plain { font-size: inherit; color: var(--text); gap: 7px; }
   .count { text-align: right; font-size: var(--p-fs-xs); color: var(--faint); margin-top: -8px; }
 </style>

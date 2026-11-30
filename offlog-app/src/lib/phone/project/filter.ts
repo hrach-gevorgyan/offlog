@@ -1,6 +1,6 @@
 // A project screen's filter: the same five inputs the desktop FilterBar
 // feeds into utils.filterTasks, so both apps agree on what a filter means.
-import { filterTasks, type CustomFieldFilter } from '../../utils';
+import { filterTasks, shownColumnId, type CustomFieldFilter } from '../../utils';
 import type { TaskDoc, SavedFilterDoc } from '../../types';
 import { getSavedFilters, putSavedFilter, removeSavedFilter } from '../../shared/savedFilters';
 import { computeDropPosition } from '../../db';
@@ -43,8 +43,10 @@ export async function deleteSaved(projectId: string, name: string): Promise<Save
 }
 
 // A status's cards as the board shows them: pinned first, then by position.
-export function columnTasks(tasks: TaskDoc[], colId: string): TaskDoc[] {
-  return tasks.filter(t => t.column_id === colId)
+// With the project's `columns`, a card whose status is gone shows under the
+// first (utils.ts shownColumnId).
+export function columnTasks(tasks: TaskDoc[], colId: string, columns?: { id: string }[]): TaskDoc[] {
+  return tasks.filter(t => (columns ? shownColumnId(t, columns) : t.column_id) === colId)
     .sort((a, b) => (!!b.pinned !== !!a.pinned ? (b.pinned ? 1 : -1) : a.position - b.position));
 }
 

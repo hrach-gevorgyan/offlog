@@ -159,6 +159,8 @@ describe('phone Project screen — list', () => {
     await fireEvent.click(r.getByText('Pinned first'));
     expect(rowTitles(r.container)).toEqual(['c', 'a', 'b', 'd']);
     expect(r.container.querySelector('.rows .t .pin svg')).toBeTruthy();
+    // The pin follows the title, so every title starts at the same place.
+    expect(r.container.querySelector('.rows .t .pin')!.previousSibling?.textContent).toBe('c');
     expect(localStorage.getItem('offlog_list_pinned_first')).toBe('true');
     await fireEvent.click(r.getByText('Pinned first'));
   });

@@ -15,6 +15,7 @@ vi.mock('../src/config', () => ({
 }));
 
 import PhoneLock from '../src/lib/phone/PhoneLock.svelte';
+import { expectNoAxeViolations } from './axe';
 
 function renderLock() {
   const unlocked = vi.fn();
@@ -26,8 +27,14 @@ async function type(getByLabelText: (s: string) => HTMLElement, digits: string) 
 }
 
 describe('PhoneLock (keypad lock screen)', () => {
-  beforeEach(() => { verifyAppLockPin.mockClear(); clearAppLockPin.mockClear(); });
+  beforeEach(() => { verifyAppLockPin.mockClear(); clearAppLockPin.mockClear(); localStorage.removeItem('offlog_app_lock_misses'); });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it('passes the automatic accessibility checks', async () => {
+    const { container, findByText } = renderLock();
+    await findByText('Offlog is locked');
+    await expectNoAxeViolations(container);
+  });
 
   it('has no text field, so no system keyboard rises', async () => {
     const { container, findByText } = renderLock();
@@ -62,6 +69,39 @@ describe('PhoneLock (keypad lock screen)', () => {
     await findByText("That isn't your PIN.");
     await fireEvent.click(getByLabelText('3'));
     expect(queryByText("That isn't your PIN.")).toBeNull();
+  });
+
+  // Deleting digits already checked and found wrong is a wrong try too, or
+  // Backspace would allow guessing every PIN with no pause.
+  it('deleting wrong digits counts toward the pause', async () => {
+    const { findByLabelText, getByLabelText, findByText } = renderLock();
+    await findByLabelText('1');
+    for (const last of '123') {
+      await type(getByLabelText, '111' + last);
+      await waitFor(() => expect(verifyAppLockPin).toHaveBeenCalledWith('111' + last));
+      await new Promise(r => setTimeout(r, 0));
+      await fireEvent.click(getByLabelText('Delete a digit'));
+      await fireEvent.click(getByLabelText('Delete a digit'));
+      await fireEvent.click(getByLabelText('Delete a digit'));
+      await fireEvent.click(getByLabelText('Delete a digit'));
+    }
+    expect(await findByText('Too many tries. Wait a few seconds.')).toBeTruthy();
+    expect((getByLabelText('1') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('a pause outlives closing and reopening the lock screen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const first = renderLock();
+    await first.findByLabelText('1');
+    for (let i = 0; i < 3; i++) {
+      await type(first.getByLabelText, '1111');
+      await vi.advanceTimersByTimeAsync(1400);
+    }
+    first.unmount();
+    const again = renderLock();
+    expect(await again.findByText('Too many tries. Wait a few seconds.')).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(3100);
+    expect((again.getByLabelText('1') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('Delete removes the last digit', async () => {

@@ -2,7 +2,7 @@
 // they stay unit-testable without mounting the card.
 import { shareViaCache } from './shareFile';
 import type { TaskDoc, TaskAttachment } from '../types';
-import { fmtTime } from '../utils';
+import { fmtTime, localDateStr } from '../utils';
 import { getDefaultReminderTime, isNativePlatform, isTauri } from '../../config';
 
 export function isoToLocalInput(iso: string): string {
@@ -20,8 +20,7 @@ export function dateFromToday(days: number, months = 0, from?: string): string {
   d.setHours(0, 0, 0, 0);
   if (months) d.setMonth(d.getMonth() + months);
   d.setDate(d.getDate() + days);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return localDateStr(d);
 }
 
 // Derives reminder_at from due_date + the configured default time

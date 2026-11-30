@@ -1,7 +1,7 @@
 <script lang="ts">
   import { keepVersionPrompt } from '../../shared/conflictPrompt';
   // Settings → Sync on the phone: SyncSettings' behaviour (toggle, status,
-  // pairing on Android and PC, device name, devices seen, conflicts) with
+  // pairing from Android, device name, devices seen, conflicts) with
   // phone chrome. The server address itself lives in Advanced.
   import { onDestroy, onMount } from 'svelte';
   import {
@@ -11,9 +11,10 @@
   import { showError, projects } from '../../store';
   import { getSyncHostRecord, type SyncHostRecord } from '../../db';
   import { confirmAction } from '../../confirm';
-  import { getSyncUrl, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, shouldAskDeviceNameForSync, markDeviceNameAskedForSync, isTauri as isTauriCheck, invokeTauri, otherHostsDetected, getPairedHostName, getPairedHostUuid, getDeviceId } from '../../../config';
+  import { getSyncUrl, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, shouldAskDeviceNameForSync, markDeviceNameAskedForSync, getPairedHostName, getPairedHostUuid, getDeviceId } from '../../../config';
   import { fmtLastSynced, timeAgo } from '../../utils';
   import { discoveredHosts, isScanning, scanForHosts, stopScan, pairWithHost, staleHostAlert, type DiscoveredHost } from '../../discovery';
+  import { isPairingCodeComplete } from '../../pairingCode';
   import TopBar from '../TopBar.svelte';
   import Sheet from '../Sheet.svelte';
   import { push, showToast } from '../nav';
@@ -22,7 +23,6 @@
   import { fmtConflictValue, conflictFieldLabel, statusNamesOf } from '../../shared/conflictFormat';
 
   const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
-  const isTauri = isTauriCheck();
 
   let syncUrl = getSyncUrl();
   let syncEnabled = isSyncEnabled();
@@ -162,69 +162,14 @@
     }
   }
 
-  // PC side: the phone drives the handshake, so the PC learns of success from
-  // the "pairing-succeeded" event and, for the name, by polling for a device
-  // that wasn't seen before the code was generated.
-  let pcPairingCode = '';
-  let pcPairingBusy = false;
-  let pcPairedDeviceName: string | null = null;
-  let pcJustPaired = false;
-  let pcPollTimer: ReturnType<typeof setInterval> | null = null;
-  function stopPcPairPoll() { if (pcPollTimer) { clearInterval(pcPollTimer); pcPollTimer = null; } }
-  // Mirrors pairing.rs's CODE_TTL (5 min) so a dead code is shown as expired.
-  let pcPairingExpired = false;
-  let pcPairingExpiryTimer: ReturnType<typeof setTimeout> | null = null;
-  function clearPcPairingExpiryTimer() { if (pcPairingExpiryTimer) { clearTimeout(pcPairingExpiryTimer); pcPairingExpiryTimer = null; } }
-  async function startPcPairPoll() {
-    stopPcPairPoll();
-    let before: Set<string>;
-    try {
-      before = new Set((await getDeviceLastSeen()).map(d => d.device));
-    } catch {
-      showError('Could not check for a connected device. Please try again.');
-      return;
-    }
-    pcPollTimer = setInterval(async () => {
-      try {
-        const now = await getDeviceLastSeen();
-        const found = now.find(d => !before.has(d.device));
-        if (found) { pcPairedDeviceName = found.device; stopPcPairPoll(); clearPcPairingExpiryTimer(); }
-      } catch { /* next tick retries */ }
-    }, 3000);
-  }
-  async function generatePcPairingCode() {
-    pcPairingBusy = true;
-    pcPairedDeviceName = null;
-    pcJustPaired = false;
-    pcPairingExpired = false;
-    clearPcPairingExpiryTimer();
-    try {
-      pcPairingCode = await invokeTauri<string>('generate_pairing_code');
-      pcPairingExpiryTimer = setTimeout(() => { pcPairingExpired = true; stopPcPairPoll(); }, 5 * 60 * 1000);
-      startPcPairPoll();
-    } catch {
-      showError('Could not generate a pairing code. Please try again.');
-    } finally {
-      pcPairingBusy = false;
-    }
-  }
-  let unlistenPairing: (() => void) | null = null;
-  if (isTauri) {
-    import('@tauri-apps/api/event').then(({ listen }) => listen('pairing-succeeded', () => {
-      pcJustPaired = true;
-      clearPcPairingExpiryTimer();
-    })).then(u => { unlistenPairing = u; }).catch(() => {});
-  }
   function onConnectClosed() {
     showConnect = false;
-    stopPcPairPoll(); clearPcPairingExpiryTimer();
-    pcPairedDeviceName = null; pcJustPaired = false; pairSuccessName = null; scanAttempted = false;
+    pairSuccessName = null; scanAttempted = false;
     stopScan();
     // A pairing may have added a device.
     loadDeviceLastSeen();
     if (syncUrl && syncEnabled && shouldAskDeviceNameForSync()) { markDeviceNameAskedForSync(); openRename(); }
   }
-  onDestroy(() => { stopPcPairPoll(); clearPcPairingExpiryTimer(); unlistenPairing?.(); });
 
   // ── Conflicts ──
   let showConflicts = false, conflictsSession = 0, conflictSheet: Sheet;
@@ -273,9 +218,6 @@
 <TopBar title="Sync" />
 
 
-{#if syncEnabled && isTauri && $otherHostsDetected.length}
-  <p class="warn">Another Offlog host (“{$otherHostsDetected[0].name}”) is on this network. Pair each device with only one.</p>
-{/if}
 
 <section class="card {card.tone}" aria-labelledby="sync-title">
   <div class="pair" aria-hidden="true">
@@ -298,7 +240,7 @@
     <button class="cbtn solid" on:click={openConflicts}>Review conflicts</button>
   {/if}
 </section>
-{#if !isAndroid && !isTauri && !syncUrl}
+{#if !isAndroid && !syncUrl}
   <p class="hint">Pair from the Android or PC app.</p>
 {/if}
 
@@ -312,7 +254,7 @@
   </div>
 {/if}
 
-{#if syncUrl && (others.length || isAndroid || isTauri)}
+{#if syncUrl && (others.length || isAndroid)}
   <div class="p-sec" role="heading" aria-level="2">Other devices</div>
   <div class="p-group">
     {#each others as d (d.device)}
@@ -324,7 +266,7 @@
         </span>
       </div>
     {/each}
-    {#if isAndroid || isTauri}
+    {#if isAndroid}
       <button class="p-row acc" on:click={openConnect}>
         <span class="ri">{@html I.plus}</span>
         <span class="p-k"><span>Connect a device</span></span>
@@ -399,32 +341,12 @@
               {/if}
             {:else}
               <p class="p-say">Enter the code shown on “{selectedHost.name}”.</p>
-              <input class="p-fld" bind:value={pairingCode} placeholder="123456" inputmode="numeric" maxlength="6" disabled={pairingBusy} aria-label="Pairing code" />
+              <input class="p-fld" bind:value={pairingCode} placeholder="K7P2-9XQM-R4" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="16" disabled={pairingBusy} aria-label="Pairing code" />
               {#if pairingError}<p class="warn">{pairingError}</p>{/if}
-              <button class="p-go" on:click={submitPairingCode} disabled={pairingBusy || pairingCode.trim().length !== 6}>
+              <button class="p-go" on:click={submitPairingCode} disabled={pairingBusy || !isPairingCodeComplete(pairingCode)}>
                 {pairingBusy ? 'Connecting…' : 'Connect'}
               </button>
               <button class="p-tbtn wide" on:click={() => { selectedHost = null; pairingCode = ''; pairingError = ''; pairingFailCount = 0; }} disabled={pairingBusy}>Cancel</button>
-            {/if}
-          {:else if isTauri}
-            {#if pcPairedDeviceName}
-              <p class="paired">Connected to “{pcPairedDeviceName}”. Syncing now.</p>
-              <button class="p-go" on:click={close}>Done</button>
-            {:else if pcJustPaired}
-              <p class="paired">A device just connected. Syncing now.</p>
-              <button class="p-go" on:click={close}>Done</button>
-            {:else}
-              {#if pcPairingCode && pcPairingExpired}
-                <p class="warn">This code has expired. Generate a new one.</p>
-              {:else if pcPairingCode}
-                <p class="code">{pcPairingCode}</p>
-                <p class="p-say">Enter it on your phone under Sync → Connect a device. Valid for 5 minutes.</p>
-              {:else}
-                <p class="p-say">Get a one-time code to enter on your phone.</p>
-              {/if}
-              <button class="p-go" on:click={generatePcPairingCode} disabled={pcPairingBusy}>
-                {pcPairingBusy ? 'Generating…' : pcPairingCode ? 'New code' : 'Get a code'}
-              </button>
             {/if}
           {/if}
         </div>
@@ -533,7 +455,6 @@
   .wide { width: 100%; }
   /* Not .ok: the card carries its tone as a class, and .ok is one. */
   .paired { margin: 0; color: var(--text); background: color-mix(in srgb, var(--success) 14%, transparent); padding: 12px 14px; border-radius: 12px; font-weight: 600; }
-  .code { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: .2em; text-align: center; color: var(--text); }
   .crow { display: flex; align-items: center; gap: 10px; }
   .cmeta { flex: 1; min-width: 0; font-size: var(--p-fs-s); color: var(--muted); }
   .conflict { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }

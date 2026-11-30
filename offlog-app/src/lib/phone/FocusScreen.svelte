@@ -227,7 +227,7 @@
 {/if}
 
 <style>
-  .bar { display: flex; gap: 5px; margin: 0 2px 14px; }
+  .bar { display: flex; gap: 5px; margin: 0 0 var(--p-gap-m); }
   .bar i { flex: 1; height: 5px; border-radius: 3px; background: var(--col-bg); transition: background var(--dur-medium) var(--ease-standard); }
   .bar i.on { background: var(--accent); }
   .lk { display: flex; align-items: center; gap: 2px; }
@@ -235,7 +235,7 @@
   .lk .p-ib { margin-bottom: 8px; }
   .rows { display: flex; flex-direction: column; gap: 8px; }
   .lrow {
-    width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 14px; min-height: 52px;
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 var(--p-in); min-height: 52px;
     border-radius: 14px; box-shadow: var(--p-shadow);
     font: inherit; font-size: var(--p-fs-m); color: var(--text); background: var(--surface); border: 0; text-align: left; cursor: pointer;
     transition: background var(--dur-hover) var(--ease-hover);
@@ -250,7 +250,7 @@
   .why.due_soon { color: var(--due-soon-ink); }
   .add { flex-shrink: 0; font-size: var(--p-fs-s); font-weight: 700; color: var(--accent-ink); }
   .picked .add { color: var(--faint); }
-  .meter { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); padding: 14px 16px; margin: 0 0 18px; }
+  .meter { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); padding: 14px var(--p-in); margin: 0 0 var(--p-gap-l); }
   .mt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: var(--p-fs-m); }
   .mt span { color: var(--muted); font-size: var(--p-fs-s); }
   .bars { display: flex; gap: 6px; }

@@ -108,7 +108,7 @@
 {/key}
 
 <style>
-  .field { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; color: var(--faint); box-shadow: var(--p-shadow); }
+  .field { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 10px var(--p-in); margin: 0 0 var(--p-gap-m); color: var(--faint); box-shadow: var(--p-shadow); }
   .field input { flex: 1; border: 0; outline: none; background: none; font: inherit; font-size: var(--p-fs-l); color: var(--text); min-width: 0; }
   .field:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
   .more { display: block; margin: 4px auto 0; }

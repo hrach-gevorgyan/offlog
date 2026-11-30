@@ -268,7 +268,9 @@ describe('phone Project screen — board', () => {
 
   it('a one-status project has no finish checkbox', () => {
     const r = setup({ columns: [{ id: 'col:todo', name: 'To do' }] });
-    expect(titles(r.container)).toEqual(['a', 'b', 'c']);
+    // 'd' sits on a status this project doesn't have, so it shows under the
+    // first (shownColumnId) rather than vanishing.
+    expect(titles(r.container)).toEqual(['d', 'a', 'b', 'c']);
     expect(r.container.querySelector('.chk')).toBeNull();
   });
 

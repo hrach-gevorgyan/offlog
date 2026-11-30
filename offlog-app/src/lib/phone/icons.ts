@@ -1,5 +1,6 @@
 // Stroke icons for the phone shell, drawn on a 24px grid; size and colour
-// come from the `.i` rule in PhoneApp.svelte (currentColor).
+// come from the `.i` rule in phone.css (currentColor). That rule stays at
+// two classes, so a component's own `X :global(svg.i)` size always wins.
 import { ICON } from '../shared/iconPaths';
 
 // Meanings shared with desktop come from shared/iconPaths.ts; phone-only

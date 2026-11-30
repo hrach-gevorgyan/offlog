@@ -3,6 +3,7 @@
 import { isTauri as isTauriCheck } from '../../config';
 import type { MaintStepResult, ImportedDoc } from '../db';
 import { shareViaCache } from './shareFile';
+import { localDateStr } from '../utils';
 
 // Named distinctly from db.ts's MaintStatus -- this one adds 'pending' for
 // steps that haven't started yet, so the two aren't interchangeable.
@@ -109,4 +110,51 @@ export function parseBackup(text: string): ImportedDoc[] {
   try { docs = JSON.parse(text); } catch { throw new Error("That doesn't look like an Offlog backup file."); }
   if (!Array.isArray(docs)) throw new Error("That doesn't look like an Offlog backup file.");
   return docs as ImportedDoc[];
+}
+
+/** The first reason a new PIN can't be saved, or null when it can. */
+export function newPinError(pin: string, confirm: string, hint: string): string | null {
+  if (!/^\d*$/.test(pin)) return 'A PIN is digits only.';
+  if (pin.length < 4) return 'PIN must be at least 4 digits.';
+  if (pin !== confirm) return "PINs don't match.";
+  if (hint.trim() && hint.includes(pin)) return "The hint can't contain the PIN itself.";
+  return null;
+}
+
+export function restoreSummary(ok: number, skipped: number): string {
+  return `Restored ${ok} item${ok === 1 ? '' : 's'}${skipped ? `, ${skipped} skipped` : ''}`;
+}
+
+/** offlog-backup-2026-11-30.json, or offlog-<project-name>-… for one project. */
+export function backupFileName(scope: string | null, projects: { _id?: string; name: string }[], date = new Date()): string {
+  const name = scope ? (projects.find(p => p._id === scope)?.name.toLowerCase().replace(/\s+/g, '-') ?? 'project') : 'backup';
+  return `offlog-${name}-${localDateStr(date)}.json`;
+}
+
+/** Opens the file picker and hands back a parsed backup, or why it isn't one. */
+export function pickBackupFile(onPicked: (docs: ImportedDoc[], name: string, modified: string) => void, onError: (message: string) => void) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      onPicked(parseBackup(await file.text()), file.name, file.lastModified ? new Date(file.lastModified).toISOString() : '');
+    } catch (e) {
+      onError(e instanceof Error ? e.message : "That doesn't look like an Offlog backup file.");
+    }
+  };
+  input.click();
+}
+
+/** Best effort: false when the clipboard refuses, and the text stays on screen. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    const { Clipboard } = await import('@capacitor/clipboard');
+    await Clipboard.write({ string: text });
+    return true;
+  } catch {
+    return false;
+  }
 }

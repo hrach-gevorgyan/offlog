@@ -5,6 +5,7 @@ import { hapticToggle } from '../../haptics';
 import { showToast } from '../nav';
 import type { ProjectDoc, TaskDoc } from '../../types';
 import { markLeaving, markReturning } from '../rowMotion';
+import { completionSnapshot } from '../../completion';
 
 // Project writes shown at once: the store is patched before the write
 // and put back if the write fails.
@@ -22,8 +23,8 @@ export async function patchProject(id: string, changes: Partial<ProjectDoc>, fai
   }
 }
 
-// Board or List is kept per device: the desktop writes default_view on
-// every switch without ever reading it, so following the synced value would
+// Board or List is kept per device: the desktop writes default_view on a
+// switch without ever reading it, so following the synced value would
 // let the PC change how the phone opens a project. default_view only
 // decides the first open here ('table' is a legacy value read as List).
 const viewKey = (id: string) => `offlog_phone_view_${id}`;
@@ -33,6 +34,10 @@ export function isList(p: ProjectDoc): boolean {
     if (v) return v === 'list';
   } catch { /* storage unavailable: fall back to the project */ }
   return p.default_view === 'list' || p.default_view === 'table';
+}
+
+export function forgetView(projectId: string) {
+  try { localStorage.removeItem(viewKey(projectId)); } catch { /* nothing kept */ }
 }
 
 // Returns the value set; not kept when storage is unavailable.
@@ -46,10 +51,9 @@ export function adopt(doc: ProjectDoc) {
   projects.update(ps => ps.map(p => (p._id === doc._id ? doc : p)));
 }
 
-// What a status change can touch: reaching the last status advances a
-// repeating task's date, reminder and checklist in the same write.
-export const snapshot = (t: TaskDoc): Partial<TaskDoc> =>
-  ({ column_id: t.column_id, position: t.position, due_date: t.due_date, reminder_at: t.reminder_at, checklist: t.checklist });
+// What a status change can touch (completion.ts), plus the position a move
+// to another status sets.
+export const snapshot = (t: TaskDoc): Partial<TaskDoc> => ({ ...completionSnapshot(t), position: t.position });
 
 // Finishing moves a task to its project's last status, un-finishing to the
 // first. A one-status project has nothing to move between. Resolves false

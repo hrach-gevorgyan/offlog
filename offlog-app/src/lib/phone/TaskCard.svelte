@@ -99,7 +99,7 @@
 <style>
   .card {
     position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px;
-    background: var(--surface); border-radius: 12px; padding: 12px 12px 12px 14px; margin-bottom: 8px;
+    background: var(--surface); border-radius: 12px; padding: var(--p-in); margin-bottom: var(--p-gap-s);
     box-shadow: var(--p-shadow);
     transition: transform var(--dur-hover) var(--ease-hover);
     -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
@@ -117,23 +117,22 @@
   .done .t { color: var(--faint); text-decoration: line-through; }
   .done { opacity: .75; }
   .chk {
-    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; position: relative;
-    border: 2px solid var(--check-ring);
+    width: 18px; height: 18px; margin: 2px; border-radius: 50%; flex-shrink: 0; position: relative;
+    border: 1.5px solid var(--check-ring);
   }
-  .chk::before { content: ''; position: absolute; inset: -11px; }
+  .chk::before { content: ''; position: absolute; inset: -13px; }
   .chk:not(.on):active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   /* The fill and tick pop in on finishing (decelerate) and leave faster
      (accelerate); the base rule holds the leaving values. */
   .chk { transition: background var(--dur-small-out) var(--ease-accelerate), border-color var(--dur-small-out) var(--ease-accelerate); }
   .chk::after {
-    content: ''; position: absolute; left: 6px; top: 2.5px; width: 5px; height: 10px;
-    border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(.4); opacity: 0;
+    content: ''; position: absolute; left: 4.75px; top: 1.5px; width: 4.5px; height: 9px;
+    border: solid var(--on-accent); border-width: 0 1.75px 1.75px 0; transform: rotate(45deg) scale(.4); opacity: 0;
     transition: transform var(--dur-small-out) var(--ease-accelerate), opacity var(--dur-small-out) var(--ease-accelerate);
   }
-  /* Priority tints the ring (Todoist-style): shape and position say "this
-     task", colour says how much; darkened toward --text so amber still
-     clears 3:1 on a white card. */
-  .chk.prio { border-color: var(--prio); background: color-mix(in srgb, var(--prio) 14%, transparent); }
+  /* Priority shows as a faint tint of the ring only, never a fill: the rings
+     stay calm and the colour is a hint, not a badge. */
+  .chk.prio { border-color: color-mix(in srgb, var(--prio) 60%, var(--check-ring)); }
   .chk.on { background: var(--accent); border-color: var(--accent); transition: background var(--dur-small) var(--ease-decelerate), border-color var(--dur-small) var(--ease-decelerate); }
   .chk.on::after { transform: rotate(45deg) scale(1); opacity: 1; transition: transform var(--dur-small) var(--ease-decelerate), opacity var(--dur-small) var(--ease-decelerate); }
   /* The fill and tick wait for the loop (phone.css .p-loop) to close. */

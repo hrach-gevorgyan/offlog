@@ -9,7 +9,7 @@
   import { soften } from '../../tagColors';
   import { I } from '../icons';
   import { push, popScreen, showToast } from '../nav';
-  import { patchProject } from './actions';
+  import { patchProject, forgetView } from './actions';
   import Sheet from '../Sheet.svelte';
 
   export let project: ProjectDoc;
@@ -91,6 +91,7 @@
     const { _id } = project;
     try {
       await deleteProject(_id);
+      forgetView(_id);
       leave(_id);
     } catch {
       showError('Could not delete this project. Please try again.');

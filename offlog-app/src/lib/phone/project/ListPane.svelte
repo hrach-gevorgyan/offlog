@@ -188,7 +188,7 @@
           <button class="open" on:click={() => openRow(t)} on:pointerdown={e => holdDown(e, t._id)} on:pointermove={holdMove}
             on:pointerup={holdCancel} on:pointercancel={holdCancel} on:pointerleave={holdCancel} on:contextmenu={e => context(e, t._id)}>
             <span class="main">
-              <span class="t">{#if t.pinned}<span class="pin" aria-hidden="true">{@html I.pin}</span>{/if}{t.title}{#if t.priority >= 2 && PRIORITY_LABEL[t.priority]}<span class="p-sr">, {PRIORITY_LABEL[t.priority].toLowerCase()} priority</span>{/if}{#if t.recurrence}<span class="rep" title="Repeats {t.recurrence}">{@html I.repeat}</span>{/if}</span>
+              <span class="t">{t.title}{#if t.pinned}<span class="pin" aria-hidden="true">{@html I.pin}</span>{/if}{#if t.priority >= 2 && PRIORITY_LABEL[t.priority]}<span class="p-sr">, {PRIORITY_LABEL[t.priority].toLowerCase()} priority</span>{/if}{#if t.recurrence}<span class="rep" title="Repeats {t.recurrence}">{@html I.repeat}</span>{/if}</span>
               {#if !g.name}<span class="st">{statusOf(t)}</span>{/if}
             </span>
             {#if pill}<span class="p-pill {pill.tone}">{pill.text}</span>{/if}
@@ -230,30 +230,32 @@
 {/if}
 
 <style>
-  .sfield { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; color: var(--faint); box-shadow: var(--p-shadow); }
+  .sfield { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 10px var(--p-in); margin: 0 0 var(--p-gap-m); color: var(--faint); box-shadow: var(--p-shadow); }
   .sfield input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: var(--p-fs-l); color: var(--text); }
   .sfield:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
   .chips { margin-bottom: 10px; }
-  .gh { display: flex; gap: 6px; margin-top: 14px; }
+  .p-lab.gh { display: flex; gap: 6px; margin: var(--p-gap-l) var(--p-in) var(--p-gap-s); }
   .gh span { font-weight: 600; opacity: .8; }
   .rows { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); overflow: hidden; }
   .rows + .rows { margin-top: 10px; }
-  .row { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 14px; min-height: 48px; font: inherit; font-size: var(--p-fs-m); color: var(--text); background: none; border: 0; text-align: left; transition: background var(--dur-hover) var(--ease-hover); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .row { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 var(--p-in); min-height: 48px; font: inherit; font-size: var(--p-fs-m); color: var(--text); background: none; border: 0; text-align: left; transition: background var(--dur-hover) var(--ease-hover); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   button.row { cursor: pointer; }
   .rw + .rw .row { border-top: 1px solid var(--border); }
   .row:active, .open:active { background: var(--col-bg); }
   .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; align-self: stretch; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 6px 0; }
   .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-  .pin { color: var(--accent); display: inline-flex; vertical-align: -2px; margin-right: 4px; }
+  /* After the title, so every title starts at the same place. */
+  .pin { color: var(--accent); display: inline-flex; vertical-align: -2px; margin-left: 5px; }
   .pin :global(svg.i) { width: 13px; height: 13px; }
   .rep { color: var(--faint); margin-left: 5px; display: inline-flex; vertical-align: -2px; }
   .rep :global(svg.i) { width: 13px; height: 13px; }
   .done .t { color: var(--faint); text-decoration: line-through; }
   .st { font-size: var(--p-fs-xs); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
   .chk, .box { width: 22px; height: 22px; flex-shrink: 0; position: relative; border: 2px solid var(--check-ring); background: none; padding: 0; cursor: pointer; }
-  .chk { border-radius: 50%; }
-  .chk::before { content: ''; position: absolute; inset: -11px; }
+  .chk { width: 18px; height: 18px; margin: 2px; border-width: 1.5px; border-radius: 50%; }
+  .chk::before { content: ''; position: absolute; inset: -13px; }
+  .chk::after { left: 4.75px; top: 1.5px; width: 4.5px; height: 9px; border-width: 0 1.75px 1.75px 0; }
   .box { border-radius: 7px; }
   .chk:not(.on):active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   /* The fill and tick pop in (decelerate) and leave faster (accelerate);
@@ -264,10 +266,9 @@
     border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(.4); opacity: 0;
     transition: transform var(--dur-small-out) var(--ease-accelerate), opacity var(--dur-small-out) var(--ease-accelerate);
   }
-  /* Priority tints the ring (Todoist-style): shape and position say "this
-     task", colour says how much; darkened toward --text so amber still
-     clears 3:1 on a white card. */
-  .chk.prio { border-color: var(--prio); background: color-mix(in srgb, var(--prio) 14%, transparent); }
+  /* Priority shows as a faint tint of the ring only, never a fill: the rings
+     stay calm and the colour is a hint, not a badge. */
+  .chk.prio { border-color: color-mix(in srgb, var(--prio) 60%, var(--check-ring)); }
   .chk.on, .picked .box { background: var(--accent); border-color: var(--accent); transition: background var(--dur-small) var(--ease-decelerate), border-color var(--dur-small) var(--ease-decelerate); }
   .chk.on::after, .picked .box::after { transform: rotate(45deg) scale(1); opacity: 1; transition: transform var(--dur-small) var(--ease-decelerate), opacity var(--dur-small) var(--ease-decelerate); }
   /* The fill and tick wait for the loop (phone.css .p-loop) to close. */

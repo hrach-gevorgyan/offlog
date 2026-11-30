@@ -8,7 +8,7 @@
   import { closeOnBack } from '../modalStack';
   import { claimStatusBar } from '../theme';
   import { trapFocus } from '../focusTrap';
-  import { MARK_PATHS } from './mark';
+  import { MARK_PATHS } from '../shared/mark';
 
   const dispatch = createEventDispatcher<{ start: void; connect: void }>();
 

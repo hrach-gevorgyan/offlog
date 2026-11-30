@@ -11,21 +11,38 @@
   --p-fs-l: 16px;   /* body rows, card titles, inputs */
   --p-fs-xl: 17px;  /* sheet titles */
   --p-fs-t: 22px;   /* screen titles */
+  /* The grid every screen keeps. Boxes start --p-edge from the screen edge
+     and pad --p-in inside, so icons, check circles, dots and labels share
+     one line (edge + in) and text a second (that line + --p-lead). Gaps:
+     --p-gap-s between cards of one list and from a label to its card,
+     --p-gap-m from a switch or pill row to what it controls, --p-gap-l
+     between sections. */
+  --p-edge: 16px;
+  --p-in: 16px;
+  --p-lead: 34px;
+  --p-gap-s: 8px;
+  --p-gap-m: 16px;
+  --p-gap-l: 24px;
   /* One elevation for every card, group, tile and field. */
   --p-shadow: var(--elev-1);
 }
 
+/* Two classes only: every component sizes its own icons with one class plus
+   Svelte's scope class, which must outrank this. */
 .phone-shell svg.i, .psheet svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
 /* Section label: sentence case, as on desktop, with an optional count. */
 .phone-shell .p-sec, .psheet .p-sec { font-size: var(--p-fs-s); font-weight: 600; color: var(--faint); margin: 18px 4px 8px; display: flex; gap: 8px; align-items: center; }
 .phone-shell .p-sec.late { color: var(--overdue-ink); }
+/* On a screen the label sits on the content line; in a sheet it keeps the sheet's own inset. */
+.phone-shell .p-sec:not(:where(.psheet .p-sec)) { margin: var(--p-gap-l) var(--p-in) var(--p-gap-s); }
 .phone-shell .p-n, .psheet .p-n { color: var(--faint); font-size: var(--p-fs-s); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* A grouped panel of rows: the desktop's glass edge and top highlight. */
 .phone-shell .p-group, .psheet .p-group { background: var(--glass-solid); border: 1px solid var(--glass-edge); border-radius: 14px; box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow); overflow: hidden; margin-bottom: 14px; }
+.phone-shell .p-group:not(:where(.psheet .p-group)) { margin-bottom: var(--p-gap-l); }
 .phone-shell .p-row, .psheet .p-row {
-  width: 100%; display: flex; align-items: center; gap: 14px; padding: 13px 16px; min-height: 52px;
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px var(--p-in); min-height: 52px;
   font: inherit; font-size: var(--p-fs-l); color: var(--text); background: none; border: 0; text-align: left; cursor: pointer;
   transition: background var(--dur-hover) var(--ease-hover);
 }
@@ -72,7 +89,7 @@
    a per-button fill: set --n (segment count) and --i (selected index) on the
    .p-seg element. Its step is its own width plus the 2px gap. */
 /* No track: the choices sit on the page, the chosen one is the lifted pill. */
-.phone-shell .p-seg, .psheet .p-seg { position: relative; isolation: isolate; display: flex; border-radius: 999px; padding: 3px; gap: 2px; margin: 0 0 14px; }
+.phone-shell .p-seg, .psheet .p-seg { position: relative; isolation: isolate; display: flex; border-radius: 999px; padding: 3px; gap: 2px; margin: 0 0 var(--p-gap-m); }
 .phone-shell .p-seg::before, .psheet .p-seg::before {
   content: ''; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; border-radius: 999px;
   width: calc((100% - 6px - (var(--n, 1) - 1) * 2px) / var(--n, 1));
@@ -80,6 +97,8 @@
   transform: translateX(calc(var(--i, 0) * (100% + 2px)));
   transition: transform var(--dur-medium) var(--ease-standard);
 }
+/* On a screen the chosen pill, not the 3px track around it, meets the grid. */
+.phone-shell .p-seg:not(:where(.psheet .p-seg)) { margin: -3px -3px calc(var(--p-gap-m) - 3px); }
 .phone-shell .p-seg button, .psheet .p-seg button { flex: 1; padding: 7px 0; border-radius: 999px; font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: var(--muted); background: none; border: 0; cursor: pointer;
   transition: color var(--dur-medium) var(--ease-standard), background var(--dur-hover) var(--ease-hover); }
 .phone-shell .p-seg button.on, .psheet .p-seg button.on { color: var(--text); }

@@ -7,7 +7,8 @@
   import { createEventDispatcher, onMount, onDestroy } from 'svelte';
   import { verifyAppLockPin, clearAppLockPin, getAppLockHint, verifyAppLockRecoveryCode, hasAppLockRecoveryCode, isAppLockBiometricEnabled, isNativePlatform } from '../../config';
   import { trapFocus } from '../focusTrap';
-  import { MARK_PATHS } from './mark';
+  import { MARK_PATHS } from '../shared/mark';
+  import { pauseLeft, recordMiss, clearMisses } from '../lockThrottle';
 
   // Intro transitions only run on an update inside the component (see AppLock).
   let ready = false;
@@ -19,7 +20,11 @@
   const biometricEnabled = isNativePlatform() && isAppLockBiometricEnabled();
 
   let pin = '';
-  let wrong = false, shake = false, cooldown = false, wrongCount = 0;
+  let wrong = false, shake = false, cooldown = false;
+  let cooldownTimer: ReturnType<typeof setTimeout> | undefined;
+  // The digits last checked and found wrong: editing them away counts as a
+  // wrong try too, or Backspace would allow guessing with no pause at all.
+  let missed = '';
   let showHint = false;
   let showRecovery = false, recoveryCode = '', recoveryError = '', recoveryBusy = false;
   let biometricBusy = false;
@@ -31,12 +36,27 @@
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
   let checkSeq = 0;
 
+  function unlock() { clearMisses(); dispatch('unlocked'); }
+
+  function startPause(ms: number) {
+    cooldown = true; pin = ''; missed = '';
+    clearTimeout(pauseTimer); checkSeq++;
+    clearTimeout(cooldownTimer);
+    cooldownTimer = setTimeout(() => { cooldown = false; }, ms);
+  }
+  function countMiss() {
+    missed = '';
+    const ms = recordMiss();
+    if (ms) startPause(ms);
+  }
+
   async function check() {
     clearTimeout(pauseTimer);
-    if (pin.length < 4) return;
+    if (cooldown || pin.length < 4) return;
     const tried = pin, seq = ++checkSeq;
-    if (await verifyAppLockPin(tried)) { if (seq === checkSeq) dispatch('unlocked'); return; }
+    if (await verifyAppLockPin(tried)) { if (seq === checkSeq) unlock(); return; }
     if (seq !== checkSeq || pin !== tried) return;
+    missed = tried;
     if (tried.length >= 8) fail();
     else pauseTimer = setTimeout(() => { if (pin === tried) fail(); }, PAUSE_MS);
   }
@@ -47,10 +67,7 @@
     wrong = true; shake = true; pin = '';
     setTimeout(() => { shake = false; }, 400);
     // A light throttle on idle guessing, as on the desktop lock screen.
-    if (++wrongCount >= 3) {
-      cooldown = true;
-      setTimeout(() => { cooldown = false; wrongCount = 0; }, 3000);
-    }
+    countMiss();
   }
 
   function press(d: string) {
@@ -58,13 +75,13 @@
     pin += d; wrong = false;
     check();
   }
-  function back() { if (pin) { pin = pin.slice(0, -1); wrong = false; checkSeq++; clearTimeout(pauseTimer); check(); } }
+  function back() { if (pin) { if (pin === missed) countMiss(); if (!pin) return; pin = pin.slice(0, -1); wrong = false; checkSeq++; clearTimeout(pauseTimer); check(); } }
 
   function onKey(e: KeyboardEvent) {
     if (showRecovery) return;
     if (/^\d$/.test(e.key)) { e.preventDefault(); press(e.key); }
     else if (e.key === 'Backspace') { e.preventDefault(); back(); }
-    else if (e.key === 'Enter' && pin.length >= 4) { e.preventDefault(); clearTimeout(pauseTimer); verifyAppLockPin(pin).then(ok => ok ? dispatch('unlocked') : fail()); }
+    else if (e.key === 'Enter' && pin.length >= 4) { e.preventDefault(); clearTimeout(pauseTimer); verifyAppLockPin(pin).then(ok => ok ? unlock() : fail()); }
   }
 
   async function tryBiometric() {
@@ -75,13 +92,17 @@
       const available = await NativeBiometric.isAvailable();
       if (!available.isAvailable) return;
       await NativeBiometric.verifyIdentity({ reason: 'Unlock Offlog', title: 'Unlock Offlog' });
-      dispatch('unlocked');
+      unlock();
     } catch { /* cancelled or failed: the keypad stays */ } finally {
       biometricBusy = false;
     }
   }
-  onMount(() => { if (biometricEnabled) tryBiometric(); });
-  onDestroy(() => clearTimeout(pauseTimer));
+  onMount(() => {
+    const left = pauseLeft();
+    if (left) startPause(left);
+    if (biometricEnabled) tryBiometric();
+  });
+  onDestroy(() => { clearTimeout(pauseTimer); clearTimeout(cooldownTimer); });
 
   // Recovery must need the one-time code; a plain confirm-and-clear would
   // be a bypass reachable with no knowledge at all.
@@ -92,7 +113,7 @@
     recoveryBusy = false;
     if (!ok) { recoveryError = 'That code doesn’t match.'; return; }
     clearAppLockPin();
-    dispatch('unlocked');
+    unlock();
   }
 
   $: dots = Math.max(4, pin.length);

@@ -3,7 +3,7 @@
   import type { TaskDoc } from '../../types';
   import ReminderPicker from './ReminderPicker.svelte';
   import { requestPermission, permissionState } from '../../notifications';
-  import { getDefaultReminderTime, isTauri } from '../../../config';
+  import { getDefaultReminderTime } from '../../../config';
   import { fmtTime } from '../../utils';
   import { dueDateToReminderInput } from '../../shared/taskHelpers';
 
@@ -60,8 +60,8 @@
     {#if $permissionState === 'unsupported'}
       Reminders can't pop up here.
     {:else if $permissionState === 'denied'}
-      {isTauri() ? 'Windows is blocking reminders. Allow them for Offlog in Windows Settings → Notifications so this one can reach you.' : 'Android is blocking reminders, so this one won’t pop up.'}
-      {#if !isTauri()}<button class="p-tbtn" on:click={() => requestPermission()}>Allow</button>{/if}
+      Android is blocking reminders, so this one won’t pop up.
+      <button class="p-tbtn" on:click={() => requestPermission()}>Allow</button>
     {:else}
       Reminders can't pop up yet.
       <button class="p-tbtn" on:click={() => requestPermission()}>Allow</button>

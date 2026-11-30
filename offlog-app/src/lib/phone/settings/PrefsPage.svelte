@@ -7,7 +7,7 @@
   import { onMount, onDestroy } from 'svelte';
   import AppearanceSettings from '../../shared/AppearanceSettings.svelte';
   import BackupPage from './BackupPage.svelte';
-  import { downloadBlob, freshMaintSteps, formatStorageEstimate, summarizeIssues, parseBackup, type MaintStep } from '../../shared/settingsHelpers';
+  import { downloadBlob, freshMaintSteps, formatStorageEstimate, summarizeIssues, parseBackup, newPinError, restoreSummary, backupFileName, pickBackupFile, copyText, type MaintStep } from '../../shared/settingsHelpers';
   import { isAutoBackupEnabled, setAutoBackupEnabled, getLastAutoBackupAt, getAutoBackupUsage, listAutoBackups, readAutoBackup, type AutoBackupFile } from '../../autoBackup';
   import { formatAttachmentSize } from '../../attachments';
   import db, {
@@ -107,13 +107,9 @@
   let recoveryCopied = false;
 
   async function copyRecoveryCode() {
-    if (!newRecoveryCode) return;
-    try {
-      const { Clipboard } = await import('@capacitor/clipboard');
-      await Clipboard.write({ string: newRecoveryCode });
-      recoveryCopied = true;
-      setTimeout(() => { recoveryCopied = false; }, 2000);
-    } catch { /* the code is still on screen */ }
+    if (!newRecoveryCode || !(await copyText(newRecoveryCode))) return;
+    recoveryCopied = true;
+    setTimeout(() => { recoveryCopied = false; }, 2000);
   }
 
   // Sharing hands the code to an app the person picks (a password manager,
@@ -213,11 +209,8 @@
   }
 
   async function savePin() {
-    if (!/^\d*$/.test(newPin)) { pinError = 'A PIN is digits only.'; return; }
-    if (newPin.length < 4) { pinError = 'PIN must be at least 4 digits.'; return; }
-    if (!/^\d+$/.test(newPin)) { pinError = 'PIN can only contain digits.'; return; }
-    if (newPin !== confirmPin) { pinError = "PINs don't match."; return; }
-    if (pinHint.trim() && pinHint.includes(newPin)) { pinError = "The hint can't contain the PIN itself."; return; }
+    const invalid = newPinError(newPin, confirmPin, pinHint);
+    if (invalid) { pinError = invalid; return; }
     pinSaving = true;
     try {
       const result = await setAppLockPin(newPin, pinHint);
@@ -308,21 +301,10 @@
 
   function handleImport() {
     if (importBusy) return;
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json,application/json';
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-
-      try {
-        previewBackup(parseBackup(await file.text()), file.name, file.lastModified ? new Date(file.lastModified).toISOString() : '');
-      } catch (e) {
-        importStatus = e instanceof Error ? e.message : "That doesn't look like an Offlog backup file.";
-        setTimeout(() => { importStatus = ''; }, 4000);
-      }
-    };
-    input.click();
+    pickBackupFile(previewBackup, message => {
+      importStatus = message;
+      setTimeout(() => { importStatus = ''; }, 4000);
+    });
   }
 
   function previewBackup(docs: ImportedDoc[], name: string, modifiedIso: string) {
@@ -357,7 +339,7 @@
     try {
       importStatus = 'Importing…';
       const { ok, skipped } = await importJSON(docs);
-      importStatus = `Restored ${ok} item${ok === 1 ? '' : 's'}${skipped ? `, ${skipped} skipped` : ''}`;
+      importStatus = restoreSummary(ok, skipped);
       showToast(importStatus);
     } catch {
       importStatus = 'Could not import. Please try again.';
@@ -379,8 +361,7 @@
         ? await exportProjectDocs(backupScope)
         // Attachments inlined, not stubs: a stub makes the whole restore fail.
         : (await db.allDocs({ include_docs: true, attachments: true, binary: false })).rows.map(r => r.doc).filter(d => !!d && !d._id.startsWith('_'));
-      const name = backupScope ? ($projectsStore.find(p => p._id === backupScope)?.name.toLowerCase().replace(/\s+/g, '-') ?? 'project') : 'backup';
-      await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', `offlog-${name}-${localDateStr(new Date())}.json`);
+      await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', backupFileName(backupScope, $projectsStore));
     } catch {
       showError('Could not back up. Please try again.');
     }
