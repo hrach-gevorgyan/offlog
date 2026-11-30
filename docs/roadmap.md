@@ -31,11 +31,3 @@ stays empty until real use puts something there.
   mark, so SmartScreen doesn't step in, and unsigned installers are
   accepted. Each release is a pull request to `microsoft/winget-pkgs`,
   which `release.yml` can open with `wingetcreate`.
-- **Automatic backups also keep one weekly copy**, so a permanent delete
-  noticed after more than a week can still be recovered. Today
-  `offlog-app/src/lib/autoBackup.ts` keeps only the 7 newest daily files
-  (`KEEP_COUNT`, `filesToDelete()`, shared by Android and desktop). Make
-  the rotation spare one older copy, replaced by a newer one only once it
-  is over 14 days old, so recovery reaches back one to two weeks; extend
-  `tests/autoBackup.test.ts`. Cost: one more full copy on disk, since
-  attachments are inlined.

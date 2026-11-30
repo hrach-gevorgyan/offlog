@@ -351,10 +351,6 @@ Test conventions: CLAUDE.md's Testing section.
   (Node's shadows jsdom's), `Element.animate`, `matchMedia`, `scrollIntoView`.
 - `npm run bench` (`perf.bench.ts`, `scale.bench.ts`) is not a CI gate;
   `perfGuard.test.ts` is.
-- `offlog-desktop/scripts/db-metrics/db-metrics.js` reports aggregates of a
-  real database (`--json` available). It reads only a readable `/offlog`, so
-  point `--url` at a server without a sync key; purpose in decisions.md
-  ("Scale work waits for a threshold").
 
 ### CI (`.github/workflows/`)
 

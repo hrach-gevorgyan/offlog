@@ -33,7 +33,7 @@ is no Open Questions list and no "later" list, here or in roadmap.md.
 
 ### Scale work waits for a threshold, not a schedule
 `perfGuard.test.ts` already covers 400 tasks across 8 projects (counting
-round-trips), and `offlog-desktop/scripts/db-metrics/` measures any host.
+round-trips), and Settings → Backup & restore shows the live counts.
 Optimizing further would be guessing. Re-measure only when there are more
 than 400 active tasks, more than ~5,000 `log:` docs after the 6-month
 prune, or attachments past a few tens of MB.
