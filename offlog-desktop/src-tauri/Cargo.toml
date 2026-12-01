@@ -43,7 +43,7 @@ tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 rand = "0.10"
 ureq = "3"
-mdns-sd = "0.21"
+mdns-sd = "0.22"
 tiny_http = "0.12"
 # Pairing-handshake hardening (pairing.rs): the pairing code is now used
 # to authenticate and encrypt the /pair exchange instead of travelling
