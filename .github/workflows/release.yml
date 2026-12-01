@@ -115,7 +115,7 @@ jobs:
         working-directory: offlog-app
         run: npm run build
 
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad  # v6.1.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -299,7 +299,7 @@ jobs:
       # APK to that same release by tag -- action-gh-release updates
       # an existing release matching tag_name rather than duplicating it.
       - name: Attach Android APK to the draft release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v3.0.3
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v3.0.4
         with:
           draft: true
           tag_name: ${{ github.ref_name }}
