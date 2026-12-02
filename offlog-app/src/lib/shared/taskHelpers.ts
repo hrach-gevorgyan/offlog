@@ -3,7 +3,7 @@
 import { shareViaCache } from './shareFile';
 import type { TaskDoc, TaskAttachment } from '../types';
 import { fmtTime, localDateStr } from '../utils';
-import { getDefaultReminderTime, isNativePlatform, isTauri } from '../../config';
+import { getDefaultReminderTime, isNativePlatform, isTauri, invokeTauri } from '../../config';
 
 export function isoToLocalInput(iso: string): string {
   const d = new Date(iso);
@@ -160,6 +160,18 @@ export async function openAttachmentFile(blob: Blob, rawName: string): Promise<v
   }
 
   if (isTauri()) {
+    // Any type, in its default app: the desktop asks once (CardDetail) first.
+    await invokeTauri('open_attachment', { name: filename, data: await blobToBase64(blob) });
+    return;
+  }
+
+  browserDownload(blob, filename);
+}
+
+// Desktop's Save button: a copy wherever the user picks.
+export async function saveAttachmentFile(blob: Blob, rawName: string): Promise<void> {
+  const filename = safeFileName(rawName);
+  if (isTauri()) {
     const { save } = await import('@tauri-apps/plugin-dialog');
     const { writeFile } = await import('@tauri-apps/plugin-fs');
     const { documentDir, join } = await import('@tauri-apps/api/path');
@@ -170,7 +182,10 @@ export async function openAttachmentFile(blob: Blob, rawName: string): Promise<v
     await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
     return;
   }
+  browserDownload(blob, filename);
+}
 
+function browserDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename; a.rel = 'noopener';

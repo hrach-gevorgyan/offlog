@@ -19,6 +19,7 @@ const getBlockingTasks = vi.fn().mockResolvedValue([]);
 const getAllTags = vi.fn().mockResolvedValue([]);
 const linkBlockedBy = vi.fn().mockResolvedValue(undefined);
 const unlinkBlockedBy = vi.fn().mockResolvedValue(undefined);
+const getAttachmentBlob = vi.fn().mockResolvedValue(null);
 const deleteAttachment = vi.fn().mockResolvedValue({ attachments: [] });
 vi.mock('../src/lib/db', () => ({
   updateTask: (...args: unknown[]) => updateTask(...args),
@@ -42,7 +43,7 @@ vi.mock('../src/lib/db', () => ({
   isBlockerResolved: vi.fn().mockReturnValue(false),
   addAttachment: (...args: unknown[]) => addAttachment(...args),
   deleteAttachment: (...args: unknown[]) => deleteAttachment(...args),
-  getAttachmentBlob: vi.fn().mockResolvedValue(null),
+  getAttachmentBlob: (...args: unknown[]) => getAttachmentBlob(...args),
   skipRecurrence: vi.fn().mockResolvedValue(undefined),
   // Real value, not undefined: `attachments.length >= undefined` is always
   // false, so a mock without it silently disables the per-task cap.
@@ -55,8 +56,11 @@ vi.mock('../src/lib/db', () => ({
 // actual file read is swapped for a synchronous stand-in.
 vi.mock('../src/lib/shared/taskHelpers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/shared/taskHelpers')>();
-  return { ...actual, blobToBase64: vi.fn().mockResolvedValue('eA==') }; // "x" in base64
+  return { ...actual, blobToBase64: vi.fn().mockResolvedValue('eA=='), // "x" in base64
+    openAttachmentFile: (...a: unknown[]) => fileSpies.open(...a), saveAttachmentFile: (...a: unknown[]) => fileSpies.save(...a) };
 });
+const fileSpies = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn(), tauri: { on: false } }));
+vi.mock('../src/config', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/config')>()), isTauri: () => fileSpies.tauri.on }));
 
 const addAttachment = vi.fn().mockResolvedValue({ attachments: [{ key: 'att:1', filename: 'notes.txt', size: 12, content_type: 'text/plain', added_at: '2026-08-26T00:00:00.000Z' }] });
 const reloadTasks = vi.fn().mockResolvedValue(undefined);
@@ -562,5 +566,66 @@ describe('CardDetail pin', () => {
     expect(getByText('Unpin')).toBeTruthy();
     await fireEvent.click(getByLabelText('Close'));
     await waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:1', expect.objectContaining({ pinned: true })));
+  });
+});
+
+describe('CardDetail attachment Open and Save (Windows)', () => {
+  const att = { key: 'att:1', filename: 'budget.xlsx', size: 86, content_type: 'application/octet-stream', added_at: '2026-12-01T00:00:00.000Z' };
+  const blob = new Blob(['x']);
+  async function renderWithAttachment() {
+    const r = render(CardDetail, { props: { task: mkTask({ attachments: [att] }), project: mkProject() } });
+    await fireEvent.click(r.container.querySelector('.extras-toggle') as HTMLButtonElement);
+    await openExtraBlock(r.container, 'Attachments');
+    return r;
+  }
+  beforeEach(() => {
+    localStorage.clear();
+    fileSpies.open.mockReset().mockResolvedValue(undefined);
+    fileSpies.save.mockReset().mockResolvedValue(undefined);
+    fileSpies.tauri.on = true;
+    getAttachmentBlob.mockReset().mockResolvedValue(blob);
+  });
+  afterEach(() => { fileSpies.tauri.on = false; });
+
+  it('the first Open asks, and ticking the box stops later asks', async () => {
+    confirmAction.mockImplementation(async (_m: string, o: { checkbox: { checked: boolean } }) => { o.checkbox.checked = true; return true; });
+    const { getByLabelText } = await renderWithAttachment();
+    await fireEvent.click(getByLabelText('Open budget.xlsx'));
+    await waitFor(() => expect(fileSpies.open).toHaveBeenCalledWith(blob, 'budget.xlsx'));
+    expect(confirmAction).toHaveBeenCalledTimes(1);
+    expect(getAttachmentBlob).toHaveBeenCalledWith('task:1', 'att:1');
+
+    await fireEvent.click(getByLabelText('Open budget.xlsx'));
+    await waitFor(() => expect(fileSpies.open).toHaveBeenCalledTimes(2));
+    expect(confirmAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('without the tick it asks again, and Cancel opens nothing', async () => {
+    confirmAction.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const { getByLabelText } = await renderWithAttachment();
+    await fireEvent.click(getByLabelText('Open budget.xlsx'));
+    await waitFor(() => expect(fileSpies.open).toHaveBeenCalledTimes(1));
+    await fireEvent.click(getByLabelText('Open budget.xlsx'));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(2));
+    expect(fileSpies.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save hands the file to the save dialog without asking', async () => {
+    const { getByLabelText } = await renderWithAttachment();
+    await fireEvent.click(getByLabelText('Save a copy of budget.xlsx'));
+    await waitFor(() => expect(fileSpies.save).toHaveBeenCalledWith(blob, 'budget.xlsx'));
+    expect(confirmAction).not.toHaveBeenCalled();
+    expect(fileSpies.open).not.toHaveBeenCalled();
+  });
+
+  it('a failed Open or Save shows an error', async () => {
+    localStorage.setItem('offlog_attachment_open_notice_off', '1');
+    fileSpies.open.mockRejectedValue(new Error('no app'));
+    fileSpies.save.mockRejectedValue(new Error('disk full'));
+    const { getByLabelText } = await renderWithAttachment();
+    await fireEvent.click(getByLabelText('Open budget.xlsx'));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not open that attachment. Please try again.'));
+    await fireEvent.click(getByLabelText('Save a copy of budget.xlsx'));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not save that attachment. Please try again.'));
   });
 });

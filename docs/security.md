@@ -34,7 +34,7 @@ the app on a device someone else picks up.
 | What the sync server holds | Tasks, files and checkpoints are end-to-end encrypted (AES-256-GCM) under a key only your devices hold; the server can't read, forge or alter them; the encryption layer refuses anything it can't seal | 3 |
 | Someone picking up your device | App Lock: only a hash of the PIN is stored, no way around the lock screen, slowed-down guessing, fingerprint or face as an extra, a one-time recovery code, an optional hint, an optional privacy screen | 4 |
 | Hostile text or code | The app can't load anything from the internet; text from other devices is treated as untrusted; links from outside are checked | 5–7 |
-| Attachments | Size limits; unknown types kept as plain data; images re-saved; problem formats refused | 8 |
+| Attachments | Size limits; unknown types kept as plain data; images re-saved; problem formats refused; Windows Open is the user's call, after a one-time warning | 8 |
 | Nothing phones home | No analytics, crash reports or ads; no third-party servers; bundled font; on-device text parsing; Android cloud backup off; minimal permissions | 9 |
 | When something goes wrong | Recycle bin before deleting; conflicts never resolved silently; automatic backups; a database check and repair | 10 |
 | The Windows app | Its sync server can't outlive it; one copy at a time; test and real installs kept apart; a damaged settings file is kept, not replaced; logs hold no secrets; signed updates; no admin rights; narrow file access | 11 |
@@ -314,8 +314,16 @@ invoke it; it's treated as untrusted:
 - **HEIC/HEIF photos are rejected**, only because the image engine can't
   reliably decode them for resizing.
 
-There's deliberately **no allowed-file-type list**: attachments are only
-stored and downloaded, never executed, and any file can be renamed.
+There's deliberately **no allowed-file-type list**: Offlog itself never
+runs a file, and any file can be renamed.
+
+- **Open (Windows) is the user's call.** It writes a copy to the app's
+  cache folder and hands it to Windows, which opens it in its default app,
+  whatever the type; a program or script would run. The first Open warns
+  about that, with "Don't show this again". The filename is cleaned on the
+  native side too (last path part only, no reserved names), and the page
+  can only ask to open bytes it already holds, never an arbitrary path.
+  Copies are wiped at the next start.
 
 ---
 

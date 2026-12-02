@@ -4,8 +4,8 @@
 //
 // There is deliberately no format allowlist: any file type is attachable
 // except HEIC/HEIF. An extension check would be curation, not protection --
-// attachments are never executed, only stored and downloaded, and a rename
-// bypasses it anyway. HEIC/HEIF is rejected on technical merit: canvas-based
+// Offlog never runs a file itself (desktop Open hands it to Windows at the
+// user's choice), and a rename bypasses it anyway. HEIC/HEIF is rejected on technical merit: canvas-based
 // downscaling (CardDetail's compression step) can't reliably decode it in a
 // browser/webview, so it's rejected with a clear message rather than silently
 // failing to compress or preview.

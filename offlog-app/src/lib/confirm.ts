@@ -5,8 +5,13 @@ interface ConfirmRequest {
   confirmLabel: string;
   cancelLabel: string;
   danger: boolean;
+  checkbox?: ConfirmCheckbox;
   resolve: (v: boolean) => void;
 }
+
+// A tick-box under the message; the dialog writes its state back into the
+// caller's object, read once the promise settles.
+export interface ConfirmCheckbox { label: string; checked: boolean }
 
 export const confirmRequest = writable<ConfirmRequest | null>(null);
 
@@ -17,7 +22,7 @@ export const confirmRequest = writable<ConfirmRequest | null>(null);
 // app's own visual language.
 export function confirmAction(
   message: string,
-  opts: { confirmLabel?: string; cancelLabel?: string; danger?: boolean } = {},
+  opts: { confirmLabel?: string; cancelLabel?: string; danger?: boolean; checkbox?: ConfirmCheckbox } = {},
 ): Promise<boolean> {
   return new Promise((resolve) => {
     // Any second confirmAction() call while a previous request is still
@@ -34,6 +39,7 @@ export function confirmAction(
       confirmLabel: opts.confirmLabel ?? 'Confirm',
       cancelLabel: opts.cancelLabel ?? 'Cancel',
       danger: opts.danger ?? false,
+      checkbox: opts.checkbox,
       resolve,
     });
   });

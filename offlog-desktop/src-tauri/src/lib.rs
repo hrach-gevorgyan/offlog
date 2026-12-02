@@ -198,6 +198,51 @@ fn open_web_link(url: String) -> Result<(), String> {
     Ok(())
 }
 
+// A filename arrives on a synced doc, so it is data, never a path: keep only
+// its last component and drop what Windows refuses or treats specially.
+fn safe_attachment_name(name: &str) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or("");
+    let cleaned: String = base.trim_start_matches('.')
+        .chars()
+        .map(|c| if c.is_control() || "<>:\"|?*".contains(c) { '_' } else { c })
+        .collect();
+    let cleaned = cleaned.trim().trim_end_matches(['.', ' ']).to_string();
+    if cleaned.is_empty() { return "attachment".into(); }
+    let stem = cleaned.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit());
+    if reserved { format!("_{cleaned}") } else { cleaned }
+}
+
+// Temp copies opened from a task. Wiped at start-up; a file still open in
+// another app is locked and simply survives until the next start.
+fn open_attachments_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    Ok(app.path().app_cache_dir().map_err(|e| e.to_string())?.join("open-attachments"))
+}
+
+// Opens an attachment in its default Windows app, any file type: the user
+// accepted that through the one-time notice. Each open gets its own folder
+// so two attachments with one name never overwrite each other.
+#[tauri::command]
+fn open_attachment(app: tauri::AppHandle, name: String, data: String) -> Result<(), String> {
+    use base64::Engine;
+    use windows::core::{w, HSTRING, PCWSTR};
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?;
+    let folder: String = (0..16).map(|_| format!("{:x}", rand::random::<u8>() % 16)).collect();
+    let dir = open_attachments_dir(&app)?.join(folder);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(safe_attachment_name(&name));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    let r = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(path.as_os_str()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+    // ShellExecute reports success as a value above 32.
+    if (r.0 as isize) <= 32 {
+        return Err(format!("could not open the file ({})", r.0 as isize));
+    }
+    Ok(())
+}
+
 // The main window starts hidden (tauri.conf.json's `visible: false`) so
 // there's no blank-white-then-content-pops-in flash while the frontend's
 // own onMount does its thing (theme, init(), view restore) -- App.svelte
@@ -591,6 +636,7 @@ pub fn run() {
                 tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir { file_name: Some("Offlog-dev".into()) }),
             ]);
             app.handle().plugin(log_builder.build())?;
+            if let Ok(dir) = open_attachments_dir(app.handle()) { let _ = std::fs::remove_dir_all(dir); }
 
             // Debug builds get their own WebView2 profile. The default one
             // (app_local_data_dir()) is keyed only on the identifier and
@@ -836,7 +882,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_sync_info, get_device_name,is_debug_build, generate_pairing_code, reset_sync_data, show_main_window, show_main_window_at_start, save_window_state, get_global_shortcut_enabled, set_global_shortcut_enabled, send_task_notification, check_desktop_notification_setting, open_web_link, get_detected_other_hosts, get_sync_data_set_aside, store_sync_secret, get_sync_secret, snap_layout::set_snap_overlay])
+        .invoke_handler(tauri::generate_handler![get_sync_info, get_device_name,is_debug_build, generate_pairing_code, reset_sync_data, show_main_window, show_main_window_at_start, save_window_state, get_global_shortcut_enabled, set_global_shortcut_enabled, send_task_notification, check_desktop_notification_setting, open_web_link, open_attachment, get_detected_other_hosts, get_sync_data_set_aside, store_sync_secret, get_sync_secret, snap_layout::set_snap_overlay])
         .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {
@@ -852,7 +898,21 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::is_web_link;
+    use super::{is_web_link, safe_attachment_name};
+
+    #[test]
+    fn attachment_names_stay_inside_their_folder() {
+        assert_eq!(safe_attachment_name("report.pdf"), "report.pdf");
+        assert_eq!(safe_attachment_name(r"..\..\Windows\evil.exe"), "evil.exe");
+        assert_eq!(safe_attachment_name("../../.bashrc"), "bashrc");
+        assert_eq!(safe_attachment_name("a<b>c:d|e?.txt"), "a_b_c_d_e_.txt");
+        assert_eq!(safe_attachment_name("notes.txt. . "), "notes.txt");
+        assert_eq!(safe_attachment_name("CON.txt"), "_CON.txt");
+        assert_eq!(safe_attachment_name("com1"), "_com1");
+        assert_eq!(safe_attachment_name("COMPANY.docx"), "COMPANY.docx");
+        assert_eq!(safe_attachment_name(".."), "attachment");
+        assert_eq!(safe_attachment_name(""), "attachment");
+    }
 
     #[test]
     fn only_plain_web_addresses_pass() {

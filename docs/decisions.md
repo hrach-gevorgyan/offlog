@@ -92,17 +92,25 @@ project is. Ids of a permanently deleted task left in `related` /
 
 ### Attachments live on the task doc, with no format allowlist
 Bytes ride PouchDB's `_attachments` on the task, so they sync and back up
-with no second database to fall out of step. Offlog never executes a file,
-so an extension allowlist protects nothing; only HEIC/HEIF is refused,
+with no second database to fall out of step. Offlog itself never runs a
+file, and any file can be renamed, so an extension allowlist protects nothing; only HEIC/HEIF is refused,
 since the webview can't decode it for downscaling. Caps: 10 MB per file,
 10 per task, stated before you hit them.
 
 ### Opening an attachment is platform work
 A blob `<a download>` works only in a browser: Android writes to cache and
-offers the share sheet, desktop opens a save dialog, and binary data never
-goes through `downloadBlob()`'s UTF-8 path. On desktop, Attachments,
+offers the share sheet; desktop rows have Open and Save a copy. Binary data
+never goes through `downloadBlob()`'s UTF-8 path. On desktop, Attachments,
 Related and Blocked-by are batched into the card's Save like every other
 field; the phone saves each change at once.
+
+### Desktop Open hands any file to Windows, at the user's risk
+Open writes a temp copy and lets Windows open it in its default app, every
+type included: a personal app, the user's own files. The first Open shows a
+notice with "Don't show this again" (per PC). No allowlist, no read-only
+copy, no download mark: they would only get in the user's way. Edits made in
+the other app stay in the temp copy, cleared at the next start; Save a copy
+is for keeping one.
 
 ### Backups inline attachments
 Every backup is a full snapshot with attachments as base64, so the backup

@@ -234,8 +234,11 @@ ordering, `column_id` and the prefixes. In addition:
   not the filename (two files can share one). 10 MB per file, 10 per task.
   Photos are downscaled to ~1600px and re-encoded as JPEG; PNG stays PNG,
   downscaled only when larger, else kept byte for byte.
-  - Opening: Android shares from cache, desktop opens a save dialog (a blob
-    `<a download>` works only in a browser).
+  - Opening: Android shares from cache. Desktop rows have Open
+    (`open_attachment`: copy to `<app cache>/open-attachments/<random>/`,
+    ShellExecute; folder wiped at start-up; first use asks once, flag
+    `offlog_attachment_open_notice_off`) and Save a copy (save dialog). A blob
+    `<a download>` works only in a browser.
   - Android shares go through `shareViaCache()`: one `cache/share/` folder,
     emptied before each share, so at most the latest shared file stays
     (deleting right after the share would break apps that read later).

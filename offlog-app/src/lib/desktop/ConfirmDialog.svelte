@@ -48,6 +48,9 @@
   <div class="confirm-scrim" on:click|self={() => respond(false)} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" use:trapFocus in:dialogIn out:dialogOut>
     <p class="confirm-msg" id="confirm-msg">{$confirmRequest.message}</p>
+    {#if $confirmRequest.checkbox}
+      <label class="confirm-check"><input type="checkbox" bind:checked={$confirmRequest.checkbox.checked} /> {$confirmRequest.checkbox.label}</label>
+    {/if}
     <div class="confirm-actions">
       <button class="cancel-btn" on:click={() => respond(false)}>{$confirmRequest.cancelLabel}</button>
       <!-- svelte-ignore a11y-autofocus -->
@@ -74,6 +77,9 @@
 
   /* pre-line so a caller can lay out a list; runs of spaces still collapse. */
   .confirm-msg { margin: 0 0 1.2rem; font-size: var(--fs-l); color: var(--text); line-height: 1.5; white-space: pre-line; }
+
+  .confirm-check { display: flex; align-items: center; gap: .5rem; margin: -.4rem 0 1.2rem; font-size: var(--fs-m); color: var(--muted); cursor: pointer; }
+  .confirm-check input { accent-color: var(--text); margin: 0; }
 
   .confirm-actions { display: flex; justify-content: flex-end; gap: .6rem; }
   /* The app's dialog buttons: a plain pill to back out, an outlined pill a

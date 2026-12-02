@@ -12,6 +12,7 @@
   export let attachmentBusy: boolean;
   export let attachmentError: string;
   export let openAttachment: (key: string, filename: string) => void;
+  export let saveAttachment: (key: string, filename: string) => void;
   export let removeAttachment: (key: string) => void;
   export let onFilesPicked: (e: Event) => void;
 
@@ -40,7 +41,9 @@
                       <span class="attachment-name">{a.filename}</span>
                       <span class="attachment-size">{formatAttachmentSize(a.size)}</span>
                     </button>
-                    <button type="button" class="checklist-remove" on:click={() => removeAttachment(a.key)} disabled={attachmentBusy} aria-label="Remove attachment {a.filename}">×</button>
+                    <button type="button" class="attachment-act" on:click={() => openAttachment(a.key, a.filename)} title="Open" aria-label="Open {a.filename}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.openFile}</svg></button>
+                    <button type="button" class="attachment-act" on:click={() => saveAttachment(a.key, a.filename)} title="Save a copy" aria-label="Save a copy of {a.filename}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.saveFile}</svg></button>
+                    <button type="button" class="checklist-remove" on:click={() => removeAttachment(a.key)} disabled={attachmentBusy} title="Remove" aria-label="Remove attachment {a.filename}">×</button>
                   </div>
                 {/each}
                 <button type="button" class="attach-file-btn" disabled={attachmentBusy || attachments.length >= ATTACHMENT_MAX_PER_TASK} on:click={() => attachFileInputEl.click()}>

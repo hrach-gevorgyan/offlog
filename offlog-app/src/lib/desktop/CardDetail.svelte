@@ -24,9 +24,11 @@
   import AttachmentsBlock from './carddetail/AttachmentsBlock.svelte';
   import MarkdownEditor from '../shared/MarkdownEditor.svelte';
   import { openWebLink } from './openWebLink';
-  import { isoToLocalInput, dateFromToday, dueDateToReminderInput, formatExtrasSummary, blobToBase64, base64ToBlob, downscaleImage, openAttachmentFile } from '../shared/taskHelpers';
+  import { isoToLocalInput, dateFromToday, dueDateToReminderInput, formatExtrasSummary, blobToBase64, base64ToBlob, downscaleImage, openAttachmentFile, saveAttachmentFile } from '../shared/taskHelpers';
+  import { isTauri } from '../../config';
   import { today } from '../today';
   import { offerUndo, shortTitle } from '../undoToast';
+  const OPEN_NOTICE_KEY = 'offlog_attachment_open_notice_off';
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -586,17 +588,41 @@
     }
   }
 
+  async function attachmentBlob(key: string): Promise<Blob | null> {
+    if (!key.startsWith('pending:')) return await getAttachmentBlob(task._id!, key) as Blob;
+    const p = pendingAttachments.find(x => x.key === key);
+    return p ? base64ToBlob(p.base64Data, p.content_type) : null;
+  }
+
+  // Open hands any file type to Windows, so the first one asks; ticking the
+  // box makes every later Open on this PC go straight through.
+  async function confirmOpenAttachments(): Promise<boolean> {
+    if (!isTauri() || localStorage.getItem(OPEN_NOTICE_KEY) === '1') return true;
+    const checkbox = { label: "Don't show this again", checked: false };
+    const ok = await confirmAction(
+      'Attachments open in their default app on this PC. Some files, like programs and scripts, can harm your computer. Only open files you trust.',
+      { confirmLabel: 'Open', checkbox },
+    );
+    if (ok && checkbox.checked) localStorage.setItem(OPEN_NOTICE_KEY, '1');
+    return ok;
+  }
+
   async function openAttachment(key: string, filename: string) {
     try {
-      if (key.startsWith('pending:')) {
-        const p = pendingAttachments.find(x => x.key === key);
-        if (p) await openAttachmentFile(base64ToBlob(p.base64Data, p.content_type), filename);
-        return;
-      }
-      const blob = await getAttachmentBlob(task._id!, key);
-      await openAttachmentFile(blob as Blob, filename);
+      if (!(await confirmOpenAttachments())) return;
+      const blob = await attachmentBlob(key);
+      if (blob) await openAttachmentFile(blob, filename);
     } catch {
       showError('Could not open that attachment. Please try again.');
+    }
+  }
+
+  async function saveAttachment(key: string, filename: string) {
+    try {
+      const blob = await attachmentBlob(key);
+      if (blob) await saveAttachmentFile(blob, filename);
+    } catch {
+      showError('Could not save that attachment. Please try again.');
     }
   }
 
@@ -929,7 +955,7 @@
 
           <AttachmentsBlock
             bind:showAttachmentsBlock {attachments} {thumbnailUrls} {attachmentBusy}
-            {attachmentError} {openAttachment} {removeAttachment} {onFilesPicked}
+            {attachmentError} {openAttachment} {saveAttachment} {removeAttachment} {onFilesPicked}
           />
 
         </div>
@@ -1421,6 +1447,14 @@
     font-family: inherit; color: var(--text); border-radius: var(--r-s);
   }
   .extras-panel :global(.attachment-open:hover .attachment-name) { color: var(--accent); text-decoration: underline; }
+  .extras-panel :global(.attachment-act) {
+    flex-shrink: 0; cursor: pointer; color: var(--faint); background: none; border: 1px solid transparent;
+    padding: 0; width: 26px; height: 26px; border-radius: var(--r-s);
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
+  }
+  .extras-panel :global(.attachment-row:hover .attachment-act), .extras-panel :global(.attachment-act:focus-visible) { color: var(--muted); }
+  .extras-panel :global(.attachment-act:hover) { color: var(--text); background: var(--hover); border-color: var(--glass-edge); }
   .extras-panel :global(.attachment-thumb) {
     width: 26px; height: 26px; border-radius: 5px; object-fit: cover;
     flex-shrink: 0; border: 1px solid var(--border);
