@@ -26,6 +26,7 @@
   import { openWebLink } from './openWebLink';
   import { isoToLocalInput, dateFromToday, dueDateToReminderInput, formatExtrasSummary, blobToBase64, base64ToBlob, downscaleImage, openAttachmentFile, saveAttachmentFile } from '../shared/taskHelpers';
   import { isTauri } from '../../config';
+  import { askOpenFile } from './openNotice';
   import { today } from '../today';
   import { offerUndo, shortTitle } from '../undoToast';
   const OPEN_NOTICE_KEY = 'offlog_attachment_open_notice_off';
@@ -596,20 +597,17 @@
 
   // Open hands any file type to Windows, so the first one asks; ticking the
   // box makes every later Open on this PC go straight through.
-  async function confirmOpenAttachments(): Promise<boolean> {
+  async function confirmOpenAttachment(key: string, filename: string): Promise<boolean> {
     if (!isTauri() || localStorage.getItem(OPEN_NOTICE_KEY) === '1') return true;
-    const checkbox = { label: "Don't show this again", checked: false };
-    const ok = await confirmAction(
-      'Attachments open in their default app on this PC. Some files, like programs and scripts, can harm your computer. Only open files you trust.',
-      { confirmLabel: 'Open', checkbox },
-    );
-    if (ok && checkbox.checked) localStorage.setItem(OPEN_NOTICE_KEY, '1');
-    return ok;
+    const size = attachments.find(a => a.key === key)?.size ?? 0;
+    const answer = await askOpenFile(filename, size, thumbnailUrls[key] ?? null);
+    if (answer.open && answer.dontAsk) localStorage.setItem(OPEN_NOTICE_KEY, '1');
+    return answer.open;
   }
 
   async function openAttachment(key: string, filename: string) {
     try {
-      if (!(await confirmOpenAttachments())) return;
+      if (!(await confirmOpenAttachment(key, filename))) return;
       const blob = await attachmentBlob(key);
       if (blob) await openAttachmentFile(blob, filename);
     } catch {
@@ -1456,11 +1454,11 @@
   .extras-panel :global(.attachment-row:hover .attachment-act), .extras-panel :global(.attachment-act:focus-visible) { color: var(--muted); }
   .extras-panel :global(.attachment-act:hover) { color: var(--text); background: var(--hover); border-color: var(--glass-edge); }
   .extras-panel :global(.attachment-thumb) {
-    width: 26px; height: 26px; border-radius: 5px; object-fit: cover;
+    width: 36px; height: 36px; border-radius: 7px; object-fit: cover;
     flex-shrink: 0; border: 1px solid var(--border);
   }
   .extras-panel :global(.attachment-file-icon) {
-    width: 26px; height: 26px; border-radius: 5px; flex-shrink: 0;
+    width: 36px; height: 36px; border-radius: 7px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
     background: var(--surface); border: 1px solid var(--border); color: var(--faint);
   }

@@ -59,7 +59,8 @@ vi.mock('../src/lib/shared/taskHelpers', async (importOriginal) => {
   return { ...actual, blobToBase64: vi.fn().mockResolvedValue('eA=='), // "x" in base64
     openAttachmentFile: (...a: unknown[]) => fileSpies.open(...a), saveAttachmentFile: (...a: unknown[]) => fileSpies.save(...a) };
 });
-const fileSpies = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn(), tauri: { on: false } }));
+const fileSpies = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn(), ask: vi.fn(), tauri: { on: false } }));
+vi.mock('../src/lib/desktop/openNotice', () => ({ askOpenFile: (...a: unknown[]) => fileSpies.ask(...a) }));
 vi.mock('../src/config', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/config')>()), isTauri: () => fileSpies.tauri.on }));
 
 const addAttachment = vi.fn().mockResolvedValue({ attachments: [{ key: 'att:1', filename: 'notes.txt', size: 12, content_type: 'text/plain', added_at: '2026-08-26T00:00:00.000Z' }] });
@@ -584,29 +585,30 @@ describe('CardDetail attachment Open and Save (Windows)', () => {
     fileSpies.save.mockReset().mockResolvedValue(undefined);
     fileSpies.tauri.on = true;
     getAttachmentBlob.mockReset().mockResolvedValue(blob);
+    fileSpies.ask.mockReset();
   });
   afterEach(() => { fileSpies.tauri.on = false; });
 
   it('the first Open asks, and ticking the box stops later asks', async () => {
-    confirmAction.mockImplementation(async (_m: string, o: { checkbox: { checked: boolean } }) => { o.checkbox.checked = true; return true; });
+    fileSpies.ask.mockResolvedValue({ open: true, dontAsk: true });
     const { getByLabelText } = await renderWithAttachment();
     await fireEvent.click(getByLabelText('Open budget.xlsx'));
     await waitFor(() => expect(fileSpies.open).toHaveBeenCalledWith(blob, 'budget.xlsx'));
-    expect(confirmAction).toHaveBeenCalledTimes(1);
+    expect(fileSpies.ask).toHaveBeenCalledWith('budget.xlsx', 86, null);
     expect(getAttachmentBlob).toHaveBeenCalledWith('task:1', 'att:1');
 
     await fireEvent.click(getByLabelText('Open budget.xlsx'));
     await waitFor(() => expect(fileSpies.open).toHaveBeenCalledTimes(2));
-    expect(confirmAction).toHaveBeenCalledTimes(1);
+    expect(fileSpies.ask).toHaveBeenCalledTimes(1);
   });
 
   it('without the tick it asks again, and Cancel opens nothing', async () => {
-    confirmAction.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    fileSpies.ask.mockResolvedValueOnce({ open: true, dontAsk: false }).mockResolvedValueOnce({ open: false, dontAsk: false });
     const { getByLabelText } = await renderWithAttachment();
     await fireEvent.click(getByLabelText('Open budget.xlsx'));
     await waitFor(() => expect(fileSpies.open).toHaveBeenCalledTimes(1));
     await fireEvent.click(getByLabelText('Open budget.xlsx'));
-    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fileSpies.ask).toHaveBeenCalledTimes(2));
     expect(fileSpies.open).toHaveBeenCalledTimes(1);
   });
 
@@ -614,7 +616,7 @@ describe('CardDetail attachment Open and Save (Windows)', () => {
     const { getByLabelText } = await renderWithAttachment();
     await fireEvent.click(getByLabelText('Save a copy of budget.xlsx'));
     await waitFor(() => expect(fileSpies.save).toHaveBeenCalledWith(blob, 'budget.xlsx'));
-    expect(confirmAction).not.toHaveBeenCalled();
+    expect(fileSpies.ask).not.toHaveBeenCalled();
     expect(fileSpies.open).not.toHaveBeenCalled();
   });
 

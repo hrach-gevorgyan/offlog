@@ -17,6 +17,7 @@
   // Type-only: the desktop views load through desktopViews.ts (see below).
   import type Sidebar from './lib/desktop/Sidebar.svelte';
   import ConfirmDialog from './lib/desktop/ConfirmDialog.svelte';
+  import OpenFileNotice from './lib/desktop/OpenFileNotice.svelte';
   import NamePrompt from './lib/desktop/NamePrompt.svelte';
   import { hasShownNamePrompt, markNamePromptShown, isTauri, invokeTauri, isAppLockEnabled, getAppLockTimeoutMinutes, syncPrivacyScreen, isSyncEnabled, takeUpdateRelaunch } from './config';
   import { closeOnBack, closeAll, openLayers } from './lib/modalStack';
@@ -777,7 +778,7 @@
 {/if}
 
 <!-- Phones answer confirms with phone/ConfirmSheet, mounted in PhoneApp. -->
-{#if !$isPhone}<ConfirmDialog />{/if}
+{#if !$isPhone}<ConfirmDialog /><OpenFileNotice />{/if}
 {#if showNamePrompt}
   {#if $isPhone}
     <!-- Shown once per install, so a single fixed key satisfies the per-open rule. -->

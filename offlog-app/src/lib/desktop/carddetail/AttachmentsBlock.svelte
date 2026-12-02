@@ -30,18 +30,17 @@
               <div class="extra-block-body attachments-field" in:slide={revealIn} out:slide={revealOut}>
                 {#each attachments as a (a.key)}
                   <div class="attachment-row">
-                    <button type="button" class="attachment-open" on:click={() => openAttachment(a.key, a.filename)} title="Open {a.filename}">
+                    <button type="button" class="attachment-open" on:click={() => openAttachment(a.key, a.filename)} title="Open {a.filename}" aria-label="Open {a.filename}">
                       {#if thumbnailUrls[a.key]}
                         <img class="attachment-thumb" src={thumbnailUrls[a.key]} alt="" />
                       {:else}
                         <span class="attachment-file-icon" aria-hidden="true">
-                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.attach}</svg>
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.attach}</svg>
                         </span>
                       {/if}
                       <span class="attachment-name">{a.filename}</span>
                       <span class="attachment-size">{formatAttachmentSize(a.size)}</span>
                     </button>
-                    <button type="button" class="attachment-act" on:click={() => openAttachment(a.key, a.filename)} title="Open" aria-label="Open {a.filename}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.openFile}</svg></button>
                     <button type="button" class="attachment-act" on:click={() => saveAttachment(a.key, a.filename)} title="Save a copy" aria-label="Save a copy of {a.filename}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.saveFile}</svg></button>
                     <button type="button" class="checklist-remove" on:click={() => removeAttachment(a.key)} disabled={attachmentBusy} title="Remove" aria-label="Remove attachment {a.filename}">×</button>
                   </div>

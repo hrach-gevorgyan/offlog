@@ -234,9 +234,10 @@ ordering, `column_id` and the prefixes. In addition:
   not the filename (two files can share one). 10 MB per file, 10 per task.
   Photos are downscaled to ~1600px and re-encoded as JPEG; PNG stays PNG,
   downscaled only when larger, else kept byte for byte.
-  - Opening: Android shares from cache. Desktop rows have Open
+  - Opening: Android shares from cache. On desktop the file name opens it
     (`open_attachment`: copy to `<app cache>/open-attachments/<random>/`,
-    ShellExecute; folder wiped at start-up; first use asks once, flag
+    ShellExecute; folder wiped at start-up; first use asks once through
+    `OpenFileNotice` (`askOpenFile()`, mounted at the App root), flag
     `offlog_attachment_open_notice_off`) and Save a copy (save dialog). A blob
     `<a download>` works only in a browser.
   - Android shares go through `shareViaCache()`: one `cache/share/` folder,
