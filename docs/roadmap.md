@@ -22,6 +22,10 @@ stays empty until real use puts something there.
   is [privacy.md](privacy.md). Waiting on Google's identity verification
   and review. Before submitting, redo the listing screenshots (git-ignored
   `brand kit/`, 2:1 for Play): the current set predates the Fluid look.
+  Then in the Play Console: a closed test with 12 testers for 14 days (new
+  personal accounts), Data safety ("no data collected", matching
+  privacy.md), the content-rating questionnaire, and trader status. The
+  app itself passed a Play policy check on 2026-12-01; nothing to change.
 
 ## Ours to do
 
