@@ -330,5 +330,5 @@ Setup and PR steps are in [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT — see [LICENSE](LICENSE). The code is MIT; the **name, icon and
-tagline are not**. Forks are welcome under their own name
-([docs/brand.md](docs/brand.md)'s trademark section).
+tagline are not** ([TRADEMARK.md](TRADEMARK.md)). Forks are welcome under
+their own name ([docs/brand.md](docs/brand.md)'s trademark section).
