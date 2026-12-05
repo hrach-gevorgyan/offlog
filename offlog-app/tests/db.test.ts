@@ -848,10 +848,8 @@ describe('recurring tasks', () => {
     expect(moveLog?.diffs?.due_date).toEqual({ from: '2026-07-15', to: '2026-07-16' });
   });
 
-  // v6.9.0 -- recurrence robustness pass. Existing behavior (above) already
-  // covered daily/weekly/simple-monthly and the late-completion/no-drift
-  // case; these add the edge cases the roadmap item specifically calls
-  // out: month-end dates, DST, and a long-offline gap.
+  // Recurrence edge cases beyond the daily/weekly/monthly and no-drift tests
+  // above: month-end dates, DST, and a long-offline gap.
   describe('month-end clamping', () => {
     it('clamps Jan 31 monthly to Feb 28 in a non-leap year, instead of overflowing to March', async () => {
       await seedSpace();

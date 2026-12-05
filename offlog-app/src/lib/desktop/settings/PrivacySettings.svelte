@@ -1,10 +1,10 @@
 <script lang="ts">
-  // Settings → Privacy; the content lives in shared/privacyPoints.ts. The
-  // Windows app can't open a web page, so the full policy's address is shown
-  // to copy, through Clipboard as the recovery code is.
+  // Settings → Privacy; the content lives in shared/privacyPoints.ts. The full
+  // policy opens in the browser (openWebLink), and its address can be copied.
   import { ICON } from '../../shared/iconPaths';
   import { PRIVATE, LIMITS, PRIVACY_URL } from '../../shared/privacyPoints';
   import { showError } from '../../store';
+  import { openWebLink } from '../openWebLink';
 
   let copied = false;
   async function copyAddress() {
@@ -34,6 +34,7 @@
                 <div class="setting-section-title">Full privacy policy</div>
                 <div class="pv-link">
                   <span class="pv-url">{PRIVACY_URL}</span>
+                  <button class="export-btn" on:click={() => openWebLink(PRIVACY_URL)}>Open</button>
                   <button class="export-btn" on:click={copyAddress}>{copied ? 'Copied' : 'Copy'}</button>
                 </div>
               </div>

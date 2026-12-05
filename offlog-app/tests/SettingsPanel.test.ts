@@ -623,6 +623,14 @@ describe('SettingsPanel Privacy', () => {
     vi.unstubAllGlobals();
   });
 
+  it('opens the full policy in the browser', async () => {
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    const { getByRole } = render(SettingsPanel, { initialCategory: 'privacy' });
+    await fireEvent.click(getByRole('button', { name: 'Open' }));
+    expect(open).toHaveBeenCalledWith(PRIVACY_URL, '_blank', 'noopener');
+  });
+
   it('says so when the address cannot be copied', async () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
     const { getByText } = render(SettingsPanel, { initialCategory: 'privacy' });
