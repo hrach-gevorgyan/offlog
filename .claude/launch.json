@@ -9,6 +9,12 @@
       "autoPort": true
     },
     {
+      "name": "offlog-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["offlog-app/node_modules/vite/bin/vite.js", "offlog-app", "--mode", "demo", "--port", "5191", "--strictPort"],
+      "port": 5191
+    },
+    {
       "name": "offlog-build",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "preview", "--prefix", "offlog-app", "--", "--port", "4173", "--strictPort"],
