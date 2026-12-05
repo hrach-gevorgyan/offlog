@@ -30,9 +30,9 @@ the app on a device someone else picks up.
 | Area | What protects you | Section |
 |---|---|---|
 | Pairing a phone with your PC | The 10-character code never crosses the network; the reply is encrypted; the code expires in 5 minutes, works once and dies after 8 wrong guesses; every failure looks the same; requests are small and capped; the check takes constant time; an app too old for encrypted sync is turned away | 1 |
-| The stored sync password | Encrypted by Windows (DPAPI) and the Android Keystore; random per install; no built-in fallback | 2 |
+| The stored sync password | Encrypted by Windows (DPAPI) and the Android Keystore; random per install; no built-in fallback. The PC's built-in sync server keeps its own copy in plain text in your Windows user folder, like other local servers; the PC's login and disk encryption protect it | 2 |
 | What the sync server holds | Tasks, files and checkpoints are end-to-end encrypted (AES-256-GCM) under a key only your devices hold; the server can't read, forge or alter them; the encryption layer refuses anything it can't seal | 3 |
-| Someone picking up your device | App Lock: only a hash of the PIN is stored, no way around the lock screen, slowed-down guessing, fingerprint or face as an extra, a one-time recovery code, an optional hint, an optional privacy screen | 4 |
+| Someone picking up your device | App Lock guards the screen, not the files (keep the device itself encrypted): only a hash of the PIN is stored, no way around the lock screen, slowed-down guessing, fingerprint or face as an extra, a one-time recovery code, an optional hint, an optional privacy screen | 4 |
 | Hostile text or code | The app can't load anything from the internet; text from other devices is treated as untrusted; links from outside are checked | 5–7 |
 | Attachments | Size limits; unknown types kept as plain data; images re-saved; problem formats refused; Windows Open is the user's call, after a one-time warning | 8 |
 | Nothing phones home | No analytics, crash reports or ads; no third-party servers; bundled font; on-device text parsing; Android cloud backup off; minimal permissions | 9 |

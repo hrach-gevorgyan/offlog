@@ -73,7 +73,7 @@
   <section class="hero">
     <div class="wrap">
       <div class="hero-copy">
-        <a class="news" href="#sync"><b>New in 7.0</b> Sync is now end-to-end encrypted</a>
+        <a class="news" href="#sync"><b>Private sync</b> Your tasks are end-to-end encrypted</a>
         <p class="eyebrow">Off the cloud, still logged</p>
         <h1><span class="ln">Your tasks.</span><span class="ln">Your devices.</span><span class="ln"><em>Nobody else's.</em></span></h1>
         <p class="lede">A calm task manager for your phone and your PC. <b>No&nbsp;account. No&nbsp;cloud. No&nbsp;subscription.</b> Your phone and PC sync over your own Wi-Fi.</p>
@@ -240,7 +240,7 @@
             <li><h3>Get a code</h3><p>Settings → Sync → Connect a device → Generate a code. Ten characters, valid for five minutes.</p></li>
             <li><h3>Enter it on your phone</h3><p>Settings → Sync → Connect to my computer → Find my computer. Paired for good.</p></li>
           </ol>
-          <p class="upgrade">Coming from an older version? Update the Windows app and each phone, then pair each phone again, once. Until then, an older phone stops syncing.</p>
+          <p class="upgrade">Coming from a version before 7.0? Update the Windows app and each phone, then pair each phone again, once. From 7.0 on, updates keep your phones paired.</p>
           <ul class="honest" aria-label="What sync does and doesn't do">
             <li><b aria-hidden="true">✓</b> Encrypted pairing</li>
             <li><b aria-hidden="true">✓</b> Tasks encrypted end to end</li>
@@ -333,7 +333,7 @@
             <p class="eyebrow lift">Everything it does</p>
             <h2 class="lift">The whole showroom.</h2>
           </div>
-          <p class="tally lift"><b id="tally">63</b><span>features,<br>all free</span></p>
+          <p class="tally lift"><b id="tally">69</b><span>features,<br>all free</span></p>
         </div>
         <div class="filters" role="group" aria-label="Filter features">
           <button type="button" aria-pressed="true" data-cat="all">All</button>
@@ -353,20 +353,21 @@
           <li data-cat="plan"><i>Plan</i><b>Spaces and projects</b><span>Group projects into spaces, each with its own color and one of 25 icons.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Your own statuses</b><span>Name them, reorder them, add more. The last one means done.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Board</b><span>Drag tasks from one status to the next.</span></li>
-          <li data-cat="plan"><i>Plan</i><b>List</b><span>A dense table with sorting on several columns, column choice and saved filters.</span></li>
+          <li data-cat="plan"><i>Plan</i><b>List</b><span>A dense table with sorting on several columns, column choice and saved filters that follow you to every device.</span></li>
+          <li data-cat="plan"><i>Plan</i><b>Change many at once</b><span>Select several tasks, then change their status, priority or tags together. One Undo puts them all back.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Agenda</b><span>Every deadline across every project, as a grouped list or a month.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Dashboard</b><span>The projects that need you first, every project one click away, and what you finished this week.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Project templates</b><span>Start a project from another one's statuses, and its open tasks if you like.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Rename and move</b><span>Rename a project or move it to another space in two taps.</span></li>
           <li data-cat="plan"><i>Plan</i><b>Pin what matters</b><span>Pin projects and tasks to keep them in view.</span></li>
-          <li data-cat="plan"><i>Plan</i><b>Archive</b><span>Put finished projects and tasks away without deleting them.</span></li>
-          <li data-cat="tasks"><i>Tasks</i><b>Notes in Markdown</b><span>Headings, bold and lists render as you type, in one pane.</span></li>
+          <li data-cat="plan"><i>Plan</i><b>Archive</b><span>Put finished projects, tasks or a whole status away without deleting them.</span></li>
+          <li data-cat="tasks"><i>Tasks</i><b>Notes in Markdown</b><span>Headings, bold and lists render as you type, in one pane. Links open in your browser.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Steps</b><span>A checklist inside a task, with progress shown on the task.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Tags</b><span>Colored tags you can rename and merge.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Fields</b><span>Your own fields: text, number, date or a choice from a list.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Attachments</b><span>Photos and files up to 10 MB, with thumbnails.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Due date and reminder</b><span>Set them separately: due Friday, remind me Thursday evening.</span></li>
-          <li data-cat="tasks"><i>Tasks</i><b>Repeat</b><span>Daily, weekly, monthly, weekdays only, or every few days, weeks or months. One task that resets itself.</span></li>
+          <li data-cat="tasks"><i>Tasks</i><b>Repeat</b><span>Daily, weekly, monthly, weekdays only, or every few days, weeks or months. One task that resets itself, and you can skip one time.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Blocked by</b><span>Mark what a task is waiting on. Circular chains are refused.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Related tasks</b><span>Link tasks that belong together, across projects.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Priority</b><span>Low, medium or high, shown on the task's circle.</span></li>
@@ -375,9 +376,10 @@
           <li data-cat="focus"><i>Focus</i><b>Suggestions</b><span>Pinned first, then overdue, then due soon. The likely three, ready to pick.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Overdue, handled</b><span>On the phone, one tap moves every overdue task to today, with Undo.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Reminders</b><span>Done and Snooze 1h right in the notification.</span></li>
+          <li data-cat="focus"><i>Focus</i><b>Missed reminders</b><span>A reminder that came due while Offlog wasn't running still shows, up to a day late.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Quiet hours</b><span>No reminders while you sleep.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Default reminder time</b><span>Pick a date and the time is already filled in.</span></li>
-          <li data-cat="find"><i>Find</i><b>Search everything</b><span>Titles, notes, tags, steps and attachment names, with where it matched.</span></li>
+          <li data-cat="find"><i>Find</i><b>Search everything</b><span>Titles, notes, tags, steps and attachment names, archived tasks too, with where it matched.</span></li>
           <li data-cat="find"><i>Find</i><b>Quick Add</b><span>Reads dates, times, #tags, !priority and @project from what you type.</span></li>
           <li data-cat="find"><i>Find</i><b>Command palette</b><span>On Windows, Ctrl+K opens one box to search, jump and run commands.</span></li>
           <li data-cat="find"><i>Find</i><b>Keyboard first</b><span>Almost everything works from the keyboard on Windows.</span></li>
@@ -389,6 +391,8 @@
           <li data-cat="phone"><i>Phone</i><b>Back button</b><span>Android's back closes the top thing, every time.</span></li>
           <li data-cat="phone"><i>Phone</i><b>Haptics</b><span>On Android, a light tap when you finish or pin something. You can turn it off.</span></li>
           <li data-cat="windows"><i>Windows</i><b>Lives in the tray</b><span>Always one click away, and Ctrl+Alt+O from anywhere.</span></li>
+          <li data-cat="windows"><i>Windows</i><b>Its own title bar</b><span>Search in the middle of the title bar, and Windows snap layouts on the maximize button.</span></li>
+          <li data-cat="windows"><i>Windows</i><b>Starts with Windows</b><span>Waits quietly in the tray after you sign in. One switch in the tray menu turns it off.</span></li>
           <li data-cat="windows"><i>Windows</i><b>Native notifications</b><span>Reminders arrive as normal Windows notifications.</span></li>
           <li data-cat="windows"><i>Windows</i><b>Updates</b><span>Offlog tells you when a new version is out. Each one is signature-checked before it installs.</span></li>
           <li data-cat="sync"><i>Sync</i><b>Your PC is the server</b><span>The Windows app hosts sync for your phone. Nothing in between.</span></li>
@@ -402,6 +406,7 @@
           <li data-cat="safety"><i>Safety</i><b>App lock</b><span>A PIN, with fingerprint or face unlock on Android.</span></li>
           <li data-cat="safety"><i>Safety</i><b>Recovery code</b><span>Shown once, to copy or share somewhere safe. Only you keep it.</span></li>
           <li data-cat="safety"><i>Safety</i><b>Privacy screen</b><span>With App lock on, you can hide Offlog in Android's recent apps. Android then blocks screenshots of it too.</span></li>
+          <li data-cat="safety"><i>Safety</i><b>Privacy, in plain words</b><span>Settings → Privacy says what stays private and what the limits are.</span></li>
           <li data-cat="safety"><i>Safety</i><b>Undo</b><span>Undo a delete, a move or a finished task, right from the message.</span></li>
           <li data-cat="safety"><i>Safety</i><b>Recycle bin</b><span>Deleted tasks wait three months before they go.</span></li>
           <li data-cat="safety"><i>Safety</i><b>History</b><span>Six months of changes, which device made each one, and when.</span></li>
@@ -412,10 +417,11 @@
           <li data-cat="data"><i>Your data</i><b>Check and repair</b><span>Finds orphaned tasks and broken states, and fixes the ones that are safe to fix.</span></li>
           <li data-cat="look"><i>Look and feel</i><b>Light, dark, system</b><span>And a high-contrast mode for bright days.</span></li>
           <li data-cat="look"><i>Look and feel</i><b>Reduce motion</b><span>Every animation respects it, in the app and on this page.</span></li>
+          <li data-cat="look"><i>Look and feel</i><b>Reduce transparency</b><span>Solid panels instead of glass, for easier reading.</span></li>
           <li data-cat="look"><i>Look and feel</i><b>Your calendar, your clock</b><span>Weeks start on Monday or Sunday. Time shows as 12- or 24-hour.</span></li>
           <li class="end"><b>All of it, free.</b><span>On every device you own. No paywall, ever.</span><a class="btn btn-primary" href="#download">Download Offlog</a></li>
         </ul>
-        <button type="button" class="btn btn-ghost more-btn" id="feats-more">Show all 63 features</button>
+        <button type="button" class="btn btn-ghost more-btn" id="feats-more">Show all 69 features</button>
     </div>
   </section>
 
@@ -435,7 +441,7 @@
               <tr><th scope="row">If the company shuts down</th><td class="y">The app keeps working. The code is open.</td><td>The service can go with it</td></tr>
               <tr><th scope="row">Sync away from home</th><td class="n">No, only on your own Wi-Fi</td><td class="y">Anywhere with internet</td></tr>
               <tr><th scope="row">iPhone and Mac</th><td class="n">No</td><td class="y">Usually</td></tr>
-              <tr><th scope="row">Sharing with other people</th><td class="n">No, it's for one person</td><td class="y">Usually</td></tr>
+              <tr><th scope="row">Sharing with other people</th><td class="n">One shared list on your Wi-Fi, no per-person accounts</td><td class="y">Usually</td></tr>
             </tbody>
           </table>
         </div>
@@ -506,10 +512,10 @@
           <details><summary>Is it really free?</summary><p>Yes. Every feature, on every device, with no paywall, no ads and no trial. Offlog is open source under the MIT license.</p></details>
           <details><summary>Do I need the Windows app?</summary><p>Only to sync. The phone app and the Windows app each work fully on their own. To keep them in step, the Windows app acts as the sync point, so two phones without a PC can't sync with each other.</p></details>
           <details><summary>Does sync work away from home?</summary><p>No, and that's on purpose. Your devices sync when they're on the same network. Everything still works offline in the meantime, and catches up the next time they meet. Advanced: you can point the app at your own CouchDB-compatible server instead, but that server sees your tasks unencrypted.</p></details>
-          <details><summary>I updated and my phone stopped syncing. Why?</summary><p>Version 7.0 encrypts everything your devices sync, and the key is handed over when you pair. Update the phone too if it's still on an older version, then go to Settings → Sync and pair it with your PC again. You only do this once.</p></details>
+          <details><summary>I updated and my phone stopped syncing. Why?</summary><p>If you came from a version before 7.0: since 7.0 everything your devices sync is encrypted, and the key is handed over when you pair. Update the phone too, then go to Settings → Sync and pair it with your PC again. You only do this once. From 7.0 on, updates keep phones paired; to pair a new phone, give it the latest app.</p></details>
           <details><summary>What if I lose my phone?</summary><p>If you sync, your tasks are also on your PC. For a copy off the phone, use Back up and keep the file somewhere else. The daily backups stay on the phone itself. App lock stops someone opening the app, but your tasks aren't encrypted on the phone.</p></details>
           <details><summary>Why does Windows warn me when I install it?</summary><p>The installer isn't code-signed. A certificate costs money every year, and this project won't pay for one. Click "More info", then "Run anyway". The app's own updates are checked against a signature before they install.</p></details>
-          <details><summary>Who makes this?</summary><p>One person, who wanted a task list that stays on their own devices. The code is on GitHub. Issues and ideas are welcome there.</p></details>
+          <details><summary>Who makes this?</summary><p>One person, who wanted a task list that stays on their own devices. The code is on GitHub. Bugs and ideas are welcome there, or by email to feedback@offlog.io.</p></details>
         </div>
     </div>
   </section>

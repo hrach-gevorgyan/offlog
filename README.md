@@ -121,15 +121,23 @@ the PC app happens only on your local network.
   multi-column sort
 - **Agenda**: deadlines across every project, as a list or a month calendar
 - **Focus**: pick up to 3 tasks for today (on the phone, the Focus tile on
-  Home)
+  Home), with suggestions: pinned, then overdue, then due soon
+- **Dashboard**: the projects that need you first and what you finished
+  this week
+- Project templates, pinned projects and tasks, archive (a task, a
+  project or a whole status), and bulk changes in List
 
 **Tasks**
-- Notes, priority, due date, a separate reminder, checklists, tags, your
-  own fields, and attachments up to 10 MB
+- Markdown notes, priority, due date, a separate reminder, checklists,
+  tags, your own fields, and attachments up to 10 MB
+- **Related tasks** across projects, and **Duplicate** with everything
+  attached
+- Reminders with Done and Snooze in the notification, quiet hours and a
+  default reminder time
 - **Dependencies**: mark a task as blocked by another; circular chains are
   refused
 - **Recurring tasks** reset in place instead of spawning duplicates, and
-  handle month-end and DST correctly
+  handle month-end and DST correctly; skip one time when needed
 - Every change is recorded in **History**
 
 **Finding things**
@@ -141,7 +149,7 @@ the PC app happens only on your local network.
 **Not losing things**
 - Undo everywhere, plus a **Recycle bin**
 - Backup and restore that includes attachments, fields and tag colors
-- Automatic local backups, last 7 kept
+- Automatic local backups, last 7 kept, and CSV export
 - A check-and-repair tool for orphaned tasks and invalid states
 - Optional **App Lock**: a PIN (fingerprint or face on Android) plus a
   one-time recovery code. Lose both and there is no way in, because there
@@ -160,18 +168,23 @@ launch, and your phone finds it on the network.
 - Synced tasks are **end-to-end encrypted** (AES-256-GCM). The key comes
   from your PC inside the pairing, so there is nothing to remember, and
   the server stores only scrambled data.
+- If two devices change the same task, you pick the version to keep, and
+  each device names itself so History shows where a change came from.
 - The Wi-Fi connection itself is plain HTTP, and a server you run yourself
   gets readable data. Details in [docs/security.md](docs/security.md) §3.
 
 **Everywhere else**
-- Light, dark, high contrast, and a reduce-motion setting every animation
-  respects
+- Light, dark, high contrast, reduce transparency, and a reduce-motion
+  setting every animation respects; weeks starting Monday or Sunday, 12h
+  or 24h
 - Keyboard-operable with WCAG AA contrast; the few gaps are in
   [ACCESSIBILITY.md](ACCESSIBILITY.md)
 - **Android**: a phone layout in portrait and landscape, a home-screen
-  widget (Focus, Quick Add, Home), notification actions, the back button
-- **Windows**: lives in the tray, `Ctrl+Alt+O` from anywhere, native
-  notifications and save dialogs, automatic updates
+  widget (Focus, Quick Add, Home), notification actions, the back button,
+  haptics, and a privacy screen for App Lock
+- **Windows**: lives in the tray and can start with Windows, `Ctrl+Alt+O`
+  from anywhere, its own title bar with snap layouts, native notifications,
+  and updates that install only when you say so
 
 ## Status
 

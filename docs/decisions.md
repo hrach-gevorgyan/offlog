@@ -293,8 +293,11 @@ the plugin's Keystore-backed AES-GCM (its fixed IV is a weakness, bounded
 because the key never leaves the Keystore and protects one credential;
 security.md §2). Desktop uses DPAPI. Plain web stays in localStorage,
 accepted for a dev surface. Accepted too: the embedded host's admin
-password sits in plain text in `sync-host.json`, readable by that Windows
-user.
+password and sync key sit in plain text in `sync-host.json`, readable by
+that Windows user, as local servers usually keep theirs. Weighed
+2026-12-05: DPAPI-wrapping it would not stop anyone who can read the tasks
+beside it, and an older install would fail to read the file and force every
+phone to pair again. The PC's login and disk encryption are the protection.
 
 ### Cleartext HTTP is allowed app-wide on Android, and LAN sync has no TLS
 A certificate for a changing private address can only be self-signed, and
