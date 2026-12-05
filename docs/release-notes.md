@@ -31,6 +31,28 @@ for (const m of s.matchAll(/## (v[\d.]+)\n+### In short\n([\s\S]*?)\n\n/g))
 
 ---
 
+## v7.2.0
+
+### In short
+
+Color the calendar by space: Settings → Display → Calendar dots. Overdue
+can now move everything to today or complete it all at once, with Undo.
+A new Feedback section in Settings reaches the developer. On Windows,
+attachments open straight in their own app. Plus small fixes for a smoother
+app.
+
+### New
+- Calendar dots can show each space's color instead of priority (Settings → Display).
+- Overdue: Move all to today and Complete all, with one Undo, on phone and Windows.
+- Feedback in Settings: report a bug or idea on GitHub, or copy feedback@offlog.io.
+- Windows: click an attachment to open it in its own app, or save a copy.
+- Windows: open the full privacy policy straight from Settings.
+
+### Fixed
+- Pressing Enter on Cancel in a dialog no longer confirms.
+- Opened attachments no longer pile up on Windows while the app runs.
+- File names can no longer hide their real type behind invisible characters.
+
 ## v7.1.0
 
 ### In short

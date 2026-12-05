@@ -17,6 +17,48 @@ exceeds 10 releases, move the oldest into the archive.
 
 ---
 
+## [7.2.0] — 2026-12-05
+
+Four user-requested additions (Windows attachments that open in their own
+app, Agenda dots by space, Overdue's bulk actions on both shells, Feedback
+in Settings) and the 34th maintenance pass. No storage, sync or backup
+format changed; 7.1 and 7.2 devices pair and sync with each other.
+
+### Added
+- Windows: clicking an attachment's name opens it in its default app
+  (`open_attachment`: a copy under `<app cache>/open-attachments/`,
+  ShellExecute, any type) after a one-time notice (`OpenFileNotice.svelte`,
+  `askOpenFile()`, "Don't ask again" per PC); each row gets Save a copy;
+  thumbnails and file icons are 36px. Issue #74.
+- Settings → Appearance → Display → Calendar dots: Priority (default) or
+  Space, per device, both shells (`shared/calendarDots.ts`).
+- Overdue: Move all to today and Complete all with one Undo, on the phone's
+  Overdue screen (behind the header's ⋯) and the desktop Agenda's Overdue
+  group (`shared/overdueActions.ts`).
+- Settings → Advanced → Feedback: opens GitHub's new-issue page or copies
+  feedback@offlog.io; nothing is sent by the app.
+- Windows Privacy page opens the full policy in the browser.
+
+### Changed
+- Phone month dots show priority colors by default, as on Windows.
+- Overdue's bulk actions skip a task that changed since the list was read.
+
+### Fixed
+- Enter on a focused Cancel confirmed, in the Open notice and in the delete
+  confirm (`ConfirmDialog.svelte`).
+- Opened attachment copies piled up until a restart; copies older than an
+  hour are cleared at each open, all at start-up, folder by folder; debug
+  builds use their own folder.
+- Thumbnail object URLs could leak when a task closed mid-load.
+
+### Security
+- Attachment names drop Unicode direction marks and every Windows device
+  name form on both sides (`safe_attachment_name`, `safeFileName`).
+- Dev tooling: `tar` ^8.0.5 override and cross-spawn 7.1.2 clear npm audit
+  (Capacitor CLI only; nothing ships).
+- Dependency updates: mdns-sd 0.22, Vite 8.4, `@capacitor/filesystem` 8.1.6,
+  `@codemirror/view` 6.44.2, GitHub Actions minor and patch bumps.
+
 ## [7.1.0] — 2026-11-30
 
 The Windows app gets its own title bar with snap layouts, both shells get a
@@ -437,55 +479,9 @@ backup format changed — older installs read, sync and restore as before.
   views and phone shell split into chunks neither platform loads for the
   other.
 
-## [6.10.5] — 2026-09-29
-
-A dependency release: every npm package, Rust crate and GitHub Action
-moved to its latest stable version, which also closed a security
-advisory in code the desktop app actually ships.
-
-### Security
-- **`rustls` RUSTSEC-2026-0285** (medium, TLS 1.3 handshake messages
-  accepted across encryption-level boundaries). Reached the shipped
-  Windows build through the updater's HTTPS client — 0.23.43 → 0.23.45.
-- **`chacha20` 0.10.1 had been yanked** from crates.io. It backs `rand`,
-  which generates the pairing codes — 0.10.1 → 0.10.2.
-
-### Changed
-- **Tauri 2.11 → 2.12**, core plus all nine plugins. The Rust
-  `tauri-plugin-*` crates and the JS `@tauri-apps/*` packages now match
-  version-for-version, and the `Cargo.toml` floors were raised to what
-  is installed so the two halves can't drift apart again.
-- **vitest 4 → 5**, and every other npm dependency to latest (Capacitor
-  8.5.2, Vite 8.3, Svelte 5.57.1, CodeMirror, jsdom 30.1).
-- `build.windows.staticVCRuntime` set explicitly in `tauri.conf.json`.
-  tauri-cli 2.12 still sets the `STATIC_VCRUNTIME` env var that
-  tauri-build 2.7 deprecates, so a release build warned on every run;
-  the key is set to the same value that variable produced, and the exe
-  still imports no VC++ runtime DLL.
-- Three GitHub Actions pins advanced to their newest SHA: `setup-java`
-  6.0.1, `codeql-action` 4.38.2, `action-gh-release` 3.0.3.
-- Plain `typescript` deliberately stays on 6.x: svelte-check refuses to
-  run unless TS 6 is installed beside TS 7, which already does the
-  type-checking as `@typescript/native` via `--tsgo`.
-
-### Fixed
-- **CI could not build the Android APK.** `android-actions/setup-android`
-  was pinned at v4.0.1, which installs an SDK `tools` package Google
-  removed on 2026-09-17; every run since failed at that step. `release.yml`
-  used the same pin, so the next tag would have failed to package
-  Android. Now v4.0.4.
-- `derive_key()` no longer fills a zero-initialised buffer, which CodeQL
-  read as a hard-coded cryptographic value (alert #30). `pbkdf2_hmac_array`
-  returns the key directly; output is byte-identical.
-
-### Added
-- A test for the notes editor. It was the one place the app hands a live
-  CodeMirror instance real user text and had no coverage at all, so a
-  CodeMirror bump could have broken note editing with every other gate
-  still green.
-
 ---
 
+[7.2.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.1.0...v7.2.0
 [7.1.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.0.3...v7.1.0
 [7.0.3]: https://github.com/hrach-gevorgyan/offlog/compare/v7.0.1...v7.0.3
 [7.0.2]: https://github.com/hrach-gevorgyan/offlog/commit/6b585fd
@@ -495,4 +491,3 @@ advisory in code the desktop app actually ships.
 [6.12.1]: https://github.com/hrach-gevorgyan/offlog/compare/v6.12.0...v6.12.1
 [6.12.0]: https://github.com/hrach-gevorgyan/offlog/compare/v6.11.0...v6.12.0
 [6.11.0]: https://github.com/hrach-gevorgyan/offlog/compare/v6.10.5...v6.11.0
-[6.10.5]: https://github.com/hrach-gevorgyan/offlog/compare/v6.10.4...v6.10.5

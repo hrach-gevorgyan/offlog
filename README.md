@@ -120,6 +120,8 @@ the PC app happens only on your local network.
 - **Board** and **List** views per project, with saved filters and
   multi-column sort
 - **Agenda**: deadlines across every project, as a list or a month calendar
+  whose dots show priority or each space's color; Overdue moves everything
+  to today or completes it all, with one Undo
 - **Focus**: pick up to 3 tasks for today (on the phone, the Focus tile on
   Home), with suggestions: pinned, then overdue, then due soon
 - **Dashboard**: the projects that need you first and what you finished
@@ -184,7 +186,8 @@ launch, and your phone finds it on the network.
   haptics, and a privacy screen for App Lock
 - **Windows**: lives in the tray and can start with Windows, `Ctrl+Alt+O`
   from anywhere, its own title bar with snap layouts, native notifications,
-  and updates that install only when you say so
+  attachments that open in their own app, and updates that install only
+  when you say so
 
 ## Status
 
@@ -284,7 +287,8 @@ doesn't need this.
 ## Support
 
 - **Bug or question**: open an
-  [issue](https://github.com/hrach-gevorgyan/offlog/issues).
+  [issue](https://github.com/hrach-gevorgyan/offlog/issues), or email
+  feedback@offlog.io (also in the app: Settings → Advanced → Feedback).
 - **Security**: don't open a public issue; see [SECURITY.md](SECURITY.md).
 - **Like it?** A star helps other people find it.
 
