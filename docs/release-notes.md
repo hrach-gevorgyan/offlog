@@ -35,11 +35,7 @@ for (const m of s.matchAll(/## (v[\d.]+)\n+### In short\n([\s\S]*?)\n\n/g))
 
 ### In short
 
-Color the calendar by space: Settings → Display → Calendar dots. Overdue
-can now move everything to today or complete it all at once, with Undo.
-A new Feedback section in Settings reaches the developer. On Windows,
-attachments open straight in their own app. Plus small fixes for a smoother
-app.
+Color the calendar by space: Settings → Display → Calendar dots. Overdue can now move everything to today or complete it all at once, with Undo. A new Feedback section in Settings reaches the developer. On Windows, attachments open straight in their own app. Plus small fixes for a smoother app.
 
 ### New
 - Calendar dots can show each space's color instead of priority (Settings → Display).
