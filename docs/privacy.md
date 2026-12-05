@@ -63,8 +63,10 @@ limits of each — is in [security.md](security.md).
   address, like any web request, but carries none of your data. The
   Android app makes no update check of its own; you update it by
   installing a newer APK, or through the Play Store once it is listed there.
-- **Links** such as "Full privacy policy" or "Source code" open GitHub
-  in your browser only when you tap them.
+- **Links** such as "Full privacy policy", "Source code" or "Report a bug
+  or idea" open GitHub in your browser only when you tap them. The
+  feedback email address is only copied for you to use in your own mail
+  app; Offlog sends nothing.
 
 ## What Offlog does *not* do
 

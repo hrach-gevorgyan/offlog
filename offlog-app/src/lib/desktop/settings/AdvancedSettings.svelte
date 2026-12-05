@@ -1,6 +1,10 @@
 <script lang="ts">
   import { fmtLastSynced } from '../../utils';
   import { isNativePlatform } from '../../../config';
+  import { openWebLink } from '../openWebLink';
+  import { copyText } from '../../shared/settingsHelpers';
+  import { FEEDBACK_URL, FEEDBACK_EMAIL } from '../../shared/privacyPoints';
+  import { showError } from '../../store';
 
   export let isTauri: boolean;
   export let isTauriDebug: boolean;
@@ -21,6 +25,13 @@
   export let lastErrorAt: string | null;
   export let resetBusy: boolean;
   export let resetPcTestData: () => void;
+
+  let emailCopied = false;
+  async function copyFeedbackEmail() {
+    if (!(await copyText(FEEDBACK_EMAIL))) { showError('Could not copy the address. Please try again.'); return; }
+    emailCopied = true;
+    setTimeout(() => (emailCopied = false), 2000);
+  }
 </script>
 
               <div class="setting-group">
@@ -69,6 +80,19 @@
                 </div>
               {/if}
 
+              <div class="setting-group">
+                <div class="setting-section-title">Feedback</div>
+                <div class="setting-row">
+                  <span class="setting-label">Report a bug or idea on GitHub</span>
+                  <button class="export-btn" on:click={() => openWebLink(FEEDBACK_URL)}>Open</button>
+                </div>
+                <div class="setting-row">
+                  <span class="setting-label">Email <span class="fb-mail">{FEEDBACK_EMAIL}</span></span>
+                  <button class="export-btn" on:click={copyFeedbackEmail}>{emailCopied ? 'Copied' : 'Copy'}</button>
+                </div>
+                <p class="setting-hint compact-hint">Nothing is sent from Offlog: these only open GitHub or copy the address.</p>
+              </div>
+
               {#if syncEnabled}
                 <div class="setting-group">
                   <div class="setting-section-title">Manual server connection (advanced)</div>
@@ -105,3 +129,7 @@
                   </button>
                 </div>
               {/if}
+
+<style>
+  .fb-mail { color: var(--muted); font-weight: 400; margin-left: .35rem; user-select: text; }
+</style>

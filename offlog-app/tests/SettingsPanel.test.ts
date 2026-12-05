@@ -632,6 +632,36 @@ describe('SettingsPanel Privacy', () => {
   });
 });
 
+describe('SettingsPanel Feedback', () => {
+  it('opens GitHub in Windows through the native link command, and the browser elsewhere', async () => {
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    const first = render(SettingsPanel, { initialCategory: 'advanced' });
+    await fireEvent.click(first.getByRole('button', { name: 'Open' }));
+    expect(open).toHaveBeenCalledWith('https://github.com/hrach-gevorgyan/offlog/issues/new/choose', '_blank', 'noopener');
+    first.unmount();
+    tauri = true;
+    const { getByRole } = render(SettingsPanel, { initialCategory: 'advanced' });
+    await fireEvent.click(getByRole('button', { name: 'Open' }));
+    await waitFor(() => expect(invokeTauri).toHaveBeenCalledWith('open_web_link', { url: 'https://github.com/hrach-gevorgyan/offlog/issues/new/choose' }));
+  });
+
+  it('copies the feedback address, and says so when it cannot', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const { getByRole, getByText, unmount } = render(SettingsPanel, { initialCategory: 'advanced' });
+    expect(getByText('feedback@offlog.io')).toBeTruthy();
+    await fireEvent.click(getByRole('button', { name: 'Copy' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('feedback@offlog.io'));
+    await waitFor(() => getByRole('button', { name: 'Copied' }));
+    unmount();
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    const second = render(SettingsPanel, { initialCategory: 'advanced' });
+    await fireEvent.click(second.getByRole('button', { name: 'Copy' }));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not copy the address. Please try again.'));
+  });
+});
+
 // The desktop home: one tile per topic with how it stands right now; a tile
 // glows only when that topic needs the user.
 describe('SettingsPanel home', () => {

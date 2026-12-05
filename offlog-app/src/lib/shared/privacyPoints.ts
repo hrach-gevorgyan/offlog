@@ -7,6 +7,9 @@
 import type { ICON } from './iconPaths';
 
 export const REPO_URL = 'https://github.com/hrach-gevorgyan/offlog';
+// Feedback: the app only opens this page or copies the address, never sends.
+export const FEEDBACK_URL = 'https://github.com/hrach-gevorgyan/offlog/issues/new/choose';
+export const FEEDBACK_EMAIL = 'feedback@offlog.io';
 export const PRIVACY_URL = `${REPO_URL}/blob/main/docs/privacy.md`;
 
 export interface PrivacyPoint { icon: keyof typeof ICON; title: string; text: string }

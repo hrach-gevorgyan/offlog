@@ -31,7 +31,7 @@
   import LockPage from './LockPage.svelte';
   import RemindersPage from './RemindersPage.svelte';
   import { push, stack, showToast } from '../nav';
-  import { openLink, REPO_URL } from '../openLink';
+  import { openLink, REPO_URL, FEEDBACK_URL, FEEDBACK_EMAIL } from '../openLink';
   import { get } from 'svelte/store';
   import { closeOnBack } from '../../modalStack';
   import { rowTaps } from './rowTaps';
@@ -54,6 +54,11 @@
   function toggleReduceTransparency() { reduceTransparency = !reduceTransparency; setReduceTransparency(reduceTransparency); }
   let hapticsEnabled = isHapticsEnabled();
   function toggleHaptics() { hapticsEnabled = !hapticsEnabled; setHapticsEnabled(hapticsEnabled); }
+  async function copyFeedbackEmail() {
+    if (await copyText(FEEDBACK_EMAIL)) showToast('Email address copied');
+    else showError('Could not copy the address. Please try again.');
+  }
+
   let weekStartsMonday = getWeekStartsMonday();
   function setWeekStart(monday: boolean) { weekStartsMonday = monday; setWeekStartsMonday(monday); }
   let timeFormat24h = getTimeFormat24h();
@@ -509,6 +514,19 @@
           <span class="ri">{@html I.code}</span>
           <span class="p-k"><span>Source code</span><span class="p-sub">Open source on GitHub</span></span>
           <span class="chev">{@html I.ext}</span>
+        </button>
+      </div>
+      <div class="p-sec" role="heading" aria-level="2">Feedback</div>
+      <div class="p-group">
+        <button class="p-row" on:click={() => openLink(FEEDBACK_URL)}>
+          <span class="ri">{@html I.pen}</span>
+          <span class="p-k"><span>Report a bug or idea</span><span class="p-sub">Opens GitHub</span></span>
+          <span class="chev">{@html I.ext}</span>
+        </button>
+        <button class="p-row" on:click={copyFeedbackEmail}>
+          <span class="ri">{@html I.copy}</span>
+          <span class="p-k"><span>Email</span><span class="p-sub">{FEEDBACK_EMAIL}</span></span>
+          <span class="p-v">Copy</span>
         </button>
       </div>
     </div>

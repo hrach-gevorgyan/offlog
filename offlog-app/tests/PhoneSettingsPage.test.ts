@@ -603,6 +603,21 @@ describe('phone settings pages', () => {
       await waitFor(() => expect(open).toHaveBeenCalledWith('https://github.com/hrach-gevorgyan/offlog', '_blank', 'noopener'));
     });
 
+    it('Feedback opens GitHub and copies the address, with an error when copying fails', async () => {
+      const open = vi.fn();
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal('open', open);
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+      const { getByText } = render(SettingsPage, { page: 'advanced' });
+      await fireEvent.click(getByText('Report a bug or idea'));
+      await waitFor(() => expect(open).toHaveBeenCalledWith('https://github.com/hrach-gevorgyan/offlog/issues/new/choose', '_blank', 'noopener'));
+      await fireEvent.click(getByText('feedback@offlog.io'));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('feedback@offlog.io'));
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+      await fireEvent.click(getByText('feedback@offlog.io'));
+      await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not copy the address. Please try again.'));
+    });
+
     it('Privacy lists the short version and links the full policy', async () => {
       const open = vi.fn();
       vi.stubGlobal('open', open);
