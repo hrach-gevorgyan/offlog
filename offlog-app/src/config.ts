@@ -522,6 +522,19 @@ export function setWeekStartsMonday(monday: boolean) {
   window.dispatchEvent(new Event(WEEK_START_CHANGED));
 }
 
+// What the Agenda month's dots are colored by, per device. Priority unless
+// the user picked Space in Settings → Display.
+export type CalendarDots = 'priority' | 'space';
+const CALENDAR_DOTS_KEY = 'offlog_calendar_dots';
+export const CALENDAR_DOTS_CHANGED = 'offlog:calendar-dots-changed';
+export function getCalendarDots(): CalendarDots {
+  return localStorage.getItem(CALENDAR_DOTS_KEY) === 'space' ? 'space' : 'priority';
+}
+export function setCalendarDots(mode: CalendarDots) {
+  localStorage.setItem(CALENDAR_DOTS_KEY, mode);
+  window.dispatchEvent(new Event(CALENDAR_DOTS_CHANGED));
+}
+
 // Same per-device override pattern as WEEK_STARTS_MONDAY_KEY above,
 // defaulting to the locale's clock; 24h when the locale gives no answer.
 const TIME_FORMAT_24H_KEY = 'offlog_time_format_24h';

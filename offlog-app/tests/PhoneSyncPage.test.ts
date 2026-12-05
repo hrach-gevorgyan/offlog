@@ -19,6 +19,7 @@ vi.mock('../src/config', async () => {
   const { writable: w } = await import('svelte/store');
   return {
     getSyncUrl: () => m.url,
+    getCalendarDots: () => 'priority', setCalendarDots: () => {}, CALENDAR_DOTS_CHANGED: 'offlog:calendar-dots-changed',
     isSyncEnabled: () => m.enabled,
     setSyncEnabled: (...a: unknown[]) => setSyncEnabled(...(a as [boolean])),
     getDeviceName: () => m.name,

@@ -38,6 +38,12 @@ const task = (id: string, due: string | null, over: Partial<TaskDoc> = {}) => ({
   created_at: '', updated_at: '', source: '', project_name: 'House', ...over,
 }) as TaskDoc & { project_name: string };
 
+// Overdue's bulk actions live in the header's ⋯ sheet.
+async function pickAll(getByRole: (r: string, o: { name: string | RegExp }) => HTMLElement, name: string) {
+  await fireEvent.click(getByRole('button', { name: 'Overdue actions' }));
+  await fireEvent.click(getByRole('button', { name: new RegExp('^' + name) }));
+}
+
 describe('phone task lists', () => {
   beforeEach(() => {
     stack.set([{ k: 'today' }]);
@@ -64,7 +70,7 @@ describe('phone task lists', () => {
   it('Late: Move all to today moves every late task to today; Undo puts each date back', async () => {
     const { findByText, getByRole } = render(TaskListScreen, { kind: 'late' });
     await findByText('Old');
-    await fireEvent.click(getByRole('button', { name: 'Move all to today' }));
+    await pickAll(getByRole, 'Move all to today');
     await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(2));
     expect(updateTask).toHaveBeenCalledWith('task:Old', { due_date: day(0) });
     expect(updateTask).toHaveBeenCalledWith('task:Older', { due_date: day(0) });
@@ -76,29 +82,31 @@ describe('phone task lists', () => {
     expect(updateTask).toHaveBeenCalledWith('task:Older', { due_date: day(-9), reminder_at: null });
   });
 
-  it('Late: repeating tasks stay where they are; with only those left there is no button', async () => {
+  it('Late: repeating tasks stay where they are; with only those left the menu offers only Complete all', async () => {
     getAllTasksDue.mockResolvedValue([task('task:Old', day(-3)), task('task:Rep', day(-2), { recurrence: 'weekly' } as Partial<TaskDoc>)]);
     const { findByText, getByRole, unmount } = render(TaskListScreen, { kind: 'late' });
     await findByText('Rep');
-    await fireEvent.click(getByRole('button', { name: 'Move all to today' }));
+    await pickAll(getByRole, 'Move all to today');
     await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(1));
     expect(updateTask).toHaveBeenCalledWith('task:Old', { due_date: day(0) });
     unmount();
     getAllTasksDue.mockResolvedValue([task('task:Rep', day(-2), { recurrence: 'weekly' } as Partial<TaskDoc>)]);
     const r2 = render(TaskListScreen, { kind: 'late' });
     await r2.findAllByText('Rep');
-    expect(r2.queryByRole('button', { name: 'Move all to today' })).toBeNull();
+    await fireEvent.click(r2.getByRole('button', { name: 'Overdue actions' }));
+    expect(r2.queryByRole('button', { name: /^Move all to today/ })).toBeNull();
+    expect(r2.getByRole('button', { name: /^Complete all/ })).toBeTruthy();
   });
 
   it('Late: a reminder that follows the due date moves with it; a failure surfaces an error', async () => {
     getAllTasksDue.mockResolvedValue([task('task:Old', day(-3), { remindOnDue: true } as Partial<TaskDoc>)]);
     const { findByText, getByRole } = render(TaskListScreen, { kind: 'late' });
     await findByText('Old');
-    await fireEvent.click(getByRole('button', { name: 'Move all to today' }));
+    await pickAll(getByRole, 'Move all to today');
     await waitFor(() => expect(updateTask).toHaveBeenCalled());
     expect(updateTask.mock.calls[0][1]).toMatchObject({ due_date: day(0), reminder_at: expect.any(String) });
     updateTask.mockRejectedValueOnce(new Error('x'));
-    await fireEvent.click(getByRole('button', { name: 'Move all to today' }));
+    await pickAll(getByRole, 'Move all to today');
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not move every task. Please try again.'));
   });
 
@@ -106,13 +114,53 @@ describe('phone task lists', () => {
     updateTask.mockReset().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('x'));
     const { findByText, getByRole } = render(TaskListScreen, { kind: 'late' });
     await findByText('Old');
-    await fireEvent.click(getByRole('button', { name: 'Move all to today' }));
+    await pickAll(getByRole, 'Move all to today');
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not move every task. Please try again.'));
     const t = get(toast);
     expect(t?.text).toBe('Moved 1 of 2 to today');
     updateTask.mockReset().mockRejectedValue(new Error('y'));
     await t!.undo!();
     expect(showError).toHaveBeenCalledWith('Could not undo the move. Please try again.');
+  });
+
+  it('Late: Complete all finishes every late task; Undo restores each one', async () => {
+    getAllTasksDue.mockResolvedValue([task('task:Old', day(-3), { position: 5 }), task('task:Rep', day(-2), { recurrence: 'weekly', position: 7 } as Partial<TaskDoc>)]);
+    const { findByText, getByRole } = render(TaskListScreen, { kind: 'late' });
+    await findByText('Old');
+    await pickAll(getByRole, 'Complete all');
+    await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(2));
+    expect(updateTask).toHaveBeenCalledWith('task:Old', { column_id: 'col:done' });
+    expect(updateTask).toHaveBeenCalledWith('task:Rep', { column_id: 'col:done' });
+    const t = get(toast);
+    expect(t?.text).toBe('Completed 2 tasks');
+    updateTask.mockClear();
+    await t!.undo!();
+    expect(updateTask).toHaveBeenCalledWith('task:Old', { column_id: 'col:todo', due_date: day(-3), reminder_at: null, checklist: undefined, position: 5 });
+    expect(updateTask).toHaveBeenCalledWith('task:Rep', { column_id: 'col:todo', due_date: day(-2), reminder_at: null, checklist: undefined, position: 7 });
+  });
+
+  it('Late: Complete all skips a one-status project; a failure part-way offers Undo and an error', async () => {
+    const solo = { ...project, _id: 'project:solo', columns: [{ id: 'col:only', name: 'Only' }] } as ProjectDoc;
+    (projects as Writable<ProjectDoc[]>).set([project, solo]);
+    getAllTasksDue.mockResolvedValue([task('task:Old', day(-3)), task('task:Older', day(-9)), task('task:Solo', day(-1), { project_id: 'project:solo', column_id: 'col:only' })]);
+    updateTask.mockReset().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('x'));
+    const { findByText, getByRole } = render(TaskListScreen, { kind: 'late' });
+    await findByText('Solo');
+    await pickAll(getByRole, 'Complete all');
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not complete every task. Please try again.'));
+    expect(updateTask).not.toHaveBeenCalledWith('task:Solo', expect.anything());
+    expect(get(toast)?.text).toBe('Completed 1 of 2 tasks');
+  });
+
+  it('Late: with nothing finishable there is no Complete all', async () => {
+    const solo = { ...project, _id: 'project:solo', columns: [{ id: 'col:only', name: 'Only' }] } as ProjectDoc;
+    (projects as Writable<ProjectDoc[]>).set([solo]);
+    getAllTasksDue.mockResolvedValue([task('task:Solo', day(-1), { project_id: 'project:solo', column_id: 'col:only' })]);
+    const { findByText, queryByRole, getByRole } = render(TaskListScreen, { kind: 'late' });
+    await findByText('Solo');
+    await fireEvent.click(getByRole('button', { name: 'Overdue actions' }));
+    expect(queryByRole('button', { name: /^Complete all/ })).toBeNull();
+    expect(queryByRole('button', { name: /^Move all to today/ })).toBeTruthy();
   });
 
   it('Today: no late row when nothing is late', async () => {

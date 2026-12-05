@@ -22,7 +22,9 @@ import { actions, stack, toast, tab } from '../src/lib/phone/nav';
 import { agendaDay } from '../src/lib/phone/agenda/month';
 import { monthGrid, endOfWeek } from '../src/lib/phone/agenda/month';
 import { shortDate } from '../src/lib/phone/format';
-import { projects, showError } from '../src/lib/store';
+import { projects, spaces, showError } from '../src/lib/store';
+import type { SpaceDoc } from '../src/lib/types';
+import { setCalendarDots } from '../src/config';
 import { localDateStr } from '../src/lib/utils';
 import { get, type Writable } from 'svelte/store';
 
@@ -141,6 +143,19 @@ describe('phone Agenda', () => {
     const five = await findByLabelText(`${shortDate(day(2))}, 5 due`);
     expect(five.querySelectorAll('.dots i').length).toBe(0);
     expect(five.querySelector('.dots b')?.textContent).toBe('5');
+  });
+
+  it('Month: dots show priority colors by default and space colors when set', async () => {
+    localStorage.setItem('offlog_agenda_view', 'month');
+    (spaces as Writable<SpaceDoc[]>).set([{ _id: 'space:s', type: 'space', name: 'School', color: 'rgb(1, 2, 3)', position: 0, updated_at: '', source: '' } as SpaceDoc]);
+    getAllTasksDue.mockResolvedValue([task('task:a', day(1), { priority: 2 })]);
+    try {
+      const { findByLabelText } = render(AgendaScreen);
+      const cell = await findByLabelText(`${shortDate(day(1))}, 1 due`);
+      expect((cell.querySelector('.dots i') as HTMLElement).style.background).toBe('var(--prio-medium)');
+      setCalendarDots('space');
+      await waitFor(() => expect((cell.querySelector('.dots i') as HTMLElement).style.background).toContain('rgb(1 2 3)'));
+    } finally { setCalendarDots('priority'); (spaces as Writable<SpaceDoc[]>).set([]); }
   });
 
   it('refreshes from the change feed', async () => {

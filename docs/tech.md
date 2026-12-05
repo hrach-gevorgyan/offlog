@@ -598,6 +598,17 @@ Desktop: last view in `sessionStorage` `offlog_view` (`{ view, projectId,
 mode }`); active space/project ids in `localStorage`. The phone always opens
 on Home.
 
+Agenda month dots follow Settings → Display → Calendar dots
+(`offlog_calendar_dots`, per device, `priority` by default): priority or
+the task's space color, through `shared/calendarDots.ts` on both shells.
+Desktop day-cell title chips get the space dot too.
+
+Overdue has Move all to today and Complete all on both shells (the phone's
+Overdue screen, the desktop Agenda's Overdue group), one implementation in
+`shared/overdueActions.ts`: Move skips repeating tasks, Complete moves each
+task to its last status like ticking it (one-status projects skipped), and
+each offers one Undo for exactly the tasks written.
+
 ---
 
 ## Notifications

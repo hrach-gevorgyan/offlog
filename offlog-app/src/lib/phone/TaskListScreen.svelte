@@ -2,15 +2,16 @@
   import Empty from './Empty.svelte';
   import { onMount, onDestroy } from 'svelte';
   import type { TaskDoc } from '../types';
-  import { getAllTasksDue, getDashboardData, subscribe, updateTask } from '../db';
-  import { dueDateToReminderInput } from '../shared/taskHelpers';
-  import { showError, reloadTasks } from '../store';
+  import { getAllTasksDue, getDashboardData, subscribe } from '../db';
+  import { movableToToday, moveAllToToday, completable, completeAll, undoBulk, BULK_TEXT, type BulkResult } from '../shared/overdueActions';
+  import { showError, reloadTasks, projects } from '../store';
   import { localDateStr } from '../utils';
   import { onNewDay } from '../today';
   import { actions, push, showToast } from './nav';
   import { I } from './icons';
   import { shortDate } from './format';
   import TopBar from './TopBar.svelte';
+  import Sheet from './Sheet.svelte';
   import TaskCard from './TaskCard.svelte';
   import TaskMenu from './TaskMenu.svelte';
   import { collapseIn, collapseOut } from '../motion';
@@ -70,45 +71,41 @@
   let menuTask: Row | null = null, menuSession = 0;
   function openMenu(t: Row) { menuTask = t; menuSession++; }
 
-  // Late: every late task to today in one go, as the due sheet would set it
-  // (a reminder that follows the due date moves with it). Undo puts back each
-  // task's own date and reminder. Repeating tasks stay: their due date is
-  // what the next repeat counts from, so moving it would shift the schedule.
-  let moving = false;
-  $: movable = kind === 'late' ? (sections[0]?.tasks ?? []).filter(t => !t.recurrence) : [];
-  async function moveAllToToday() {
-    const rows = movable;
-    if (!rows.length || moving) return;
-    moving = true;
-    const remind = new Date(dueDateToReminderInput(today)).toISOString();
-    // Undo covers exactly the tasks that were written, so a failure part-way
-    // still offers it for the ones already moved.
-    const moved: { id: string; due_date: TaskDoc['due_date']; reminder_at: TaskDoc['reminder_at'] }[] = [];
-    const undo = async () => {
-      try { for (const b of moved) await updateTask(b.id, { due_date: b.due_date, reminder_at: b.reminder_at }); }
-      catch { showError('Could not undo the move. Please try again.'); }
-    };
+  // Late: Move all to today and Complete all (shared/overdueActions.ts, the
+  // desktop Agenda's Overdue group runs the same), each with Undo.
+  let busyAll = false;
+  $: lateRows = kind === 'late' ? (sections[0]?.tasks ?? []) : [];
+  $: movable = movableToToday(lateRows);
+  $: finishable = completable(lateRows, $projects);
+  async function runAll(kind: keyof typeof BULK_TEXT, of: number, run: () => Promise<BulkResult>) {
+    if (busyAll) return;
+    busyAll = true;
+    const text = BULK_TEXT[kind];
     try {
-      for (const t of rows) {
-        await updateTask(t._id, t.remindOnDue ? { due_date: today, reminder_at: remind } : { due_date: today });
-        moved.push({ id: t._id, due_date: t.due_date, reminder_at: t.reminder_at });
-      }
-      showToast(`Moved ${rows.length} to today`, undo);
-    } catch {
-      if (moved.length) showToast(`Moved ${moved.length} of ${rows.length} to today`, undo);
-      showError('Could not move every task. Please try again.');
+      const { written, failed } = await run();
+      const undo = async () => {
+        try { await undoBulk(written); } catch { showError(text.undoFail); }
+        load(); reloadTasks().catch(() => {});
+      };
+      if (written.length) showToast(text.done(written.length, of), undo);
+      if (failed) showError(text.fail);
     } finally {
-      moving = false;
+      busyAll = false;
       load();
       reloadTasks().catch(() => {});
     }
   }
+  let showAll = false, allSession = 0, allSheet: Sheet | undefined;
+  function openAll() { showAll = true; allSession++; }
+  function pickAll(run: () => void) { allSheet?.close(); run(); }
+  const moveAll = () => runAll('move', movable.length, () => moveAllToToday(movable, today));
+  const finishAll = () => runAll('complete', finishable.length, () => completeAll(finishable, $projects));
 
   $: sub = kind === 'today' ? `${shortDate(today)} · ${count} due` : kind === 'late' ? `${count} past their date` : `${count} pinned`;
 </script>
 
 <TopBar panel title={TITLE[kind]} {sub} {root}>
-  {#if kind === 'late' && movable.length}<button class="p-tbtn" on:click={moveAllToToday} disabled={moving}>Move all to today</button>{/if}
+  {#if kind === 'late' && (movable.length || finishable.length)}<button class="ib" on:click={openAll} disabled={busyAll} aria-label="Overdue actions">{@html I.more}</button>{/if}
 </TopBar>
 {#if kind === 'today' && lateCount}
   <button class="late-row" on:click={() => push({ k: 'late' })} aria-label="Open Overdue: {lateCount} overdue {lateCount === 1 ? 'task' : 'tasks'}">
@@ -130,6 +127,18 @@
     {/if}
   {/each}
 {/each}
+
+<!-- Overdue's bulk actions; {#key} bumped on every open (Sheet rule). -->
+{#key allSession}
+  {#if showAll}
+    <Sheet bind:this={allSheet} title="Overdue" on:close={() => (showAll = false)}>
+      <div class="p-group">
+        {#if movable.length}<button class="p-row" on:click={() => pickAll(moveAll)}>Move all to today<span class="p-v">{movable.length}</span></button>{/if}
+        {#if finishable.length}<button class="p-row" on:click={() => pickAll(finishAll)}>Complete all<span class="p-v">{finishable.length}</span></button>{/if}
+      </div>
+    </Sheet>
+  {/if}
+{/key}
 
 {#key menuSession}
   {#if menuTask}<TaskMenu task={menuTask} on:close={() => (menuTask = null)} />{/if}

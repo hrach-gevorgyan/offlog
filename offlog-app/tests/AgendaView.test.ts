@@ -41,6 +41,7 @@ vi.mock('../src/lib/store', async () => {
   return {
     showError: vi.fn(),
     projects: w([]),
+    spaces: w([]),
     reloadTasks: vi.fn().mockResolvedValue(undefined),
     modalOpen: w(false),
   };
@@ -50,6 +51,8 @@ const week = vi.hoisted(() => ({ monday: true }));
 vi.mock('../src/config', () => ({
   getWeekStartsMonday: () => week.monday,
   WEEK_START_CHANGED: 'offlog:week-start-changed',
+  getCalendarDots: () => (localStorage.getItem('offlog_calendar_dots') === 'space' ? 'space' : 'priority'),
+  CALENDAR_DOTS_CHANGED: 'offlog:calendar-dots-changed',
   getDefaultReminderTime: () => '09:00',
   getTimeFormat24h: () => true,
   isNativePlatform: () => false,
@@ -65,7 +68,7 @@ vi.mock('../src/lib/confirm', () => ({
   confirmAction: vi.fn().mockResolvedValue(true),
 }));
 
-import { projects as projectsStore, showError } from '../src/lib/store';
+import { projects as projectsStore, spaces as spacesStore, showError } from '../src/lib/store';
 import AgendaView from '../src/lib/desktop/AgendaView.svelte';
 
 const COLUMNS = [
@@ -118,6 +121,27 @@ describe('AgendaView due-date grouping', () => {
       window.dispatchEvent(new Event('offlog:week-start-changed'));
       await waitFor(() => expect(first()).toBe('Sun'));
     } finally { week.monday = true; localStorage.removeItem('offlog_agenda_view'); }
+  });
+
+  it('month dots follow Calendar dots: priority by default, space colors when set', async () => {
+    localStorage.setItem('offlog_agenda_view', 'month');
+    (spacesStore as any).set([{ _id: 'space:school', type: 'space', name: 'School', color: 'rgb(1, 2, 3)', position: 0, updated_at: '', source: 'PC' }]);
+    getAllTasksDue.mockResolvedValue([mkTask('task:1', '2026-03-12', { priority: 3, space_id: 'space:school' })]);
+    try {
+      const { container } = render(AgendaView);
+      const dot = () => container.querySelector('.month-dots .month-dot') as HTMLElement | null;
+      await waitFor(() => expect(dot()?.style.background).toBe('var(--prio-high)'));
+      expect(container.querySelector('.month-title-chip .month-dot')).toBeNull();
+
+      localStorage.setItem('offlog_calendar_dots', 'space');
+      window.dispatchEvent(new Event('offlog:calendar-dots-changed'));
+      await waitFor(() => expect(dot()?.style.background).toContain('rgb(1 2 3)'));
+      expect((container.querySelector('.month-title-chip .month-dot') as HTMLElement).style.background).toContain('rgb(1 2 3)');
+    } finally {
+      localStorage.removeItem('offlog_agenda_view'); localStorage.removeItem('offlog_calendar_dots');
+      window.dispatchEvent(new Event('offlog:calendar-dots-changed'));
+      (spacesStore as any).set([]); getAllTasksDue.mockResolvedValue([]);
+    }
   });
 
   it('the month fills the view until a day is open', async () => {
@@ -279,6 +303,47 @@ describe('AgendaView mark done', () => {
     await fireEvent.click(circle);
 
     expect(updateTask).not.toHaveBeenCalled();
+  });
+
+  it('Overdue: Complete all finishes every overdue task and offers one Undo', async () => {
+    const { undoToasts, runUndo } = await import('../src/lib/undoToast');
+    getAllTasksDue.mockResolvedValue([mkTask('task:o1', '2026-03-09', { position: 3 }), mkTask('task:o2', '2026-03-10'), mkTask('task:t', '2026-03-11')]);
+    try {
+      const { findByRole } = render(AgendaView);
+      await fireEvent.click(await findByRole('button', { name: 'Complete all' }));
+      await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(2));
+      expect(updateTask).toHaveBeenCalledWith('task:o1', { column_id: 'col:done' });
+      expect(updateTask).toHaveBeenCalledWith('task:o2', { column_id: 'col:done' });
+      expect(updateTask).not.toHaveBeenCalledWith('task:t', expect.anything());
+      let list: { key: string; msg: string }[] = [];
+      const bulk = () => list.find(x => x.key.startsWith('overdue-all:'));
+      await waitFor(() => { undoToasts.subscribe(v => (list = v as typeof list))(); expect(bulk()).toBeTruthy(); });
+      const toastItem = bulk()!;
+      expect(toastItem.msg).toBe('Completed 2 tasks');
+      updateTask.mockClear();
+      await runUndo(toastItem.key);
+      expect(updateTask).toHaveBeenCalledWith('task:o1', expect.objectContaining({ column_id: 'col:todo', due_date: '2026-03-09', position: 3 }));
+    } finally { getAllTasksDue.mockResolvedValue([]); }
+  });
+
+  it('Overdue: Move all to today moves non-repeating overdue tasks to today', async () => {
+    getAllTasksDue.mockResolvedValue([mkTask('task:o1', '2026-03-09'), mkTask('task:rep', '2026-03-08', { recurrence: 'weekly' } as Partial<TaskDoc>)]);
+    try {
+      const { findByRole } = render(AgendaView);
+      await fireEvent.click(await findByRole('button', { name: 'Move all to today' }));
+      await waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:o1', { due_date: '2026-03-11' }));
+      expect(updateTask).not.toHaveBeenCalledWith('task:rep', expect.anything());
+    } finally { getAllTasksDue.mockResolvedValue([]); }
+  });
+
+  it('Overdue: a failed Complete all surfaces an error', async () => {
+    updateTask.mockRejectedValueOnce(new Error('write failed'));
+    getAllTasksDue.mockResolvedValue([mkTask('task:o1', '2026-03-09')]);
+    try {
+      const { findByRole } = render(AgendaView);
+      await fireEvent.click(await findByRole('button', { name: 'Complete all' }));
+      await waitFor(() => expect(vi.mocked(showError)).toHaveBeenCalledWith('Could not complete every task. Please try again.'));
+    } finally { getAllTasksDue.mockResolvedValue([]); }
   });
 
   it('surfaces an error when the write fails', async () => {

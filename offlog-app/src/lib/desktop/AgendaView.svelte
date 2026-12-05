@@ -4,7 +4,8 @@
   import { slide } from 'svelte/transition';
   import { revealIn, revealOut } from '../motion';
   import { getAllTasksDue, updateTask, subscribe, getTaskById } from '../db';
-  import { projects, showError } from '../store';
+  import { projects, spaces, showError } from '../store';
+  import { calendarDots, calendarDotColor } from '../shared/calendarDots';
   import { PRIORITY_COLOR as PRIO_COLOR, PRIORITY_LABEL as PRIO_LABEL } from '../constants';
   import { dueLabelLong, dueRelative, dueDateShort, daysSinceWeekStart, localDateStr, fmtDay, dayOf } from '../utils';
   import { today as todayStore } from '../today';
@@ -14,6 +15,7 @@
   import { completionSnapshot } from '../completion';
   import { hapticToggle } from '../haptics';
   import { offerUndo, shortTitle } from '../undoToast';
+  import { movableToToday, moveAllToToday, completable, completeAll, undoBulk, BULK_TEXT, type BulkResult } from '../shared/overdueActions';
 
   const dispatch = createEventDispatcher<{ menu: void; search: void; addTask: string }>();
 
@@ -153,6 +155,29 @@
     detailProject = proj;
   }
 
+  // Overdue's Move all to today and Complete all (shared/overdueActions.ts,
+  // the same as the phone's Overdue screen), each with Undo.
+  let busyAll = false, bulkRun = 0;
+  $: movableOverdue = movableToToday(overdue);
+  $: finishableOverdue = completable(overdue, $projects);
+  async function runAll(kind: keyof typeof BULK_TEXT, of: number, run: () => Promise<BulkResult>) {
+    if (busyAll) return;
+    busyAll = true;
+    const text = BULK_TEXT[kind];
+    try {
+      const { written, failed } = await run();
+      if (written.length) offerUndo(`overdue-all:${++bulkRun}`, text.done(written.length, of), async () => { await undoBulk(written); await load(); });
+      if (failed) showError(text.fail);
+      await load();
+    } catch {
+      showError('Could not refresh the Agenda. Please try again.');
+    } finally {
+      busyAll = false;
+    }
+  }
+  const moveAllOverdue = () => runAll('move', movableOverdue.length, () => moveAllToToday(movableOverdue, today));
+  const finishAllOverdue = () => runAll('complete', finishableOverdue.length, () => completeAll(finishableOverdue, $projects));
+
   async function markDone(t: DueTask) {
     const proj = $projects.find(p => p._id === t.project_id);
     if (!proj) return;
@@ -224,7 +249,7 @@
               {#if dayTasks.length}
                 <span class="month-dots">
                   {#each dayTasks.slice(0, 4) as t (t._id)}
-                    <span class="month-dot" style="background:{PRIO_COLOR[t.priority]}"></span>
+                    <span class="month-dot" style:background={calendarDotColor(t, $calendarDots, $spaces)}></span>
                   {/each}
                 </span>
               {/if}
@@ -232,7 +257,7 @@
             {#if dayTasks.length}
               <span class="month-titles">
                 {#each dayTasks.slice(0, 2) as t (t._id)}
-                  <span class="month-title-chip">{t.title}</span>
+                  <span class="month-title-chip">{#if $calendarDots === 'space'}<span class="month-dot" style:background={calendarDotColor(t, 'space', $spaces)}></span>{/if}{t.title}</span>
                 {/each}
                 {#if dayTasks.length > 2}<span class="month-more">+{dayTasks.length - 2} more</span>{/if}
               </span>
@@ -284,7 +309,7 @@
 
       {#if overdue.length}
         <section class="glass flat">
-          <div class="group-label overdue-label">Overdue <span class="badge-count">{overdue.length}</span></div>
+          <div class="group-label overdue-label">Overdue <span class="badge-count">{overdue.length}</span>{#if movableOverdue.length || finishableOverdue.length}<span class="group-acts">{#if movableOverdue.length}<button class="group-act" on:click={moveAllOverdue} disabled={busyAll}>Move all to today</button>{/if}{#if finishableOverdue.length}<button class="group-act" on:click={finishAllOverdue} disabled={busyAll}>Complete all</button>{/if}</span>{/if}</div>
           {#each overdue as t (t._id)}
             <div
               class="task-row"
@@ -558,6 +583,7 @@
     font-size: var(--fs-xs); color: var(--muted); width: 100%;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .month-title-chip .month-dot { display: inline-block; width: 5px; height: 5px; margin-right: 4px; vertical-align: middle; }
   .month-more { font-size: var(--fs-2xs); color: var(--faint); }
 
   .month-day-panel { border-radius: var(--r-l); padding: 12px 16px; margin-top: 4px; }
@@ -612,6 +638,17 @@
     margin-bottom: 4px;
   }
   .overdue-label { color: var(--overdue-ink); }
+  /* Quiet text actions on the label's right; only hover brings them up. */
+  /* The last action's text ends where the rows' dates end (rows sit 2px in,
+     the button pads 8px); the negative block margin keeps the label's height. */
+  .group-acts { margin: -3px -6px -3px auto; display: flex; gap: 2px; align-self: center; }
+  .group-act {
+    background: none; border: 0; padding: 3px 8px; border-radius: var(--r-s); cursor: pointer;
+    font: inherit; font-size: var(--fs-xs); font-weight: 500; color: var(--faint);
+    transition: color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
+  }
+  .group-act:hover { color: var(--muted); background: var(--hover); }
+  .group-act:disabled { opacity: .5; cursor: default; }
   .badge-count { font-weight: 400; opacity: .8; font-variant-numeric: tabular-nums; }
 
   .task-row {

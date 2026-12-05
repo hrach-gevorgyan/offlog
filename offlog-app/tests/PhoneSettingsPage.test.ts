@@ -30,6 +30,7 @@ vi.mock('../src/config', async () => {
   const { writable: w } = await import('svelte/store');
   return {
     getSyncUrl: () => m.storedUrl,
+    getCalendarDots: () => 'priority', setCalendarDots: () => {}, CALENDAR_DOTS_CHANGED: 'offlog:calendar-dots-changed',
     setSyncUrl: (...a: unknown[]) => setSyncUrl(...(a as [string])),
     getSyncCredentials: async () => m.storedCreds,
     setSyncCredentials: (...a: unknown[]) => setSyncCredentials(...a),

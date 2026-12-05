@@ -20,6 +20,7 @@ const invokeTauri = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('../src/config', () => ({
   getSyncUrl: () => storedUrl,
+  getCalendarDots: () => 'priority', setCalendarDots: () => {}, CALENDAR_DOTS_CHANGED: 'offlog:calendar-dots-changed',
   setSyncUrl: (...a: unknown[]) => setSyncUrl(...(a as [string])),
   clearPairedHost: () => clearPairedHost(),
   getSyncCredentials: (...a: unknown[]) => getSyncCredentials(...a),

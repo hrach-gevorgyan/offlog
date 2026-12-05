@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { isNativePlatform } from '../../config';
+  import { isNativePlatform, setCalendarDots } from '../../config';
+  import { calendarDots } from './calendarDots';
   import type { ThemeMode } from '../theme';
 
   export let themeMode: ThemeMode;
@@ -63,6 +64,29 @@
                   </div>
                 </div>
                 {#if !phone}<p class="setting-hint">For Agenda's month grid and "this week".</p>{/if}
+
+                <div class="setting-row">
+                  <div class="setting-label">Calendar dots</div>
+                  <div class="theme-segment" role="radiogroup" aria-label="Calendar dots">
+                    <button
+                      class="theme-seg-btn"
+                      class:active={$calendarDots === 'priority'}
+                      class:is-selected={$calendarDots === 'priority'}
+                      role="radio"
+                      aria-checked={$calendarDots === 'priority'}
+                      on:click={() => setCalendarDots('priority')}
+                    >Priority</button>
+                    <button
+                      class="theme-seg-btn"
+                      class:active={$calendarDots === 'space'}
+                      class:is-selected={$calendarDots === 'space'}
+                      role="radio"
+                      aria-checked={$calendarDots === 'space'}
+                      on:click={() => setCalendarDots('space')}
+                    >Space</button>
+                  </div>
+                </div>
+                {#if !phone}<p class="setting-hint">Space uses each space's color from Organize.</p>{/if}
 
                 <div class="setting-row">
                   <div class="setting-label">Time format</div>

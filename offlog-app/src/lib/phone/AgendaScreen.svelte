@@ -3,7 +3,8 @@
   import { onMount, onDestroy } from 'svelte';
   import type { TaskDoc } from '../types';
   import { getAllTasksDue, subscribe } from '../db';
-  import { showError } from '../store';
+  import { showError, spaces } from '../store';
+  import { calendarDots, calendarDotColor } from '../shared/calendarDots';
   import { localDateStr } from '../utils';
   import { onNewDay } from '../today';
   import { getWeekStartsMonday, WEEK_START_CHANGED } from '../../config';
@@ -144,7 +145,7 @@
       >
         <span class="n">{d.day}</span>
         <!-- Up to three dots; past that a count, so three and six differ. -->
-        <span class="dots" class:late={d.iso < today}>{#if n.length > 3}<b>{n.length}</b>{:else}{#each n as t (t._id)}<i></i>{/each}{/if}</span>
+        <span class="dots" class:late={d.iso < today}>{#if n.length > 3}<b>{n.length}</b>{:else}{#each n as t (t._id)}<i style:background={calendarDotColor(t, $calendarDots, $spaces)}></i>{/each}{/if}</span>
       </button>
     {/each}
     </div>
