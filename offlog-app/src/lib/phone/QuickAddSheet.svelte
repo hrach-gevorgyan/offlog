@@ -409,7 +409,7 @@
   .send:disabled { opacity: .4; cursor: default; }
   /* A scrolling row clips overflow on both axes; padding keeps the chips'
      44px tap extension inside it. */
-  .p-chips { padding: 7px 0; margin: 2px 0 -3px; }
+  .p-chips { padding: 7px 6px; margin: 2px -6px -3px; }
   .chips .p-chip { min-height: 36px; flex-shrink: 0; }
   .chips .p-chip::before { top: -4px; bottom: -4px; }
   .chips .p-chip[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }

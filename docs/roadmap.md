@@ -29,6 +29,14 @@ stays empty until real use puts something there.
 
 ## Ours to do
 
+- **Move a task to another project (and so another space)**, for 7.3.0.
+  Asked for in daily use on 2026-12-05. Status by name if the new project
+  has it; otherwise done stays done (last status) and the rest go to the
+  first status. Notes, steps, tags, attachments, dates, reminders, links and
+  history come along; field values the new project lacks are kept, not
+  deleted, so moving back restores them. Phone: the task's ⋯ menu; Windows:
+  the task window. Undo, a 'move' log entry, both shells. Mockups first.
+
 - **Windows without the SmartScreen warning, at no cost, via winget**
   (`winget install Offlog`; decisions.md, "Windows code signing"). Check
   winget's current terms first. Installers it downloads carry no download

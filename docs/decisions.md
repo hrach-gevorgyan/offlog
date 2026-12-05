@@ -260,10 +260,11 @@ Reopen only if many users ask.
 Nesting touches the data model, every project picker and the sidebar at
 once. Reopen only if daily use demands it.
 
-### No "Move task to another project"
+### Moving a task to another project: reopened, on the roadmap
 Statuses, blockers and field values are per project, so a move has to
-guess. Adding the task again covers the rare case. Reopen only if daily use
-asks for it.
+guess. Daily use asked for it on 2026-12-05, so the guess is fixed instead:
+same status name, else done stays done and the rest go to the first status;
+field values the new project lacks are kept, not deleted. See roadmap.md.
 
 ### Task linking: non-directional, forward-only, links survive delete
 `related` is non-directional; dependency is the separate `blocked_by`.
