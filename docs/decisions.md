@@ -245,6 +245,17 @@ first), a tag color (a display override), History (`clearLogs`,
 `pruneOldLogs`; nothing refers to it), and a deleted project's saved
 filters.
 
+### Calendar events (items that never need completing): not built
+Asked for by a user: appointments, classes and birthdays that show in the
+Agenda without a checkbox and never turn overdue. Every item in Offlog is a
+task and "done" is positional, so an item that can't be done touches
+overdue, Dashboard, Focus, stats and the Board on both shells. Weighed again
+2026-12-05: an "Event" flag would need handling in ~23 files that compute
+overdue and ~20 that compute done, and would split the app's one idea
+(everything is a task) in two. "Auto-complete at end of day" was rejected
+too: two devices completing the same task on their own make sync conflicts.
+Reopen only if many users ask.
+
 ### Sub-projects: not built
 Nesting touches the data model, every project picker and the sidebar at
 once. Reopen only if daily use demands it.
