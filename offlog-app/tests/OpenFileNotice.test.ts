@@ -68,6 +68,18 @@ describe('OpenFileNotice', () => {
     await expect(second.answer).resolves.toEqual({ open: false, dontAsk: false });
   });
 
+  it('Enter on a focused Cancel does not open; Enter elsewhere does', async () => {
+    const { container, getByText } = render(OpenFileNotice);
+    const { answer } = await ask(container);
+    let settled: unknown = null;
+    answer.then(v => (settled = v));
+    await fireEvent.keyDown(getByText('Cancel'), { key: 'Enter' });
+    await new Promise(r => setTimeout(r, 0));
+    expect(settled).toBeNull();
+    await fireEvent.keyDown(window, { key: 'Enter' });
+    await expect(answer).resolves.toEqual({ open: true, dontAsk: false });
+  });
+
   it('a second ask answers the first one no', async () => {
     const { container } = render(OpenFileNotice);
     const first = await ask(container, 'a.pdf');

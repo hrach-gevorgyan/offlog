@@ -37,7 +37,8 @@
   function onWindowKeydown(e: KeyboardEvent) {
     if (!$confirmRequest) return;
     if (e.key === 'Escape') { e.preventDefault(); respond(false); }
-    if (e.key === 'Enter')  { e.preventDefault(); respond(true); }
+    // A focused button answers Enter itself, so Enter on Cancel cancels.
+    if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); respond(true); }
   }
 </script>
 

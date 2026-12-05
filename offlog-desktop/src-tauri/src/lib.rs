@@ -199,25 +199,58 @@ fn open_web_link(url: String) -> Result<(), String> {
 }
 
 // A filename arrives on a synced doc, so it is data, never a path: keep only
-// its last component and drop what Windows refuses or treats specially.
+// its last component and drop what Windows refuses or treats specially, and
+// the direction marks that would make "x<RLO>fdp.exe" read as "xexe.pdf".
 fn safe_attachment_name(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or("");
     let cleaned: String = base.trim_start_matches('.')
         .chars()
+        .filter(|c| !matches!(c, '\u{200E}' | '\u{200F}' | '\u{061C}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'))
         .map(|c| if c.is_control() || "<>:\"|?*".contains(c) { '_' } else { c })
         .collect();
     let cleaned = cleaned.trim().trim_end_matches(['.', ' ']).to_string();
     if cleaned.is_empty() { return "attachment".into(); }
-    let stem = cleaned.split('.').next().unwrap_or("").to_ascii_uppercase();
-    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit());
-    if reserved { format!("_{cleaned}") } else { cleaned }
+    if is_reserved_device(cleaned.split('.').next().unwrap_or("")) { format!("_{cleaned}") } else { cleaned }
 }
 
-// Temp copies opened from a task. Wiped at start-up; a file still open in
-// another app is locked and simply survives until the next start.
+// Windows device names, matched on the part before the first dot with
+// trailing spaces ignored, as Win32 does ("CON .txt" is the console).
+fn is_reserved_device(stem: &str) -> bool {
+    let stem = stem.trim_end().to_uppercase();
+    if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$") { return true; }
+    let mut chars = stem.chars();
+    let head: String = chars.by_ref().take(3).collect();
+    let tail: Vec<char> = chars.collect();
+    (head == "COM" || head == "LPT") && tail.len() == 1 && matches!(tail[0], '0'..='9' | '\u{00B9}' | '\u{00B2}' | '\u{00B3}')
+}
+
+// Temp copies opened from a task, one folder per open named
+// "<unix-secs>-<random>". Each open clears folders older than an hour, and
+// start-up clears them all; a file still open in another app is locked and
+// just survives to the next sweep. Debug builds keep their own folder, since
+// they share the identifier but not the single-instance guard.
 fn open_attachments_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    Ok(app.path().app_cache_dir().map_err(|e| e.to_string())?.join("open-attachments"))
+    let name = if cfg!(debug_assertions) { "open-attachments-dev" } else { "open-attachments" };
+    Ok(app.path().app_cache_dir().map_err(|e| e.to_string())?.join(name))
+}
+
+const OPEN_COPY_MAX_AGE_SECS: u64 = 3600;
+
+// Removes every copy folder at least max_age old, one by one so a locked
+// file stops only its own folder. A name without a readable time counts as old.
+fn prune_open_copies(dir: &std::path::Path, now_secs: u64, max_age_secs: u64) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let made = name.split('-').next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        if now_secs.saturating_sub(made) >= max_age_secs {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 // Opens an attachment in its default Windows app, any file type: the user
@@ -230,8 +263,11 @@ fn open_attachment(app: tauri::AppHandle, name: String, data: String) -> Result<
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?;
-    let folder: String = (0..16).map(|_| format!("{:x}", rand::random::<u8>() % 16)).collect();
-    let dir = open_attachments_dir(&app)?.join(folder);
+    let root = open_attachments_dir(&app)?;
+    let now = now_secs();
+    prune_open_copies(&root, now, OPEN_COPY_MAX_AGE_SECS);
+    let random: String = (0..16).map(|_| format!("{:x}", rand::random::<u8>() % 16)).collect();
+    let dir = root.join(format!("{now}-{random}"));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(safe_attachment_name(&name));
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
@@ -636,7 +672,7 @@ pub fn run() {
                 tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir { file_name: Some("Offlog-dev".into()) }),
             ]);
             app.handle().plugin(log_builder.build())?;
-            if let Ok(dir) = open_attachments_dir(app.handle()) { let _ = std::fs::remove_dir_all(dir); }
+            if let Ok(dir) = open_attachments_dir(app.handle()) { prune_open_copies(&dir, now_secs(), 0); }
 
             // Debug builds get their own WebView2 profile. The default one
             // (app_local_data_dir()) is keyed only on the identifier and
@@ -898,7 +934,38 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_web_link, safe_attachment_name};
+    use super::{is_web_link, safe_attachment_name, prune_open_copies};
+
+    #[test]
+    fn attachment_names_lose_direction_marks_and_every_device_name() {
+        assert_eq!(safe_attachment_name("invoice\u{202E}fdp.exe"), "invoicefdp.exe");
+        assert_eq!(safe_attachment_name("a\u{2066}b\u{2069}\u{200F}.txt"), "ab.txt");
+        assert_eq!(safe_attachment_name("CON .txt"), "_CON .txt");
+        assert_eq!(safe_attachment_name("conin$.log"), "_conin$.log");
+        assert_eq!(safe_attachment_name("CONOUT$"), "_CONOUT$");
+        assert_eq!(safe_attachment_name("COM\u{00B9}.txt"), "_COM\u{00B9}.txt");
+        assert_eq!(safe_attachment_name("lpt\u{00B3}"), "_lpt\u{00B3}");
+        assert_eq!(safe_attachment_name("COM10.txt"), "COM10.txt");
+        assert_eq!(safe_attachment_name("CONSOLE.md"), "CONSOLE.md");
+    }
+
+    #[test]
+    fn open_copies_older_than_the_limit_go_one_folder_at_a_time() {
+        let root = std::env::temp_dir().join(format!("offlog-open-copies-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for name in ["1000-aaaa", "4500-bbbb", "legacy"] {
+            std::fs::create_dir_all(root.join(name)).unwrap();
+            std::fs::write(root.join(name).join("f.txt"), b"x").unwrap();
+        }
+        prune_open_copies(&root, 5000, 3600);
+        assert!(!root.join("1000-aaaa").exists());
+        assert!(!root.join("legacy").exists());
+        assert!(root.join("4500-bbbb").exists());
+        prune_open_copies(&root, 5000, 0);
+        assert!(!root.join("4500-bbbb").exists());
+        prune_open_copies(&root.join("missing"), 5000, 0);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn attachment_names_stay_inside_their_folder() {

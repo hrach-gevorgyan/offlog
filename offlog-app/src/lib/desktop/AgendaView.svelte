@@ -160,13 +160,16 @@
   let busyAll = false, bulkRun = 0;
   $: movableOverdue = movableToToday(overdue);
   $: finishableOverdue = completable(overdue, $projects);
-  async function runAll(kind: keyof typeof BULK_TEXT, of: number, run: () => Promise<BulkResult>) {
+  async function runAll(action: keyof typeof BULK_TEXT, of: number, run: () => Promise<BulkResult>) {
     if (busyAll) return;
     busyAll = true;
-    const text = BULK_TEXT[kind];
+    const text = BULK_TEXT[action];
     try {
       const { written, failed } = await run();
-      if (written.length) offerUndo(`overdue-all:${++bulkRun}`, text.done(written.length, of), async () => { await undoBulk(written); await load(); });
+      if (written.length) offerUndo(`overdue-all:${++bulkRun}`, text.done(written.length, failed ? of : written.length), async () => {
+        try { await undoBulk(written); } catch { showError(text.undoFail); }
+        await load();
+      });
       if (failed) showError(text.fail);
       await load();
     } catch {

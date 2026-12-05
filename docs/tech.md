@@ -236,7 +236,8 @@ ordering, `column_id` and the prefixes. In addition:
   downscaled only when larger, else kept byte for byte.
   - Opening: Android shares from cache. On desktop the file name opens it
     (`open_attachment`: copy to `<app cache>/open-attachments/<random>/`,
-    ShellExecute; folder wiped at start-up; first use asks once through
+    ShellExecute; copies older than an hour cleared at each open, all at
+    start-up, `-dev` folder for debug builds; first use asks once through
     `OpenFileNotice` (`askOpenFile()`, mounted at the App root), flag
     `offlog_attachment_open_notice_off`) and Save a copy (save dialog). A blob
     `<a download>` works only in a browser.

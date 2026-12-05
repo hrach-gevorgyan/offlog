@@ -77,17 +77,17 @@
   $: lateRows = kind === 'late' ? (sections[0]?.tasks ?? []) : [];
   $: movable = movableToToday(lateRows);
   $: finishable = completable(lateRows, $projects);
-  async function runAll(kind: keyof typeof BULK_TEXT, of: number, run: () => Promise<BulkResult>) {
+  async function runAll(action: keyof typeof BULK_TEXT, of: number, run: () => Promise<BulkResult>) {
     if (busyAll) return;
     busyAll = true;
-    const text = BULK_TEXT[kind];
+    const text = BULK_TEXT[action];
     try {
       const { written, failed } = await run();
       const undo = async () => {
         try { await undoBulk(written); } catch { showError(text.undoFail); }
         load(); reloadTasks().catch(() => {});
       };
-      if (written.length) showToast(text.done(written.length, of), undo);
+      if (written.length) showToast(text.done(written.length, failed ? of : written.length), undo);
       if (failed) showError(text.fail);
     } finally {
       busyAll = false;

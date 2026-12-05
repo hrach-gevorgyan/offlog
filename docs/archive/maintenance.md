@@ -9,6 +9,35 @@ pass 22 and maintenance.md's scoping note.
 
 ---
 
+## 34th run — 2026-12-05 (on `main`, before 7.2.0)
+
+Asked for by the owner before releasing 7.2.0 as a stable release. Same
+three audits as the 33rd, aimed at what landed since v7.1.0: Windows
+attachment Open/Save with its one-time notice, calendar dots, Overdue's
+Complete all and Move all to today on both shells, Feedback in Settings.
+Gates green by exit code before and after (check, zero-warning build,
+vitest 1555 → 1588, cargo build with no warnings, 29 → 31 Rust tests).
+Fixed: Enter on a focused Cancel confirmed, in the new Open notice and in
+the older ConfirmDialog (a delete); the window handler now leaves a focused
+button its own Enter. Opened attachment copies piled up until a restart
+(a tray app runs for weeks): each Open now clears copies older than an
+hour, start-up clears folder by folder so one locked file stops only its
+own, and debug builds use their own folder (they share the identifier but
+not the single-instance guard). Complete all and Move all to today trusted
+rows read before the loop, so a task ticked or synced mid-run could advance
+a repeat twice or take a stale status into another project; each task is
+re-read and skipped if its status, date or project changed. Thumbnail
+object URLs could be made twice or after close and never revoked (both
+shells). File names now lose Unicode direction marks (a disguised
+extension) and every device-name form (`CON .txt`, `CONIN$`, `COM¹`).
+The notice now says edits in the other app aren't saved back. Docs:
+security.md §8 names the real guard for Open (no outside code runs in the
+app), the unsafe-code list counts `open_attachment`'s ShellExecute.
+Deferred: the `tar` ^8 override (forced on Capacitor CLI, which asks for
+^7) can go at the next Capacitor CLI bump; two old clippy style hints in
+`pairing.rs:100` and `sync_host.rs:475`.
+Size: dist 2.1 MB, unchanged. Installer and APK not built here.
+
 ## 33rd run — 2026-11-30 (on `feat/custom-titlebar`, before 7.1.0)
 
 Asked for by the owner after a full audit the same session (security,

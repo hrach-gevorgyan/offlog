@@ -4,6 +4,8 @@ import { get, type Writable } from 'svelte/store';
 import type { ProjectDoc, TaskDoc } from '../src/lib/types';
 
 const getAllTasksDue = vi.fn();
+// The bulk actions re-read each task; by default it is as listed.
+const getTaskById = vi.fn(async (id: string) => ((await getAllTasksDue()) as { _id: string }[]).find(t => t._id === id) ?? null);
 const getDashboardData = vi.fn();
 const getTasksForProject = vi.fn();
 const updateTask = vi.fn();
@@ -12,6 +14,7 @@ vi.mock('../src/lib/db', () => ({
   getDashboardData: (...a: unknown[]) => getDashboardData(...a),
   getTasksForProject: (...a: unknown[]) => getTasksForProject(...a),
   updateTask: (...a: unknown[]) => updateTask(...a),
+  getTaskById: (id: string) => getTaskById(id),
   duplicateTask: vi.fn(), archiveTask: vi.fn(), deleteTask: vi.fn(),
   computeDropPosition: () => 1024,
   subscribe: () => () => {},
@@ -161,6 +164,23 @@ describe('phone task lists', () => {
     await fireEvent.click(getByRole('button', { name: 'Overdue actions' }));
     expect(queryByRole('button', { name: /^Complete all/ })).toBeNull();
     expect(queryByRole('button', { name: /^Move all to today/ })).toBeTruthy();
+  });
+
+  it('Late: a task that changed since the list was read is left alone', async () => {
+    getAllTasksDue.mockResolvedValue([task('task:Old', day(-3)), task('task:Ticked', day(-2), { recurrence: 'weekly' } as Partial<TaskDoc>)]);
+    getTaskById.mockImplementation(async (id: string) => id === 'task:Ticked'
+      ? task('task:Ticked', day(5), { recurrence: 'weekly' } as Partial<TaskDoc>)
+      : task(id, day(-3)));
+    try {
+      const { findByText, getByRole } = render(TaskListScreen, { kind: 'late' });
+      await findByText('Old');
+      await pickAll(getByRole, 'Complete all');
+      await waitFor(() => expect(get(toast)?.text).toBe('Completed 1 task'));
+      expect(updateTask).toHaveBeenCalledTimes(1);
+      expect(updateTask).toHaveBeenCalledWith('task:Old', { column_id: 'col:done' });
+    } finally {
+      getTaskById.mockImplementation(async (id: string) => ((await getAllTasksDue()) as { _id: string }[]).find(t => t._id === id) ?? null);
+    }
   });
 
   it('Today: no late row when nothing is late', async () => {

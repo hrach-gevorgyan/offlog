@@ -193,8 +193,8 @@ was built to is complete. Bugs get fixed, dependencies get updated,
 security reports get answered.
 
 Every release runs a zero-warning build, a clean type check and
-**<!--DYN:test_count-->1555<!--/DYN--> tests** through CI. It has been
-through <!--DYN:maintenance_passes-->33<!--/DYN--> structured
+**<!--DYN:test_count-->1588<!--/DYN--> tests** through CI. It has been
+through <!--DYN:maintenance_passes-->34<!--/DYN--> structured
 maintenance audits against a checklist built from real shipped bugs
 ([what each one found](docs/archive/maintenance.md)).
 

@@ -25,11 +25,18 @@
   async function loadThumbs(list: typeof files) {
     for (const a of list) {
       if (thumbs[a.key] || !isAttachmentImage(a.filename)) continue;
-      try { thumbs[a.key] = URL.createObjectURL(await getAttachmentBlob(task._id, a.key)); thumbs = thumbs; }
+      try {
+        const blob = await getAttachmentBlob(task._id, a.key);
+        // A second pass or a closed sheet got here first: no URL to leak.
+        if (destroyed || thumbs[a.key]) continue;
+        thumbs[a.key] = URL.createObjectURL(blob);
+        thumbs = thumbs;
+      }
       catch { /* a thumbnail is optional */ }
     }
   }
-  onDestroy(() => { for (const u of Object.values(thumbs)) URL.revokeObjectURL(u); });
+  let destroyed = false;
+  onDestroy(() => { destroyed = true; for (const u of Object.values(thumbs)) URL.revokeObjectURL(u); });
 
   // Returns why the file was not attached, or null.
   async function attachOne(file: File, count: number): Promise<string | null> {

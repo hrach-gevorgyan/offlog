@@ -69,6 +69,19 @@ describe('ConfirmDialog result', () => {
     await expect(p2).resolves.toBe(true);
   });
 
+  // Enter on a focused Cancel is the button's own: it must never confirm.
+  it('Enter on a focused Cancel does not confirm', async () => {
+    const { container } = render(ConfirmDialog);
+    const { answer: p } = await ask(container);
+    let settled: boolean | null = null;
+    p.then(v => (settled = v));
+    await fireEvent.keyDown(cancelBtn(container), { key: 'Enter' });
+    await new Promise(r => setTimeout(r, 0));
+    expect(settled).toBeNull();
+    await fireEvent.click(cancelBtn(container));
+    await expect(p).resolves.toBe(false);
+  });
+
   // Cancelling by clicking the backdrop must not read as a confirm — this is
   // the path guarding destructive actions.
   it('resolves false on a scrim click', async () => {

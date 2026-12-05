@@ -33,7 +33,8 @@
   function onWindowKeydown(e: KeyboardEvent) {
     if (!$openNoticeRequest) return;
     if (e.key === 'Escape') { e.preventDefault(); respond(false); }
-    if (e.key === 'Enter' && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); respond(true); }
+    // A focused button or the tick box answers Enter itself (Cancel must stay Cancel).
+    if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement)) { e.preventDefault(); respond(true); }
   }
 
   $: ext = $openNoticeRequest ? attachmentExtension($openNoticeRequest.filename).slice(0, 4).toUpperCase() : '';
@@ -49,7 +50,7 @@
       <span class="notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.fileCaution}</svg></span>
       <h2 class="notice-title" id="open-notice-title">Open this file?</h2>
     </div>
-    <p class="notice-text" id="open-notice-text">It opens in its default app on this PC. Programs and scripts can harm your computer, so only open files you trust.</p>
+    <p class="notice-text" id="open-notice-text">It opens in its default app on this PC. Programs and scripts can harm your computer, so only open files you trust. Changes you make there aren't saved back to Offlog; use Save a copy to keep them.</p>
     <div class="notice-file">
       {#if $openNoticeRequest.thumbUrl}
         <img class="notice-thumb" src={$openNoticeRequest.thumbUrl} alt="" />

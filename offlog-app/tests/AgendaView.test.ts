@@ -10,11 +10,13 @@ const NOW = new Date('2026-03-11T10:00:00');   // a Wednesday, local time
 
 const updateTask = vi.fn().mockResolvedValue(undefined);
 const getAllTasksDue = vi.fn().mockResolvedValue([]);
+// The bulk actions re-read each task; by default it is as listed.
+const getTaskById = vi.fn(async (id: string) => ((await getAllTasksDue()) as { _id: string }[]).find(t => t._id === id) ?? null);
 vi.mock('../src/lib/db', () => ({
   getAllTasksDue: (...a: unknown[]) => getAllTasksDue(...a),
   updateTask: (...a: unknown[]) => updateTask(...a),
   subscribe: vi.fn().mockReturnValue(() => {}),
-  getTaskById: vi.fn().mockResolvedValue(null),
+  getTaskById: (id: string) => getTaskById(id),
   // reached only when a row is opened into CardDetail
   getAllTags: vi.fn().mockResolvedValue([]),
   getTagColorOverrides: vi.fn().mockResolvedValue({}),

@@ -9,6 +9,11 @@ import { safeFileName } from '../src/lib/shared/taskHelpers';
 describe('safeFileName', () => {
   const BS = String.fromCharCode(92); // a literal backslash, kept out of the regex soup
 
+  it('drops direction marks that would disguise the real extension', () => {
+    expect(safeFileName('invoice\u202Efdp.exe')).toBe('invoicefdp.exe');
+    expect(safeFileName('a\u2066b\u2069\u200F.txt')).toBe('ab.txt');
+  });
+
   it('keeps an ordinary filename intact', () => {
     expect(safeFileName('holiday photo.jpg')).toBe('holiday photo.jpg');
     expect(safeFileName('Q3 report (final).pdf')).toBe('Q3 report (final).pdf');

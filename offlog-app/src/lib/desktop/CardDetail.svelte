@@ -155,7 +155,9 @@
         : '';
     } catch { /* a nudge only; a failed lookup just shows none */ }
   }
+  let destroyed = false;
   onDestroy(() => {
+    destroyed = true;
     clearTimeout(titleCheckTimer); clearTimeout(notesCheckTimer);
     for (const url of Object.values(thumbnailUrls)) URL.revokeObjectURL(url);
   });
@@ -583,6 +585,8 @@
       if (removedAttachmentKeys.has(a.key) || thumbnailUrls[a.key] || !isAttachmentImage(a.filename)) continue;
       try {
         const blob = await getAttachmentBlob(task._id!, a.key);
+        // A second pass or a closed window got here first: no URL to leak.
+        if (destroyed || thumbnailUrls[a.key]) continue;
         thumbnailUrls[a.key] = URL.createObjectURL(blob as Blob);
         thumbnailUrls = thumbnailUrls;
       } catch { /* thumbnail is a nice-to-have, not worth surfacing an error for */ }

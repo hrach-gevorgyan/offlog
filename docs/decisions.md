@@ -107,10 +107,10 @@ field; the phone saves each change at once.
 ### Desktop Open hands any file to Windows, at the user's risk
 Open writes a temp copy and lets Windows open it in its default app, every
 type included: a personal app, the user's own files. The first Open shows a
-notice with "Don't show this again" (per PC). No allowlist, no read-only
-copy, no download mark: they would only get in the user's way. Edits made in
-the other app stay in the temp copy, cleared at the next start; Save a copy
-is for keeping one.
+notice with "Don't ask again" (per PC). No allowlist, no read-only copy, no
+download mark: they would only get in the user's way. Edits made in the
+other app stay in the temp copy, which is cleared later, and the notice says
+so; Save a copy is for keeping one.
 
 ### Backups inline attachments
 Every backup is a full snapshot with attachments as base64, so the backup

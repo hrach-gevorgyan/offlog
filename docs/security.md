@@ -320,10 +320,14 @@ runs a file, and any file can be renamed.
 - **Open (Windows) is the user's call.** It writes a copy to the app's
   cache folder and hands it to Windows, which opens it in its default app,
   whatever the type; a program or script would run. The first Open warns
-  about that, with "Don't show this again". The filename is cleaned on the
-  native side too (last path part only, no reserved names), and the page
-  can only ask to open bytes it already holds, never an arbitrary path.
-  Copies are wiped at the next start.
+  about that, with "Don't ask again", and says changes made there aren't
+  saved back. The filename is cleaned on the native side too (last path
+  part only, no device names, no direction marks), and the command opens
+  only the copy it just wrote, never a path the page names. It takes
+  whatever bytes the page sends, so what keeps hostile code from using it
+  is that none can run in the app: no remote scripts (the CSP allows only
+  the app's own), and every `{@html}` is a fixed internal constant.
+  Copies older than an hour go at each Open, the rest at the next start.
 
 ---
 

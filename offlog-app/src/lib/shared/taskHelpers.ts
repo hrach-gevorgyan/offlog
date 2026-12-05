@@ -145,6 +145,8 @@ export function safeFileName(name: string): string {
   const cleaned = base
     // Leading dots, so "..", "../" remnants and dotfiles cannot climb or hide.
     .replace(/^\.+/, '')
+    // Direction marks, which can make "x<RLO>fdp.exe" read as "xexe.pdf".
+    .replace(/[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/g, '')
     // Control characters, and the ones Windows refuses in a filename.
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f<>:\"|?*]/g, '_')

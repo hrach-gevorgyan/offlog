@@ -3,9 +3,9 @@
 A scheduled audit. **Not a feature session:** external behavior stays identical. Read this whole
 file first; CLAUDE.md's rules apply throughout.
 
-**Current pointer** — last pass: **33rd run** (2026-11-30, on `feat/custom-titlebar`): audit
-before 7.1.0; fixes ship in 7.1.0. Next pass due: **2027-03-02, or on the next bug hit in daily
-use, whichever is first.** Past passes: [archive/maintenance.md](archive/maintenance.md).
+**Current pointer** — last pass: **34th run** (2026-12-05, on `main`): audit before 7.2.0;
+fixes ship in 7.2.0. Next pass due: **2027-03-05, or on the next bug hit in daily use, whichever
+is first.** Past passes: [archive/maintenance.md](archive/maintenance.md).
 
 Run three differently-aimed cycles: (1) the Phase 1 checklist, (2) an adversarial
 data-loss/integrity audit, (3) a stability audit of what degrades over weeks of continuous use.
@@ -85,7 +85,9 @@ Not covered here: clean-checkout builds (CI) and incremental Android builds (own
 - **`src-tauri/` unsafe** — exactly five kinds (count kinds, not occurrences):
   `TerminateJobObject` FFI in `lib.rs`; console calls in `sync_host.rs`'s `stop_gracefully`;
   DPAPI in `secure_storage.rs`; `ShellExecuteW` in `open_web_link` (only `is_web_link`-checked
-  http(s)); the overlay window in `snap_layout.rs`. `debug_capture.rs` is debug-only. A sixth
+  http(s)) and `open_attachment` (only the temp copy it just wrote, name through
+  `safe_attachment_name`; any file type by design, decisions.md); the overlay window in
+  `snap_layout.rs`. `debug_capture.rs` is debug-only. A sixth
   kind is a finding; none may take attacker-controlled input. `pairing.rs` logs outcomes, never
   codes or credentials.
 - **Sync requests** — credentials never interpolated into anything executed, logged in full, or
