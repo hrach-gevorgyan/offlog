@@ -706,6 +706,10 @@ Notification icons, build steps and the no-Gradle rule: CLAUDE.md.
 `offlog-desktop/`'s `frontendDist` is `offlog-app/dist`; the only new code
 is Rust.
 
+**Print.** Ctrl+P or the header button prints the open project's open tasks, as
+its view filters them: `PrintSheet.svelte` replaces the app on paper and calls
+`window.print()`. Not on Android, whose WebView cannot print.
+
 **Title bar.** No native frame (`decorations: false`);
 `window_state_flags()` never saves or restores `DECORATIONS`.
 `TitleBar.svelte` sits above the page and the lock screen; sidebar parts

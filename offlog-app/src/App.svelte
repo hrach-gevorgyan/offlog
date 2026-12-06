@@ -8,18 +8,19 @@
   import { get } from 'svelte/store';
   import { init, activeProject, activeProjectId, activeSpaceId, projectTasks, projects, spaces, reloadTasks, errorToast, modalOpen, showError } from './lib/store';
   import { updateProject, subscribeUndo, undoDelete, getTaskById, syncNow, syncOnResume, getCustomFieldDefs, subscribe as subscribeDb } from './lib/db';
-  import type { CustomFieldDef } from './lib/types';
-  import type { CustomFieldFilter } from './lib/utils';
+  import type { CustomFieldDef, ProjectDoc, TaskDoc } from './lib/types';
+  import { filterTasks, type CustomFieldFilter } from './lib/utils';
   import { pendingOpenTaskId, notificationActionError } from './lib/notifications';
   import { undoToasts, offerUndo, dismissUndo, runUndo, holdUndo, releaseUndo, releasePointerHolds, shortTitle } from './lib/undoToast';
   import { applyTheme, watchSystemTheme, getThemeMode, setThemeMode, isEffectivelyDark, getHighContrast, setHighContrast } from './lib/theme';
-  import { getCommands, projectCommands } from './lib/desktop/commands';
+  import { getCommands, printCommand, projectCommands } from './lib/desktop/commands';
+  import { printGroups } from './lib/desktop/printGroups';
   // Type-only: the desktop views load through desktopViews.ts (see below).
   import type Sidebar from './lib/desktop/Sidebar.svelte';
   import ConfirmDialog from './lib/desktop/ConfirmDialog.svelte';
   import OpenFileNotice from './lib/desktop/OpenFileNotice.svelte';
   import NamePrompt from './lib/desktop/NamePrompt.svelte';
-  import { hasShownNamePrompt, markNamePromptShown, isTauri, invokeTauri, isAppLockEnabled, getAppLockTimeoutMinutes, syncPrivacyScreen, isSyncEnabled, takeUpdateRelaunch } from './config';
+  import { hasShownNamePrompt, markNamePromptShown, isTauri, invokeTauri, isAppLockEnabled, getAppLockTimeoutMinutes, syncPrivacyScreen, isSyncEnabled, takeUpdateRelaunch, isNativePlatform } from './config';
   import { closeOnBack, closeAll, openLayers } from './lib/modalStack';
   import AppLock from './lib/desktop/AppLock.svelte';
   import UpdateModal from './lib/desktop/UpdateModal.svelte';
@@ -128,6 +129,21 @@
   }
   $: resetKanbanFilters($activeProjectId);
 
+  // Print: what the open project's view shows, filters included. Android's
+  // WebView cannot print.
+  let listShown: TaskDoc[] = [];
+  let printing: { project: ProjectDoc; spaceName: string; tasks: TaskDoc[] } | null = null;
+  $: canPrint = !!Desktop && !$isPhone && !isNativePlatform() && !showDashboard && !showFocus && !showAgenda && !!$activeProject;
+  function printProject() {
+    const project = get(activeProject);
+    if (!canPrint || locked || printing || !project) return;
+    const tasks = currentView === 'list' ? listShown
+      : filterTasks(get(projectTasks), kbSearch, kbFilterCol, kbFilterPrio, kbFilterTag, kbCustomFieldFilters)
+        .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || a.position - b.position);
+    if (!printGroups(project, tasks).length) { showError('There are no open tasks to print.'); return; }
+    printing = { project, spaceName: activeSpace?.name ?? '', tasks };
+  }
+
   // The command palette lives inside GlobalSearch. Sidebar's
   // openSettings/openTimeTravel/openTrash must stay `export`ed top-level
   // functions in its instance — that's the only form Svelte 5's
@@ -155,6 +171,7 @@
     // (the sync status shows it), not the global "Something went wrong".
     syncNow: () => { if (isSyncEnabled()) syncNow().catch(() => {}); },
   }), ...projectCommands($projects, $spaces, id => { showDashboard = false; showAgenda = false; showFocus = false; goToProject(id); })];
+  $: paletteCommands = canPrint ? [...commands, printCommand(printProject)] : commands;
   let searchDetailTask: import('./lib/types').TaskDoc | null = null;
   let searchDetailProject: import('./lib/types').ProjectDoc | null = null;
   // See KanbanBoard.svelte's identical detailOpenSession for why this
@@ -242,6 +259,8 @@
     // Ctrl+F too: unhandled, it opens the browser engine's own find-on-page bar.
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'f')) { e.preventDefault(); if (get(isPhone)) switchTab('search'); else openSearch(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key === 'n') { e.preventDefault(); if (get(isPhone)) { if (!get(modalOpen)) phoneActions.quickAdd(); } else openQuickAdd(); return; }
+    // Always taken: unhandled, the browser engine prints the app's own window.
+    if ((e.ctrlKey || e.metaKey) && e.key === 'p') { e.preventDefault(); if (!get(modalOpen)) printProject(); return; }
     // Don't hijack "?" while the user is typing in a field.
     const el = e.target as HTMLElement;
     const typing = el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.isContentEditable;
@@ -712,7 +731,7 @@
 
           <!-- Under the title bar the search button is hidden, so in List
                view the group would be an empty pill. -->
-          {#if !useTitleBar || currentView === 'kanban'}
+          {#if !useTitleBar || currentView === 'kanban' || canPrint}
           <div class="search-filter-group">
             <!-- One button and one modal either way: GlobalSearch folds
                  search and commands together. List view has its own local
@@ -737,6 +756,11 @@
             {#if currentView === 'kanban'}
               <span class="search-filter-divider"></span>
               <svelte:component this={Desktop.FilterBar} compact project={$activeProject} allTags={kbAllTags} tasks={$projectTasks} customFields={customFieldDefs} bind:search={kbSearch} bind:filterCol={kbFilterCol} bind:filterPrio={kbFilterPrio} bind:filterTag={kbFilterTag} bind:customFieldFilters={kbCustomFieldFilters} />
+            {/if}
+            {#if canPrint}
+              <button class="search-btn" on:click={printProject} title="Print (Ctrl+P)" aria-label="Print (Ctrl+P)">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.print}</svg>
+              </button>
             {/if}
           </div>
           {/if}
@@ -772,7 +796,7 @@
             }}
           />
         {:else}
-          <svelte:component this={Desktop.ListView} project={$activeProject} tasks={$projectTasks} />
+          <svelte:component this={Desktop.ListView} project={$activeProject} tasks={$projectTasks} bind:shown={listShown} />
         {/if}
       </div>
 
@@ -842,7 +866,7 @@
   {#key searchSession}
     <svelte:component
       this={Desktop.GlobalSearch}
-      {commands}
+      commands={paletteCommands}
       on:close={() => showSearch = false}
       on:open={(e) => { openSearchDetail(e.detail.task, e.detail.project); showSearch = false; }}
     />
@@ -861,6 +885,10 @@
   {/key}
 {/if}
 
+{#if printing && Desktop}
+  <svelte:component this={Desktop.PrintSheet} {...printing} on:close={() => (printing = null)} />
+{/if}
+
 {#if showShortcuts}
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
   <div class="scrim" on:click|self={closeShortcuts} in:fade={scrimIn} out:fade={scrimOut}>
@@ -874,6 +902,7 @@
         <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>F</kbd><span class="shortcut-desc">Search (same as Ctrl+K)</span></div>
         <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>N</kbd><span class="shortcut-desc">Quick add task</span></div>
         {#if isTauri()}<div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>O</kbd><span class="shortcut-desc">Bring Offlog to the front, from any app</span></div>{/if}
+        <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>P</kbd><span class="shortcut-desc">Print the open project</span></div>
         <div class="shortcut-row"><kbd>?</kbd><span class="shortcut-desc">Show this list</span></div>
         <div class="shortcut-row"><kbd>Esc</kbd><span class="shortcut-desc">Close any open panel</span></div>
         <div class="shortcut-row"><kbd>Enter</kbd><span class="shortcut-desc">Open a focused card, save a rename</span></div>

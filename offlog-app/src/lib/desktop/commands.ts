@@ -52,6 +52,10 @@ export function projectCommands(projects: ProjectDoc[], spaces: SpaceDoc[], open
   });
 }
 
+// Offered only while a project is open.
+export const printCommand = (run: () => void): Command =>
+  ({ id: 'print', label: 'Print this project', keywords: 'pdf paper save export', run, icon: 'print' });
+
 export function getCommands(ctx: CommandContext): Command[] {
   return [
     { id: 'dashboard', label: 'Go to Dashboard', keywords: 'home view', run: ctx.goToDashboard, icon: 'dashboard' },

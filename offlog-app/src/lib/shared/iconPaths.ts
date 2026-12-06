@@ -45,6 +45,7 @@ export const ICON = {
   archive: '<rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5V19a1 1 0 001 1h12a1 1 0 001-1V8.5M10 12.5h4"/>',
   // Duplicate a task and copy to the clipboard: both make a copy.
   moveTo: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8 12h8M12.8 8.8L16 12l-3.2 3.2"/>',
+  print: '<path d="M7 8.5V3.5h10v5M7 17H5.5A1.5 1.5 0 014 15.5v-5A2 2 0 016 8.5h12a2 2 0 012 2v5a1.5 1.5 0 01-1.5 1.5H17"/><rect x="7" y="13.5" width="10" height="7" rx="1"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 00-1.5-1.5H6A1.5 1.5 0 004.5 6v8A1.5 1.5 0 006 15.5h2.5"/>',
   // Privacy: what stays on the device. Never the Blocked circle.
   shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',

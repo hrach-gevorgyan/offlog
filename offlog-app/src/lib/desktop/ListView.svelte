@@ -20,6 +20,9 @@
 
   export let project: ProjectDoc;
   export let tasks: TaskDoc[];
+  // Bound by App to print what is on screen.
+  export let shown: TaskDoc[] = [];
+  $: shown = sorted;
 
   // A real data grid: saved filters, column selection and reordering,
   // native horizontal scroll (no truncation, ever), multi-column sort,
