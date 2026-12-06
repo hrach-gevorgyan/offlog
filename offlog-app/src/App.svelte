@@ -269,6 +269,13 @@
     if (e.key === 'Escape' && sidebarOpen) { closeSidebar(); return; }
   }
 
+  // A file dropped where nothing takes it would replace the app with the file.
+  function refuseFileDrop(e: DragEvent) {
+    if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'none';
+  }
+
   // Android hardware/gesture back button: delegate to browser history when
   // there's somewhere to go back to (which is exactly when an overlay
   // registered via closeOnBack has pushed an entry — see modalStack.ts).
@@ -640,7 +647,7 @@
   ];
 </script>
 
-<svelte:window on:keydown={onKeydown} on:blur={releasePointerHolds}/>
+<svelte:window on:dragover={refuseFileDrop} on:drop={refuseFileDrop} on:keydown={onKeydown} on:blur={releasePointerHolds}/>
 <svelte:document on:visibilitychange={() => { if (document.hidden) releasePointerHolds(); }}/>
 
 {#if locked}

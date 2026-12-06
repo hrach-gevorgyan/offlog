@@ -702,3 +702,63 @@ describe('CardDetail Move to project', () => {
     expect(u.queryByText('Move to project')).toBeNull();
   });
 });
+
+describe('CardDetail dropped and pasted files', () => {
+  const txt = (name = 'notes.txt') => new File(['x'], name, { type: 'text/plain' });
+  const transfer = (files: File[], types = ['Files']) => ({ files, types, dropEffect: 'none' });
+  const open = () => render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+  // Each render's close leaves an async popstate behind; let it settle.
+  beforeEach(() => new Promise<void>(r => setTimeout(r, 450)));
+
+  it('a file dropped anywhere on the editor is attached, shown, and saved on close', async () => {
+    const u = open();
+    const overlay = u.container.querySelector('.overlay')!;
+    await fireEvent.dragOver(overlay, { dataTransfer: transfer([txt()]) });
+    u.getByText('Drop to attach');
+    await fireEvent.drop(u.getByPlaceholderText('Task title'), { dataTransfer: transfer([txt(), txt('two.txt')]) });
+    expect(u.queryByText('Drop to attach')).toBeNull();
+    await waitFor(() => { u.getByLabelText('Open notes.txt'); u.getByLabelText('Open two.txt'); });
+    expect(addAttachment).not.toHaveBeenCalled();
+    await fireEvent.click(u.getByLabelText('Close'));
+    await waitFor(() => expect(addAttachment.mock.calls.map(c => c[1].filename)).toEqual(['notes.txt', 'two.txt']));
+  });
+
+  it('closing at once still saves a file that is being read', async () => {
+    const u = open();
+    fireEvent.drop(u.container.querySelector('.overlay')!, { dataTransfer: transfer([txt()]) });
+    fireEvent.click(u.getByLabelText('Close'));
+    await waitFor(() => expect(addAttachment).toHaveBeenCalledWith('task:1', expect.objectContaining({ filename: 'notes.txt' })));
+  });
+
+  it('a file that is not allowed says why', async () => {
+    const u = open();
+    await fireEvent.drop(u.container.querySelector('.overlay')!, { dataTransfer: transfer([txt('photo.heic')]) });
+    await waitFor(() => expect(u.container.textContent).toContain('HEIC/HEIF photos'));
+  });
+
+  it('dragged text is left alone', async () => {
+    const u = open();
+    await fireEvent.dragOver(u.container.querySelector('.overlay')!, { dataTransfer: transfer([], ['text/plain']) });
+    expect(u.queryByText('Drop to attach')).toBeNull();
+  });
+
+  it('a pasted file is attached, even while typing', async () => {
+    const u = open();
+    await fireEvent.paste(u.getByPlaceholderText('Task title'), { clipboardData: transfer([txt()]) });
+    await waitFor(() => u.getByLabelText('Open notes.txt'));
+  });
+
+  it('a pasted screenshot gets a name of its own', async () => {
+    const u = open();
+    await fireEvent.paste(document.body, { clipboardData: transfer([new File(['x'], 'image.txt')]) });
+    await waitFor(() => u.getByLabelText(/^Open Screenshot \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.txt$/));
+  });
+
+  it('in a text field, text copied along with a picture of it pastes as text', async () => {
+    const u = open();
+    const clip = { clipboardData: transfer([txt()], ['text/plain', 'Files']) };
+    expect(await fireEvent.paste(u.getByPlaceholderText('Task title'), clip)).toBe(true);
+    await new Promise(r => setTimeout(r, 30));
+    expect(u.queryByLabelText('Open notes.txt')).toBeNull();
+  });
+});

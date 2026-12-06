@@ -15,7 +15,7 @@
   import { trapFocus } from '../focusTrap';
   import PinStar from './PinStar.svelte';
   import CalendarPicker from './CalendarPicker.svelte';
-  import { findDuplicateChecklistItems } from '../utils';
+  import { findDuplicateChecklistItems, localDateStr } from '../utils';
   import { hapticToggle } from '../haptics';
   import RepeatReminderBlock from './carddetail/RepeatReminderBlock.svelte';
   import ChecklistBlock from './carddetail/ChecklistBlock.svelte';
@@ -565,12 +565,73 @@
     }
   }
 
-  async function onFilesPicked(e: Event) {
+  function onFilesPicked(e: Event) {
     const input = e.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     input.value = ''; // allow picking the same filename again later
-    if (!files.length) return;
+    attachFiles(files);
+  }
 
+  // One batch at a time, so each sees how many the last one attached; a save
+  // waits for the one still being read.
+  let attachJob: Promise<void> = Promise.resolve();
+  function attachFiles(files: File[]) {
+    if (files.length) attachJob = attachJob.then(() => attachBatch(files));
+  }
+
+  // Files dropped or pasted anywhere on the editor; what came in is shown.
+  async function attachAndShow(files: File[]) {
+    if (!files.length || leaving) return;
+    attachFiles(files);
+    showExtras = true;
+    showAttachmentsBlock = true;
+    await attachJob;
+    await tick();
+    document.querySelector('.attachments-field')?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  let dropping = false;
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+  function onFileDragOver(e: DragEvent) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = 'copy';
+    dropping = true;
+  }
+  // Every element the pointer crosses fires this; only leaving the whole
+  // editor, or the window, has nowhere inside to go to.
+  function onFileDragLeave(e: DragEvent) {
+    if (!(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) dropping = false;
+  }
+  // Caught on the way down: the notes editor would type a text file's contents.
+  function onFileDrop(e: DragEvent) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dropping = false;
+    attachAndShow(Array.from(e.dataTransfer!.files));
+  }
+
+  // Office copies a picture of the text along with the text: in a text field
+  // the text wins.
+  function onFilePaste(e: ClipboardEvent) {
+    const files = Array.from(e.clipboardData?.files ?? []);
+    if (!files.length || !isTopLayer(requestClose)) return;
+    const el = e.target as HTMLElement | null;
+    const typing = el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || !!el?.closest?.('[contenteditable="true"]');
+    if (typing && e.clipboardData!.types.includes('text/plain')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    attachAndShow(files.map(named));
+  }
+  // A pasted screenshot has no name of its own.
+  function named(f: File): File {
+    if (!/^image\.\w+$/i.test(f.name)) return f;
+    const d = new Date(), p = (n: number) => String(n).padStart(2, '0');
+    return new File([f], `Screenshot ${localDateStr(d)} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}.${f.name.split('.').pop()}`, { type: f.type });
+  }
+
+  async function attachBatch(files: File[]) {
     attachmentError = '';
     attachmentBusy = true;
     const failures: string[] = [];
@@ -689,6 +750,7 @@
   }
 
   async function persist(): Promise<string[]> {
+    await attachJob;
     const errors: string[] = [
       ...await flushAttachments(),
       ...await flushRelated(),
@@ -835,12 +897,12 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown} on:click={onWindowClick} on:resize={closeMoveList} />
+<svelte:window on:paste|capture={onFilePaste} on:keydown={onWindowKeydown} on:click={onWindowClick} on:resize={closeMoveList} />
 
 <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 {#if __introReady}
-<div class="overlay" on:click|self={finish} in:fade={scrimIn} out:fade={scrimOut}>
-  <div class="panel" role="dialog" aria-modal="true" aria-label="Edit task" on:scroll={closeMoveList} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
+<div class="overlay" on:dragover|capture={onFileDragOver} on:dragleave={onFileDragLeave} on:drop|capture={onFileDrop} on:click|self={finish} in:fade={scrimIn} out:fade={scrimOut}>
+  <div class="panel" class:dropping role="dialog" aria-modal="true" aria-label="Edit task" on:scroll={closeMoveList} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
     <div class="panel-header">
       <textarea class="title-input" bind:value={title} aria-label="Task title" placeholder="Task title" rows="1" on:input={(e) => { const t = e.currentTarget; t.style.height='auto'; t.style.height=t.scrollHeight+'px'; }}></textarea>
       <div class="menu-wrap">
@@ -1039,6 +1101,7 @@
     {/if}
 
   </div>
+  {#if dropping}<div class="drop-hint">Drop to attach</div>{/if}
 </div>
 {/if}
 
@@ -1071,6 +1134,12 @@
     border: 1px solid var(--glass-edge); border-radius: var(--radius);
     box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
     overflow-y: auto;
+  }
+  .panel.dropping { outline: 2px dashed var(--accent); outline-offset: 4px; }
+  .drop-hint {
+    position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%); pointer-events: none;
+    padding: 8px 16px; border-radius: 999px; font-size: var(--fs-m); font-weight: 600;
+    background: var(--inverse-surface); color: var(--on-inverse); box-shadow: var(--elev-2);
   }
   .panel-header { display: flex; gap: .15rem; align-items: flex-start; }
   .panel-header .title-input { margin-right: .4rem; }
@@ -1268,6 +1337,7 @@
   /* position: relative makes it the pills' offsetParent, which the
      centring in statusScroll() measures from. */
   .status-bar {
+    flex-shrink: 0; /* a scroller would be squashed once the panel is full */
     position: relative; display: flex; gap: 4px; padding: 10px; margin: -7px -10px;
     overflow-x: auto; scrollbar-width: none;
   }
