@@ -313,6 +313,13 @@
     } catch {
       return false; // malformed url — nothing to navigate to
     }
+    // A task on the Today widget; held while locked, like a reminder's.
+    if (host === 'task') {
+      const id = new URL(url).searchParams.get('id');
+      if (!id?.startsWith('task:')) return false;
+      pendingOpenTaskId.set(id);
+      return true;
+    }
     if (host === 'share') { pendingShare = draftFromUrl(url) ?? pendingShare; return false; }
     // A widget tap is a "show me exactly this, and only this" request --
     // closes whatever overlay (Quick Add, most commonly) might already be
@@ -321,7 +328,7 @@
     if (get(isPhone)) return handlePhoneWidgetUrl(host, url);
     closeAll();
     if (host === 'quickadd') { openQuickAdd(); return false; } // an overlay, not a view change
-    if (host === 'agenda') { showDashboard = false; showAgenda = true; return true; }
+    if (host === 'agenda' || host === 'today' || host === 'overdue') { showDashboard = false; showAgenda = true; return true; }
     if (host === 'focus') { showDashboard = false; showAgenda = false; showFocus = true; return true; }
     if (host === 'dashboard') { showAgenda = false; showFocus = false; showDashboard = true; return true; }
     if (host === 'project') {
@@ -350,6 +357,8 @@
   function handlePhoneWidgetUrl(host: string, url: string): boolean {
     if (host === 'quickadd') { navigate(get(phoneTab), undefined, () => phoneActions.quickAdd()); return false; }
     if (host === 'agenda') { navigate('agenda'); return true; }
+    if (host === 'today') { navigate('today'); return true; }
+    if (host === 'overdue') { navigate('home', { k: 'late' }); return true; }
     if (host === 'focus') { navigate('home', { k: 'focus' }); return true; }
     if (host === 'dashboard') { navigate('home'); return true; }
     if (host === 'project') {

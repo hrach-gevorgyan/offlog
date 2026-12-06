@@ -9,6 +9,7 @@ import { rescheduleAll, initNotificationListeners, checkPermission } from './not
 import { initTauriSyncDefaults, checkForOtherHosts, watchSyncDataSetAside, initDeviceName, isNativePlatform, isTauri, syncsWithOwnSidecar, getDeviceId, getDeviceName } from '../config';
 import { watchForStaleHost } from './discovery';
 import { runAutoBackupIfDue } from './autoBackup';
+import { updateTodayWidget } from './todayWidget';
 
 export const modalOpen = writable(false);
 export const errorToast = writable<string>('');
@@ -67,6 +68,7 @@ async function reload() {
   if (taskSeq === _taskSeq) tasks.set(tk);
   // Not awaited — reminders don't need to block the UI becoming interactive.
   rescheduleAll().catch(() => {});
+  updateTodayWidget(sp).catch(() => {});
 }
 
 // PouchDB's change feed emits one event *per document*, so a device that was

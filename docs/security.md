@@ -299,6 +299,9 @@ invoke it; it's treated as untrusted:
   Quick Add: nothing is saved until you press Add, nothing in it is read as
   a date, tag or project, and it's cut at 20,000 characters. It waits behind
   App Lock.
+- The Today widget opens `today`, `overdue` and `task`; a task id that
+  isn't one, or no longer exists, opens nothing. **With App Lock on, the
+  widget gets numbers only, never a task's name.**
 - The only other parameter is a project id, **checked against your actual
   project list before use**; anything else is ignored.
 

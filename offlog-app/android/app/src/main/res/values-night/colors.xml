@@ -4,6 +4,8 @@
     <!-- Dark set of the widget palette; values/colors.xml has the light set. -->
     <color name="colorWidgetBg">#242934</color>      <!-- app.css surface, dark -->
     <color name="colorWidgetSurface">#323846</color>
+    <color name="colorWidgetMuted">#A3A9B7</color>   <!-- app.css muted, dark -->
+    <color name="colorWidgetLate">#EA7F8C</color>    <!-- app.css overdue-ink, dark -->
     <color name="colorWidgetAccent">#8590E5</color>  <!-- app.css accent, dark -->
     <color name="colorWidgetText">#F3F4F6</color>    <!-- app.css text, dark -->
 </resources>

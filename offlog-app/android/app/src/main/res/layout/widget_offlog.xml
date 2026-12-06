@@ -3,8 +3,8 @@
      own widgets; @android:id/background gives it the system launch
      animation (Android 12+). The two rows share the height by weight, so a
      short cell on a dense grid shrinks them instead of clipping; the round
-     buttons share their row by weight too, and the 32dp corners make
-     circles at the usual 2x2 size and stadiums elsewhere. Keep
+     buttons share their row by weight too, and fully round corners make
+     circles or stadiums at any size. Keep
      widget_offlog_preview.xml's content in sync by hand. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"

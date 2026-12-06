@@ -691,6 +691,12 @@ Notification icons, build steps and the no-Gradle rule: CLAUDE.md.
 - **Home-screen widget** (`OffologWidgetProvider.java`,
   `res/xml/offlog_widget_info.xml`): "Quick actions" (Focus, Quick Add,
   Home). PendingIntent changes need re-adding (CLAUDE.md).
+- **Today widget** (`TodayWidgetProvider.java`): how many are left today, how
+  many overdue, and the first tasks (an empty day shows the next one's). Every store reload sends the open dated
+  tasks of the next month through `todayWidget.ts` and `TodayWidgetPlugin`
+  to private storage; the widget sorts them by day itself, so it turns over
+  at midnight with the app closed. A change made on another device shows
+  once the phone's app has synced it.
 - Breakpoints 900/768/600/440px.
 
 ---

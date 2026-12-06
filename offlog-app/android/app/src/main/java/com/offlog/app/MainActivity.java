@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
         // WebView content is ready instead of dismissing as soon as the
         // Activity window is created.
         SplashScreen.installSplashScreen(this);
+        registerPlugin(TodayWidgetPlugin.class);
         // A restored activity gets its first intent again; that share is done with.
         setIntent(shareAsLink(getIntent(), savedInstanceState != null));
         super.onCreate(savedInstanceState);

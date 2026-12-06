@@ -20,5 +20,7 @@
     <color name="colorWidgetBg">#F6F7F9</color>        <!-- app.css bg token, light -->
     <color name="colorWidgetSurface">#E6E8ED</color>
     <color name="colorWidgetText">#1F2937</color>      <!-- app.css text token, light -->
+    <color name="colorWidgetMuted">#5F6674</color>     <!-- app.css faint token, light -->
+    <color name="colorWidgetLate">#AB3730</color>      <!-- app.css overdue-ink token, light -->
     <color name="colorWidgetAccent">#575FCA</color>    <!-- app.css accent token, light -->
 </resources>

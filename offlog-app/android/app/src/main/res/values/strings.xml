@@ -6,6 +6,18 @@
          exist; the widget renders no data. -->
     <string name="widget_name">Quick actions</string>
     <string name="widget_offlog_description">One tap to Focus, Quick Add or Home</string>
+    <string name="widget_today_name">Today</string>
+    <string name="widget_today_description">Your tasks due today</string>
+    <string name="widget_today_left">left today</string>
+    <string name="widget_today_late">%1$d overdue</string>
+    <string name="widget_today_none">Nothing due today</string>
+    <string name="widget_today_tomorrow">Tomorrow</string>
+    <string name="widget_today_locked">Unlock Offlog to see your tasks</string>
+    <string name="widget_today_unset">Open Offlog to see your tasks</string>
+    <string name="widget_today_sample_late">1 overdue</string>
+    <string name="widget_today_sample_1">Plan the week</string>
+    <string name="widget_today_sample_2">Buy groceries</string>
+    <string name="widget_today_sample_3">Call the dentist</string>
     <string name="widget_action_focus">Focus</string>
     <string name="widget_action_quickadd">Quick Add</string>
     <string name="widget_action_home">Home</string>
