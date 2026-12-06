@@ -457,6 +457,9 @@ body.has-titlebar .cmd-entry { display: none; }
 }
 
 html, body { margin: 0; padding: 0; height: 100%; color: var(--text); background: var(--bg); }
+/* The page never scrolls, so it must not bounce at a list's end either, as a
+   web page does, showing empty space under the app. */
+html, body { overscroll-behavior: none; }
 #app { height: 100%; }
 
 @media (max-width: 768px) {

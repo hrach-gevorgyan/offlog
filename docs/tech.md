@@ -706,6 +706,10 @@ Notification icons, build steps and the no-Gradle rule: CLAUDE.md.
 `offlog-desktop/`'s `frontendDist` is `offlog-app/dist`; the only new code
 is Rust.
 
+**No bounce.** `overscroll-behavior: none` (app.css) and `ElasticOverscroll` in
+`additionalBrowserArgs` (tauri.conf.json) stop the page bouncing past its end.
+That setting replaces Tauri's own switches, so the line repeats them.
+
 **Print.** Ctrl+P or the header button prints the open project's open tasks, as
 its view filters them: `PrintSheet.svelte` replaces the app on paper and calls
 `window.print()`. Not on Android, whose WebView cannot print.

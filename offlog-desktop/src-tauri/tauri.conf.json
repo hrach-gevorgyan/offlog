@@ -24,7 +24,8 @@
         "maximized": true,
         "dragDropEnabled": false,
         "visible": false,
-        "backgroundColor": "#181a20"
+        "backgroundColor": "#181a20",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,ElasticOverscroll --autoplay-policy=no-user-gesture-required"
       }
     ],
     "security": {

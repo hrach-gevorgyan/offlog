@@ -767,11 +767,14 @@
      read as a single structured surface instead of two floating cards ── */
   .list-panel {
     background: var(--glass-solid); border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
-    border-radius: var(--r-l); overflow: hidden; margin-bottom: 20px;
+    border-radius: var(--r-l); overflow: hidden;
     /* Never taller than the view: the grid scrolls inside it, so the column
        header can stay pinned (sticky needs its own scroller to stick to). */
     display: flex; flex-direction: column; max-height: 100%;
   }
+  /* Only above the archived list: on its own it would add to the full height
+     and let the whole view scroll into empty space. */
+  .list-panel:not(:last-child) { margin-bottom: 20px; }
   .grid-scroll--main { flex: 1; min-height: 0; overflow-y: auto; }
   /* One row, guaranteed, at every viewport width — no wrapping, no
      horizontal scrolling, no breakpoints. This only works because the
