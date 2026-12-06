@@ -434,7 +434,7 @@ body.high-contrast .glass-chip { border: 2px solid var(--border-strong); }
 .fluid-panel.view-head { padding-left: 0; padding-right: 0; }
 /* The Windows title bar carries search (TitleBar.svelte), so the views' own
    entry points would be a second copy there. */
-body.has-titlebar .cmd-entry { display: none; }
+body.has-titlebar .cmd-entry, body.has-titlebar .cmd-entry + .search-filter-divider { display: none; }
 /* Above a body that scrolls (with scrollbar-gutter: stable), the panel's
    right edge clears the 10px scrollbar so it lines up with the content. */
 .fluid-stage.over-scroll { padding-right: calc(28px + 10px); }

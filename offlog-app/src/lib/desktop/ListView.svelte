@@ -761,7 +761,7 @@
 {/if}
 
 <style>
-  .list-wrap { flex: 1; overflow-y: auto; padding: 20px 28px; }
+  .list-wrap { flex: 1; overflow-y: auto; padding: 8px 28px 20px; }
 
   /* ── List panel — toolbar + grid share one outer border/radius so they
      read as a single structured surface instead of two floating cards ── */

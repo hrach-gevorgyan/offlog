@@ -1023,6 +1023,10 @@
 
   .spacer { flex: 1; }
 
+  /* Board and List start close under it, with 8px of their own. */
+  .fluid-stage { padding-bottom: 0; }
+  /* Centred on the project's name, not on it and the space above it together. */
+  .board-header > .search-filter-group, .board-header > .view-seg { align-self: flex-end; margin-bottom: -2px; }
   /* Search + Filters on one rail (app.css --rail-bg), like .view-seg. */
   .search-filter-group { display: inline-flex; align-items: center; height: 34px; box-sizing: border-box; padding: 3px; gap: 2px; border-radius: 11px; background: var(--rail-bg); flex-shrink: 0; }
   .search-filter-divider { width: 1px; height: 14px; background: var(--border-strong); flex-shrink: 0; }

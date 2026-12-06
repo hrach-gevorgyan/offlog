@@ -850,7 +850,7 @@
   .board {
     display: flex;
     gap: 1rem;
-    padding: .75rem 1.75rem 1.5rem;
+    padding: 8px 1.75rem 1.5rem;
     overflow-x: auto;
     align-items: flex-start;
     min-height: 0;
