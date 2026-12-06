@@ -15,6 +15,7 @@
   import { applyTheme, watchSystemTheme, getThemeMode, setThemeMode, isEffectivelyDark, getHighContrast, setHighContrast } from './lib/theme';
   import { getCommands, printCommand, projectCommands } from './lib/desktop/commands';
   import { printGroups } from './lib/desktop/printGroups';
+  import { installNativeFeel } from './lib/desktop/nativeFeel';
   // Type-only: the desktop views load through desktopViews.ts (see below).
   import type Sidebar from './lib/desktop/Sidebar.svelte';
   import ConfirmDialog from './lib/desktop/ConfirmDialog.svelte';
@@ -551,6 +552,7 @@
     resetIdleTimer();
   }
 
+  onMount(() => isTauri() ? installNativeFeel() : undefined);
   onMount(() => {
     if (isAppLockEnabled()) locked = true;
     syncPrivacyScreen();
