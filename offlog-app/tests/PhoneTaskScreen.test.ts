@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
   archiveTask: vi.fn(),
   unarchiveTask: vi.fn(),
   duplicateTask: vi.fn(),
+  moveTaskToProject: vi.fn(),
   skipRecurrence: vi.fn(),
   getRelatedTasks: vi.fn(),
   getBlockingTasks: vi.fn(),
@@ -411,6 +412,47 @@ describe('phone TaskScreen', () => {
     await fireEvent.click(getByLabelText('More'));
     await fireEvent.click(sheetRow('Duplicate'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not duplicate this task. Please try again.'));
+  });
+
+  describe('Move to project', () => {
+    const was = { project_id: 'project:p', column_id: 'col:doing', position: 0 };
+    beforeEach(() => {
+      (projects as Writable<ProjectDoc[]>).set([project, { ...project, _id: 'project:q', name: 'Errands' }]);
+      toast.set(null);
+      db.moveTaskToProject.mockReset().mockImplementation(async (_id: string, pid: string) => { stored = { ...stored!, project_id: pid }; return was; });
+    });
+    async function pick(name: string) {
+      const u = await open();
+      await fireEvent.click(u.getByLabelText('More'));
+      await fireEvent.click(sheetRow('Move to project'));
+      await waitFor(() => expect(document.querySelector('.psheet h2')?.textContent).toBe('Move to project'));
+      await fireEvent.click(sheetRow(name));
+      return u;
+    }
+
+    it('moves, shows the new project, and Undo puts it back where it was', async () => {
+      const u = await pick('Errands');
+      await waitFor(() => expect(db.moveTaskToProject).toHaveBeenCalledWith('task:t', 'project:q', undefined));
+      await waitFor(() => expect(get(toast)?.text).toBe('Moved to Errands'));
+      await waitFor(() => expect(u.container.querySelector('.crumb')?.textContent).toContain('Errands'));
+      await get(toast)!.undo!();
+      expect(db.moveTaskToProject).toHaveBeenLastCalledWith('task:t', 'project:p', was);
+    });
+
+    it('a failed move surfaces an error', async () => {
+      db.moveTaskToProject.mockRejectedValue(new Error('boom'));
+      await pick('Errands');
+      await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not move this task. Please try again.'));
+      expect(get(toast)).toBeNull();
+    });
+
+    it('a failed Undo surfaces an error', async () => {
+      await pick('Errands');
+      await waitFor(() => expect(get(toast)?.undo).toBeTruthy());
+      db.moveTaskToProject.mockRejectedValue(new Error('boom'));
+      await get(toast)!.undo!();
+      expect(showError).toHaveBeenCalledWith('Could not undo. Please try again.');
+    });
   });
 
   it('moves up and down within its status, among its pinned group', async () => {

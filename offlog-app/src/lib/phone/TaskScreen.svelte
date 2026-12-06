@@ -5,11 +5,12 @@
   // reminder rescheduling all happen inside updateTask()/the store reload.
   import { onMount, onDestroy } from 'svelte';
   import type { TaskDoc, CustomFieldDef } from '../types';
+  import type { TaskPlace } from '../db';
   import { COMPLETION_FIELDS } from '../completion';
   import {
     getTaskById, updateTask, deleteTask, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, subscribe,
     getCustomFieldDefs, getTagColorOverrides, findTasksByTitleInProject, findSimilarNotes,
-    getRelatedTasks, getBlockingTasks, isBlockerResolved, getTasksForProject,
+    getRelatedTasks, getBlockingTasks, isBlockerResolved, getTasksForProject, moveTaskToProject,
   } from '../db';
   import { projects, spaces, reloadTasks, showError } from '../store';
   import { resolveTagColor, soften } from '../tagColors';
@@ -24,6 +25,7 @@
   import { openLink } from './openLink';
   import TaskHistoryPanel from '../shared/TaskHistoryPanel.svelte';
   import Pick from './task/Pick.svelte';
+  import ProjectPanel from './quickadd/ProjectPanel.svelte';
   import DueSheet from './task/DueSheet.svelte';
   import TagsSheet from './task/TagsSheet.svelte';
   import ReminderSheet from './task/ReminderSheet.svelte';
@@ -339,10 +341,10 @@
   });
 
   // ── Sheets ────────────────────────────────────────────────────────────────
-  type SheetKind = 'add' | 'due' | 'prio' | 'tags' | 'reminder' | 'repeat' | 'blocked' | 'related' | 'files' | 'fields' | 'more' | 'history';
+  type SheetKind = 'add' | 'due' | 'prio' | 'tags' | 'reminder' | 'repeat' | 'blocked' | 'related' | 'files' | 'fields' | 'more' | 'history' | 'project';
   const SHEET_TITLE: Record<SheetKind, string> = {
     add: 'Add', due: 'Due', prio: 'Priority', tags: 'Tags', reminder: 'Reminder', repeat: 'Repeat',
-    blocked: 'Blocked by', related: 'Related tasks', files: 'Attachments', fields: 'Fields', more: 'More', history: 'Task history',
+    blocked: 'Blocked by', related: 'Related tasks', files: 'Attachments', fields: 'Fields', more: 'More', history: 'Task history', project: 'Move to project',
   };
   let sheet: SheetKind | null = null;
   let sheetSession = 0;
@@ -364,6 +366,24 @@
   $: upPos = task ? stepPosition(col, task, -1) : null;
   $: downPos = task ? stepPosition(col, task, 1) : null;
   const move = (position: number) => save({ position }, 'Could not move this task. Please try again.');
+  async function moveToProject(projectId: string) {
+    if (!task || projectId === task.project_id) return;
+    const tid = task._id, name = $projects.find(p => p._id === projectId)?.name ?? '';
+    const put = async (to: string, place?: TaskPlace) => {
+      const was = await moveTaskToProject(tid, to, place);
+      try { await reloadTasks(); } catch { /* the write landed; lists catch up on the next change */ }
+      load();
+      return was;
+    };
+    try {
+      const was = await put(projectId);
+      showToast(`Moved to ${name}`, async () => {
+        try { await put(was.project_id, was); } catch { showError('Could not undo. Please try again.'); }
+      });
+    } catch {
+      showError('Could not move this task. Please try again.');
+    }
+  }
   function afterClosing(close: () => void, fn: () => void) { afterClose = fn; close(); }
   function onSheetClosed() {
     const k = sheet;
@@ -575,11 +595,14 @@
         <FieldsSheet {task} {fields} {save} />
       {:else if sheet === 'history'}
         <TaskHistoryPanel taskId={task._id} />
+      {:else if sheet === 'project'}
+        <ProjectPanel current={task.project_id} on:pick={e => { const to = e.detail; afterClosing(close, () => moveToProject(to)); }} />
       {:else if sheet === 'more'}
         <div class="p-group">
           <button class="p-row" on:click={() => afterClosing(close, () => openSheet('history'))}><span class="p-ico">{@html I.history}</span><span class="p-k"><span>History</span></span></button>
           {#if upPos !== null}<button class="p-row" on:click={() => { const p = upPos ?? 0; afterClosing(close, () => move(p)); }}><span class="p-ico">{@html I.up}</span><span class="p-k"><span>Move up</span></span></button>{/if}
           {#if downPos !== null}<button class="p-row" on:click={() => { const p = downPos ?? 0; afterClosing(close, () => move(p)); }}><span class="p-ico">{@html I.down}</span><span class="p-k"><span>Move down</span></span></button>{/if}
+          {#if $projects.length > 1}<button class="p-row" on:click={() => afterClosing(close, () => openSheet('project'))}><span class="p-ico">{@html I.moveTo}</span><span class="p-k"><span>Move to project</span></span></button>{/if}
           <button class="p-row" on:click={() => afterClosing(close, duplicate)}><span class="p-ico">{@html I.copy}</span><span class="p-k"><span>Duplicate</span></span></button>
           {#if task.archived}
             <button class="p-row" on:click={() => afterClosing(close, restoreFromArchive)}><span class="p-ico">{@html I.arch}</span><span class="p-k"><span>Restore from archive</span></span></button>

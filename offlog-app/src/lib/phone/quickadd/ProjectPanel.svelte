@@ -1,18 +1,14 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { projects, spaces } from '../../store';
-  import { soften } from '../../tagColors';
+  import { groupProjects } from '../../shared/projectGroups';
   import { I } from '../icons';
 
   export let current: string | null;
 
   const dispatch = createEventDispatcher<{ pick: string }>();
 
-  $: groups = [
-    ...[...$spaces].sort((a, b) => a.position - b.position)
-      .map(s => ({ id: s._id, name: s.name, dot: soften(s.color), items: $projects.filter(p => p.space_id === s._id) })),
-    { id: '', name: '', dot: '', items: $projects.filter(p => !$spaces.some(s => s._id === p.space_id)) },
-  ].filter(g => g.items.length);
+  $: groups = groupProjects($spaces, $projects);
 </script>
 
 {#each groups as g (g.id)}

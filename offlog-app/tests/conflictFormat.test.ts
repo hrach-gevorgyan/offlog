@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtConflictValue, conflictFieldLabel, statusNamesOf } from '../src/lib/shared/conflictFormat';
+import { fmtConflictValue, conflictFieldLabel, statusNamesOf, placeNamesOf } from '../src/lib/shared/conflictFormat';
 
 describe('fmtConflictValue', () => {
   it('shows a due date as a day, not as the stored string', () => {
@@ -19,6 +19,14 @@ describe('fmtConflictValue', () => {
     const names = statusNamesOf([{ columns: [{ id: 'col:a', name: 'Idea' }] }]);
     expect(fmtConflictValue('column_id', 'col:a', {}, names)).toBe('Idea');
     expect(fmtConflictValue('column_id', 'col:gone', {}, names)).toBe('a removed status');
+  });
+
+  it('names the project and space a task was moved to', () => {
+    const names = placeNamesOf([{ _id: 'project:a', name: 'Errands' }, { _id: 'space:h', name: 'Home' }]);
+    expect(fmtConflictValue('project_id', 'project:a', {}, {}, names)).toBe('Errands');
+    expect(fmtConflictValue('space_id', 'space:h', {}, {}, names)).toBe('Home');
+    expect(fmtConflictValue('project_id', 'project:gone', {}, {}, names)).toBe('a removed project');
+    expect(conflictFieldLabel('project_id')).toBe('Project');
   });
 
   it('uses the shared vocabulary for labels', () => {

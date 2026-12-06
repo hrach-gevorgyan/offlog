@@ -48,6 +48,7 @@ vi.mock('../src/lib/store', async () => {
     showError: vi.fn(),
     reloadTasks: vi.fn().mockResolvedValue(undefined),
     projects: w([]),
+    spaces: w([]),
     modalOpen: w(false),
   };
 });

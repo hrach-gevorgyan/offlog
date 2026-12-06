@@ -27,7 +27,7 @@ import db, {
 } from '../src/lib/db';
 import { ATTACHMENT_MAX_BYTES } from '../src/lib/attachments';
 import { COMPLETION_FIELDS, completionSnapshot } from '../src/lib/completion';
-import { SEED_IDS, updateProject, mergeColumns, duplicateTask, archiveColumnTasks, clearReminderIfUnchanged, getAllActiveTasksWithReminders, getCustomFieldUsageCount, getTaskIdsWithRelatedLinks, ensureFreshTagColor } from '../src/lib/db';
+import { moveTaskToProject, SEED_IDS, updateProject, mergeColumns, duplicateTask, archiveColumnTasks, clearReminderIfUnchanged, getAllActiveTasksWithReminders, getCustomFieldUsageCount, getTaskIdsWithRelatedLinks, ensureFreshTagColor } from '../src/lib/db';
 import { resolveTagColor, TAG_PALETTE } from '../src/lib/tagColors';
 import { findDuplicateChecklistItems, wordSet, wordSetSimilarity, localDateStr } from '../src/lib/utils';
 import type { SpaceDoc } from '../src/lib/types';
@@ -3311,5 +3311,77 @@ describe('sync host record', () => {
     const doc = await db.get('meta:sync-host', { conflicts: true });
     expect(doc._conflicts ?? []).toEqual([]);
     expect(await getSyncHostRecord()).toEqual({ device_id: 'dev:b', name: 'PC B' });
+  });
+});
+
+describe('moveTaskToProject', () => {
+  async function setup(fromCols: string[], toCols: string[]) {
+    const cols = (p: string, names: string[]) => names.map((name, i) => ({ id: `col:${p}${i}`, name }));
+    const home = await createSpace('Home', '#f59e0b');
+    const a = await createProject('space:unsorted', 'Ideas');
+    const b = await createProject(home._id!, 'Errands');
+    await updateProject(a._id, { columns: cols('a', fromCols) });
+    await updateProject(b._id, { columns: cols('b', toCols) });
+    return { a: (await db.get<any>(a._id)), b: (await db.get<any>(b._id)) };
+  }
+  const moved = async (column: string, over: Parameters<typeof createTask>[4] = {}, fromCols = ['To Do', 'Doing', 'Done'], toCols = ['Plan', ' doing ', 'Finished']) => {
+    const { a, b } = await setup(fromCols, toCols);
+    const t = await createTask(a._id, a.space_id, column, 'Trip', over);
+    const was = await moveTaskToProject(t._id!, b._id);
+    return { a, b, t, was, now: (await getTaskById(t._id!))! };
+  };
+
+  it('keeps the status by name, takes the new space, and keeps everything else', async () => {
+    const { b, t, now } = await moved('col:a1', { body: 'note', tags: ['x'], due_date: '2030-01-01', custom_values: { 'field:z': 'kept' }, checklist: [{ text: 's', done: true }] });
+    expect(now).toMatchObject({ project_id: b._id, space_id: b.space_id, column_id: 'col:b1' });
+    const strip = ({ _rev, project_id, space_id, column_id, position, updated_at, source, ...rest }: any) => rest;
+    expect(JSON.parse(JSON.stringify(strip(now)))).toEqual(JSON.parse(JSON.stringify(strip(t))));
+  });
+
+  it('done stays done, anything else starts at the first status', async () => {
+    expect((await moved('col:a2')).now.column_id).toBe('col:b2');
+    expect((await moved('col:a0')).now.column_id).toBe('col:b0');
+  });
+
+  it('a repeating task is not left done, and its dates do not advance', async () => {
+    const { now } = await moved('col:a1', { recurrence: 'daily', due_date: '2030-01-01' }, ['To Do', 'Doing', 'Done'], ['Plan', 'Doing']);
+    expect(now).toMatchObject({ column_id: 'col:b0', due_date: '2030-01-01' });
+  });
+
+  it('lands after the tasks already in that status', async () => {
+    const { a, b } = await setup(['To Do', 'Done'], ['To Do', 'Done']);
+    const there = await createTask(b._id, b.space_id, 'col:b0', 'There');
+    const t = await createTask(a._id, a.space_id, 'col:a0', 'Trip');
+    await moveTaskToProject(t._id!, b._id);
+    expect((await getTaskById(t._id!))!.position).toBeGreaterThan(there.position);
+    expect((await getTasksForProject(a._id))).toEqual([]);
+    expect((await getTasksForProject(b._id)).map(x => x.title).sort()).toEqual(['There', 'Trip']);
+  });
+
+  it('logs one move, named by project', async () => {
+    const { t } = await moved('col:a0');
+    const moves = (await getLogsForTask(t._id!)).filter(l => l.action === 'move');
+    expect(moves).toHaveLength(1);
+    expect(moves[0]).toMatchObject({ field: 'project_id', from: 'Ideas', to: 'Errands', task_title: 'Trip' });
+  });
+
+  it('Undo restores the exact project, space, status and position', async () => {
+    const { a, t, was } = await moved('col:a0');
+    await moveTaskToProject(t._id!, was.project_id, was);
+    expect(await getTaskById(t._id!)).toMatchObject({ project_id: a._id, space_id: a.space_id, column_id: 'col:a0', position: t.position });
+  });
+
+  it('Undo into a status removed meanwhile lands on one that exists', async () => {
+    const { a, t, was } = await moved('col:a1');
+    await updateProject(a._id, { columns: [{ id: 'col:a0', name: 'To Do' }, { id: 'col:a2', name: 'Done' }] });
+    await moveTaskToProject(t._id!, was.project_id, was);
+    expect((await getTaskById(t._id!))!.column_id).toBe('col:a0');
+  });
+
+  it('rejects a project that is gone and leaves the task alone', async () => {
+    const { a } = await setup(['To Do', 'Done'], ['To Do', 'Done']);
+    const t = await createTask(a._id, a.space_id, 'col:a0', 'Trip');
+    await expect(moveTaskToProject(t._id!, 'project:gone')).rejects.toBeTruthy();
+    expect((await getTaskById(t._id!))!.project_id).toBe(a._id);
   });
 });

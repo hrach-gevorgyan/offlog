@@ -35,7 +35,7 @@
   import { getThemeMode, setThemeMode, getHighContrast, setHighContrast, getReduceMotion, setReduceMotion, getReduceTransparency, setReduceTransparency, type ThemeMode } from '../theme';
   import { fade, scale } from 'svelte/transition';
   import { scrimIn, scrimOut, dialogIn, dialogOut, centredIn, centredOut, viewIn, exitMs } from '../motion';
-  import { fmtConflictValue, conflictFieldLabel, statusNamesOf } from '../shared/conflictFormat';
+  import { fmtConflictValue, conflictFieldLabel, statusNamesOf, placeNamesOf } from '../shared/conflictFormat';
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -1399,7 +1399,7 @@
                 {#each c.differing as f}
                   <div class="conflict-field">
                     <span class="conflict-field-name">{conflictFieldLabel(f)}</span>
-                    <span class="conflict-field-value">{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projectsStore))}</span>
+                    <span class="conflict-field-value">{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projectsStore), placeNamesOf([...$projectsStore, ...$spacesStore]))}</span>
                   </div>
                 {/each}
               </div>

@@ -36,6 +36,7 @@ export const I = {
   field: svg(ICON.field),
   clock: svg(ICON.clock),
   copy: svg(ICON.copy),
+  moveTo: svg(ICON.moveTo),
   arch: svg(ICON.archive),
   shield: svg(ICON.shield),
   trash: svg(ICON.trash),

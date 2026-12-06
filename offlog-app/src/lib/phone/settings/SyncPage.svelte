@@ -8,7 +8,7 @@
     syncState, startSync, cancelSync, getDeviceLastSeen,
     getConflicts, resolveConflict, getCustomFieldDefs, type ConflictInfo, type ConflictVersion,
   } from '../../db';
-  import { showError, projects } from '../../store';
+  import { showError, projects, spaces } from '../../store';
   import { getSyncHostRecord, type SyncHostRecord } from '../../db';
   import { confirmAction } from '../../confirm';
   import { getSyncUrl, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, shouldAskDeviceNameForSync, markDeviceNameAskedForSync, getPairedHostName, getPairedHostUuid, getDeviceId } from '../../../config';
@@ -20,7 +20,7 @@
   import { push, showToast } from '../nav';
   import { I } from '../icons';
   import { runSyncNow, syncing } from './syncNow';
-  import { fmtConflictValue, conflictFieldLabel, statusNamesOf } from '../../shared/conflictFormat';
+  import { fmtConflictValue, conflictFieldLabel, statusNamesOf, placeNamesOf } from '../../shared/conflictFormat';
 
   const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
 
@@ -386,7 +386,7 @@
                     <button class="p-tbtn" on:click={() => resolve(c, v)}>Keep this</button>
                   </div>
                   {#each c.differing as f}
-                    <div class="cfield"><span class="cfname">{conflictFieldLabel(f)}</span><span>{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projects))}</span></div>
+                    <div class="cfield"><span class="cfname">{conflictFieldLabel(f)}</span><span>{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projects), placeNamesOf([...$projects, ...$spaces]))}</span></div>
                   {/each}
                 </div>
               {/each}

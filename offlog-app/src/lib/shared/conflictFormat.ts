@@ -6,7 +6,8 @@ import { fmtDay, fmtTime, dayOf } from '../utils';
 // column ids with the one changed word buried inside.
 // `fieldNames` maps custom-field ids to names; values are keyed by id.
 // `statusNames` maps status (column) ids to names, from statusNamesOf().
-export function fmtConflictValue(field: string, v: unknown, fieldNames: Record<string, string>, statusNames: Record<string, string> = {}): string {
+// `placeNames` does the same for projects and spaces, from placeNamesOf().
+export function fmtConflictValue(field: string, v: unknown, fieldNames: Record<string, string>, statusNames: Record<string, string> = {}, placeNames: Record<string, string> = {}): string {
   if (v === undefined || v === null || v === '') return '—';
 
   if (field === 'due_date' && typeof v === 'string') return fmtDay(dayOf(v), { weekday: true });
@@ -16,6 +17,7 @@ export function fmtConflictValue(field: string, v: unknown, fieldNames: Record<s
     return `${fmtDay(d, { weekday: true })} ${fmtTime(d)}`;
   }
   if (field === 'column_id' && typeof v === 'string') return statusNames[v] ?? 'a removed status';
+  if ((field === 'project_id' || field === 'space_id') && typeof v === 'string') return placeNames[v] ?? (field === 'space_id' ? 'a removed space' : 'a removed project');
   if (field === 'columns' && Array.isArray(v)) {
     return v.map(c => (c as { name?: string })?.name ?? '?').join(' → ') || '—';
   }
@@ -46,10 +48,13 @@ export function fmtConflictValue(field: string, v: unknown, fieldNames: Record<s
 export const statusNamesOf = (projects: { columns?: { id: string; name: string }[] }[]): Record<string, string> =>
   Object.fromEntries(projects.flatMap(p => (p.columns ?? []).map(c => [c.id, c.name])));
 
+export const placeNamesOf = (docs: { _id: string; name: string }[]): Record<string, string> =>
+  Object.fromEntries(docs.map(d => [d._id, d.name]));
+
 const CONFLICT_FIELD_LABELS: Record<string, string> = {
   title: 'Title', name: 'Name', body: 'Notes', priority: 'Priority',
   due_date: 'Due date', reminder_at: 'Reminder', tags: 'Tags',
-  column_id: 'Status', checklist: 'Checklist', custom_values: 'Fields',
+  column_id: 'Status', project_id: 'Project', space_id: 'Space', checklist: 'Checklist', custom_values: 'Fields',
   related: 'Related', blocked_by: 'Blocked by', pinned: 'Pinned',
   archived: 'Archived', deleted: 'In Recycle bin', position: 'Order',
   columns: 'Statuses', color: 'Color', icon: 'Icon', default_view: 'Default view',

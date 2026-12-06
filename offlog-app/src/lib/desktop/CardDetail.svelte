@@ -1,14 +1,15 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
-  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+  import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import { fade, fly, scale, slide } from 'svelte/transition';
   import { scrimIn, scrimOut, centredIn, centredOut, popIn, popOut, revealIn, revealOut, exitMs } from '../motion';
   import type { TaskDoc, ProjectDoc, CustomFieldDef, TaskAttachment } from '../types';
-  import { updateTask, deleteTask, getAllTags, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, getCustomFieldDefs, findTasksByTitleInProject, findSimilarNotes, getRelatedTasks, searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, getBlockingTasks, linkBlockedBy, unlinkBlockedBy, isBlockerResolved, addAttachment, deleteAttachment, getAttachmentBlob, ATTACHMENT_MAX_PER_TASK, getTagColorOverrides, ensureFreshTagColor } from '../db';
+  import { updateTask, deleteTask, getAllTags, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, getCustomFieldDefs, findTasksByTitleInProject, findSimilarNotes, getRelatedTasks, searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, getBlockingTasks, linkBlockedBy, unlinkBlockedBy, isBlockerResolved, addAttachment, deleteAttachment, getAttachmentBlob, ATTACHMENT_MAX_PER_TASK, getTagColorOverrides, ensureFreshTagColor, moveTaskToProject } from '../db';
   import { resolveTagColor, soften } from '../tagColors';
   import { PRIORITY_COLOR } from '../constants';
   import { ATTACHMENT_MAX_BYTES, isAttachmentExtensionAllowed, isAttachmentImage, attachmentExtension, attachmentMimeType } from '../attachments';
-  import { reloadTasks, showError, modalOpen, projects } from '../store';
+  import { reloadTasks, showError, modalOpen, projects, spaces } from '../store';
+  import { groupProjects } from '../shared/projectGroups';
   import { confirmAction } from '../confirm';
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
@@ -75,6 +76,8 @@
 
   function onWindowKeydown(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented || !isTopLayer(requestClose)) return;
+    // The project list closes first, back to its menu row.
+    if (movePlace) { movePlace = null; moveItemEl?.focus(); return; }
     // An open ⋯ menu takes the first Escape; the editor the next.
     if (showActionsMenu) { showActionsMenu = false; menuTriggerEl?.focus(); return; }
     finish();
@@ -295,9 +298,34 @@
   function onWindowClick(e: MouseEvent) {
     if (!showActionsMenu) return;
     const t = e.target as Node;
-    if (menuTriggerEl?.contains(t) || menuPanelEl?.contains(t)) return;
+    if (menuTriggerEl?.contains(t) || menuPanelEl?.contains(t) || moveListEl?.contains(t)) return;
     showActionsMenu = false;
   }
+
+  // "Move to project" opens its list beside the menu. The panel scrolls and
+  // would clip it, so it is fixed to the window, kept inside it, and closes
+  // when the panel scrolls or the window resizes.
+  let moveItemEl: HTMLButtonElement;
+  let moveListEl: HTMLDivElement;
+  let movePlace: { left: number; top: number } | null = null;
+  $: if (!showActionsMenu) movePlace = null;
+  $: projectGroups = groupProjects($spaces, $projects);
+  const MOVE_GAP = 6, MOVE_EDGE = 12;
+  async function toggleMoveList() {
+    if (movePlace) { movePlace = null; return; }
+    const row = moveItemEl.getBoundingClientRect(), menu = menuPanelEl.getBoundingClientRect();
+    movePlace = { left: menu.left, top: row.top - MOVE_GAP };
+    await tick();
+    if (!moveListEl || !movePlace) return;
+    const titleBar = parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top')) || 0;
+    const top = Math.min(movePlace.top, window.innerHeight - moveListEl.offsetHeight - MOVE_EDGE);
+    movePlace = {
+      left: Math.max(MOVE_EDGE, menu.left - moveListEl.offsetWidth - MOVE_GAP),
+      top: Math.max(titleBar + MOVE_EDGE, top),
+    };
+    (moveListEl.querySelector<HTMLElement>('[aria-pressed="true"]') ?? moveListEl.querySelector('button'))?.focus();
+  }
+  const closeMoveList = () => { movePlace = null; };
 
   // TaskHistoryPanel is only ever needed if the user clicks "Show history" —
   // loading it as a dynamic import keeps its query/formatting logic out of
@@ -767,6 +795,28 @@
     }
   }
 
+  // Saves the edits first, so they go along to the new project.
+  async function moveToProject(target: ProjectDoc) {
+    showActionsMenu = false;
+    if (saving || leaving || target._id === project._id) return;
+    saving = true;
+    const errors = await persist();
+    saving = false;
+    if (errors.length) { reportErrors(errors); return; }
+    const id = task._id!;
+    let was: Awaited<ReturnType<typeof moveTaskToProject>>;
+    try {
+      was = await moveTaskToProject(id, target._id);
+      await reloadTasks();
+      leaving = true;
+      requestClose();
+    } catch {
+      showError('Could not move this task. Please try again.');
+      return;
+    }
+    offerUndo(`move:${id}`, `Moved to ${shortTitle(target.name)}`, async () => { await moveTaskToProject(id, was.project_id, was); await reloadTasks(); });
+  }
+
   // Skip one recurrence occurrence: advances due date/reminder/checklist
   // to the next occurrence without logging a completion, for the day
   // you're not doing this one but don't want the series stuck overdue.
@@ -785,12 +835,12 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown} on:click={onWindowClick} />
+<svelte:window on:keydown={onWindowKeydown} on:click={onWindowClick} on:resize={closeMoveList} />
 
 <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 {#if __introReady}
 <div class="overlay" on:click|self={finish} in:fade={scrimIn} out:fade={scrimOut}>
-  <div class="panel" role="dialog" aria-modal="true" aria-label="Edit task" use:trapFocus in:scale={centredIn} out:scale={centredOut}>
+  <div class="panel" role="dialog" aria-modal="true" aria-label="Edit task" on:scroll={closeMoveList} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
     <div class="panel-header">
       <textarea class="title-input" bind:value={title} aria-label="Task title" placeholder="Task title" rows="1" on:input={(e) => { const t = e.currentTarget; t.style.height='auto'; t.style.height=t.scrollHeight+'px'; }}></textarea>
       <div class="menu-wrap">
@@ -811,6 +861,13 @@
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.archive}</svg>
               {archived ? 'Restore from archive' : 'Archive'}
             </button>
+            {#if $projects.length > 1}
+              <button type="button" class="menu-item" class:open={movePlace} bind:this={moveItemEl} aria-expanded={!!movePlace} on:click={toggleMoveList}>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.moveTo}</svg>
+                Move to project
+                <svg class="menu-more" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+              </button>
+            {/if}
             <button type="button" class="menu-item" on:click={() => { showActionsMenu = false; duplicate(); }}>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.copy}</svg>
               Duplicate
@@ -820,6 +877,19 @@
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
               Delete
             </button>
+          </div>
+        {/if}
+        {#if movePlace}
+          <div class="move-list glass pop" bind:this={moveListEl} role="group" aria-label="Move to project" style:left="{movePlace.left}px" style:top="{movePlace.top}px">
+            {#each projectGroups as g (g.id)}
+              {#if g.name}<div class="move-space"><i style:background={g.dot}></i><span>{g.name}</span></div>{/if}
+              {#each g.items as p (p._id)}
+                <button type="button" class="menu-item" aria-pressed={p._id === project._id} on:click={() => moveToProject(p)}>
+                  <span class="move-name">{p.name}</span>
+                  {#if p._id === project._id}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>{/if}
+                </button>
+              {/each}
+            {/each}
           </div>
         {/if}
       </div>
@@ -1509,7 +1579,17 @@
     padding: .42rem .6rem; font-size: var(--fs-m); font-weight: 500;
     color: var(--text); cursor: pointer; text-align: left;
   }
-  .menu-item:hover { background: var(--hover); }
+  .menu-item:hover, .menu-item.open { background: var(--hover); }
+  .menu-more { margin-left: auto; }
+  .move-list {
+    position: fixed; z-index: 11; width: 220px; max-height: min(420px, calc(100vh - 72px)); overflow-y: auto;
+    border-radius: var(--r-l); padding: .35rem; display: flex; flex-direction: column;
+  }
+  .move-list .menu-item { flex-shrink: 0; }
+  .move-space { display: flex; align-items: center; gap: 7px; flex-shrink: 0; padding: .35rem .6rem .1rem; font-size: var(--fs-s); font-weight: 600; color: var(--faint); }
+  .move-space i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .move-space span, .move-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .move-name { flex: 1; }
   .menu-item svg { flex-shrink: 0; color: var(--muted); }
   .menu-divider { height: 1px; background: var(--line); margin: .3rem .35rem; }
   .menu-item-danger { color: var(--danger); }

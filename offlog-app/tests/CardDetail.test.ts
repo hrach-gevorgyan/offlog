@@ -10,6 +10,7 @@ const updateTask = vi.fn().mockResolvedValue(undefined);
 const deleteTask = vi.fn().mockResolvedValue(undefined);
 const archiveTask = vi.fn().mockResolvedValue(undefined);
 const unarchiveTask = vi.fn().mockResolvedValue(undefined);
+const moveTaskToProject = vi.fn();
 const duplicateTask = vi.fn().mockResolvedValue(undefined);
 const getRelatedTasks = vi.fn().mockResolvedValue([]);
 const searchTasksForLinking = vi.fn().mockResolvedValue([]);
@@ -26,6 +27,7 @@ vi.mock('../src/lib/db', () => ({
   deleteTask: (...args: unknown[]) => deleteTask(...args),
   archiveTask: (...args: unknown[]) => archiveTask(...args),
   unarchiveTask: (...args: unknown[]) => unarchiveTask(...args),
+  moveTaskToProject: (...args: unknown[]) => moveTaskToProject(...args),
   duplicateTask: (...args: unknown[]) => duplicateTask(...args),
   getAllTags: (...args: unknown[]) => getAllTags(...args),
   getTagColorOverrides: vi.fn().mockResolvedValue({}),
@@ -71,6 +73,7 @@ vi.mock('../src/lib/store', () => ({
   showError: (...args: unknown[]) => showError(...args),
   modalOpen: writable(false),
   projects: writable([]),
+  spaces: writable([]),
 }));
 
 vi.mock('../src/lib/notifications', () => ({
@@ -86,6 +89,7 @@ vi.mock('../src/lib/confirm', () => ({
   confirmAction: (...args: unknown[]) => confirmAction(...args),
 }));
 
+import { projects, spaces } from '../src/lib/store';
 import CardDetail from '../src/lib/desktop/CardDetail.svelte';
 import { get } from 'svelte/store';
 import { undoToasts, runUndo } from '../src/lib/undoToast';
@@ -629,5 +633,72 @@ describe('CardDetail attachment Open and Save (Windows)', () => {
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not open that attachment. Please try again.'));
     await fireEvent.click(getByLabelText('Save a copy of budget.xlsx'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not save that attachment. Please try again.'));
+  });
+});
+
+describe('CardDetail Move to project', () => {
+  const other = () => ({ ...mkProject(), _id: 'project:2', name: 'Errands' });
+  beforeEach(() => {
+    projects.set([mkProject(), other()]);
+    spaces.set([{ _id: 'space:unsorted', type: 'space', name: 'Unsorted', color: '#6b7280', icon: '', position: 0, updated_at: '', source: 'pc' } as never]);
+    updateTask.mockReset().mockResolvedValue(undefined);
+    moveTaskToProject.mockReset().mockResolvedValue({ project_id: 'project:1', column_id: 'col:idea', position: 1024 });
+    undoToasts.set([]);
+  });
+  afterEach(() => { projects.set([]); spaces.set([]); });
+  async function openList() {
+    const u = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    await fireEvent.click(u.getByLabelText('More actions'));
+    await fireEvent.click(u.getByText('Move to project'));
+    return u;
+  }
+
+  it('saves the edits, then moves, and Undo puts it back where it was', async () => {
+    const u = await openList();
+    await fireEvent.input(u.getByPlaceholderText('Task title'), { target: { value: 'Edited' } });
+    await fireEvent.click(u.getByRole('button', { name: 'Errands' }));
+    await waitFor(() => expect(moveTaskToProject).toHaveBeenCalledWith('task:1', 'project:2'));
+    expect(updateTask).toHaveBeenCalledWith('task:1', { title: 'Edited' });
+    expect(updateTask.mock.invocationCallOrder[0]).toBeLessThan(moveTaskToProject.mock.invocationCallOrder[0]);
+    await waitFor(() => expect(get(undoToasts).map(t => t.msg)).toEqual(['Moved to Errands']));
+    await runUndo(get(undoToasts)[0].key);
+    expect(moveTaskToProject).toHaveBeenLastCalledWith('task:1', 'project:1', { project_id: 'project:1', column_id: 'col:idea', position: 1024 });
+  });
+
+  it('a failed move says so and offers no Undo', async () => {
+    moveTaskToProject.mockRejectedValue(new Error('boom'));
+    const u = await openList();
+    await fireEvent.click(u.getByRole('button', { name: 'Errands' }));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not move this task. Please try again.'));
+    expect(get(undoToasts)).toEqual([]);
+  });
+
+  it('edits that fail to save keep the task where it is', async () => {
+    updateTask.mockRejectedValue(new Error('boom'));
+    const u = await openList();
+    await fireEvent.input(u.getByPlaceholderText('Task title'), { target: { value: 'Edited' } });
+    await fireEvent.click(u.getByRole('button', { name: 'Errands' }));
+    await waitFor(() => expect(showError).toHaveBeenCalled());
+    expect(moveTaskToProject).not.toHaveBeenCalled();
+  });
+
+  it('picking the current project moves nothing', async () => {
+    const u = await openList();
+    await fireEvent.click(u.getByRole('button', { name: 'Test Project' }));
+    expect(moveTaskToProject).not.toHaveBeenCalled();
+  });
+
+  it('Escape closes the list before the menu', async () => {
+    const u = await openList();
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(u.queryByRole('button', { name: 'Errands' })).toBeNull();
+    expect(u.getByLabelText('More actions').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('is not offered with nowhere to move', async () => {
+    projects.set([mkProject()]);
+    const u = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    await fireEvent.click(u.getByLabelText('More actions'));
+    expect(u.queryByText('Move to project')).toBeNull();
   });
 });

@@ -1172,6 +1172,47 @@ export async function duplicateTask(id: string): Promise<TaskDoc> {
   return doc;
 }
 
+// Where a task sat in its project; hand it back to moveTaskToProject to undo.
+export type TaskPlace = Pick<TaskDoc, 'project_id' | 'column_id' | 'position'>;
+
+// The status a task takes in another project: the one with the same name,
+// else done stays done and the rest start at the first. A repeating task is
+// never left in the last status: reaching it is what advances the series.
+function statusInProject(task: TaskDoc, from: ProjectDoc | null, to: ProjectDoc): string {
+  const key = (s: string) => s.trim().toLowerCase();
+  const first = to.columns[0].id, last = to.columns.at(-1)!.id;
+  const name = from?.columns.find(c => c.id === task.column_id)?.name;
+  const same = name === undefined ? undefined : to.columns.find(c => key(c.name) === key(name))?.id;
+  const target = same ?? (from && task.column_id === from.columns.at(-1)?.id ? last : first);
+  return task.recurrence && target === last ? first : target;
+}
+
+// Not updateTask(): that reads a new column_id against the old project and
+// could take the move for a completion. Everything else on the task stays,
+// field values the new project doesn't use included. `place` puts it at an
+// exact status and position (Undo). Resolves to where the task was.
+export function moveTaskToProject(id: string, projectId: string, place?: Pick<TaskPlace, 'column_id' | 'position'>): Promise<TaskPlace> {
+  return queueTaskWrite(id, async () => {
+    const doc = await db.get<TaskDoc>(id);
+    const was: TaskPlace = { project_id: doc.project_id, column_id: doc.column_id, position: doc.position };
+    if (doc.project_id === projectId) return was;
+    const to = await db.get<ProjectDoc>(projectId);
+    if (!to.columns.length) throw new Error('The project has no statuses.');
+    let from: ProjectDoc | null = null;
+    try { from = await db.get<ProjectDoc>(doc.project_id); } catch {}
+
+    const exact = !!place && to.columns.some(c => c.id === place.column_id);
+    const column_id = exact ? place!.column_id : statusInProject(doc, from, to);
+    const col = (await getTasksForProject(projectId)).filter(t => t.column_id === column_id);
+    const position = exact ? place!.position : col.reduce((max, t) => Math.max(max, t.position), 0) + 1024;
+
+    await db.put({ ...doc, project_id: projectId, space_id: to.space_id, column_id, position, updated_at: now(), source: currentSource() });
+    invalidateTaskCache();
+    await logChange(id, 'move', 'project_id', from?.name ?? '?', to.name, { task_title: doc.title, project_name: to.name });
+    return was;
+  });
+}
+
 export async function undoDelete(id: string): Promise<void> {
   const current = await db.get<TaskDoc>(id);
   if (!current.deleted) return;
