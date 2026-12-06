@@ -762,3 +762,82 @@ describe('CardDetail dropped and pasted files', () => {
     expect(u.queryByLabelText('Open notes.txt')).toBeNull();
   });
 });
+
+describe('CardDetail steps', () => {
+  const steps = () => [{ text: 'One', done: true }, { text: 'Two', done: false }, { text: 'Three', done: false }];
+  beforeEach(async () => { await new Promise(r => setTimeout(r, 450)); updateTask.mockReset().mockResolvedValue(undefined); });
+  async function open() {
+    const u = render(CardDetail, { props: { task: mkTask({ checklist: steps() }), project: mkProject() } });
+    await fireEvent.click(u.container.querySelector('.extras-toggle')!);
+    await fireEvent.click([...u.container.querySelectorAll('.extra-block-toggle')].find(b => b.textContent!.includes('Steps'))!);
+    const texts = () => [...u.container.querySelectorAll('.checklist-text')].map(e => e.textContent);
+    const saved = async () => {
+      await fireEvent.click(u.getByLabelText('Close'));
+      await waitFor(() => expect(updateTask).toHaveBeenCalled());
+      return (updateTask.mock.calls[0][1] as TaskDoc).checklist;
+    };
+    return { ...u, texts, saved };
+  }
+  const layOut = (c: HTMLElement) => c.querySelectorAll<HTMLElement>('.checklist-row').forEach((r, i) => {
+    r.getBoundingClientRect = () => ({ top: i * 30 }) as DOMRect;
+    Object.defineProperty(r, 'offsetHeight', { value: 30, configurable: true });
+  });
+  const at = (clientY: number) => ({ clientX: 10, clientY, button: 0, pointerId: 1, pointerType: 'mouse' });
+
+  it('clicking a step edits it; Enter keeps the change and its tick', async () => {
+    const u = await open();
+    await fireEvent.click(u.getByLabelText('Edit step: One'));
+    await fireEvent.input(u.getByLabelText('Edit step'), { target: { value: ' First ' } });
+    await fireEvent.keyDown(u.getByLabelText('Edit step'), { key: 'Enter' });
+    expect(u.texts()).toEqual(['First', 'Two', 'Three']);
+    expect((await u.saved())![0]).toEqual({ text: 'First', done: true });
+  });
+
+  it('Escape gives up the edit without closing the task; an emptied step keeps its text', async () => {
+    const u = await open();
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    await fireEvent.click(u.getByLabelText('Edit step: One'));
+    await fireEvent.input(u.getByLabelText('Edit step'), { target: { value: 'Nope' } });
+    await fireEvent.keyDown(u.getByLabelText('Edit step'), { key: 'Escape' });
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+    await fireEvent.click(u.getByLabelText('Edit step: Two'));
+    await fireEvent.input(u.getByLabelText('Edit step'), { target: { value: '  ' } });
+    await fireEvent.blur(u.getByLabelText('Edit step'));
+    expect(u.texts()).toEqual(['One', 'Two', 'Three']);
+  });
+
+  it('dragging a step moves it, is saved, and does not open the editor', async () => {
+    const u = await open();
+    layOut(u.container);
+    const el = u.getByLabelText('Edit step: One');
+    await fireEvent.pointerDown(el, at(10));
+    await fireEvent.pointerMove(el, at(200));
+    await fireEvent.pointerUp(el, at(200));
+    await fireEvent.click(el);
+    expect(u.texts()).toEqual(['Two', 'Three', 'One']);
+    expect(u.queryByLabelText('Edit step')).toBeNull();
+    expect((await u.saved())!.map(s => s.text)).toEqual(['Two', 'Three', 'One']);
+  });
+
+  it('a click that wobbles is still a click, and an interrupted drag moves nothing', async () => {
+    const u = await open();
+    layOut(u.container);
+    const el = u.getByLabelText('Edit step: One');
+    await fireEvent.pointerDown(el, at(10));
+    await fireEvent.pointerMove(el, at(13));
+    expect(u.container.querySelector('.lifted')).toBeNull();
+    await fireEvent.pointerMove(el, at(200));
+    expect(u.container.querySelector('.lifted')).toBeTruthy();
+    await fireEvent.pointerCancel(el, at(200));
+    expect(u.texts()).toEqual(['One', 'Two', 'Three']);
+  });
+
+  it('Alt+arrows move a step', async () => {
+    const u = await open();
+    await fireEvent.keyDown(u.getByLabelText('Edit step: Three'), { key: 'ArrowUp', altKey: true });
+    expect(u.texts()).toEqual(['One', 'Three', 'Two']);
+    await fireEvent.keyDown(u.getByLabelText('Edit step: One'), { key: 'ArrowUp', altKey: true });
+    expect(u.texts()).toEqual(['One', 'Three', 'Two']);
+  });
+});

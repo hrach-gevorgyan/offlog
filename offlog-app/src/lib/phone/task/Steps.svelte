@@ -3,6 +3,7 @@
   // editing; holding the text and dragging moves it (Alt+↑/↓ from a keyboard).
   import { createEventDispatcher, tick } from 'svelte';
   import { findDuplicateChecklistItems } from '../../utils';
+  import { dropIndex, moveItem } from '../../shared/stepOrder';
   import { hapticToggle, hapticDragStart, hapticDragDrop } from '../../haptics';
   import { I } from '../icons';
 
@@ -50,10 +51,8 @@
 
   // ── Reorder ──
   function move(from: number, to: number) {
-    if (to < 0 || to >= items.length || to === from) return;
-    const next = [...items];
-    next.splice(to, 0, ...next.splice(from, 1));
-    dispatch('change', next);
+    const next = moveItem(items, from, to);
+    if (next) dispatch('change', next);
   }
   function onLabelKey(e: KeyboardEvent, i: number) {
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -84,11 +83,7 @@
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP) clearTimeout(holdTimer);
       return;
     }
-    const y = e.clientY;
-    let t = rows.findIndex(r => r && y < r.getBoundingClientRect().top + r.offsetHeight / 2);
-    if (t < 0) t = items.length - 1;
-    else if (t > dragging) t -= 1;
-    target = t;
+    target = dropIndex(rows, items.length, e.clientY, dragging);
   }
   function onUp() {
     clearTimeout(holdTimer);

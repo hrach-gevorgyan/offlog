@@ -404,6 +404,7 @@
     hapticToggle();
     checklist = checklist.map((item, idx) => idx === i ? { ...item, done: !item.done } : item);
   }
+  function setChecklist(next: typeof checklist) { checklist = next; }
   function removeChecklistItem(i: number) {
     checklist = checklist.filter((_, idx) => idx !== i);
   }
@@ -1064,7 +1065,7 @@
 
           <ChecklistBlock
             bind:showChecklistBlock {checklist} bind:checklistInput {duplicateChecklistItems}
-            {toggleChecklistItem} {removeChecklistItem} {addChecklistItem} {onChecklistKey}
+            {toggleChecklistItem} {removeChecklistItem} {addChecklistItem} {onChecklistKey} {setChecklist}
           />
 
           {#if customFields.length > 0}

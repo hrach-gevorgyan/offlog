@@ -1,7 +1,11 @@
 <script lang="ts">
   import { ICON } from '../../shared/iconPaths';
+  // The phone's Steps.svelte, in this window's look: the circle ticks a step, its
+  // text opens it for editing, dragging it moves it (Alt+↑/↓ from a keyboard).
+  import { tick } from 'svelte';
   import { slide } from 'svelte/transition';
   import { revealIn, revealOut } from '../../motion';
+  import { dropIndex, moveItem } from '../../shared/stepOrder';
 
   export let showChecklistBlock: boolean;
   export let checklist: { text: string; done: boolean }[];
@@ -11,6 +15,84 @@
   export let removeChecklistItem: (i: number) => void;
   export let addChecklistItem: () => void;
   export let onChecklistKey: (e: KeyboardEvent) => void;
+  export let setChecklist: (next: { text: string; done: boolean }[]) => void;
+
+  // ── Edit in place ──
+  let editing: number | null = null, editText = '', editInput: HTMLInputElement | undefined;
+  async function startEdit(i: number) {
+    editing = i; editText = checklist[i].text;
+    await tick();
+    editInput?.focus();
+  }
+  // An emptied step keeps its old text; the × removes a step.
+  function commitEdit() {
+    if (editing === null) return;
+    const i = editing, text = editText.trim();
+    editing = null;
+    if (text && text !== checklist[i]?.text) setChecklist(checklist.map((s, j) => (j === i ? { ...s, text } : s)));
+  }
+  // Both keys are the step's alone: Escape would close the whole task.
+  function onEditKey(e: KeyboardEvent) {
+    if (e.key === 'Enter') { e.preventDefault(); commitEdit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); editing = null; }
+  }
+
+  // ── Reorder ──
+  let rows: HTMLElement[] = [];
+  function move(from: number, to: number) {
+    const next = moveItem(checklist, from, to);
+    if (next) setChecklist(next);
+    return !!next;
+  }
+  async function onLabelKey(e: KeyboardEvent, i: number) {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const to = i + (e.key === 'ArrowUp' ? -1 : 1);
+    if (!move(i, to)) return;
+    await tick();
+    rows[to]?.querySelector<HTMLElement>('.checklist-text')?.focus(); // stays on the step that moved
+  }
+
+  // A mouse drags as soon as it moves; a finger must hold first, or it scrolls.
+  const HOLD_MS = 400, SLOP = 5;
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  let start = { x: 0, y: 0 }, pressed: number | null = null, dragging: number | null = null, target: number | null = null, dragged = false;
+  function lift(el: HTMLElement, pointer: number, i: number) {
+    if (checklist.length < 2) return;
+    dragging = i; target = i; dragged = true;
+    try { el.setPointerCapture(pointer); } catch { /* the pointer already left */ }
+  }
+  function onDown(e: PointerEvent, i: number) {
+    if (e.button !== 0) return;
+    dragged = false; pressed = i;
+    start = { x: e.clientX, y: e.clientY };
+    const el = e.currentTarget as HTMLElement, id = e.pointerId;
+    clearTimeout(holdTimer);
+    if (e.pointerType === 'touch') holdTimer = setTimeout(() => lift(el, id, i), HOLD_MS);
+  }
+  function onMove(e: PointerEvent) {
+    if (dragging === null) {
+      if (pressed === null || Math.hypot(e.clientX - start.x, e.clientY - start.y) <= SLOP) return;
+      clearTimeout(holdTimer);
+      if (e.pointerType === 'touch') { pressed = null; return; }
+      lift(e.currentTarget as HTMLElement, e.pointerId, pressed);
+      if (dragging === null) return;
+    }
+    target = dropIndex(rows, checklist.length, e.clientY, dragging);
+  }
+  function onUp(e: PointerEvent) {
+    clearTimeout(holdTimer);
+    pressed = null;
+    if (dragging === null) return;
+    const from = dragging, to = e.type === 'pointerup' ? target ?? from : from;
+    dragging = null; target = null;
+    move(from, to);
+  }
+  // A finished drag is not also a click that opens the editor.
+  function onLabelClick(i: number) {
+    if (dragged) { dragged = false; return; }
+    startEdit(i);
+  }
 </script>
 
           <div class="extra-block">
@@ -23,24 +105,31 @@
             {#if showChecklistBlock}
               <div class="extra-block-body checklist-field" in:slide={revealIn} out:slide={revealOut}>
                 {#each checklist as item, i}
-                  <div class="checklist-row">
-                    <button type="button" class="checklist-check" class:done={item.done} on:click={() => toggleChecklistItem(i)} aria-label={item.done ? 'Mark not done' : 'Mark done'}>
+                  <div class="checklist-row" class:lifted={dragging === i} class:gap-above={target === i && dragging !== null && dragging > i} class:gap-below={target === i && dragging !== null && dragging < i} bind:this={rows[i]}>
+                    <button type="button" class="checklist-check" class:done={item.done} on:click={() => toggleChecklistItem(i)} aria-pressed={item.done} aria-label="{item.done ? 'Mark not done' : 'Mark done'}: {item.text}">
                       {#if item.done}✓{/if}
                     </button>
-                    <span class="checklist-text" class:done={item.done}>{item.text}</span>
-                    <button type="button" class="checklist-remove" on:click={() => removeChecklistItem(i)} aria-label="Remove item">×</button>
+                    {#if editing === i}
+                      <input class="checklist-edit" bind:this={editInput} bind:value={editText} on:keydown={onEditKey} on:blur={commitEdit} aria-label="Edit step" />
+                    {:else}
+                      <button type="button" class="checklist-text" class:done={item.done} aria-label="Edit step: {item.text}" title="Click to edit, drag to move"
+                        on:click={() => onLabelClick(i)} on:keydown={e => onLabelKey(e, i)}
+                        on:pointerdown={e => onDown(e, i)} on:pointermove={onMove} on:pointerup={onUp} on:pointercancel={onUp}
+                        on:touchmove|nonpassive={e => { if (dragging !== null) e.preventDefault(); }}>{item.text}</button>
+                    {/if}
+                    <button type="button" class="checklist-remove" on:click={() => removeChecklistItem(i)} aria-label="Remove step: {item.text}">×</button>
                   </div>
                 {/each}
                 <input
                   class="checklist-input"
                   bind:value={checklistInput}
-                  placeholder="Add item…"
+                  placeholder="Add a step"
                   enterkeyhint="done"
                   on:keydown={onChecklistKey}
                   on:blur={() => setTimeout(addChecklistItem, 150)}
                 />
                 {#if duplicateChecklistItems.length}
-                  <p class="dup-name-hint">Repeated item{duplicateChecklistItems.length > 1 ? 's' : ''}: {duplicateChecklistItems.join(', ')}</p>
+                  <p class="dup-name-hint">Repeated step{duplicateChecklistItems.length > 1 ? 's' : ''}: {duplicateChecklistItems.join(', ')}</p>
                 {/if}
               </div>
             {/if}
@@ -56,4 +145,11 @@
     border: 1px solid var(--border-strong); cursor: pointer;
     background: var(--surface); color: var(--text); font-size: var(--fs-m); font-weight: 500;
   }
+  .checklist-text { min-width: 0; background: none; border: 0; padding: 3px 0; font-family: inherit; font-weight: 400; text-align: left; overflow-wrap: anywhere; user-select: none; }
+  .checklist-edit { flex: 1; min-width: 0; padding: 3px 0; border: 0; border-radius: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: var(--fs-m); box-shadow: inset 0 -2px 0 var(--accent); }
+  /* The step being moved lifts; a line marks where it will land. */
+  .lifted { background: var(--surface); box-shadow: var(--elev-2); border-radius: var(--r-s); position: relative; z-index: 1; }
+  .lifted .checklist-text { cursor: grabbing; }
+  .gap-above { box-shadow: 0 -2px 0 var(--accent); }
+  .gap-below { box-shadow: 0 2px 0 var(--accent); }
 </style>
