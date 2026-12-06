@@ -92,7 +92,9 @@ stack of screens.
   waits for `closeAll()`'s history jump before pushing. Widget deep links
   (`com.offlog.app://focus|quickadd|dashboard|agenda|project`) arrive via
   `@capacitor/app` (`getLaunchUrl()` cold, `appUrlOpen` warm); a quick add
-  is queued until the shell has mounted.
+  is queued until the shell has mounted. Android's Share menu (`ACTION_SEND`,
+  text only) comes the same way: `MainActivity` rewrites it as
+  `com.offlog.app://share`, and `share.ts` makes the Quick Add draft.
 - **Undo.** Reversible actions act at once with an Undo snackbar; confirms
   only for deleting a project, deleting for good, emptying the bin, clearing
   History. A second Undo merges into a live one. A write with no Undo of its

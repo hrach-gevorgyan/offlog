@@ -17,6 +17,7 @@
   import ProjectScreen from './ProjectScreen.svelte';
   import AgendaScreen from './AgendaScreen.svelte';
   import FocusScreen from './FocusScreen.svelte';
+  import type { SharedDraft } from '../share';
   import QuickAddSheet from './QuickAddSheet.svelte';
   import ConfirmSheet from './ConfirmSheet.svelte';
   import { confirmRequest } from '../confirm';
@@ -31,12 +32,12 @@
   $: key = `${$tab}:${$stack.length}:${top.k}:${'id' in top ? top.id : 'page' in top ? top.page : ''}`;
   // Quick add opens here as a sheet; it adds where the user is looking: the
   // project and status on screen, or the day picked in Agenda's month.
-  let qa: { projectId: string | null; columnId: string | null; dueDate: string | null } | null = null;
+  let qa: { projectId: string | null; columnId: string | null; dueDate: string | null; shared: SharedDraft | null } | null = null;
   let qaSession = 0;
-  function openAdd(due: string | null = null) {
+  function openAdd(due: string | null = null, shared: SharedDraft | null = null) {
     const ctx = get(addContext), cur = get(stack).at(-1);
     const inProject = cur?.k === 'project' ? ctx : null;
-    qa = { projectId: inProject?.projectId ?? null, columnId: inProject?.columnId ?? null, dueDate: due ?? (cur?.k === 'agenda' ? get(agendaDay) : null) };
+    qa = { projectId: inProject?.projectId ?? null, columnId: inProject?.columnId ?? null, dueDate: due ?? (cur?.k === 'agenda' ? get(agendaDay) : null), shared };
     qaSession++;
   }
   // With the soft keyboard up, the nav bar and + button would eat the little
@@ -80,7 +81,7 @@
   onMount(() => {
     actions.quickAdd = openAdd;
     const queued = takeQueuedAdd();
-    if (queued) openAdd(queued.due);
+    if (queued) openAdd(queued.due, queued.shared);
     actions.openSettings = () => push({ k: 'settings' });
     actions.openTask = (task) => push({ k: 'task', id: task._id });
   });
@@ -158,7 +159,7 @@
 
   {#if qa}
     {#key qaSession}
-      <QuickAddSheet projectId={qa.projectId} columnId={qa.columnId} dueDate={qa.dueDate} on:close={() => (qa = null)} />
+      <QuickAddSheet projectId={qa.projectId} columnId={qa.columnId} dueDate={qa.dueDate} shared={qa.shared} on:close={() => (qa = null)} />
     {/key}
   {/if}
 

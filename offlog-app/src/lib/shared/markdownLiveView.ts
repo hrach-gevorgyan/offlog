@@ -23,6 +23,8 @@ const hrMark = Decoration.mark({ class: 'cm-md-hr' });
 const headingMark = (level: number) => Decoration.mark({ class: `cm-md-h cm-md-h${level}` });
 const headingLine = (level: number) => Decoration.line({ class: `cm-md-h-line cm-md-h-line${level}` });
 
+const WEB_URL = /^https?:\/\/\S+$/i;
+
 interface Entry { from: number; to: number; deco: Decoration }
 
 function build(view: EditorView): DecorationSet {
@@ -86,6 +88,12 @@ function build(view: EditorView): DecorationSet {
           return;
         }
 
+        // A plain web address; one inside [text](url) was handled with its Link.
+        if (name === 'URL' && node.node.parent?.name !== 'Link') {
+          if (WEB_URL.test(view.state.sliceDoc(node.from, node.to))) entries.push({ from: node.from, to: node.to, deco: linkTextMark });
+          return;
+        }
+
         if (name === 'HorizontalRule') { entries.push({ from: node.from, to: node.to, deco: hrMark }); return; }
       },
     });
@@ -116,15 +124,16 @@ export function markdownLiveView() {
   );
 }
 
-// The web address of the [text](url) link at `pos`, if it is one a browser
+// The web address of the link ([text](url) or a plain address) at `pos`, if it is one a browser
 // should open; notes arrive by sync, so nothing but http(s) is handed out.
 export function linkUrlAt(view: EditorView, pos: number): string | null {
   let n = syntaxTree(view.state).resolveInner(pos, 1);
-  while (n.name !== 'Link') {
+  let u = n.name === 'URL' ? n : null;
+  while (!u) {
+    if (n.name === 'Link') { u = n.getChild('URL'); break; }
     if (!n.parent) return null;
     n = n.parent;
   }
-  const u = n.getChild('URL');
   const url = u ? view.state.sliceDoc(u.from, u.to).trim() : '';
-  return /^https?:\/\/\S+$/i.test(url) ? url : null;
+  return WEB_URL.test(url) ? url : null;
 }

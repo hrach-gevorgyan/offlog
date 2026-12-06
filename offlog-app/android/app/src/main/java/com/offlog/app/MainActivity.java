@@ -1,6 +1,8 @@
 package com.offlog.app;
 
+import android.content.Intent;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebSettings;
 import androidx.core.splashscreen.SplashScreen;
@@ -9,12 +11,13 @@ import com.getcapacitor.BridgeActivity;
 // OffologWidgetProvider opens this activity with a
 // com.offlog.app://{quickadd,agenda,focus,dashboard} VIEW intent.
 //
-// Add no intent handling here. BridgeActivity already forwards
+// Dispatch no intent from here. BridgeActivity already forwards
 // onCreate()/onNewIntent()'s intent to every plugin, which is what
 // App.svelte's getLaunchUrl()/'appUrlOpen' listener reads. Forwarding it
 // by hand instead — a custom triggerJSEvent() in onCreate() — fires
 // before the WebView has a listener attached and loses the event on every
-// cold start.
+// cold start. Shared text (ACTION_SEND) takes the same road: it is
+// only rewritten as a com.offlog.app://share VIEW intent on its way in.
 //
 // Widget taps faster than about once a second appear to show a stale
 // screen. The intent is delivered and the JS flags flip correctly; it
@@ -30,8 +33,48 @@ public class MainActivity extends BridgeActivity {
         // WebView content is ready instead of dismissing as soon as the
         // Activity window is created.
         SplashScreen.installSplashScreen(this);
+        // A restored activity gets its first intent again; that share is done with.
+        setIntent(shareAsLink(getIntent(), savedInstanceState != null));
         super.onCreate(savedInstanceState);
         fontScale = getResources().getConfiguration().fontScale;
+    }
+
+    // Capacitor also calls this from onCreate(), with getIntent().
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(shareAsLink(intent, false));
+    }
+
+    private static final int SHARE_MAX_CHARS = 20000;
+
+    // `stale`: Android is replaying an old share, so just open the app. The
+    // same goes for one reopened from Recents, and for one with no text.
+    private Intent shareAsLink(Intent intent, boolean stale) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return intent;
+        Intent plain = new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN);
+        if (stale || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return plain;
+        String text, subject;
+        try {
+            text = extra(intent, Intent.EXTRA_TEXT);
+            subject = extra(intent, Intent.EXTRA_SUBJECT);
+            if (subject.isEmpty()) subject = extra(intent, Intent.EXTRA_TITLE);
+        } catch (RuntimeException e) { // another app's extras may not unpack
+            return plain;
+        }
+        if (text.isEmpty() && subject.isEmpty()) return plain;
+        Uri link = new Uri.Builder().scheme("com.offlog.app").authority("share")
+            .appendQueryParameter("n", Long.toString(System.currentTimeMillis()))
+            .appendQueryParameter("subject", subject)
+            .appendQueryParameter("text", text)
+            .build();
+        return new Intent(Intent.ACTION_VIEW, link, this, MainActivity.class);
+    }
+
+    private static String extra(Intent intent, String name) {
+        CharSequence v = intent.getCharSequenceExtra(name);
+        if (v == null) return "";
+        String s = v.toString().trim();
+        return s.length() > SHARE_MAX_CHARS ? s.substring(0, SHARE_MAX_CHARS) : s;
     }
 
     private float fontScale = 1f;

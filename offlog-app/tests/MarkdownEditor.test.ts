@@ -51,6 +51,15 @@ describe('MarkdownEditor', () => {
     expect(editor.querySelector('strong')).toBeNull();
   });
 
+  it('a plain web address is a link too; an email or other scheme is not', async () => {
+    const onLink = vi.fn();
+    const { container } = render(MarkdownEditor, { value: 'See https://offlog.io/a_(b). Or me@x.io, www.x.io, file://c [t](https://c.io)', onLink });
+    const links = [...container.querySelectorAll('.cm-md-link')];
+    expect(links.map(l => l.textContent)).toEqual(['https://offlog.io/a_(b)', 't']);
+    await fireEvent.mouseDown(links[0]);
+    expect(onLink).toHaveBeenCalledWith('https://offlog.io/a_(b)');
+  });
+
   it('a tap on a link opens its address through onLink; other schemes are not handed out', async () => {
     const onLink = vi.fn();
     const { container } = render(MarkdownEditor, { value: '[site](https://offlog.io) and [x](javascript:alert(1))', onLink });

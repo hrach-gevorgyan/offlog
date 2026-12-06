@@ -45,6 +45,16 @@
                 <data android:scheme="com.offlog.app" android:host="dashboard" />
                 <data android:scheme="com.offlog.app" android:host="project" />
             </intent-filter>
+
+            <!-- Share text or a link from any app: it opens in Quick Add.
+                 MainActivity turns it into a com.offlog.app://share link,
+                 a host left out of the filter above so no web page can
+                 open one. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <!-- exported="true": the widget picker/launcher is a different app

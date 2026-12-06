@@ -276,8 +276,8 @@ that literal text and does not run; if it somehow got through, the CSP
 (section 5) would refuse to execute it.
 
 **Links in notes open only as web addresses.** A `[text](address)` link
-opens when tapped (Ctrl+click while typing in the note), only if it's
-plain `http://` or `https://`. The phone hands it to the browser; on
+or a plain address opens when tapped (Ctrl+click while typing in the note),
+only if it's plain `http://` or `https://`. The phone hands it to the browser; on
 Windows the native `open_web_link` re-checks it (no spaces, quotes or
 control characters, at most 2048 characters), so a synced note can never
 make your PC open a file, a `file:` path or another app's custom link.
@@ -295,7 +295,11 @@ invoke it; it's treated as untrusted:
 - Only **five** destinations, compared literally: `quickadd`, `agenda`,
   `focus`, `dashboard`, `project`. No lookup by incoming text, no `eval`,
   no dynamic property access.
-- The only parameter is a project id, **checked against your actual
+- **Text shared from another app** (Android's Share menu) only fills in
+  Quick Add: nothing is saved until you press Add, nothing in it is read as
+  a date, tag or project, and it's cut at 20,000 characters. It waits behind
+  App Lock.
+- The only other parameter is a project id, **checked against your actual
   project list before use**; anything else is ignored.
 
 ---

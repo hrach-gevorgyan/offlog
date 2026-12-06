@@ -4,7 +4,7 @@
   import { EditorState } from '@codemirror/state';
   import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
   import { markdown } from '@codemirror/lang-markdown';
-  import { Strikethrough } from '@lezer/markdown';
+  import { Strikethrough, Autolink } from '@lezer/markdown';
   import { markdownLiveView, linkUrlAt } from './markdownLiveView';
 
   export let value: string;
@@ -33,7 +33,7 @@
         extensions: [
           history(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
-          markdown({ extensions: [Strikethrough] }),
+          markdown({ extensions: [Strikethrough, Autolink] }),
           markdownLiveView(),
           EditorView.lineWrapping,
           placeholderExt(placeholderText),

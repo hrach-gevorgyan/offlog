@@ -578,3 +578,41 @@ describe('phone Quick add', () => {
     }
   });
 });
+
+describe('phone Quick add, shared from another app', () => {
+  const shared = { title: 'Black Friday deals', body: 'https://shop.com/x' };
+  beforeEach(async () => {
+    await new Promise(r => setTimeout(r, 20));
+    (projects as Writable<ProjectDoc[]>).set([Q, F]);
+    createTask.mockReset().mockResolvedValue({ _id: 'task:new', title: 'x' });
+    findTasksByTitleInProject.mockReset().mockResolvedValue([]);
+    localStorage.removeItem('offlog_quickadd_last_project');
+    vi.mocked(showError).mockClear();
+  });
+
+  it('fills in the title as plain words and saves the note', async () => {
+    const { getByLabelText, getByText } = render(QuickAddSheet, { props: { shared } });
+    getByText('https://shop.com/x');
+    expect(createTask).not.toHaveBeenCalled();
+    await fireEvent.click(getByLabelText('Add'));
+    await waitFor(() => expect(createTask).toHaveBeenCalledWith('project:q', 'space:w', 'col:q1', 'Black Friday deals',
+      { priority: undefined, due_date: null, reminder_at: null, tags: undefined, body: 'https://shop.com/x' }));
+  });
+
+  it('a removed note is not saved', async () => {
+    const { getByLabelText, queryByText } = render(QuickAddSheet, { props: { shared } });
+    await fireEvent.click(getByLabelText('Remove note'));
+    expect(queryByText('https://shop.com/x')).toBeNull();
+    await fireEvent.click(getByLabelText('Add'));
+    await waitFor(() => expect(createTask).toHaveBeenCalled());
+    expect(createTask.mock.calls[0][4]).not.toHaveProperty('body');
+  });
+
+  it('a failed add keeps the draft', async () => {
+    createTask.mockRejectedValue(new Error('boom'));
+    const { getByLabelText, getByText } = render(QuickAddSheet, { props: { shared } });
+    await fireEvent.click(getByLabelText('Add'));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not create task. Please try again.'));
+    getByText('https://shop.com/x');
+  });
+});

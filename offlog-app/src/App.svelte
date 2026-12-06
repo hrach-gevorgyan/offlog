@@ -27,6 +27,7 @@
   import { isPhone, actions as phoneActions, backAtRoot, switchTab, navigate, showToast, tab as phoneTab } from './lib/phone/nav';
   import { setStatusBarSuppressed, setStatusBarOnHero, refreshStatusBar } from './lib/theme';
   import { endLaunchCover } from './lib/launch';
+  import { draftFromUrl, type SharedDraft } from './lib/share';
   import { fly } from 'svelte/transition';
   import { snackIn, snackOut } from './lib/motion';
   // On the phone errors drop in from the top, clear of the + button and
@@ -95,9 +96,10 @@
   // prefilled instead of blank — reset to null after every open so a
   // later Ctrl+N/FAB open (no date context) doesn't inherit a stale one.
   let quickAddDueDate: string | null = null;
+  let quickAddShared: SharedDraft | null = null;
   // Overlays render outside the inert wrapper, so nothing may open one
   // behind the App Lock screen.
-  function openQuickAdd(dueDate: string | null = null) { if (locked) return; quickAddSession++; quickAddDueDate = dueDate; showQuickAdd = true; }
+  function openQuickAdd(dueDate: string | null = null, shared: SharedDraft | null = null) { if (locked) return; quickAddSession++; quickAddDueDate = dueDate; quickAddShared = shared; showQuickAdd = true; }
   function openSearch() { if (locked) return; searchSession++; showSearch = true; }
 
   // Board's filter state lives here (not inside KanbanBoard) so the
@@ -311,6 +313,7 @@
     } catch {
       return false; // malformed url — nothing to navigate to
     }
+    if (host === 'share') { pendingShare = draftFromUrl(url) ?? pendingShare; return false; }
     // A widget tap is a "show me exactly this, and only this" request --
     // closes whatever overlay (Quick Add, most commonly) might already be
     // open on a warm start instead of leaving it rendered on top of the
@@ -329,6 +332,17 @@
       if (id && get(projects).some(p => p._id === id)) { showDashboard = false; goToProject(id); return true; }
     }
     return false;
+  }
+
+  // Text shared from another app waits for the app to be up, unlocked and past
+  // the welcome screen, then opens in Quick add.
+  let pendingShare: SharedDraft | null = null;
+  $: if (pendingShare && ready && !locked && !showNamePrompt) openShare(pendingShare);
+  function openShare(draft: SharedDraft) {
+    pendingShare = null;
+    if (get(isPhone)) { navigate(get(phoneTab), undefined, () => phoneActions.quickAdd(null, draft)); return; }
+    closeAll();
+    openQuickAdd(null, draft);
   }
 
   // The phone shell navigates through its own tab stacks instead of the
@@ -811,7 +825,7 @@
 
 {#if showQuickAdd && Desktop}
   {#key quickAddSession}
-    <svelte:component this={Desktop.QuickAdd} initialDueDate={quickAddDueDate} on:close={() => showQuickAdd = false} on:created={() => reloadTasks().catch(() => {})} />
+    <svelte:component this={Desktop.QuickAdd} initialDueDate={quickAddDueDate} shared={quickAddShared} on:close={() => showQuickAdd = false} on:created={() => reloadTasks().catch(() => {})} />
   {/key}
 {/if}
 

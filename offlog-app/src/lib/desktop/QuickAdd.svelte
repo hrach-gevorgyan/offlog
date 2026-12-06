@@ -1,5 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
+  import { get } from 'svelte/store';
+  import { literalTitle, type SharedDraft } from '../share';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, quickAddIn, quickAddOut, revealIn, revealOut, exitMs } from '../motion';
   import { projects, reloadTasks, spaces, showError, activeProjectId } from '../store';
@@ -22,6 +24,8 @@
   // Seeds the due date when opened from Month view's "Add task" on a
   // tapped day. A typed date phrase (parsed.due_date) still wins.
   export let initialDueDate: string | null = null;
+  // Shared from another app (a tablet shows this layout): the title, plus a note.
+  export let shared: SharedDraft | null = null;
 
   const dispatch = createEventDispatcher<{ close: void; created: void }>();
     // Closing hides the markup first and only tells the parent once the outro
@@ -39,7 +43,8 @@
     setTimeout(() => dispatch('close'), exitMs.large);
   });
 
-  let title = '';
+  let title = shared ? literalTitle(shared.title, get(projects)) : '';
+  let body = shared?.body ?? '';
   let projectId = '';
   let projectManuallyChosen = false;
   let inputEl: HTMLInputElement;
@@ -134,9 +139,10 @@
         due_date: effectiveDueDate,
         reminder_at: parsed.reminder_at,
         tags: parsed.tags.length ? parsed.tags : undefined,
+        ...(body ? { body } : {}),
       });
       await reloadTasks();
-      title = '';
+      title = ''; body = '';
       projectManuallyChosen = false;
       dispatch('created');
       requestClose();
@@ -210,6 +216,7 @@
     </div>
   {/if}
 
+  {#if body}<p class="shared-note">{body}</p>{/if}
   {#if duplicateTitleHint}<p class="dup-name-hint">{duplicateTitleHint}</p>{/if}
 
   <div class="row">
@@ -280,6 +287,7 @@
     font-size: var(--fs-xs); font-weight: 600; padding: 3px 9px; border-radius: 999px;
     background: var(--rail-bg); color: var(--muted);
   }
+  .shared-note { margin: -4px 0 0; font-size: var(--fs-s); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip-raw { color: var(--muted); font-style: italic; }
 
   .row { display: flex; align-items: center; gap: 10px; }

@@ -22,6 +22,8 @@ export const isPhone = readable(false, set => {
   return () => mq.removeEventListener?.('change', on);
 });
 
+import type { SharedDraft } from '../share';
+
 export type Tab = 'home' | 'today' | 'agenda' | 'search';
 export type Screen =
   | { k: Tab }
@@ -38,12 +40,12 @@ type Entry = Screen & { requestClose?: () => void };
 export const actions = {
   // Until the shell has mounted (a widget tap on a cold start), a quick add
   // is queued and the shell opens it on mount.
-  quickAdd: (due: string | null = null) => { queuedAdd = { due }; },
+  quickAdd: (due: string | null = null, shared: SharedDraft | null = null) => { queuedAdd = { due, shared }; },
   openTask: (_task: TaskDoc) => {},
   openSettings: () => {},
 };
 
-let queuedAdd: { due: string | null } | null = null;
+let queuedAdd: { due: string | null; shared: SharedDraft | null } | null = null;
 export function takeQueuedAdd() { const q = queuedAdd; queuedAdd = null; return q; }
 
 export const TABS: Tab[] = ['home', 'today', 'agenda', 'search'];

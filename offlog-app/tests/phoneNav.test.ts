@@ -87,7 +87,7 @@ describe('phone navigation', () => {
 
   it('a quick add asked for before the shell mounts is queued, once', () => {
     actions.quickAdd('2026-10-02');
-    expect(takeQueuedAdd()).toEqual({ due: '2026-10-02' });
+    expect(takeQueuedAdd()).toEqual({ due: '2026-10-02', shared: null });
     expect(takeQueuedAdd()).toBeNull();
   });
 

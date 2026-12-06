@@ -11,6 +11,7 @@
   import { confirmRequest } from '../confirm';
   import { localDateStr } from '../utils';
   import { duePill, shortDate, reminderWhen } from './format';
+  import { literalTitle, type SharedDraft } from '../share';
   import { I } from './icons';
   import { showToast } from './nav';
   import { soften } from '../tagColors';
@@ -28,12 +29,15 @@
   export let projectId: string | null = null;
   export let columnId: string | null = null;
   export let dueDate: string | null = null;
+  // Shared from another app: fills in the title and becomes the note.
+  export let shared: SharedDraft | null = null;
 
   const dispatch = createEventDispatcher<{ created: TaskDoc; close: void }>();
 
   let sheet: Sheet;
   let input: HTMLInputElement;
-  let text = '';
+  let text = shared ? literalTitle(shared.title, get(projects)) : '';
+  let body = shared?.body ?? '';
   let saving = false;
   let showHelp = false;
 
@@ -238,6 +242,8 @@
     await tick();
     // A chip tapped before this tick already took the keyboard down.
     if (!panel) input?.focus();
+    // A long shared title shows its start, though the caret is at the end.
+    if (shared && input) input.scrollLeft = 0;
   });
   onDestroy(() => {
     clearTimeout(dupTimer);
@@ -264,6 +270,7 @@
       due_date: due,
       reminder_at: reminder,
       tags: tagList.length ? tagList : undefined,
+      ...(body ? { body } : {}),
     };
     saving = true;
     try {
@@ -280,7 +287,7 @@
       // Outside the write's error path: the task exists, so a failed reload
       // must not invite a retry that would create it twice.
       try { await reloadTasks(); } catch { /* lists catch up on the next change */ }
-      text = '';
+      text = ''; body = '';
       dispatch('created', doc);
       closeSheet();
       // No Undo here: deleteTask would raise its own undo toast and leave
@@ -335,6 +342,12 @@
       <button class="p-chip help" class:on={showHelp} on:mousedown={holdFocus} on:click={() => (showHelp = !showHelp)} aria-label="Quick add syntax help" aria-expanded={showHelp}>?</button>
     </div>
 
+    {#if body}
+      <div class="snote">
+        <span class="snote-ic">{@html I.pen}</span><span class="snote-t">{body}</span>
+        <button class="p-ib" on:mousedown={holdFocus} on:click={() => (body = '')} aria-label="Remove note">{@html I.x}</button>
+      </div>
+    {/if}
     {#if parsed.raw || !project}
       <p class="note">{#if !project}Create a project first{:else}Quoted, parsing off{/if}</p>
     {:else if text.trim() && !parsed.title}
@@ -386,7 +399,7 @@
     display: flex; flex-direction: column;
     max-height: calc(88dvh - 27px - 16px - env(safe-area-inset-bottom, 0px));
   }
-  .compose, .chips, .note, .warn { flex: none; }
+  .compose, .chips, .snote, .note, .warn { flex: none; }
   .compose { display: flex; align-items: center; gap: 8px; }
   .field { position: relative; flex: 1; min-width: 0; display: flex; }
   /* Inset, so a scrolling parent can't clip it. */
@@ -422,6 +435,10 @@
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 56px), transparent);
     mask-image: linear-gradient(to right, black calc(100% - 56px), transparent);
   }
+  .snote { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-left: 12px; border: 1px solid var(--glass-edge); border-radius: 14px; font-size: var(--p-fs-s); color: var(--muted); }
+  .snote-ic { display: flex; flex-shrink: 0; color: var(--faint); }
+  .snote-ic :global(svg.i), .snote :global(.p-ib svg.i) { width: 16px; height: 16px; }
+  .snote-t { flex: 1; min-width: 0; margin: 8px 0; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
   .note, .warn { font-size: var(--p-fs-s); margin: 6px 4px 0; }
   .note { color: var(--faint); }
   .warn { color: var(--overdue-ink); }
