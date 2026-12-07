@@ -31,6 +31,7 @@ export type Screen =
   | { k: 'project'; id: string }
   | { k: 'task'; id: string }
   | { k: 'statuses'; id: string }
+  | { k: 'notes'; id: string }
   | { k: 'settings' }
   | { k: 'set'; page: string };
 type Entry = Screen & { requestClose?: () => void };

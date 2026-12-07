@@ -18,6 +18,15 @@ export function fmtTime(d: Date): string {
   return d.toLocaleTimeString(undefined, { hour: getTimeFormat24h() ? '2-digit' : 'numeric', minute: '2-digit', hour12: !getTimeFormat24h() });
 }
 
+// The stretch of text around the first match, split for marking. `q` is lowercase.
+export function snippetAround(text: string, q: string, around = 28): [string, string, string] | null {
+  const i = text.toLowerCase().indexOf(q);
+  if (!q || i < 0) return null;
+  const from = Math.max(0, i - around), to = Math.min(text.length, i + q.length + around);
+  const flat = (x: string) => x.replace(/\s+/g, ' ');
+  return [(from > 0 ? '…' : '') + flat(text.slice(from, i)), flat(text.slice(i, i + q.length)), flat(text.slice(i + q.length, to)) + (to < text.length ? '…' : '')];
+}
+
 // Shared by GlobalSearch (sync-derived, untrusted title text) and
 // UpdateModal (own release-notes text) — both feed a `{@html}` sink and
 // must escape first, since both were carrying an identical inline copy.

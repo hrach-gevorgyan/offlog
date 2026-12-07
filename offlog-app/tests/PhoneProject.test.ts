@@ -18,6 +18,7 @@ const unarchiveTask = vi.fn();
 const getBlockingTasks = vi.fn();
 const getSavedFilterRecords = vi.fn().mockResolvedValue([]);
 const putSavedFilterRecord = vi.fn();
+const getProjectNote = vi.fn().mockResolvedValue('');
 vi.mock('../src/lib/db', () => {
   const posBetween = (b: number | null, a: number | null) => (b === null && a === null ? 1024 : b === null ? a! / 2 : a === null ? b + 1024 : (a + b) / 2);
   return {
@@ -38,6 +39,7 @@ vi.mock('../src/lib/db', () => {
     putSavedFilterRecord: (...a: unknown[]) => putSavedFilterRecord(...a),
     isBlockerResolved: (b: { column_id: string; project_id: string }, last: Record<string, string>) => b.column_id === last[b.project_id],
     getTaskIdsWithRelatedLinks: vi.fn().mockResolvedValue(new Set()),
+    getProjectNote: (...a: unknown[]) => getProjectNote(...a),
     getTagColorOverrides: vi.fn().mockResolvedValue({}),
     getCustomFieldDefs: vi.fn().mockResolvedValue([]),
     getAllTags: vi.fn().mockResolvedValue([]),
@@ -119,6 +121,20 @@ beforeEach(async () => {
   switchTab('home');
 });
 afterEach(cleanup);
+
+describe('phone Project screen — notes', () => {
+  it('the button says whether the note is empty and opens it', async () => {
+    getProjectNote.mockResolvedValueOnce('wifi');
+    const a = setup();
+    await waitFor(() => expect(a.getByRole('button', { name: 'Notes' }).classList.contains('has')).toBe(true));
+    a.unmount();
+    const b = setup();
+    const btn = b.getByRole('button', { name: 'Notes, empty' });
+    expect(btn.classList.contains('has')).toBe(false);
+    await fireEvent.click(btn);
+    expect(get(stack).at(-1)).toMatchObject({ k: 'notes', id: 'project:p' });
+  });
+});
 
 describe('phone Project screen — board', () => {
   it('claims the active project and shows the first status with counts in every pill', async () => {

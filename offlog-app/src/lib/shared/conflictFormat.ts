@@ -42,6 +42,8 @@ export function fmtConflictValue(field: string, v: unknown, fieldNames: Record<s
   if (Array.isArray(v)) return v.length ? v.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(', ') : '—';
   if (typeof v === 'object') return JSON.stringify(v);
   const str = String(v);
+  // Notes whole: two versions often differ only far into the text.
+  if (field === 'body') return str;
   return str.length > 120 ? str.slice(0, 120) + '…' : str;
 }
 

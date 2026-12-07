@@ -12,4 +12,5 @@ export { default as GlobalSearch } from './GlobalSearch.svelte';
 export { default as FilterBar } from './FilterBar.svelte';
 export { default as CardDetail } from './CardDetail.svelte';
 export { default as QuickAdd } from './QuickAdd.svelte';
+export { default as NotesPanel } from './NotesPanel.svelte';
 export { default as PrintSheet } from './PrintSheet.svelte';

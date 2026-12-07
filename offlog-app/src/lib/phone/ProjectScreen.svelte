@@ -1,10 +1,10 @@
 <script lang="ts">
   import { activeProjectId, activeSpaceId, projects, spaces, projectTasks, showError } from '../store';
-  import { getTaskIdsBlocked, getTaskIdsWithRelatedLinks, getTagColorOverrides, getCustomFieldDefs, subscribe } from '../db';
+  import { getTaskIdsBlocked, getTaskIdsWithRelatedLinks, getTagColorOverrides, getCustomFieldDefs, getProjectNote, subscribe } from '../db';
   import type { CustomFieldDef, TaskDoc } from '../types';
   import { PRIORITY_LABEL } from '../constants';
   import { claimStatusBar } from '../theme';
-  import { actions, addContext, memo } from './nav';
+  import { actions, addContext, memo, push } from './nav';
   import { onMount, onDestroy } from 'svelte';
   import { I } from './icons';
   import { applyFilter, activeCount, EMPTY, type Filter, type Sort } from './project/filter';
@@ -64,7 +64,9 @@
   let blockedIds = new Set<string>(), relatedIds = new Set<string>();
   let tagColors: Record<string, string> = {};
   let customFields: CustomFieldDef[] = [];
+  let hasNote = false;
   function loadDecor() {
+    getProjectNote(id).then(v => (hasNote = !!v.trim())).catch(() => {});
     getTaskIdsBlocked().then(v => (blockedIds = v)).catch(() => {});
     getTaskIdsWithRelatedLinks().then(v => (relatedIds = v)).catch(() => {});
     getTagColorOverrides().then(v => (tagColors = v)).catch(() => {});
@@ -96,9 +98,12 @@
 {#if project}
   <div class="scr">
     <TopBar panel space={space?.color ?? null} wrap title={project.name} sub="{space?.name ?? ''} · {open} open{project.pinned ? ' · pinned' : ''}">
-      <span slot="sub-end" class="p-seg view" style="--n:2;--i:{list ? 1 : 0}" role="group" aria-label="View">
+      <span slot="sub-end" class="end">
+      <button class="note" class:has={hasNote} on:click={() => push({ k: 'notes', id })} aria-label={hasNote ? 'Notes' : 'Notes, empty'}>{@html I.note}</button>
+      <span class="p-seg view" style="--n:2;--i:{list ? 1 : 0}" role="group" aria-label="View">
         <button class:on={!list} aria-pressed={!list} on:click={() => pickView(false)}>Board</button>
         <button class:on={list} aria-pressed={list} on:click={() => pickView(true)}>List</button>
+      </span>
       </span>
       <button class="ib" class:on={nFilters > 0} on:click={() => openSheet('filter')} aria-label={nFilters ? `Filter, ${nFilters} on` : 'Filter'}>{@html I.filter}</button>
       <button class="ib" on:click={() => openSheet('more')} aria-label="More">{@html I.more}</button>
@@ -138,9 +143,16 @@
   .scr::-webkit-scrollbar { display: none; }
   .fbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: -6px 0 12px; }
   .fbar .p-pill { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); }
-  /* Sits on the meta line without making it taller; each half still has a
+  /* On the meta line, clear of the buttons above; each half still has a
      44px tap area. */
-  .p-seg.view { flex-shrink: 0; margin: -8px 0 -8px auto; padding: 2px; background: transparent; }
+  .end { display: flex; align-items: center; flex-shrink: 0; margin: -5px 0 -5px auto; }
+  /* Pale while empty, dark once something is written. */
+  .note { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: color-mix(in srgb, var(--faint) 72%, transparent); cursor: pointer; }
+  .note.has { color: var(--text); }
+  .note:active { background: var(--col-bg); }
+  .note::before { content: ''; position: absolute; inset: -6px -5px; }
+  .note :global(svg) { width: 20px; height: 20px; }
+  .p-seg.view { margin: 0; flex-shrink: 0; padding: 2px; background: transparent; }
   .p-seg.view button { position: relative; flex: none; width: 56px; min-height: 30px; padding: 0; }
   .p-seg.view button::before { content: ''; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
 </style>

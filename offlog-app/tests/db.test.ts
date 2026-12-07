@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describeLog } from '../src/lib/logFormat';
 import db, {
   posBetween, computeDropPosition,
+  getProjectNote, putProjectNote, searchProjectNotes,
   createProject, createProjectFromTemplate, getProjects, deleteProject, removeColumn, addColumn, archiveProject, unarchiveProject, getRecentLogs, getLogsForTask,
   archiveTask, unarchiveTask,
   createTask, getTasksForProject, updateTask, deleteTask, getTaskById, getAllTags,
@@ -203,6 +205,41 @@ describe('project + task CRUD', () => {
     await putSavedFilterRecord(project._id, { name: 'Hot', search: '', filterCol: '', filterPrio: 0, filterTag: '' });
     await deleteProject(project._id);
     expect(await getSavedFilterRecords(project._id)).toEqual([]);
+  });
+
+  it('a project note is its own doc: logged, exported, searchable, and deleted with the project', async () => {
+    await seedSpace();
+    const project = await createProject('space:unsorted', 'House');
+    const rev = (await db.get(project._id))._rev;
+    expect(await getProjectNote(project._id)).toBe('');
+    await putProjectNote(project._id, 'Paint: RAL 9010');
+    // The same text again writes nothing.
+    const noteRev = (await db.get('meta:note:' + project._id))._rev;
+    await putProjectNote(project._id, 'Paint: RAL 9010');
+    expect((await db.get('meta:note:' + project._id))._rev).toBe(noteRev);
+    expect(await getProjectNote(project._id)).toBe('Paint: RAL 9010');
+    expect((await db.get(project._id))._rev).toBe(rev);
+    // Both entries can carry the same millisecond, so in either order.
+    expect((await getRecentLogs(2)).map(describeLog)).toContain('Notes updated on "House"');
+    expect((await exportProjectDocs(project._id)).map(d => (d as { _id: string })._id)).toContain('meta:note:' + project._id);
+    expect((await searchProjectNotes('ral')).map(n => n.project._id)).toEqual([project._id]);
+    expect(await searchProjectNotes('blue')).toEqual([]);
+    // An archived project keeps its note but is not searched.
+    await archiveProject(project._id);
+    expect(await searchProjectNotes('ral')).toEqual([]);
+    expect(await getProjectNote(project._id)).toBe('Paint: RAL 9010');
+    await unarchiveProject(project._id);
+    await deleteProject(project._id);
+    await expect(db.get('meta:note:' + project._id)).rejects.toMatchObject({ status: 404 });
+    // Typing still unsaved at that moment must not bring it back.
+    await putProjectNote(project._id, 'late');
+    await expect(db.get('meta:note:' + project._id)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('a note that cannot be read is an error, never an empty note', async () => {
+    const spy = vi.spyOn(db, 'get').mockRejectedValue(Object.assign(new Error('db'), { status: 500 }));
+    await expect(getProjectNote('project:x')).rejects.toThrow();
+    spy.mockRestore();
   });
 
   it('removeColumn reassigns its tasks to the first remaining status', async () => {

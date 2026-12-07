@@ -1,12 +1,13 @@
 <script lang="ts">
   import Empty from './Empty.svelte';
   import { onMount } from 'svelte';
-  import { searchAllTasks, subscribe } from '../db';
+  import { searchAllTasks, searchProjectNotes, subscribe } from '../db';
   import type { TaskSearchMatch } from '../db';
   import { projects, spaces, showError } from '../store';
   import { push, actions, memo } from './nav';
   import { I } from './icons';
   import { soften } from '../tagColors';
+  import { snippetAround } from '../utils';
   import TopBar from './TopBar.svelte';
   import TaskCard from './TaskCard.svelte';
   import TaskMenu from './TaskMenu.svelte';
@@ -22,21 +23,17 @@
   $: if (q !== lastQ) { lastQ = q; limit = 40; }
   $: m.limit = limit;
   let results: Awaited<ReturnType<typeof searchAllTasks>> = [];
+  let notes: Awaited<ReturnType<typeof searchProjectNotes>> = [];
   let seq = 0;
 
   const WHERE: Partial<Record<TaskSearchMatch, string>> = { attachments: 'attachments' };
   type Result = (typeof results)[number];
 
-  // The stretch of note or step text around the hit, split for marking.
-  const AROUND = 28;
+  // The stretch of note or step text around the hit.
   function snippet(t: Result, q: string): [string, string, string] | null {
     const text = t.matchedIn === 'body' ? t.body
       : t.matchedIn === 'checklist' ? t.checklist?.find(i => i.text.toLowerCase().includes(q))?.text : undefined;
-    const i = text ? text.toLowerCase().indexOf(q) : -1;
-    if (!text || i < 0) return null;
-    const from = Math.max(0, i - AROUND), to = Math.min(text.length, i + q.length + AROUND);
-    const flat = (x: string) => x.replace(/\s+/g, ' ');
-    return [(from > 0 ? '…' : '') + flat(text.slice(from, i)), flat(text.slice(i, i + q.length)), flat(text.slice(i + q.length, to)) + (to < text.length ? '…' : '')];
+    return text ? snippetAround(text, q) : null;
   }
 
   let input: HTMLInputElement;
@@ -48,10 +45,10 @@
 
   async function run(query: string) {
     const my = ++seq;
-    if (!query.trim()) { results = []; return; }
+    if (!query.trim()) { results = []; notes = []; return; }
     try {
-      const r = await searchAllTasks(query.trim());
-      if (my === seq) results = r;
+      const [r, n] = await Promise.all([searchAllTasks(query.trim()), searchProjectNotes(query)]);
+      if (my === seq) { results = r; notes = n; }
     } catch {
       showError('Could not search. Please try again.');
     }
@@ -87,6 +84,18 @@
       {/each}
     </div>
   {/if}
+  {#if notes.length}
+    <div class="p-sec" role="heading" aria-level="2">Project notes</div>
+    <div class="p-group">
+      {#each notes as n (n.project._id)}
+        {@const sn = snippetAround(n.body, ql)}
+        <button class="p-row" on:click={() => push({ k: 'notes', id: n.project._id })}>
+          <span class="p-dot" style="background:{colorOf(n.project.space_id)}"></span>
+          <span class="lbl">{n.project.name}{#if sn}<small>{sn[0]}<mark>{sn[1]}</mark>{sn[2]}</small>{/if}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
   {#if results.length}
     <div class="p-sec" role="heading" aria-level="2">Tasks</div>
     {#each results.slice(0, limit) as t, i (t._id)}
@@ -98,7 +107,7 @@
       </div>
     {/each}
     {#if results.length > limit}<button class="p-tbtn more" on:click={() => (limit += 40)}>Show {Math.min(40, results.length - limit)} more</button>{/if}
-  {:else if !matchedProjects.length}
+  {:else if !matchedProjects.length && !notes.length}
     <Empty title={`No matches for "${echo}"`} text="Archived projects aren't searched." />
   {/if}
 {/if}
@@ -113,5 +122,7 @@
   .field:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
   .more { display: block; margin: 4px auto 0; }
   .clr { margin: -8px -6px -8px 0; flex-shrink: 0; }
+  .lbl mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 3px; }
+  .lbl small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: var(--p-fs-s); color: var(--faint); }
   .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

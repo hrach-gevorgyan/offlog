@@ -30,6 +30,7 @@ vi.mock('../src/lib/db', () => {
     undoDelete: (...a: unknown[]) => undoDelete(...a),
     getTaskIdsBlocked: vi.fn().mockResolvedValue(new Set(['task:b'])),
     getTaskIdsWithRelatedLinks: vi.fn().mockResolvedValue(new Set()),
+    getProjectNote: vi.fn().mockResolvedValue(''),
     getTagColorOverrides: vi.fn().mockResolvedValue({}),
     getCustomFieldDefs: vi.fn().mockResolvedValue([]),
     getAllTags: vi.fn().mockResolvedValue([]),

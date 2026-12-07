@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import db, {
-  invalidateTaskCache, getConflicts, resolveConflict,
+  invalidateTaskCache, getConflicts, getProjectNote, putProjectNote, resolveConflict,
   getTasksForProject, deleteTask, addAttachment,
 } from '../src/lib/db';
 import type { ProjectDoc, SpaceDoc, TaskDoc } from '../src/lib/types';
@@ -148,6 +148,22 @@ describe('replication — conflicts', () => {
 
     const conflicts = await getConflicts();
     expect(conflicts.map(c => c.docId)).toContain('task:t1');
+  });
+
+  it('a project note edited on both devices is listed under its project, with both texts', async () => {
+    await db.put(mkSpace()); await db.put(mkProject());
+    await putProjectNote(mkProject()._id, 'base');
+    await both();
+    await putProjectNote(mkProject()._id, 'mine');
+    const id = 'meta:note:' + mkProject()._id;
+    await peer.put({ ...await peer.get(id), body: 'theirs' } as never);
+    await pull();
+    const [c] = (await getConflicts()).filter(x => x.docId === id);
+    expect([c.label, c.type]).toEqual([mkProject().name, 'project notes']);
+    expect(c.differing).toContain('body');
+    expect(c.versions.map(v => (v.doc as { body?: string }).body).sort()).toEqual(['mine', 'theirs']);
+    await resolveConflict(id, 'other', c.versions[1].rev);
+    expect(await getProjectNote(mkProject()._id)).toBe((c.versions[1].doc as { body?: string }).body);
   });
 
   it('leaves no live conflict branch after resolving', async () => {

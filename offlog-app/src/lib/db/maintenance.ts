@@ -2,7 +2,7 @@
 // Settings maintenance run, and backup import/export.
 import type { SpaceDoc, ProjectDoc, TaskDoc, Column } from '../types';
 import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, DEFAULT_COLS, bulkWrite } from './core';
-import { getProjects, getArchivedProjects, getSpaces, getCustomFieldDefs, createProject, tombstone, mergeColumns, ATTACHMENT_MAX_PER_TASK } from './entities';
+import { getProjects, getArchivedProjects, getSpaces, getCustomFieldDefs, createProject, tombstone, mergeColumns, ATTACHMENT_MAX_PER_TASK, NOTE_PREFIX } from './entities';
 import { ATTACHMENT_MAX_BYTES } from '../attachments';
 // repairDatabase() re-scans for conflicts after rewriting docs. maintenance ->
 // sync is the one edge beyond core <- entities; sync never imports back.
@@ -281,10 +281,11 @@ export async function exportProjectDocs(projectId: string): Promise<Array<Projec
   const filters = (await db.allDocs({ startkey: prefix, endkey: prefix + '￰', include_docs: true }))
     .rows.flatMap(r => r.doc && !(r.doc as ImportedDoc).deleted ? [r.doc as ImportedDoc] : []);
   const ids = (await getAllTasksRaw()).filter(t => t.project_id === projectId && !t.deleted).map(t => t._id!);
-  if (!ids.length) return [project, ...fields, ...filters];
+  const note = await db.get(NOTE_PREFIX + projectId).then(d => [d as ImportedDoc], () => []);
+  if (!ids.length) return [project, ...fields, ...filters, ...note];
   const r = await db.allDocs<TaskDoc>({ keys: ids, include_docs: true, attachments: true, binary: false });
   const tasks = r.rows.flatMap(row => 'doc' in row && row.doc && !row.doc.deleted ? [row.doc] : []);
-  return [project, ...fields, ...filters, ...tasks];
+  return [project, ...fields, ...filters, ...note, ...tasks];
 }
 
 // Field ids from every revision of the definitions doc, not only the winner:

@@ -3,7 +3,7 @@
 import type { SpaceDoc, ProjectDoc, TaskDoc } from '../types';
 import { localDateStr } from '../utils';
 import { db, getAllTasksRaw } from './core';
-import { getProjects, getSpaces, tombstone } from './entities';
+import { getProjects, getProjectNotes, getSpaces, tombstone } from './entities';
 
 // ── Storage breakdown ────────────────────────────────────────────────────────
 // navigator.storage.estimate() (used by the existing "X MB used" line in
@@ -137,6 +137,17 @@ function taskSearchMatch(d: TaskDoc, q: string): TaskSearchMatch | null {
   if (d.checklist?.some(i => i.text.toLowerCase().includes(q))) return 'checklist';
   if (d.attachments?.some(a => a.filename.toLowerCase().includes(q))) return 'attachments';
   return null;
+}
+
+// Notes of the projects on show (none archived) that contain the query.
+export async function searchProjectNotes(query: string): Promise<{ project: ProjectDoc; body: string }[]> {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const [notes, all] = await Promise.all([getProjectNotes(), getProjects()]);
+  return all.flatMap(project => {
+    const body = notes.get(project._id);
+    return body?.toLowerCase().includes(q) ? [{ project, body }] : [];
+  });
 }
 
 export async function searchAllTasks(query: string): Promise<(TaskDoc & { project_name: string; space_id: string; matchedIn: TaskSearchMatch })[]> {

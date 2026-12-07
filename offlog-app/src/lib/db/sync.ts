@@ -5,8 +5,8 @@ import { getSyncUrl, getSyncCredentials, isSyncEnabled, getSyncKey, getPairedHos
 import { importSyncKey } from '../syncCrypto';
 import { encryptedFetch, EncryptedSyncError } from './encryptedFetch';
 import { db, invalidateTaskCache, now } from './core';
-import { PRISTINE_DEFAULTS, mergeColumns, type PristineDoc } from './entities';
-import type { Source, Column } from '../types';
+import { PRISTINE_DEFAULTS, NOTE_PREFIX, mergeColumns, type PristineDoc } from './entities';
+import type { Source, Column, ProjectDoc } from '../types';
 
 // PouchDB.Core.Error minus the fields this file never reads, plus statusCode:
 // the HTTP adapter sets `status`, while a fetch-layer failure surfaces
@@ -558,10 +558,13 @@ export async function getConflicts(): Promise<ConflictInfo[]> {
     }
     if (versions.length > 1) versions[newest].isNewest = true;
 
+    // A project's note has no name of its own.
+    const noteOf = row.id.startsWith(NOTE_PREFIX) ? row.id.slice(NOTE_PREFIX.length) : null;
+    const noteProject = noteOf ? await db.get<ProjectDoc>(noteOf).catch(() => null) : null;
     out.push({
       docId: row.id,
-      type: current.type,
-      label: current.title ?? current.name ?? row.id,
+      type: noteOf ? 'project notes' : current.type,
+      label: current.title ?? current.name ?? noteProject?.name ?? (noteOf ? 'A removed project' : row.id),
       versions,
       differing: differingFields(versions),
     });

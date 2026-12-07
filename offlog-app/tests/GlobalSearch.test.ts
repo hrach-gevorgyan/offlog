@@ -4,8 +4,10 @@ import { projectCommands, type Command } from '../src/lib/desktop/commands';
 import type { ProjectDoc, TaskDoc } from '../src/lib/types';
 
 const searchAllTasks = vi.fn().mockResolvedValue([]);
+const searchProjectNotes = vi.fn().mockResolvedValue([]);
 vi.mock('../src/lib/db', () => ({
   searchAllTasks: (...a: unknown[]) => searchAllTasks(...a),
+  searchProjectNotes: (...a: unknown[]) => searchProjectNotes(...a),
 }));
 
 // The factory is hoisted above every const in this file, so the store is
@@ -64,6 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   topLayer = true;
   searchAllTasks.mockResolvedValue([]);
+  searchProjectNotes.mockResolvedValue([]);
   projects.set([PROJECT]);
 });
 afterEach(cleanup);
@@ -72,6 +75,11 @@ describe('GlobalSearch matching', () => {
   it('is announced as a dialog named Search', () => {
     const { getByRole } = render(GlobalSearch, { props: { commands: COMMANDS } });
     expect(getByRole('dialog', { name: 'Search' })).toBeTruthy();
+  });
+
+  it('opens with the cursor in the search box', async () => {
+    const { container } = render(GlobalSearch, { props: { commands: COMMANDS } });
+    await waitFor(() => expect(document.activeElement).toBe(input(container)));
   });
 
   it('lists every command when the query is empty', () => {
@@ -146,6 +154,22 @@ describe('GlobalSearch matching', () => {
 
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not search. Please try again.'));
     expect(container.querySelector('.spinner')).toBeNull();
+  });
+});
+
+describe('GlobalSearch project notes', () => {
+  it('lists a note after the tasks, and Enter on it opens the project notes', async () => {
+    searchAllTasks.mockResolvedValue([mkResult()]);
+    searchProjectNotes.mockResolvedValue([{ project: PROJECT, body: 'the report is due' }]);
+    const notes = vi.fn();
+    const { container } = render(GlobalSearch, { props: { commands: [] }, events: { notes } });
+    await typeQuery(container, 'report');
+    await waitFor(() => expect(rows(container)).toHaveLength(2));
+    expect(rows(container)[1].textContent).toContain('the report is due');
+    await fireEvent.keyDown(input(container), { key: 'ArrowDown' });
+    await fireEvent.keyDown(input(container), { key: 'Enter' });
+    expect(notes.mock.calls[0][0].detail).toBe('project:1');
+    expect(discardTop).not.toHaveBeenCalled();
   });
 });
 

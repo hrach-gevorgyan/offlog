@@ -149,6 +149,7 @@ src/
       privacyPoints.ts    The short privacy page + policy URLs; change with privacy.md
       savedFilters.ts     The only access path to saved filters (meta:filter:)
       markdownLiveView.ts linkUrlAt() opens http(s) only
+      ProjectNote.svelte  A project's note: load, autosave, follow other devices
       MarkdownEditor, AppearanceSettings, TaskHistoryPanel .svelte; focusRank, mark,
       conflictFormat, conflictPrompt, shareFile, settingsHelpers, taskHelpers .ts
 
@@ -163,7 +164,7 @@ src/
       TimeTravelView, QuickAdd, GlobalSearch, TrashView, SpaceManager, TagManager,
       CustomFieldManager, ArchivedProjectsManager, CustomSelect (replaces every
       <select>), CalendarPicker, TimePicker, ConfirmDialog, NamePrompt, UpdateModal,
-      PinStar .svelte; commands.ts, updateChecker.ts
+      PinStar, NotesPanel .svelte; commands.ts, updateChecker.ts
 
     phone/            Phone shell; own chunk
       PhoneApp.svelte     Tabs, stacks, nav bar, +, snackbar, keyboard handling
@@ -190,7 +191,7 @@ One PouchDB database, `offlog`. The `_id` prefix is the document type.
 | `project:` | ProjectDoc | `space_id`, `name`, `columns[]`, `default_view`, `archived` |
 | `task:` | TaskDoc | `project_id`, `column_id`, `title`, `body`, `priority`, `due_date`, `tags`, `deleted`, `archived` |
 | `log:` | LogDoc | `ts`, `source`, `source_id`, `ref`, `action`, then `field`/`from`/`to` or `diffs` |
-| `meta:` | `meta:custom_fields` (field definitions), `meta:sync-host` (hosting PC's name), `meta:filter:<projectId>:<name>` (one saved filter each) | `fields[]`; `device_id`, `name`; `project_id`, `name`, `deleted`, filter fields |
+| `meta:` | `meta:custom_fields` (field definitions), `meta:sync-host` (hosting PC's name), `meta:filter:<projectId>:<name>` (one saved filter each), `meta:note:<projectId>` (a project's note) | `fields[]`; `device_id`, `name`; `project_id`, `name`, `deleted`, filter fields; `project_id`, `body` |
 | `tag:` | Tag color override | `tag`, `color` |
 
 ### Rules
@@ -208,6 +209,9 @@ ordering, `column_id` and the prefixes. In addition:
   status edit). Deleting sets `deleted: true`, so an old
   `offlog_saved_filters_<id>` localStorage copy can't bring it back;
   `deleteProject` removes them.
+- **Project notes** are their own doc too, for the same reason. A read that
+  fails must surface, never count as empty: an empty note would be saved over
+  the real one. `deleteProject` removes it; archiving keeps it.
 - **Archive.** Archiving a project archives its open tasks with
   `archivedWithProject: true`; un-archiving restores exactly those.
 - **History** is best-effort, excerpted, kept 6 months

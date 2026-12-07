@@ -479,6 +479,43 @@ export async function putSavedFilterRecord(projectId: string, filter: SavedFilte
   await db.put({ ...filter, _id, _rev: rev, type: 'meta', project_id: projectId, deleted, updated_at: now(), source: currentSource() });
 }
 
+// A project's note is its own doc, so typing it can't conflict with a status
+// edit on another device.
+export const NOTE_PREFIX = 'meta:note:';
+interface ProjectNoteDoc { _id: string; _rev: string; body?: string; project_id?: string }
+
+async function noteDoc(projectId: string): Promise<ProjectNoteDoc | null> {
+  try { return await db.get<ProjectNoteDoc>(NOTE_PREFIX + projectId); }
+  // Any other failure must reach the caller: read as "empty", it would be
+  // shown as an empty note and saved over the real one.
+  catch (e) { if ((e as { status?: number }).status === 404) return null; throw e; }
+}
+
+export async function getProjectNote(projectId: string): Promise<string> {
+  return (await noteDoc(projectId))?.body ?? '';
+}
+
+export function putProjectNote(projectId: string, body: string): Promise<void> {
+  const _id = NOTE_PREFIX + projectId;
+  return queueTaskWrite(_id, async () => {
+    let project: ProjectDoc;
+    // Text still unsaved when its project is deleted goes with it.
+    try { project = await db.get<ProjectDoc>(projectId); }
+    catch (e) { if ((e as { status?: number }).status === 404) return; throw e; }
+    const old = await noteDoc(projectId);
+    const from = old?.body ?? '';
+    if (from === body) return;
+    await db.put({ _id, _rev: old?._rev, type: 'meta', project_id: projectId, body, updated_at: now(), source: currentSource() });
+    await logChange(projectId, 'update', undefined, undefined, undefined, { project_name: project.name, diffs: { body: { from, to: body } } });
+  });
+}
+
+// Every project's note that has text, by project id.
+export async function getProjectNotes(): Promise<Map<string, string>> {
+  const r = await db.allDocs<ProjectNoteDoc>({ startkey: NOTE_PREFIX, endkey: NOTE_PREFIX + '\ufff0', include_docs: true });
+  return new Map(r.rows.flatMap(row => row.doc?.body?.trim() ? [[row.id.slice(NOTE_PREFIX.length), row.doc.body] as const] : []));
+}
+
 // Custom fields are global, not per-project: every task shares the same field
 // definitions, configured once from Settings → Organize. Stored as a single
 // fixed-id doc rather than a `field:` range scan — there's only ever one list
@@ -588,10 +625,12 @@ export async function deleteProject(id: string): Promise<void> {
   const projectTasks = all.filter(d => d.project_id === id);
   if (projectTasks.length) await bulkWrite(projectTasks.map(tombstone));
   invalidateTaskCache();
-  // Its saved filters go with it: nothing else can show them.
+  // Its saved filters and note go with it: nothing else can show them.
   const prefix = filterPrefix(id);
   const filters = await db.allDocs({ startkey: prefix, endkey: prefix + '￰' });
   if (filters.rows.length) await bulkWrite(filters.rows.map(r => tombstone({ _id: r.id, _rev: r.value.rev })));
+  const note = await noteDoc(id);
+  if (note) await db.remove(tombstone(note));
   await db.remove(doc);
   // Logged after the doc is already gone, so this ref won't resolve to a live
   // project if clicked through -- same as any other deleted-item log row.

@@ -4,9 +4,11 @@ import type { Writable } from 'svelte/store';
 import type { ProjectDoc, TaskDoc } from '../src/lib/types';
 
 const searchAllTasks = vi.fn();
+const searchProjectNotes = vi.fn().mockResolvedValue([]);
 let feed: (() => void) | null = null;
 vi.mock('../src/lib/db', () => ({
   searchAllTasks: (...a: unknown[]) => searchAllTasks(...a),
+  searchProjectNotes: (...a: unknown[]) => searchProjectNotes(...a),
   updateTask: vi.fn(), getTasksForProject: vi.fn().mockResolvedValue([]),
   duplicateTask: vi.fn(), archiveTask: vi.fn(), deleteTask: vi.fn(), computeDropPosition: () => 1024,
   subscribe: (cb: () => void) => { feed = cb; return () => { feed = null; }; },
@@ -16,6 +18,8 @@ vi.mock('../src/lib/store', async () => {
   return { showError: vi.fn(), reloadTasks: vi.fn(), modalOpen: w(false), projects: w([]), spaces: w([]) };
 });
 
+import { get } from 'svelte/store';
+import { stack, switchTab } from '../src/lib/phone/nav';
 import SearchScreen from '../src/lib/phone/SearchScreen.svelte';
 import { projects } from '../src/lib/store';
 
@@ -35,6 +39,19 @@ describe('phone Search', () => {
     searchAllTasks.mockReset().mockResolvedValue([]);
   });
   afterEach(cleanup);
+
+  it('a word in a project note finds it and opens the notes', async () => {
+    searchProjectNotes.mockResolvedValue([{ project, body: 'Paint: RAL 9010' }]);
+    const { getByLabelText, findByText, getByText, queryByText } = render(SearchScreen);
+    await fireEvent.input(getByLabelText('Search'), { target: { value: 'paint' } });
+    await findByText('Project notes');
+    expect(queryByText(/No matches/)).toBeNull();
+    await fireEvent.click(getByText('House'));
+    expect(get(stack).at(-1)).toMatchObject({ k: 'notes', id: 'project:p' });
+    switchTab('home');
+    searchProjectNotes.mockResolvedValue([]);
+    await fireEvent.input(getByLabelText('Search'), { target: { value: '' } });
+  });
 
   it('archived matches come last under their own heading', async () => {
     searchAllTasks.mockResolvedValue([hit('task:Live', 'title'), hit('task:Old', 'title', { archived: true })]);

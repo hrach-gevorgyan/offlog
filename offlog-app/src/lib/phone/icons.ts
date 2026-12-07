@@ -55,6 +55,7 @@ export const I = {
   ext: svg('<path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4"/>'),
   grid: svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>'),
   key: svg(ICON.key),
+  note: svg(ICON.note),
   share: svg('<path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/>'),
   down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>'),
   sliders: svg(ICON.sliders),

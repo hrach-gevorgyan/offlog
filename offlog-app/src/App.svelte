@@ -7,7 +7,7 @@
   import { scrimIn, scrimOut, centredIn, centredOut, toastIn, toastOut, viewIn, viewOut } from './lib/motion';
   import { get } from 'svelte/store';
   import { init, activeProject, activeProjectId, activeSpaceId, projectTasks, projects, spaces, reloadTasks, errorToast, modalOpen, showError } from './lib/store';
-  import { updateProject, subscribeUndo, undoDelete, getTaskById, syncNow, syncOnResume, getCustomFieldDefs, subscribe as subscribeDb } from './lib/db';
+  import { updateProject, subscribeUndo, undoDelete, getTaskById, getProjectNote, syncNow, syncOnResume, getCustomFieldDefs, subscribe as subscribeDb } from './lib/db';
   import type { CustomFieldDef, ProjectDoc, TaskDoc } from './lib/types';
   import { filterTasks, type CustomFieldFilter } from './lib/utils';
   import { pendingOpenTaskId, notificationActionError } from './lib/notifications';
@@ -134,7 +134,20 @@
   // WebView cannot print.
   let listShown: TaskDoc[] = [];
   let printing: { project: ProjectDoc; spaceName: string; tasks: TaskDoc[] } | null = null;
-  $: canPrint = !!Desktop && !$isPhone && !isNativePlatform() && !showDashboard && !showFocus && !showAgenda && !!$activeProject;
+  $: inProject = !!Desktop && !$isPhone && !showDashboard && !showFocus && !showAgenda && !!$activeProject;
+  $: canPrint = inProject && !isNativePlatform();
+
+  // The notes panel stays open from one project to the next.
+  let notesOpen = false, hasNote = false;
+  function loadHasNote(id: string | null) {
+    if (!id) { hasNote = false; return; }
+    getProjectNote(id).then(v => { if (id === get(activeProjectId)) hasNote = !!v.trim(); }).catch(() => {});
+  }
+  $: loadHasNote($activeProjectId);
+  onMount(() => subscribeDb(() => loadHasNote(get(activeProjectId))));
+  // Escape belongs to whatever has focus (a rename, a menu), so it closes the
+  // panel only from inside it, from its button, or with nothing focused.
+  const escClosesNotes = (el: HTMLElement | null) => !el?.closest || el === document.body || !!el.closest('.notes-panel, .notes-btn');
   function printProject() {
     const project = get(activeProject);
     if (!canPrint || locked || printing || !project) return;
@@ -268,6 +281,7 @@
     if (e.key === '?' && !typing && !locked && !get(isPhone)) { e.preventDefault(); showShortcuts = true; return; }
     if (e.key === 'Escape' && showShortcuts) { closeShortcuts(); return; }
     if (e.key === 'Escape' && sidebarOpen) { closeSidebar(); return; }
+    if (e.key === 'Escape' && notesOpen && inProject && !e.defaultPrevented && !locked && get(openLayers) === 0 && !get(modalOpen) && escClosesNotes(el)) notesOpen = false;
   }
 
   // A file dropped where nothing takes it would replace the app with the file.
@@ -738,9 +752,6 @@
 
           <div class="spacer"></div>
 
-          <!-- Under the title bar the search button is hidden, so in List
-               view the group would be an empty pill. -->
-          {#if !useTitleBar || currentView === 'kanban' || canPrint}
           <div class="search-filter-group">
             <!-- One button and one modal either way: GlobalSearch folds
                  search and commands together. List view has its own local
@@ -771,8 +782,10 @@
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.print}</svg>
               </button>
             {/if}
+            <button class="search-btn notes-btn" class:has={hasNote} class:open={notesOpen} class:is-selected={notesOpen} aria-pressed={notesOpen} on:click={() => (notesOpen = !notesOpen)} title={hasNote ? 'Notes' : 'Notes (empty)'} aria-label={hasNote ? 'Notes' : 'Notes, empty'}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.note}</svg>
+            </button>
           </div>
-          {/if}
 
           <div class="view-seg">
             {#each VIEWS as v}
@@ -820,6 +833,9 @@
         </div>
       {/if}
     </main>
+    {#if Desktop && inProject && notesOpen && $activeProject}
+      <svelte:component this={Desktop.NotesPanel} project={$activeProject} on:close={() => (notesOpen = false)} />
+    {/if}
   </div>
   </div>
 {:else if initError}
@@ -858,7 +874,7 @@
 {/if}
 
 {#if !$isPhone && !showQuickAdd && !showSearch && !searchDetailTask && !sidebarOpen && !$modalOpen && !showAgenda && !showFocus}
-<button class="fab" on:click={() => openQuickAdd()} title="Quick add task (Ctrl+N)" aria-label="Quick add task">
+<button class="fab" class:beside-notes={inProject && notesOpen} on:click={() => openQuickAdd()} title="Quick add task (Ctrl+N)" aria-label="Quick add task">
   <svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
     <line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/>
   </svg>
@@ -877,6 +893,7 @@
       this={Desktop.GlobalSearch}
       commands={paletteCommands}
       on:close={() => showSearch = false}
+      on:notes={(e) => { showDashboard = false; showAgenda = false; showFocus = false; goToProject(e.detail); notesOpen = true; }}
       on:open={(e) => { openSearchDetail(e.detail.task, e.detail.project); showSearch = false; }}
     />
   {/key}
@@ -955,6 +972,7 @@
     z-index: 299;
   }
 
+  :global(:root) { --notes-w: clamp(220px, 30vw, 312px); }
   .layout {
     display: flex;
     height: 100dvh;
@@ -1040,6 +1058,10 @@
     flex-shrink: 0;
   }
   .search-btn:hover { color: var(--text); background: var(--rail-hover); }
+  /* Pale while empty, dark once something is written. */
+  .notes-btn:not(.has, :hover) { color: color-mix(in srgb, var(--faint) 72%, transparent); }
+  .notes-btn.has { color: var(--text); }
+  .notes-btn.open { background: var(--surface); }
 
   .view-seg { display: inline-flex; align-items: center; height: 34px; box-sizing: border-box; padding: 3px; gap: 2px; border-radius: 11px; background: var(--rail-bg); flex-shrink: 0; }
   .view-btn {
@@ -1113,6 +1135,7 @@
     display: flex; align-items: center; justify-content: center;
     transition: transform var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
   }
+  .fab.beside-notes { right: calc(var(--notes-w) + 14px + 24px); }
   .fab:hover { transform: scale(1.08); border-color: var(--glass-edge-hover); }
   .fab:active { transform: scale(.96); }
 

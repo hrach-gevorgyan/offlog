@@ -26,6 +26,7 @@
   import TaskScreen from './TaskScreen.svelte';
   import { warmNoteEditor } from './noteEditor';
   import StatusesScreen from './StatusesScreen.svelte';
+  import NotesScreen from './NotesScreen.svelte';
   import SettingsPage from './settings/SettingsPage.svelte';
 
   $: top = $stack[$stack.length - 1];
@@ -146,6 +147,8 @@
           <TaskScreen id={top.id} />
         {:else if top.k === 'statuses'}
           <StatusesScreen id={top.id} />
+        {:else if top.k === 'notes'}
+          <NotesScreen id={top.id} />
         {:else if top.k === 'settings'}
           <SettingsScreen />
         {:else if top.k === 'set'}
@@ -155,7 +158,7 @@
     {/key}
   </div>
 
-  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses'}<button class="fab" in:scale={keyboardFabIn} class:lift={!!$toast} class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} on:click={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
+  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses' && top.k !== 'notes'}<button class="fab" in:scale={keyboardFabIn} class:lift={!!$toast} class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} on:click={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
 
   {#if qa}
     {#key qaSession}

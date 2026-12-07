@@ -2,7 +2,7 @@
   import { createEventDispatcher, onMount, tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, searchIn, searchOut, exitMs } from '../motion';
-  import { searchAllTasks, type TaskSearchMatch } from '../db';
+  import { searchAllTasks, searchProjectNotes, type TaskSearchMatch } from '../db';
   import { projects } from '../store';
   import type { TaskDoc, ProjectDoc } from '../types';
   import type { Command } from './commands';
@@ -10,7 +10,7 @@
   import { ICON } from '../shared/iconPaths';
   import { closeOnBack, discardTop, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
-  import { localDateStr, escapeHtml, fmtDay, dayOf } from '../utils';
+  import { localDateStr, escapeHtml, snippetAround, fmtDay, dayOf } from '../utils';
   import { showError } from '../store';
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
@@ -20,11 +20,12 @@
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
   let __introReady = false;
-  onMount(() => { __introReady = true; });
+  // The input exists only once the gate opens.
+  onMount(async () => { __introReady = true; await tick(); inputEl?.focus(); });
 
   export let commands: Command[] = [];
 
-  const dispatch = createEventDispatcher<{ open: { task: TaskDoc; project: ProjectDoc }; close: void }>();
+  const dispatch = createEventDispatcher<{ open: { task: TaskDoc; project: ProjectDoc }; notes: string; close: void }>();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -42,20 +43,19 @@
 
   let query = '';
   let results: (TaskDoc & { project_name: string; matchedIn: TaskSearchMatch })[] = [];
+  let notes: { project: ProjectDoc; body: string }[] = [];
   let searching = false;
   let inputEl: HTMLInputElement;
   let selectedIdx = 0;
-
-  onMount(() => { inputEl?.focus(); });
 
   // Plain substring matching, same as searchAllTasks() in db.ts — no fuzzy
   // library, so command and task matching stay consistent.
   $: matchingCommands = query.trim()
     ? commands.filter(c => (c.label + ' ' + c.keywords).toLowerCase().includes(query.trim().toLowerCase()))
     : commands.filter(c => !c.onlyWhenSearched);
-  // Commands and task results share one keyboard-navigable index —
-  // commands first, tasks below.
-  $: combinedLength = matchingCommands.length + results.length;
+  // Commands, task results and project notes share one keyboard-navigable
+  // index, in that order.
+  $: combinedLength = matchingCommands.length + results.length + notes.length;
 
   let debounce: ReturnType<typeof setTimeout> | undefined;
   $: {
@@ -64,17 +64,20 @@
       searching = true;
       debounce = setTimeout(async () => {
         try {
-          results = await searchAllTasks(query);
+          // Not destructured into the two: Svelte then counts them as read here
+          // and runs the search again on every result.
+          const [r, n] = await Promise.all([searchAllTasks(query), searchProjectNotes(query)]);
+          results = r; notes = n;
           selectedIdx = 0;
         } catch {
-          results = [];
+          results = []; notes = [];
           showError('Could not search. Please try again.');
         } finally {
           searching = false;
         }
       }, 180);
     } else {
-      results = [];
+      results = []; notes = [];
       selectedIdx = 0;
       searching = false;
     }
@@ -89,6 +92,12 @@
     // modalStack.ts's discardTop().
     discardTop();
     dispatch('open', { task: r, project: proj });
+  }
+
+  // The notes panel is not an overlay, so this is a real close.
+  function openNotes(projectId: string) {
+    requestClose();
+    dispatch('notes', projectId);
   }
 
   function runCommand(c: Command) {
@@ -110,6 +119,10 @@
   function selectAt(i: number) {
     if (i < matchingCommands.length) runCommand(matchingCommands[i]);
     else if (results[i - matchingCommands.length]) openResult(results[i - matchingCommands.length]);
+    else {
+      const n = notes[i - matchingCommands.length - results.length];
+      if (n) openNotes(n.project._id);
+    }
   }
 
   let resultsEl: HTMLDivElement;
@@ -242,6 +255,30 @@
       {/each}
     {/if}
 
+    {#if notes.length > 0}
+      <div class="section-label">Project notes</div>
+      {#each notes as n, ni (n.project._id)}
+        {@const i = matchingCommands.length + results.length + ni}
+        {@const sn = snippetAround(n.body, query.trim().toLowerCase())}
+        <div
+          class="result-row"
+          id="search-option-{i}"
+          role="option"
+          aria-selected={i === selectedIdx}
+          tabindex="-1"
+          class:selected={i === selectedIdx}
+          on:click={() => openNotes(n.project._id)}
+          on:mouseenter={() => selectedIdx = i}
+        >
+          <span class="cmd-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.note}</svg></span>
+          <div class="result-body">
+            <span class="result-title">{n.project.name}</span>
+            {#if sn}<span class="result-match-hint">{sn[0]}<mark>{sn[1]}</mark>{sn[2]}</span>{/if}
+          </div>
+        </div>
+      {/each}
+    {/if}
+
     {#if searching}
       <div class="hint"><span class="spinner"></span>Searching…</div>
     {:else if query.trim() && combinedLength === 0}
@@ -306,7 +343,7 @@
 
   .result-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .result-title { font-size: var(--fs-m); font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .result-title :global(mark) { background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--accent-ink); border-radius: 2px; padding: 0 1px; }
+  .result-match-hint mark, .result-title :global(mark) { background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--accent-ink); border-radius: 2px; padding: 0 1px; }
   .result-tags { font-size: var(--fs-xs); color: var(--faint); }
   .result-match-hint { font-size: var(--fs-xs); color: var(--faint); font-style: italic; }
 
