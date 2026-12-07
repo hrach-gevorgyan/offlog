@@ -5,7 +5,7 @@
   import { onMount } from 'svelte';
   import { getRecentLogs, getTaskById, clearLogs, subscribe, type LogDoc } from '../../db';
   import { showError } from '../../store';
-  import { describeLog, fmt, entityLabel, ACTION_LABEL } from '../../logFormat';
+  import { describeLog, fmt, entityLabel } from '../../logFormat';
   import { confirmAction } from '../../confirm';
   import { fmtDay, localDateStr } from '../../utils';
   import TopBar from '../TopBar.svelte';
@@ -68,6 +68,16 @@
     return [...map].map(([key, entries]) => ({ key, label: dayLabel(key), entries }));
   })();
 
+  // Short for the two commonest entries, so they fit one line; the rest read
+  // as on the desktop.
+  function line(log: LogDoc): string {
+    if (entityLabel(log) === 'task' && log.task_title) {
+      if (log.action === 'create') return `Created "${log.task_title}"`;
+      if (log.action === 'delete' && log.field !== 'purged') return `Deleted "${log.task_title}"`;
+    }
+    return describeLog(log);
+  }
+
   async function open(log: LogDoc) {
     try {
       const task = await getTaskById(log.ref);
@@ -104,15 +114,15 @@
     <div class="p-group">
       {#each g.entries as log (log._id)}
         {@const isTask = entityLabel(log) === 'task'}
-        {@const sub = (ACTION_LABEL[log.action] ?? log.action) + (log.project_name && entityLabel(log) !== 'project' ? ` · ${log.project_name}` : '')}
+        {@const sub = log.project_name && entityLabel(log) !== 'project' ? log.project_name : ''}
         {#if isTask}
           <button class="p-row entry" on:click={() => open(log)}>
-            <span class="p-k"><span class="desc">{describeLog(log)}</span><span class="p-sub">{sub}{#if multiDevice} · <span class="src">{log.source ?? 'Unknown device'}</span>{/if}</span></span>
+            <span class="p-k"><span class="desc">{line(log)}</span>{#if sub || multiDevice}<span class="p-sub">{sub}{#if multiDevice}{sub ? ' · ' : ''}<span class="src">{log.source ?? 'Unknown device'}</span>{/if}</span>{/if}</span>
             <span class="p-v">{fmt(log.ts).split(' · ')[1] ?? ''}</span>
           </button>
         {:else}
           <div class="p-row entry static">
-            <span class="p-k"><span class="desc">{describeLog(log)}</span><span class="p-sub">{sub}{#if multiDevice} · <span class="src">{log.source ?? 'Unknown device'}</span>{/if}</span></span>
+            <span class="p-k"><span class="desc">{line(log)}</span>{#if sub || multiDevice}<span class="p-sub">{sub}{#if multiDevice}{sub ? ' · ' : ''}<span class="src">{log.source ?? 'Unknown device'}</span>{/if}</span>{/if}</span>
             <span class="p-v">{fmt(log.ts).split(' · ')[1] ?? ''}</span>
           </div>
         {/if}
@@ -125,8 +135,8 @@
 {/if}
 
 <style>
-  .p-row.entry .p-k > .desc { white-space: normal; overflow-wrap: anywhere; }
-  .entry { align-items: flex-start; }
+  .p-row.entry .p-k > .desc { white-space: normal; overflow-wrap: anywhere; font-size: var(--p-fs-m); }
+  .p-row.entry { align-items: flex-start; padding-block: 9px; min-height: 48px; }
   .entry .p-v { font-size: 13.5px; padding-top: 2px; }
   .static { cursor: default; }
   .p-row.static:active { background: none; }

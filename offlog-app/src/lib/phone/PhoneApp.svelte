@@ -189,7 +189,7 @@
   <!-- Out of the layout while the keyboard is up (it covers this space);
        rises back in as the keyboard goes down. -->
   {#if !kb}
-  <nav class="tabbar glass" aria-label="Main" in:fly={keyboardBarIn} bind:offsetHeight={tabH}>
+  <nav class="tabbar" aria-label="Main" in:fly={keyboardBarIn} bind:offsetHeight={tabH}>
     {#each TABS as t}
       <button class="tb" class:on={$tab === t} aria-current={$tab === t ? 'page' : undefined} on:click={() => switchTab(t)}>
         <span class="pill">
@@ -206,10 +206,10 @@
 </div>
 
 <style>
-  .phone-shell { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+  .phone-shell { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); color: var(--text);
     padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
   .screens { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-  .screen { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(96px + var(--tab-h, 0px)); background: var(--bg); scrollbar-width: none; }
+  .screen { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(96px + var(--tab-h, 0px)); background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); scrollbar-width: none; }
   .screen::-webkit-scrollbar { display: none; }
   .screen.flush { padding: 0; overflow: hidden; }
   .screen.board { padding: 0; display: flex; flex-direction: column; overflow: hidden; bottom: var(--tab-h, 0px); }
@@ -250,12 +250,13 @@
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
     display: flex; justify-content: space-around; align-items: flex-start;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-    border-width: 1px 0 0; box-shadow: none;
+    background: var(--bg);
   }
-  /* Rows scroll under the bar, and through the shared 38% glass a coloured
-     control (an on switch) shows as a glow under a tab that isn't selected.
-     The bar stays frosted but lets only a hint of what's beneath through. */
-  :global(body:not(.reduce-transparency):not(.high-contrast)) .tabbar.glass { background: color-mix(in srgb, var(--surface) 92%, transparent); }
+  /* No edge: rows fade into the page's own colour as they reach the bar. */
+  .tabbar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none; background: linear-gradient(transparent, var(--bg)); }
+  :global(body.high-contrast) .tabbar { border-top: 2px solid var(--border-strong); }
+  :global(body.high-contrast) .tabbar::before { display: none; }
+  @media (prefers-contrast: more) { .tabbar { border-top: 2px solid var(--border-strong); } .tabbar::before { display: none; } }
   .tb { transition: color var(--dur-medium) var(--ease-standard); display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 64px; font: inherit; font-size: var(--p-fs-xs); font-weight: 600; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; }
   .tb:active .pill { background: var(--col-bg); }
   .tb.on { color: var(--text); }
@@ -274,8 +275,9 @@
       position: static;
       order: -1; flex-direction: column; justify-content: center; align-items: center; gap: 12px; width: 80px;
       padding: calc(8px + env(safe-area-inset-top, 0px)) 0 calc(8px + env(safe-area-inset-bottom, 0px));
-      border-width: 0 1px 0 0;
+      background: none;
     }
+    .tabbar::before { display: none; }
     .phone-shell { --tab-h: 0px !important; }
     .fab { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
     .snack { left: 12px; right: 84px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 560px; }

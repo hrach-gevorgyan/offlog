@@ -516,8 +516,8 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 | `--bg` | `#F6F7F9` | `#181A20` | page background |
 | `--surface` | `#FFFFFF` | `#242934` | cards, panels |
 | `--sidebar-bg` | `#FBFBFC` | `#101218` | sidebar |
-| `--top-tint` | `--accent` 6% over `--bg` | same | flat band a glowing phone header starts with, so the status-bar strip can match |
-| `--statusbar-fill` | `#f6f7f9` | `#181a20` | Android status-bar strip: `--bg`, `--top-tint` under `body.statusbar-glow`, `--hero` under `body.statusbar-hero` |
+| `--top-tint` | `--accent` 11% over `--bg` | same | where the phone background `--wash` starts |
+| `--statusbar-fill` | `#f6f7f9` | `#181a20` | Android status-bar strip: `--bg` (`--wash` under `body.statusbar-glow`), `--hero` under `body.statusbar-hero` |
 | `--col-bg` | `#ECEEF2` | `#1E222C` | Board status column fill |
 | `--border` | `#E2E4EA` | `#2F3542` | hairlines |
 | `--border-strong` | `#C7CBD6` | `#3F4657` | stronger dividers, scrollbar |
@@ -683,9 +683,11 @@ Notification icons, build steps and the no-Gradle rule: CLAUDE.md.
   doesn't fire on touch, so `KanbanBoard.svelte` uses touch events +
   `document.elementFromPoint`.
 - **Status bar** (CLAUDE.md, Android gotchas; needs `viewport-fit=cover`).
-  Screens claim the strip via `claimStatusBar()` (theme.ts): Home and TopBar
-  `panel`s claim the glow (`body.statusbar-glow`); other screens claim plain
-  (`null`). The newest live claim wins; releasing hands it back. The class
+  The phone has one background, `--wash` (app.css): a tint under the clock
+  easing into `--bg`. The strip, screens and sticky bars all paint it from the
+  same point, so no seam shows; never give a bar its own fill or edge. Screens
+  claim the strip via `claimStatusBar()` (theme.ts): Home and TopBar claim the
+  glow (`body.statusbar-glow`), Welcome plain (`null`). The newest live claim wins; releasing hands it back. The class
   changes only after the native icon style lands. `setStatusBarOnHero()` is
   only for the loading screen. Tints drop under App Lock
   (`setStatusBarSuppressed`) and on a 0px strip (`stripVisible()`). The strip

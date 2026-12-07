@@ -90,8 +90,8 @@ export function applyTheme(): void {
 
 // The hero colour under the status bar (the phone's loading screen) gives
 // the strip that colour (body.statusbar-hero in app.css) and light OS icons;
-// a null claim keeps the plain strip; a glow claim gives it --top-tint, the
-// tint a glowing header starts with, so the header continues under the clock. Screens claim the strip; the most recent live claim wins and releasing it hands the
+// a null claim keeps the plain strip; a glow claim gives it the top of the phone's
+// background (--wash), which every screen then carries on. Screens claim the strip; the most recent live claim wins and releasing it hands the
 // strip back to the one below, so a screen that leaves after the next one has
 // claimed (an outro still running) can't undo it. Switched in one step with
 // the icon style for the same lockstep reason as the theme itself.
@@ -198,7 +198,9 @@ function syncTauriWindowTheme(dark: boolean | null): void {
 export function watchSystemTheme(): () => void {
   if (typeof window === 'undefined' || !window.matchMedia) return () => {};
   const mq = window.matchMedia('(prefers-color-scheme: dark)');
-  const onChange = () => { if (getThemeMode() === 'system') applyTheme(); };
+  // Re-sent once the switch settles: Android can drop a style set while it is
+  // still changing configuration (a theme switch with a rotation).
+  const onChange = () => { if (getThemeMode() === 'system') { applyTheme(); setTimeout(refreshStatusBar, 600); } };
   mq.addEventListener('change', onChange);
   return () => mq.removeEventListener('change', onChange);
 }

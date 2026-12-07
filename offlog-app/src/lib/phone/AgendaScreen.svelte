@@ -119,12 +119,12 @@
   });
 </script>
 
-<TopBar panel title="Agenda" root />
-
-<div class="p-seg" role="group" aria-label="Agenda view" style="--n:2;--i:{mode === 'list' ? 0 : 1}">
-  <button aria-pressed={mode === 'list'} class:on={mode === 'list'} on:click={() => setMode('list')}>List</button>
-  <button aria-pressed={mode === 'month'} class:on={mode === 'month'} on:click={() => setMode('month')}>Month</button>
-</div>
+<TopBar panel title="Agenda" root>
+  <div class="p-seg mode" role="group" aria-label="Agenda view" style="--n:2;--i:{mode === 'list' ? 0 : 1}">
+    <button aria-pressed={mode === 'list'} class:on={mode === 'list'} on:click={() => setMode('list')}>List</button>
+    <button aria-pressed={mode === 'month'} class:on={mode === 'month'} on:click={() => setMode('month')}>Month</button>
+  </div>
+</TopBar>
 
 {#if mode === 'month'}
   <div class="month">
@@ -153,7 +153,7 @@
   </div>
   <div class="p-sec" role="heading" aria-level="2">{selected === today ? 'Today' : shortDate(selected)} <span class="p-n">{dayTasks.length}</span></div>
   {#each dayTasks as t (t._id)}
-    <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard task={t} sectionDate={selected >= today ? selected : null} menu on:open={() => actions.openTask(t)} on:changed={load} on:menu={() => openMenu(t)} /></div>
+    <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={selected >= today ? selected : null} menu on:open={() => actions.openTask(t)} on:changed={load} on:menu={() => openMenu(t)} /></div>
   {:else}
     <div class="none">
       <p class="p-empty">Nothing due.</p>
@@ -176,7 +176,7 @@
     <div in:collapseIn={{ on: g.tasks.some(t => returns(t._id)) }} out:collapseOut={{ on: g.tasks.some(t => leaves(t._id)) }}>
       <div class="p-sec" role="heading" aria-level="2" class:late={g.late}>{g.label} <span class="p-n">{g.tasks.length}</span></div>
       {#each g.tasks as t (t._id)}
-        <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard task={t} sectionDate={g.date ?? null} menu on:open={() => actions.openTask(t)} on:changed={load} on:menu={() => openMenu(t)} /></div>
+        <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={g.date ?? null} menu on:open={() => actions.openTask(t)} on:changed={load} on:menu={() => openMenu(t)} /></div>
       {/each}
     </div>
   {/each}
@@ -187,8 +187,12 @@
 {/key}
 
 <style>
+  /* In the title bar, on a soft track; each half still has a 44px tap area. */
+  .p-seg.p-seg.mode { width: 144px; align-self: center; margin: 0; background: var(--rail-bg); }
+  .p-seg.mode button { position: relative; }
+  .p-seg.mode button::before { content: ''; position: absolute; inset: -5px 0; }
   .today-row {
-    display: flex; align-items: center; width: 100%; gap: 8px; margin: 0 0 var(--p-gap-s); padding: 0 var(--p-in); min-height: 52px;
+    display: flex; align-items: center; width: 100%; gap: 8px; margin: 0 0 var(--p-gap-s); padding: 0 var(--p-in); min-height: 46px;
     background: var(--surface); color: var(--text); border: 0; border-radius: 14px; box-shadow: var(--p-shadow);
     font: inherit; font-size: var(--p-fs-l); font-weight: 600; text-align: left; cursor: pointer;
     transition: transform var(--dur-hover) var(--ease-hover);

@@ -10,17 +10,17 @@
   export let root = false;
   // Opt-in: a long title wraps to two lines instead of truncating at one.
   export let wrap = false;
-  // A main screen's header: a glass panel on a stage lit faintly by `space`
-  // (else the accent), the desktop views' look. Expects the screen's 16px gutter.
+  // A main screen's header: a glass panel, the desktop views' look.
+  // Every bar sticks to the top and expects the screen's 16px gutter.
   export let panel = false;
-  export let space: string | null = null;
-  // Every screen has one TopBar, so it decides the strip under the clock: a
-  // glowing header carries its tint up there, any other screen the plain strip.
-  const strip = claimStatusBar(panel ? { lightIcons: false, glow: true } : null);
+  // The task screen sticks its bar itself.
+  export let bare = false;
+  // Every screen has one TopBar: it carries the background on under the clock.
+  const strip = claimStatusBar({ lightIcons: false, glow: true });
   onDestroy(() => strip.release());
 </script>
 
-<div class="wrap-stage" class:stage={panel} style:--space={panel ? space : null}>
+<div class="wrap-stage" class:stick={!bare} class:stage={panel}>
 <div class:head={panel} class:glass={panel} class:fluid-panel={panel}>
 <header class="bar" class:split={panel && !!$$slots['sub-end']}>
   {#if !root}<button class="ib back" on:click={back} aria-label="Back">{@html I.back}</button>{/if}
@@ -57,18 +57,18 @@
      pull, plus the bar's 4px gap). */
   .sub { font-size: var(--p-fs-s); color: var(--faint); margin: -6px 2px 12px 38px; }
   .sub.root { margin-left: 2px; }
-  /* Without a panel the wrappers drop out of layout. */
-  .wrap-stage:not(.stage), .wrap-stage:not(.stage) > div { display: contents; }
+  /* Bare, the wrappers drop out of layout. */
+  .wrap-stage:not(.stick), .wrap-stage:not(.stick) > div { display: contents; }
   /* Sticks to the top of the screen's scroller, so Back and the screen's
      actions stay in reach and the list passes under the glass. */
-  .stage {
-    position: sticky; top: 0; z-index: 3;
-    margin: 0 calc(-1 * var(--p-edge)) 10px; padding: 2px var(--p-edge) 4px;
-    background:
-      radial-gradient(70% 110% at 10% 55%, color-mix(in srgb, var(--space, var(--accent)) 9%, transparent), transparent 70%),
-      radial-gradient(50% 100% at 90% 50%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%),
-      linear-gradient(var(--top-tint), var(--bg));
-  }
+  .stick { position: sticky; top: 0; z-index: 3; margin: 0 calc(-1 * var(--p-edge)); padding: 0 var(--p-edge); }
+  .stage { margin-bottom: 10px; padding-block: 2px 4px; }
+  /* The screen's own background again, so the bar can't be told from it; rows
+     passing under fade out instead of meeting an edge. */
+  .stick::before { content: ''; position: absolute; inset: 0 0 var(--fade-out, 0px); z-index: -1; pointer-events: none; background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); -webkit-mask-image: linear-gradient(black calc(100% - 10px), transparent); mask-image: linear-gradient(black calc(100% - 10px), transparent); }
+  /* The fade reaches past the bar only where a gap follows it: never over the
+     first card at rest. */
+  .stage, .stick:has(> div > .sub) { --fade-out: -10px; }
   /* Title and sub on the content line; the last icon ends where card content does. */
   .head { padding: 0 4px 0 var(--p-in); }
   .head .bar { min-height: 56px; }
@@ -86,9 +86,9 @@
   .split .tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .head h1.root { margin-left: 0; }
   /* Sideways, a page keeps a centred column with a wider gutter (PhoneApp),
-     so the stage stays inside it; a project screen keeps the 16px gutter. */
+     so the bar stays inside it; a project screen keeps the 16px gutter. */
   @media (orientation: landscape) and (max-height: 500px) {
-    .stage { margin-inline: 0; padding-inline: 0; }
-    :global(.screen.board) .stage { margin-inline: calc(-1 * var(--p-edge)); padding-inline: var(--p-edge); }
+    .stick { margin-inline: 0; padding-inline: 0; }
+    :global(.screen.board) .stick { margin-inline: calc(-1 * var(--p-edge)); padding-inline: var(--p-edge); }
   }
 </style>

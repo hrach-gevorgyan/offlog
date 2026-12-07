@@ -3,7 +3,6 @@
   import { getTaskIdsBlocked, getTaskIdsWithRelatedLinks, getTagColorOverrides, getCustomFieldDefs, getProjectNote, subscribe } from '../db';
   import type { CustomFieldDef, TaskDoc } from '../types';
   import { PRIORITY_LABEL } from '../constants';
-  import { claimStatusBar } from '../theme';
   import { actions, addContext, memo } from './nav';
   import { onMount, onDestroy, tick } from 'svelte';
   import { I } from './icons';
@@ -21,9 +20,6 @@
   $: project = $projects.find(p => p._id === id) ?? null;
   $: space = project ? $spaces.find(s => s._id === project!.space_id) : undefined;
 
-  // Claims the plain strip while the project loads; its TopBar then claims the glow.
-  const strip = claimStatusBar(null);
-  onDestroy(() => strip.release());
   // $projectTasks follows the store's active project, so the screen on top
   // claims it (including when a lower project screen is uncovered).
   $: if (project && $activeProjectId !== id) { activeSpaceId.set(project.space_id); activeProjectId.set(id); }
@@ -103,7 +99,7 @@
 
 {#if project}
   <div class="scr">
-    <TopBar panel space={space?.color ?? null} wrap title={project.name} sub="{space?.name ?? ''} · {open} open{project.pinned ? ' · pinned' : ''}">
+    <TopBar panel wrap title={project.name} sub="{space?.name ?? ''} · {open} open{project.pinned ? ' · pinned' : ''}">
       <span slot="sub-end" class="vs" role="group" aria-label="View">
         <button class:on={!list} aria-pressed={!list} aria-label="Board" on:click={() => pickView(false)}>{@html I.board}</button>
         <button class:on={list} aria-pressed={list} aria-label="List" on:click={() => pickView(true)}>{@html I.list}</button>

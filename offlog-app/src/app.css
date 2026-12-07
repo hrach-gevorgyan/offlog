@@ -259,12 +259,22 @@ body.dark.high-contrast {
   :root, body.dark { --hero: oklch(from var(--hero-base) calc(l + var(--hero-dl, 0)) c calc(h + var(--hero-dh, 0))); }
 }
 body.statusbar-hero { --statusbar-fill: var(--hero); }
-/* A screen whose header glows (phone Home and the TopBar panel screens) starts
-   with a flat band of --top-tint, and the strip takes the same colour, so the
-   header runs on under the clock. Declared on body for the theme's --bg. */
-body { --top-tint: color-mix(in srgb, var(--accent) 6%, var(--bg)); }
+/* The phone's one background: a tint that starts at the very top of the glass,
+   under the clock, and eases into --bg. The strip, every screen and every
+   sticky bar paint this same image from the same point (--wash-y below the
+   strip), so no seam shows between them. Vertical only: screens slide
+   sideways over each other. Declared on body for the theme's --bg. */
+body {
+  --top-tint: color-mix(in srgb, var(--accent) 11%, var(--bg));
+  --wash-h: 420px;
+  --wash-y: calc(-1 * env(safe-area-inset-top, 0px));
+  --wash: linear-gradient(var(--top-tint),
+    color-mix(in srgb, var(--top-tint) 82%, var(--bg)) 18%, color-mix(in srgb, var(--top-tint) 55%, var(--bg)) 40%,
+    color-mix(in srgb, var(--top-tint) 26%, var(--bg)) 64%, color-mix(in srgb, var(--top-tint) 7%, var(--bg)) 85%, var(--bg));
+}
+body.high-contrast { --top-tint: var(--bg); }
 body.has-titlebar { --chrome-top: var(--titlebar-h); }
-body.statusbar-glow { --statusbar-fill: var(--top-tint); }
+body.statusbar-glow .status-bar-fill { background: var(--wash) 0 0 / 100% var(--wash-h) no-repeat var(--bg); }
 /* The strip's height is a fractional inset; a pixel of the same colour below
    it covers the rounding seam against the hero. */
 body.statusbar-hero .status-bar-fill { box-shadow: 0 1px 0 var(--statusbar-fill); }

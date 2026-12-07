@@ -43,6 +43,15 @@ describe('phone History', () => {
     expect(getRecentLogs).toHaveBeenCalledWith(150);
   });
 
+  it('a task created or deleted reads in one short line, the project under it', async () => {
+    const base = { ...logs[0], source: 'Pixel' };
+    getRecentLogs.mockResolvedValue([base, { ...base, _id: 'log:3', action: 'delete' }, { ...base, _id: 'log:4', action: 'delete', field: 'purged' }]);
+    const { getByText, container } = render(SettingsPage, { page: 'history' });
+    await waitFor(() => getByText('Today'));
+    expect([...container.querySelectorAll('.desc')].map(e => e.textContent)).toEqual(['Created "Buy paint"', 'Deleted "Buy paint"', 'Deleted "Buy paint" for good']);
+    expect([...container.querySelectorAll('.p-sub')].map(e => e.textContent)).toEqual(['House', 'House', 'House']);
+  });
+
   it('an old entry with no device name reads Unknown device', async () => {
     getRecentLogs.mockResolvedValue([logs[0], { ...logs[1], source: undefined }]);
     const { getByText } = render(SettingsPage, { page: 'history' });

@@ -234,10 +234,10 @@
   .appbar {
     position: absolute; top: 0; left: 0; right: 0; z-index: 6; height: var(--p-bar);
     display: flex; align-items: center; gap: 12px; padding: 0 20px 0 calc(var(--p-edge) + var(--p-in));
-    background: color-mix(in srgb, var(--top-tint) calc(var(--t) * 100%), transparent);
     color: var(--text);
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--border) calc(var(--t) * 100%), transparent);
   }
+  /* The screen's own background fades in behind the bar, with no edge (TopBar's .stick). */
+  .appbar::before { content: ''; position: absolute; inset: 0 0 -14px; z-index: -1; opacity: var(--t); pointer-events: none; background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); -webkit-mask-image: linear-gradient(black calc(100% - 14px), transparent); mask-image: linear-gradient(black calc(100% - 14px), transparent); }
   .bt { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
   .bt b { font-size: var(--p-fs-t); font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }
   .bt small { font-size: var(--p-fs-s); font-weight: 600; color: var(--faint); overflow: hidden; height: calc(var(--t) * 16px); opacity: clamp(0, calc(var(--t) * 2 - 1), 1); }
@@ -249,17 +249,11 @@
   /* Opacity is set inline: 10%, fading out as the hero leaves. */
   .mark { width: 100%; height: 100%; color: var(--accent); fill: currentColor; }
 
-  /* The desktop headers' look: a glass panel on a stage lit faintly by the
-     accent, never a coloured band. */
   /* Clipped sideways only (the mark hangs off the right edge): a full clip
      would cut the panel's shadow at the bottom. */
   .hero {
     position: relative; overflow-x: clip;
     margin: 0 -16px; padding: var(--p-bar) 16px 10px;
-    background:
-      radial-gradient(80% 80% at 15% 45%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
-      radial-gradient(60% 70% at 95% 40%, color-mix(in srgb, var(--hero) 7%, transparent), transparent 70%),
-      linear-gradient(var(--top-tint), var(--bg) 220px);
   }
   .hpanel { position: relative; border-radius: 22px; padding: var(--p-in); }
   /* stretch is spelled out: older WebViews give buttons align-items:

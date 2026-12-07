@@ -236,10 +236,9 @@ describe('phone Project screen — board', () => {
     expect(container.querySelector('.dots')).toBeNull();
   });
 
-  it('the header is a glass panel on a stage lit by the space colour', () => {
+  it('the header is a glass panel', () => {
     const { container } = setup();
     const stage = container.querySelector('.stage') as HTMLElement;
-    expect(stage.style.getPropertyValue('--space')).toBe('#3b82f6');
     expect(stage.querySelector('.glass h1')?.textContent).toBe('House');
   });
 

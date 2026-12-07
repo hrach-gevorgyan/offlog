@@ -438,7 +438,7 @@
   $: tagColor = (t: string) => soften(resolveTagColor(t, colors));
   $: canFinish = (project?.columns.length ?? 0) > 1;
 
-  // The bar fills in and shows the title once the title field has scrolled
+  // The bar shows the title once the title field has scrolled
   // under it (48px: the bar's height, --p-bar).
   let stuck = false;
   function watchTitle(node: HTMLElement) {
@@ -460,18 +460,17 @@
 <!-- Order, top to bottom: title, note, fields, steps. The bar's heading
      shows the title only once the title field has scrolled under it. -->
 {#if !task}
-  <div class="tbar"><TopBar title="Task" /></div>
+  <TopBar title="Task" />
   {#if loaded}<p class="p-empty">This task was deleted.</p>{/if}
 {:else}
   <div class="tbar" class:stuck>
-    <TopBar title={task.title}>
+    <TopBar bare title={task.title}>
       <button class="ib" class:on={task.pinned} aria-pressed={!!task.pinned} aria-label={task.pinned ? 'Unpin' : 'Pin'} on:click={togglePin}>{@html I.pin}</button>
       <button class="ib" aria-label="More" on:click={() => openSheet('more')}>{@html I.more}</button>
     </TopBar>
-  </div>
-
-  <div class="crumb">
-    {#if space}<span class="p-dot" style:background={soften(space.color)}></span>{/if}<span>{space ? `${space.name} · ` : ''}{project?.name ?? ''}</span>{#if task.archived}<span class="p-pill">Archived</span>{/if}
+    <div class="crumb">
+      {#if space}<span class="p-dot" style:background={soften(space.color)}></span>{/if}<span class="where">{space ? `${space.name} · ` : ''}{project?.name ?? ''}</span>{#if task.archived}<span class="p-pill">Archived</span>{/if}
+    </div>
   </div>
 
   <div class="ttl" use:watchTitle>
@@ -607,11 +606,19 @@
 {/if}
 
 <style>
-  .crumb { display: flex; align-items: center; gap: 6px; font-size: var(--p-fs-s); color: var(--faint); margin: 0 var(--p-in) 8px; flex-wrap: wrap; }
+  /* In the bar between Back and the actions, where the title takes over once
+     its field has scrolled under. */
+  .crumb {
+    position: absolute; top: 0; height: var(--p-bar); left: calc(var(--tp) + 38px); right: calc(var(--tp) + 94px); pointer-events: none;
+    display: flex; align-items: center; gap: 6px; font-size: var(--p-fs-s); color: var(--faint);
+    transition: opacity var(--dur-small) var(--ease-decelerate);
+  }
+  .stuck .crumb { opacity: 0; transition: opacity var(--dur-small-out) var(--ease-accelerate); }
+  .where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crumb .p-pill { margin-left: 4px; }
   /* 22px ring + 2px margins + 8px gap = --p-lead: the title starts on the text line. The
      ring centres on the first line's capitals (margin-top on .chk), not its line box. */
-  .ttl { display: flex; gap: 8px; align-items: flex-start; margin: 0 var(--p-in) 6px; }
+  .ttl { display: flex; gap: 8px; align-items: flex-start; margin: 2px var(--p-in) 6px; }
   .ttl textarea {
     flex: 1; min-width: 0; border: 0; background: none; color: var(--text); resize: none; overflow: hidden;
     font: inherit; font-size: var(--p-fs-t); font-weight: 700; letter-spacing: -.015em; line-height: 1.22; padding: 0;
@@ -638,12 +645,13 @@
   /* The fill and tick wait for the loop (phone.css .p-loop) to close. */
   .chk.on, .chk.on::after { transition-delay: var(--dur-large); }
   .tbar {
-    position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: 0 16px; background: var(--bg); box-shadow: 0 1px 0 transparent;
-    transition: background var(--dur-small-out) var(--ease-standard), box-shadow var(--dur-small-out) var(--ease-standard);
+    --tp: 16px;
+    position: sticky; top: 0; z-index: 3; margin: 0 calc(-1 * var(--tp)); padding: 0 var(--tp);
   }
+  /* The screen's own background, with no edge (TopBar's .stick). */
+  .tbar::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); -webkit-mask-image: linear-gradient(black calc(100% - 10px), transparent); mask-image: linear-gradient(black calc(100% - 10px), transparent); }
   /* Sideways the page's gutter widens (PhoneApp): the bar spans just the column. */
-  @media (orientation: landscape) and (max-height: 500px) { .tbar { margin-inline: 0; padding-inline: 0; } }
-  .tbar.stuck { background: var(--surface); box-shadow: 0 1px 0 var(--border); transition-duration: var(--dur-small); }
+  @media (orientation: landscape) and (max-height: 500px) { .tbar { --tp: 0px; } }
   .tbar :global(h1) { font-size: var(--p-fs-xl); opacity: 0; transition: opacity var(--dur-small-out) var(--ease-accelerate); }
   .tbar.stuck :global(h1) { opacity: 1; transition: opacity var(--dur-small) var(--ease-decelerate); }
   .hint { color: var(--faint); }
@@ -669,6 +677,7 @@
   .stbar button.on { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
   /* Related rows: the line starts at the text, after the icon. */
   .p-group.vals :global(.p-row + .p-row) { border-top: 0; background-image: linear-gradient(var(--line), var(--line)); background-size: calc(100% - 50px) 1px; background-position: 50px 0; background-repeat: no-repeat; }
+  .p-group.vals :global(.p-row) { min-height: 46px; padding-block: 10px; }
   .vals .p-k > span { display: flex; align-items: center; gap: 6px; }
   .vals .p-k.late, .vals .p-k.today { font-weight: 600; }
   .vals .p-k.late { color: var(--overdue-ink); }
