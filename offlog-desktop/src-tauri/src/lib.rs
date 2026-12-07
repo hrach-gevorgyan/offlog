@@ -147,6 +147,7 @@ fn send_task_notification(app: tauri::AppHandle, title: String, body: String, ta
         .scenario(Scenario::Reminder)
         .add_button("Done", "done")
         .add_button("Snooze 1h", "snooze")
+        .add_button("Tomorrow", "tomorrow")
         .on_activated(move |action| {
             let action_id = action.unwrap_or_default();
             let _ = app.emit("notification-action", (action_id, emit_id.clone()));

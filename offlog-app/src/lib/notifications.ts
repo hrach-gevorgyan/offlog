@@ -341,7 +341,7 @@ export function catchUpWeb(tasks: TaskDoc[]): Promise<void> {
 // ── Native (Android) scheduling — genuinely fires while the app is fully
 // closed, since it's handed off to the OS scheduler ──
 
-// "Done" and "Snooze 1h" action buttons on the notification itself — lets a
+// "Done", "Snooze 1h" and "Tomorrow" action buttons on the notification itself — lets a
 // reminder be handled from the lock screen without opening the app. Must be
 // registered before any notification using this actionTypeId is scheduled
 // (Android reads the action type at schedule time, not at display time).
@@ -380,6 +380,7 @@ async function scheduleNative(tasks: TaskDoc[]) {
       actions: [
         { id: 'done', title: 'Done' },
         { id: 'snooze', title: 'Snooze 1h' },
+        { id: 'tomorrow', title: 'Tomorrow' },
       ],
     }],
   });
@@ -522,11 +523,22 @@ async function completeTaskFromNotification(taskId: string): Promise<void> {
   await updateTask(taskId, task.recurrence ? { column_id: lastCol.id } : { column_id: lastCol.id, reminder_at: null });
 }
 
-async function snoozeTaskFromNotification(taskId: string): Promise<void> {
-  const at = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+// "Snooze 1h" and "Tomorrow": rings again later; the due date stays. The time
+// it was first set for is kept, so Tomorrow after a Snooze is that time, and a
+// repeating task's next reminder too.
+async function putOffFromNotification(taskId: string, until: 'snooze' | 'tomorrow'): Promise<void> {
   const task = await getTaskById(taskId);
-  const from = task?.recurrence && !task.remindOnDue ? task.snoozed_from ?? task.reminder_at ?? undefined : undefined;
-  await updateTask(taskId, from ? { reminder_at: at, snoozed_from: from } : { reminder_at: at });
+  if (!task) return;
+  const from = task.snoozed_from ?? task.reminder_at ?? undefined;
+  const at = new Date();
+  if (until === 'snooze') at.setHours(at.getHours() + 1);
+  else {
+    const set = from ? new Date(from) : at;
+    const [h, m] = [set.getHours(), set.getMinutes()];
+    at.setDate(at.getDate() + 1);
+    at.setHours(h, m, 0, 0);
+  }
+  await updateTask(taskId, { reminder_at: at.toISOString(), snoozed_from: from });
   // rescheduleAll() runs on the next store reload (triggered by the write
   // above via the live change feed) and will pick up the new reminder_at —
   // no need to reschedule this one notification directly here.
@@ -542,7 +554,7 @@ export async function initNotificationListeners(): Promise<void> {
       const [actionId, taskId] = event.payload;
       if (!taskId) return;
       if (actionId === 'done') completeTaskFromNotification(taskId).catch(() => notificationActionError.set('Could not mark that task done. Please try again.'));
-      else if (actionId === 'snooze') snoozeTaskFromNotification(taskId).catch(() => notificationActionError.set('Could not snooze that reminder. Please try again.'));
+      else if (actionId === 'snooze' || actionId === 'tomorrow') putOffFromNotification(taskId, actionId).catch(() => notificationActionError.set('Could not snooze that reminder. Please try again.'));
       else {
         // bare click (no action button) -- lib.rs emits '' for this case.
         // Windows brings no window forward on a toast click by itself, so
@@ -566,7 +578,7 @@ export async function initNotificationListeners(): Promise<void> {
     const taskId = (action.notification.extra as { taskId?: string } | undefined)?.taskId;
     if (!taskId) return;
     if (action.actionId === 'done') completeTaskFromNotification(taskId).catch(() => notificationActionError.set('Could not mark that task done. Please try again.'));
-    else if (action.actionId === 'snooze') snoozeTaskFromNotification(taskId).catch(() => notificationActionError.set('Could not snooze that reminder. Please try again.'));
+    else if (action.actionId === 'snooze' || action.actionId === 'tomorrow') putOffFromNotification(taskId, action.actionId).catch(() => notificationActionError.set('Could not snooze that reminder. Please try again.'));
     else pendingOpenTaskId.set(taskId); // 'tap' (default open) — anything else falls through to opening the task
   });
 }

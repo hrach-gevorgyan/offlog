@@ -236,7 +236,7 @@ ordering, `column_id` and the prefixes. In addition:
   task per series. Finishing moves it back to the first status with the due
   date advanced from the *original* date, computed from the task as edited in
   that save. `repeat_day` brings a monthly task back to its own day after a
-  short month, `snoozed_from` keeps a Snooze out of the next reminder, and
+  short month, `snoozed_from` keeps a Snooze or Tomorrow out of the next reminder, and
   `last_done` tells Focus it was finished today. Undo restores everything in
   `COMPLETION_FIELDS`, not just the status.
 - **Attachments.** Bytes live in the task's `_attachments`, so they

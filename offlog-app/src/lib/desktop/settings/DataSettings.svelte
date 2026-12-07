@@ -27,6 +27,13 @@
   export let importBusy: boolean;
   export let autoBackups: AutoBackupFile[] = [];
   export let openAutoBackup: (b: AutoBackupFile) => void;
+
+  const count = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+  $: holds = breakdown ? [
+    count(breakdown.activeTasks + breakdown.archivedTasks, 'task'),
+    breakdown.attachmentCount && count(breakdown.attachmentCount, 'file'),
+    backupUsage?.count && count(backupUsage.count, 'backup'),
+  ].filter(Boolean).join(' · ') : '';
 </script>
 
 
@@ -39,32 +46,14 @@
                     <span class="storage-headline storage-headline-warn">Storage is getting full ({(storagePercent * 100).toFixed(0)}%)</span>
                     <span class="storage-detail">{storageInfo}</span>
                   {:else}
-                    <span class="storage-headline">Storage use is well within limits</span>
-                    <span class="storage-detail">{storageInfo || 'Calculating…'}</span>
+                    <span class="storage-headline">{storageInfo ? `Using ${storageInfo.split(' used')[0]}` : 'Calculating…'}</span>
                   {/if}
+                  {#if holds}<span class="storage-detail">{holds}</span>{/if}
                 </div>
                 {#if storageAvailable && storagePercent >= STORAGE_WARN_THRESHOLD}
                   <p class="setting-hint setting-hint-warn">
                     Try the maintenance tools in Advanced (prune old history, empty the Recycle bin), or free up
                     space on this device — once storage is truly full, new changes would stop saving.
-                  </p>
-                {/if}
-                {#if breakdown}
-                  <p class="setting-hint">
-                    {breakdown.activeTasks} active task{breakdown.activeTasks === 1 ? '' : 's'} ·
-                    {breakdown.archivedTasks} archived ·
-                    {breakdown.deletedTasks} in the Recycle bin ·
-                    {breakdown.logEntries} history entries
-                    {#if breakdown.attachmentCount}
-                      · {breakdown.attachmentCount} attachment{breakdown.attachmentCount === 1 ? '' : 's'} ({formatAttachmentSize(breakdown.attachmentBytes)})
-                    {/if}
-                  </p>
-                {/if}
-                {#if backupUsage && backupUsage.count > 0}
-                  <p class="setting-hint">
-                    Plus {backupUsage.count} automatic backup{backupUsage.count === 1 ? '' : 's'}
-                    ({formatAttachmentSize(backupUsage.bytes)}) saved on this device. Each one is a full
-                    copy, attachments included, so these grow with your files rather than your task count.
                   </p>
                 {/if}
               </div>

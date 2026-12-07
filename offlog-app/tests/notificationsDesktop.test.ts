@@ -11,7 +11,9 @@ vi.mock('../src/config', async (orig) => ({
 }));
 
 import db, { createProject, createTask, updateTask, getTaskById, invalidateTaskCache } from '../src/lib/db';
-import { rescheduleAll, permissionState } from '../src/lib/notifications';
+const feed = vi.hoisted(() => ({ fire: (_: [string, string]) => {} }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: async (_n: string, cb: (e: { payload: [string, string] }) => void) => { feed.fire = p => cb({ payload: p }); return () => {}; } }));
+import { rescheduleAll, permissionState, initNotificationListeners } from '../src/lib/notifications';
 import type { SpaceDoc } from '../src/lib/types';
 
 beforeEach(async () => {
@@ -90,5 +92,50 @@ describe('desktop reminders', () => {
     allowed = true;
     await rescheduleAll();
     await vi.waitFor(() => expect(sends()).toHaveLength(1));
+  });
+});
+
+describe('a reminder put off from its toast', () => {
+  const clock = (iso: string) => { const d = new Date(iso); return [d.getHours(), d.getMinutes()]; };
+  const days = (iso: string) => Math.round((new Date(new Date(iso).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 864e5);
+  async function press(id: string, action: string) {
+    const was = (await getTaskById(id))!.reminder_at;
+    feed.fire([action, id]);
+    await vi.waitFor(async () => expect((await getTaskById(id))!.reminder_at).not.toBe(was));
+    return (await getTaskById(id))!;
+  }
+
+  it('Tomorrow rings the next day at the same time, also after a Snooze; the due date stays', async () => {
+    invoke.mockResolvedValue(true);
+    await initNotificationListeners();
+    const { id, at } = await dueReminder('Call plumber');
+    const snoozed = await press(id, 'snooze');
+    expect(new Date(snoozed.reminder_at!).getTime() - Date.now()).toBeGreaterThan(59 * 60e3);
+    const t = await press(id, 'tomorrow');
+    expect(days(t.reminder_at!)).toBe(1);
+    expect(clock(t.reminder_at!)).toEqual(clock(at));
+    expect(t.due_date).toBe('2026-10-07');
+  });
+
+  it('is from today, however long ago it rang', async () => {
+    invoke.mockResolvedValue(true);
+    await initNotificationListeners();
+    const { id } = await dueReminder('Old');
+    await updateTask(id, { reminder_at: new Date(2026, 0, 5, 9, 30).toISOString() });
+    const t = await press(id, 'tomorrow');
+    expect([days(t.reminder_at!), ...clock(t.reminder_at!)]).toEqual([1, 9, 30]);
+  });
+
+  it('the next reminder of a repeating task keeps its own time', async () => {
+    invoke.mockResolvedValue(true);
+    await initNotificationListeners();
+    const { id, at } = await dueReminder('Weekly');
+    await updateTask(id, { recurrence: 'weekly' });
+    await press(id, 'tomorrow');
+    const p = await db.get((await getTaskById(id))!.project_id) as any;
+    await updateTask(id, { column_id: p.columns.at(-1).id });
+    const next = (await getTaskById(id))!;
+    expect(clock(next.reminder_at!)).toEqual(clock(at));
+    expect(Math.round((new Date(next.reminder_at!).getTime() - new Date(at).getTime()) / 864e5)).toBe(7);
   });
 });

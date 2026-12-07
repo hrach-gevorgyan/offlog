@@ -282,12 +282,11 @@ describe('phone settings pages', () => {
     beforeEach(() => { (window as { Capacitor?: unknown }).Capacitor = { getPlatform: () => 'android' }; });
     afterEach(() => { delete (window as { Capacitor?: unknown }).Capacitor; perm().set('granted'); exact().set('granted'); });
 
-    it('everything allowed: no fix-it row, the settings people use first, the off switch last', () => {
+    it('everything allowed: no fix-it row; the main switch first', () => {
       const { getByRole, container } = render(SettingsPage, { page: 'notifications' });
       expect(container.querySelector('.perm-state')).toBeNull();
       const labels = [...container.querySelectorAll('.setting-label')].map(l => l.textContent!.trim());
-      expect(labels[0]).toBe('Default time');
-      expect(labels.at(-1)).toBe('Remind me about tasks');
+      expect(labels.slice(0, 2)).toEqual(['Remind me about tasks', 'Default time']);
       expect(getByRole('switch', { name: 'Remind me about tasks' }).getAttribute('aria-checked')).toBe('true');
     });
 

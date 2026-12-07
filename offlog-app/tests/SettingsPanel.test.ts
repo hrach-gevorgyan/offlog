@@ -752,3 +752,18 @@ describe('SettingsPanel home', () => {
     expect(tile(container, 'Backup & restore').classList.contains('needs')).toBe(true);
   });
 });
+
+describe('SettingsPanel storage', () => {
+  it('says how much is used and what for, in two short lines', async () => {
+    getStorageBreakdown.mockResolvedValue({ activeTasks: 50, archivedTasks: 4, deletedTasks: 9, logEntries: 800, attachmentCount: 1, attachmentBytes: 10 });
+    const original = Object.getOwnPropertyDescriptor(navigator, 'storage');
+    Object.defineProperty(navigator, 'storage', { configurable: true, value: { estimate: async () => ({ usage: 12.3 * 1048576, quota: 1e12 }) } });
+    try {
+      const { container } = render(SettingsPanel, { initialCategory: 'data' });
+      await vi.waitFor(() => expect([...container.querySelectorAll('.storage-summary span')].map(x => x.textContent)).toEqual(['Using 12.3 MB', '54 tasks · 1 file']));
+    } finally {
+      if (original) Object.defineProperty(navigator, 'storage', original);
+      else delete (navigator as { storage?: unknown }).storage;
+    }
+  });
+});

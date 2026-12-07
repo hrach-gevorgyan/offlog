@@ -32,9 +32,18 @@
   }
 </script>
 
-              <!-- The phone's Notifications page: the two settings people use
-                   first, a fix-it row only when Android is in the way, and the
-                   off switch last. -->
+              <!-- The phone's Notifications page: the main switch first, then a
+                   fix-it row only when Android is in the way. -->
+              <div class="setting-group">
+                <div class="setting-row">
+                  <span class="setting-label">Remind me about tasks</span>
+                  <button class="toggle-btn" class:on={notificationsEnabled} on:click={toggleNotificationsEnabled} aria-label="Remind me about tasks" role="switch" aria-checked={notificationsEnabled}>
+                    <span class="toggle-knob"></span>
+                  </button>
+                </div>
+                <p class="setting-hint compact-hint">{notificationsEnabled ? 'Turn off to keep Offlog silent. Your reminder times stay on the tasks.' : 'Offlog is silent. Turn on to get your reminders again.'}</p>
+              </div>
+
               {#if notificationsEnabled}
                 <!-- Both Android steps in one card, each ticked off when done, so
                      fixing one never looks like being asked again. Gone once
@@ -94,16 +103,6 @@
                   {/if}
                 </div>
               {/if}
-
-              <div class="setting-group">
-                <div class="setting-row">
-                  <span class="setting-label">Remind me about tasks</span>
-                  <button class="toggle-btn" class:on={notificationsEnabled} on:click={toggleNotificationsEnabled} aria-label="Remind me about tasks" role="switch" aria-checked={notificationsEnabled}>
-                    <span class="toggle-knob"></span>
-                  </button>
-                </div>
-                <p class="setting-hint compact-hint">{notificationsEnabled ? 'Turn off to keep Offlog silent. Your reminder times stay on the tasks.' : 'Offlog is silent. Turn on to get your reminders again.'}</p>
-              </div>
 
 {#if editing}
   {#key timeSession}
