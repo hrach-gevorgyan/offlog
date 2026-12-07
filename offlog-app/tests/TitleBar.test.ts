@@ -124,9 +124,17 @@ describe('TitleBar', () => {
   it('keeps search clear of the right-hand buttons in a narrow window', async () => {
     const restore = withWidths({ titlebar: 900, 'slot-left': 100, search: 250, 'slot-right': 240, caption: 138 });
     const { container } = await ready();
-    // Centred would be 450; the right-hand items start at 900 - 138 - 240 = 522,
-    // so its centre stops at 522 - 12 - 125 = 385.
-    await waitFor(() => expect(searchLeft(container)).toBe('385px'));
+    // Centred would be 450; the right-hand items start at 900 - 138 - 10 - 240 = 512,
+    // so its centre stops at 512 - 12 - 125 = 375.
+    await waitFor(() => expect(searchLeft(container)).toBe('375px'));
+    restore();
+  });
+
+  it('shrinks search to the room between the two sides in the smallest window', async () => {
+    const restore = withWidths({ titlebar: 640, 'slot-left': 248, search: 250, 'slot-right': 136, caption: 138 });
+    const { container } = await ready();
+    // 640 - 14 - 248 - 136 - 10 - 138 - 2 * 12
+    await waitFor(() => expect((container.querySelector('.search') as HTMLElement).style.maxWidth).toBe('70px'));
     restore();
   });
 });

@@ -63,19 +63,20 @@
 
   // Search is centred on the whole window, so it stays put when the sidebar
   // is resized or collapsed, but never closer than GAP to the items on
-  // either side.
-  const PAD_L = 14, GAP = 12;
+  // either side. In a narrow window it shrinks to the room between them.
+  const PAD_L = 14, PAD_R = 10, GAP = 12;
   let barW = 0, leftW = 0, rightW = 0, capW = 0, searchW = 0;
   $: searchX = Math.max(
     PAD_L + leftW + GAP + searchW / 2,
-    Math.min(barW / 2, barW - capW - rightW - GAP - searchW / 2),
+    Math.min(barW / 2, barW - capW - PAD_R - rightW - GAP - searchW / 2),
   );
+  $: searchRoom = Math.max(28, barW - PAD_L - leftW - rightW - PAD_R - capW - 2 * GAP);
 </script>
 
 <header class="titlebar" data-tauri-drag-region bind:clientWidth={barW}>
   <div class="slot slot-left" class:dim={appInert} inert={appInert} bind:this={left} bind:clientWidth={leftW}></div>
   <div class="spacer" data-tauri-drag-region></div>
-  <button class="search" class:dim={appInert} inert={appInert} bind:clientWidth={searchW} style:left={barW ? `${searchX}px` : null} on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+  <button class="search" class:dim={appInert} inert={appInert} bind:clientWidth={searchW} style:left={barW ? `${searchX}px` : null} style:max-width={barW ? `${searchRoom}px` : null} on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
     <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg>
     <span>Search</span>
     <span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span>
@@ -123,7 +124,11 @@
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
   }
   .search:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--muted); }
+  .search { container-type: inline-size; overflow: hidden; }
+  .search svg { flex-shrink: 0; }
   .keys { margin-left: auto; display: flex; gap: 3px; }
+  @container (max-width: 130px) { .keys { display: none; } }
+  @container (max-width: 64px) { .search span { display: none; } .search svg { margin: 0 auto; } }
   .keys kbd {
     font: inherit; font-size: var(--fs-2xs); line-height: 16px; padding: 0 5px;
     border: none; border-radius: 4px; color: var(--faint);
