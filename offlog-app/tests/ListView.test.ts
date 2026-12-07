@@ -9,11 +9,15 @@ import type { ProjectDoc, TaskDoc } from '../src/lib/types';
 const updateTask = vi.fn().mockResolvedValue(undefined);
 const getCustomFieldDefs = vi.fn().mockResolvedValue([]);
 const getTagColorOverrides = vi.fn().mockResolvedValue({});
+const archiveTask = vi.fn().mockResolvedValue(undefined);
+const unarchiveTask = vi.fn().mockResolvedValue(undefined);
+const undoDelete = vi.fn().mockResolvedValue(undefined);
 const changeFeed = new Set<() => void>();
 vi.mock('../src/lib/db', () => ({
   subscribe: (fn: () => void) => { changeFeed.add(fn); return () => { changeFeed.delete(fn); }; },
   updateTask: (...args: unknown[]) => updateTask(...args),
-  unarchiveTask: vi.fn().mockResolvedValue(undefined),
+  unarchiveTask: (...args: unknown[]) => unarchiveTask(...args),
+  undoDelete: (...args: unknown[]) => undoDelete(...args),
   getArchivedTasksForProject: vi.fn().mockResolvedValue([]),
   getCustomFieldDefs: (...args: unknown[]) => getCustomFieldDefs(...args),
   getTaskById: vi.fn().mockResolvedValue(null),
@@ -30,7 +34,7 @@ vi.mock('../src/lib/db', () => ({
   linkBlockedBy: vi.fn().mockResolvedValue(undefined),
   unlinkBlockedBy: vi.fn().mockResolvedValue(undefined),
   isBlockerResolved: vi.fn().mockReturnValue(false),
-  archiveTask: vi.fn().mockResolvedValue(undefined),
+  archiveTask: (...args: unknown[]) => archiveTask(...args),
   duplicateTask: vi.fn().mockResolvedValue(undefined),
   deleteTask: vi.fn().mockResolvedValue(undefined),
 }));
@@ -53,6 +57,9 @@ vi.mock('../src/lib/confirm', () => ({
   confirmAction: vi.fn().mockResolvedValue(true),
 }));
 
+import { get } from 'svelte/store';
+import { undoToasts, runUndo, dismissUndo } from '../src/lib/undoToast';
+import { confirmAction } from '../src/lib/confirm';
 import ListView from '../src/lib/desktop/ListView.svelte';
 
 const COLUMNS = [
@@ -210,6 +217,51 @@ describe('ListView bulk actions', () => {
     await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(container.querySelector('.bulk-count')?.textContent).toBe('0 selected'));
     expect(showError).not.toHaveBeenCalled();
+  });
+});
+
+describe('ListView bulk archive and delete', () => {
+  const two = () => [mkTask({ _id: 'task:1', title: 'One' }), mkTask({ _id: 'task:2', title: 'Two' })];
+  async function pick(label: string, fail?: string) {
+    archiveTask.mockReset().mockImplementation(async (id: string) => { if (id === fail) throw new Error('conflict'); });
+    updateTask.mockReset().mockResolvedValue(undefined);
+    get(undoToasts).forEach(t => dismissUndo(t.key));
+    const u = render(ListView, { project: mkProject(), tasks: two() });
+    await fireEvent.click(u.getByLabelText('View: select rows, order, columns'));
+    await fireEvent.click(u.getByLabelText('Toggle row selection'));
+    await fireEvent.click(u.getByLabelText('Select all visible tasks'));
+    await fireEvent.click([...u.container.querySelectorAll<HTMLButtonElement>('.bulk-btn')].find(b => b.textContent === label)!);
+    return u;
+  }
+
+  it('archives them all, with one Undo', async () => {
+    await pick('Archive');
+    await waitFor(() => expect(get(undoToasts).map(t => t.msg)).toEqual(['Archived 2 tasks']));
+    expect(archiveTask.mock.calls.map(c => c[0])).toEqual(['task:1', 'task:2']);
+    await runUndo(get(undoToasts)[0].key);
+    expect(unarchiveTask.mock.calls.map(c => c[0])).toEqual(['task:1', 'task:2']);
+  });
+
+  it('asks, then deletes them softly, with one Undo', async () => {
+    await pick('Delete');
+    await waitFor(() => expect(get(undoToasts).map(t => t.msg)).toEqual(['Deleted 2 tasks']));
+    expect(updateTask.mock.calls).toEqual([['task:1', { deleted: true }], ['task:2', { deleted: true }]]);
+    await runUndo(get(undoToasts)[0].key);
+    expect(undoDelete.mock.calls.map(c => c[0])).toEqual(['task:1', 'task:2']);
+  });
+
+  it('Cancel deletes nothing', async () => {
+    vi.mocked(confirmAction).mockResolvedValueOnce(false);
+    await pick('Delete');
+    await new Promise(r => setTimeout(r, 20));
+    expect(updateTask).not.toHaveBeenCalled();
+  });
+
+  it('one that fails is reported and stays selected; the rest can be undone', async () => {
+    const u = await pick('Archive', 'task:2');
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not archive 1 of 2 tasks. Please try again.'));
+    expect(u.container.querySelector('.bulk-count')?.textContent).toBe('1 selected');
+    expect(get(undoToasts).map(t => t.msg)).toEqual(['Archived 1 task']);
   });
 });
 

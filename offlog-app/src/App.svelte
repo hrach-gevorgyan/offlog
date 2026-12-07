@@ -106,9 +106,7 @@
   function openQuickAdd(dueDate: string | null = null, shared: SharedDraft | null = null) { if (locked || quickAddLive) return; quickAddLive = true; quickAddSession++; quickAddDueDate = dueDate; quickAddShared = shared; showQuickAdd = true; }
   function openSearch() { if (locked || searchLive) return; searchLive = true; searchSession++; showSearch = true; }
 
-  // Board's filter state lives here (not inside KanbanBoard) so the
-  // Filters button can sit in this shared board-header row. List view
-  // keeps its own filter state internal to ListView.svelte.
+  // The open project's filter, one for Board and List alike.
   let kbSearch = '';
   let kbFilterCol = '';
   let kbFilterPrio = 0;
@@ -823,7 +821,8 @@
             }}
           />
         {:else}
-          <svelte:component this={Desktop.ListView} project={$activeProject} tasks={$projectTasks} bind:shown={listShown} />
+          <svelte:component this={Desktop.ListView} project={$activeProject} tasks={$projectTasks} bind:shown={listShown}
+            bind:search={kbSearch} bind:filterCol={kbFilterCol} bind:filterPrio={kbFilterPrio} bind:filterTag={kbFilterTag} bind:customFieldFilters={kbCustomFieldFilters} />
         {/if}
       </div>
 

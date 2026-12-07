@@ -141,6 +141,14 @@
   </button>
   {#if showFilterMenu}
     <div class="col-menu filter-menu glass pop" style="top:{menuPos.top}px; left:{menuPos.left}px;" in:fly={popIn} out:fly={popOut}>
+      <!-- List has its own search box; the Board shows what it left on. -->
+      {#if compact && search}
+        <div class="menu-label">Search</div>
+        <div class="filter-row">
+          <span class="searching">“{search}”</span>
+          <button class="filter-del-btn" on:click={() => search = ''} aria-label="Clear search">×</button>
+        </div>
+      {/if}
       <div class="menu-label">Status</div>
       <CustomSelect options={statusOptions} bind:value={filterCol} />
 
@@ -181,13 +189,9 @@
         <button class="clear-all" on:click={clearFilters}>Clear filters ({activeFilters})</button>
       {/if}
 
-      <div class="menu-divider"></div>
-      <div class="menu-label">Saved filters</div>
-      <div class="filter-save-row">
-        <input class="filter-name-input" bind:value={newFilterName} placeholder="Name this filter…" on:keydown={(e) => { if (e.key === 'Enter') saveCurrentFilter(); }} />
-        <button class="filter-save-btn" on:click={saveCurrentFilter} disabled={!newFilterName.trim()}>Save</button>
-      </div>
+      {#if activeFilters > 0 || savedFilters.length}<div class="menu-divider"></div>{/if}
       {#if savedFilters.length}
+        <div class="menu-label">Saved filters</div>
         <div class="filter-list">
           {#each savedFilters as f (f.name)}
             <div class="filter-row">
@@ -196,8 +200,13 @@
             </div>
           {/each}
         </div>
-      {:else}
-        <div class="filter-empty">No saved filters yet</div>
+      {/if}
+      {#if activeFilters > 0}
+        <div class="menu-label">Save this filter</div>
+        <div class="filter-save-row">
+          <input class="filter-name-input" bind:value={newFilterName} placeholder="Name this filter…" on:keydown={(e) => { if (e.key === 'Enter') saveCurrentFilter(); }} />
+          <button class="filter-save-btn" on:click={saveCurrentFilter} disabled={!newFilterName.trim()}>Save</button>
+        </div>
       {/if}
     </div>
   {/if}
@@ -308,7 +317,7 @@
     font-size: var(--fs-m); padding: .2rem .4rem; border-radius: var(--r-s); flex-shrink: 0;
   }
   .filter-del-btn:hover { color: color-mix(in srgb, var(--danger) 82%, var(--text)); background: color-mix(in srgb, var(--danger) 10%, transparent); }
-  .filter-empty { padding: .5rem; text-align: center; color: var(--faint); font-size: var(--fs-s); }
+  .searching { flex: 1; min-width: 0; padding: 0 .5rem; font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   @media (max-width: 600px) {
     .action-label { display: none; }

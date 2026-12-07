@@ -345,6 +345,21 @@ describe('FilterBar saved filters', () => {
     expect(container.querySelector('[aria-label="Delete filter Local"]')).not.toBeNull();
   });
 
+  it('saving and saved filters take no room while there is nothing to save and nothing saved', async () => {
+    const { container } = mount({});
+    await openMenu(container);
+    expect(container.querySelector('.filter-name-input')).toBeNull();
+    expect(container.textContent).not.toContain('Saved filters');
+  });
+
+  it('on the Board, names the search List left on, and clears it', async () => {
+    const { container } = mount({ compact: true, search: 'draft' });
+    await openMenu(container);
+    expect(container.querySelector('.searching')!.textContent).toBe('“draft”');
+    await fireEvent.click(container.querySelector('[aria-label="Clear search"]') as HTMLButtonElement);
+    expect(countBadge(container)).toBeNull();
+  });
+
   it('a blank name saves nothing', async () => {
     const { container } = mount({ search: 'draft' });
     await openMenu(container);
@@ -372,6 +387,6 @@ describe('FilterBar saved filters', () => {
     localStorage.setItem(SAVED_KEY, 'not json');
     const { container } = mount({}, mkProject());
     await openMenu(container);
-    expect(container.querySelector('.filter-empty')).not.toBeNull();
+    expect(container.querySelector('.prio-chips')).not.toBeNull();
   });
 });

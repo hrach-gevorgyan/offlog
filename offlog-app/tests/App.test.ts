@@ -112,6 +112,14 @@ describe('Board filters', () => {
     expect(doc.querySelector('.add-field-filter-btn')).toBeNull();
     await addCustomFieldDef('Course', 'text');
     await waitFor(() => expect(doc.querySelector('.add-field-filter-btn')).toBeTruthy());
+    (Element.prototype as unknown as { getAnimations: () => [] }).getAnimations ??= () => []; // jsdom has none
+    // One filter for Board and List: what is set on one is on in the other.
+    await fireEvent.click([...doc.querySelectorAll<HTMLElement>('.prio-chip')].find(b => b.textContent?.trim() === 'High')!);
+    await fireEvent.click(doc.querySelector('button[aria-label="List"]') as HTMLButtonElement);
+    await waitFor(() => expect(doc.querySelector('.list-panel .filter-count')?.textContent).toBe('1'));
+    await fireEvent.input(doc.querySelector('.list-panel .search-input')!, { target: { value: 'x' } });
+    await fireEvent.click(doc.querySelector('button[aria-label="Board"]') as HTMLButtonElement);
+    await waitFor(() => expect(doc.querySelector('.board-header .filter-count')?.textContent).toBe('2'));
   });
 });
 

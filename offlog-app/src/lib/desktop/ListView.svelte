@@ -6,7 +6,7 @@
   import { flip } from 'svelte/animate';
   import type { ProjectDoc, TaskDoc, CustomFieldDef } from '../types';
   import { completionSnapshot, type CompletionSnapshot } from '../completion';
-  import { updateTask, unarchiveTask, getArchivedTasksForProject, getCustomFieldDefs, getTaskById, getTagColorOverrides, subscribe } from '../db';
+  import { updateTask, archiveTask, unarchiveTask, undoDelete, getArchivedTasksForProject, getCustomFieldDefs, getTaskById, getTagColorOverrides, subscribe } from '../db';
   import { resolveTagColor, soften } from '../tagColors';
   import { reloadTasks, showError, projects } from '../store';
   import { PRIORITY_LABEL as PRIO_LABEL, PRIORITY_COLOR } from '../constants';
@@ -17,6 +17,8 @@
   import CustomSelect from './CustomSelect.svelte';
   import PinStar from './PinStar.svelte';
   import { hapticToggle } from '../haptics';
+  import { confirmAction } from '../confirm';
+  import { offerUndo } from '../undoToast';
 
   export let project: ProjectDoc;
   export let tasks: TaskDoc[];
@@ -28,14 +30,14 @@
   // native horizontal scroll (no truncation, ever), multi-column sort,
   // generous columns, plain colored text for dates instead of pill badges.
   // Every preference here is per-device (`localStorage`), never per-project
-  // or synced — a phone and a PC may reasonably want different
-  // columns/filters.
+  // or synced — a phone and a PC may reasonably want different columns.
 
-  let search = '';
-  let filterCol = '';
-  let filterPrio = 0;
-  let filterTag = '';
-  let customFieldFilters: CustomFieldFilter[] = [];
+  // The project's filter, shared with the Board: App holds it.
+  export let search = '';
+  export let filterCol = '';
+  export let filterPrio = 0;
+  export let filterTag = '';
+  export let customFieldFilters: CustomFieldFilter[] = [];
   let showArchived = false;
   // Declared up here (not down by colLabel/isCustomCol below, where it's
   // also used) so cmpOne()/sortIcons above can reference it without a
@@ -337,9 +339,9 @@
   let bulkPriorityStr = '';
   let bulkTagAdd = '';
   let bulkBusy = false;
-  $: bulkStatusOptions = [{ value: '', label: 'Move to status…' }, ...project.columns.map(col => ({ value: col.id, label: col.name }))];
+  $: bulkStatusOptions = [{ value: '', label: 'Status…' }, ...project.columns.map(col => ({ value: col.id, label: col.name }))];
   const bulkPriorityOptions = [
-    { value: '', label: 'Change priority…' },
+    { value: '', label: 'Priority…' },
     { value: '1', label: 'Low' },
     { value: '2', label: 'Medium' },
     { value: '3', label: 'High' },
@@ -424,6 +426,31 @@
       else bulkTagAdd = '';
     } catch {
       showError('Could not tag some tasks. Please try again.');
+    } finally {
+      bulkBusy = false;
+    }
+  }
+
+  // One Undo for the whole batch. A delete goes through updateTask, not
+  // deleteTask: that one offers its own Undo per task.
+  async function bulkRemove(kind: 'archive' | 'delete') {
+    if (!selected.size || bulkBusy) return;
+    const ids = [...selected], many = (n: number) => `${n} task${n === 1 ? '' : 's'}`;
+    if (kind === 'delete' && !(await confirmAction(`Move ${many(ids.length)} to the Recycle bin?`, { danger: true, confirmLabel: 'Delete' }))) return;
+    const after = async () => { await reloadTasks(); archivedTasksRaw = await getArchivedTasksForProject(project._id); };
+    bulkBusy = true;
+    const done: string[] = [];
+    try {
+      for (const id of ids) {
+        try { await (kind === 'archive' ? archiveTask(id) : updateTask(id, { deleted: true })); done.push(id); } catch { /* reported below */ }
+      }
+      selected = new Set(ids.filter(id => !done.includes(id)));
+      if (done.length < ids.length) showError(`Could not ${kind} ${ids.length - done.length} of ${many(ids.length)}. Please try again.`);
+      if (done.length) offerUndo(`bulk-${kind}:${done.join(',')}`, `${kind === 'archive' ? 'Archived' : 'Deleted'} ${many(done.length)}`,
+        async () => { for (const id of done) await (kind === 'archive' ? unarchiveTask(id) : undoDelete(id)); await after(); });
+      await after();
+    } catch {
+      showError('Could not refresh the list. Please try again.');
     } finally {
       bulkBusy = false;
     }
@@ -587,7 +614,9 @@
         <CustomSelect options={bulkPriorityOptions} bind:value={bulkPriorityStr} on:change={bulkChangePriority} disabled={bulkBusy || !selected.size} />
       </div>
       <input class="bulk-input" bind:value={bulkTagAdd} placeholder="Add tag…" on:keydown={(e) => e.key === 'Enter' && bulkAddTag()} disabled={bulkBusy || !selected.size} />
-      <button class="bulk-btn" on:click={bulkAddTag} disabled={bulkBusy || !selected.size || !bulkTagAdd.trim()}>Add tag</button>
+      {#if bulkTagAdd.trim()}<button class="bulk-btn" on:click={bulkAddTag} disabled={bulkBusy || !selected.size}>Add tag</button>{/if}
+      <button class="bulk-btn" on:click={() => bulkRemove('archive')} disabled={bulkBusy || !selected.size}>Archive</button>
+      <button class="bulk-btn bulk-danger" on:click={() => bulkRemove('delete')} disabled={bulkBusy || !selected.size}>Delete</button>
       <button class="bulk-btn bulk-clear" on:click={toggleSelectionMode} disabled={bulkBusy}>Done</button>
     </div>
   {/if}
@@ -970,12 +999,12 @@
     background: var(--rail-bg); border-radius: 11px;
   }
   .bulk-count { font-size: var(--fs-s); font-weight: 600; color: var(--text); margin-right: 4px; }
-  .bulk-sel-wrap { width: 150px; }
+  .bulk-sel-wrap { width: 116px; }
   .bulk-input {
     border: 1px solid transparent; border-radius: 8px;
     background: var(--surface); color: var(--text);
     font-size: var(--fs-s); padding: 5px 8px;
-    width: 130px;
+    width: 110px;
   }
   .bulk-btn {
     border: 1px solid transparent; border-radius: 8px;
@@ -985,6 +1014,7 @@
   }
   .bulk-btn:hover { background: color-mix(in srgb, var(--text) 6%, var(--surface)); }
   .bulk-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .bulk-danger { color: var(--danger); }
   .bulk-clear { margin-left: auto; }
 
   /* Fully transparent at every state: only the border and checkmark pick
