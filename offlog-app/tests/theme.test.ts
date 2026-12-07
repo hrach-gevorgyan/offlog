@@ -11,6 +11,13 @@ vi.mock('@capacitor/status-bar', () => ({
   Style: { Dark: 'DARK', Light: 'LIGHT' },
 }));
 
+const setBars = vi.fn(() => Promise.resolve());
+vi.mock('@capacitor/core', () => ({
+  SystemBars: { setStyle: setBars },
+  SystemBarsStyle: { Dark: 'DARK', Light: 'LIGHT' },
+  SystemBarType: { StatusBar: 'StatusBar' },
+}));
+
 const setTheme = vi.fn((_t: string | null) => Promise.resolve());
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ setTheme }) }));
 
@@ -44,6 +51,18 @@ describe('theme — native status bar', () => {
     setMode('light');
     applyTheme();
     await vi.waitFor(() => expect(setStyle).toHaveBeenCalledWith({ style: 'LIGHT' }));
+  });
+
+  // Both plugins re-apply their own last style on every rotation.
+  it('tells Capacitor SystemBars the same', async () => {
+    const { applyTheme } = await import('../src/lib/theme');
+    nativeOn();
+    for (const [mode, style] of [['dark', 'DARK'], ['light', 'LIGHT']]) {
+      setBars.mockClear();
+      setMode(mode);
+      applyTheme();
+      await vi.waitFor(() => expect(setBars).toHaveBeenCalledWith({ style, bar: 'StatusBar' }));
+    }
   });
 
   it('over the phone hero: hero-coloured strip with light icons, back to the theme after', async () => {

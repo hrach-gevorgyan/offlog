@@ -158,13 +158,18 @@ function syncHero(): void {
 // for a dark background" and Style.Light the reverse -- so the mapping is
 // inverted from what the names suggest. Getting it wrong makes the icons
 // the same colour as the strip and they disappear entirely.
+// Capacitor's own SystemBars must be told too: both plugins re-apply the style
+// they last heard on every rotation, and unasked it keeps the one from launch.
 // Resolves once the native style has been applied (never rejects); null off
 // Android.
 function syncAndroidStatusBar(dark: boolean): Promise<void> | null {
   if (!window.Capacitor?.isNativePlatform?.()) return null;
-  return import('@capacitor/status-bar').then(({ StatusBar, Style }) =>
-    StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {}),
-  ).catch(() => {});
+  return Promise.all([import('@capacitor/status-bar'), import('@capacitor/core')]).then(([{ StatusBar, Style }, { SystemBars, SystemBarsStyle: S, SystemBarType: Bar }]) =>
+    Promise.all([
+      StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }),
+      SystemBars.setStyle({ style: dark ? S.Dark : S.Light, bar: Bar.StatusBar }),
+    ]),
+  ).then(() => {}, () => {});
 }
 
 // Browser/PWA chrome equivalent of the strip above: mobile browsers paint
@@ -198,9 +203,7 @@ function syncTauriWindowTheme(dark: boolean | null): void {
 export function watchSystemTheme(): () => void {
   if (typeof window === 'undefined' || !window.matchMedia) return () => {};
   const mq = window.matchMedia('(prefers-color-scheme: dark)');
-  // Re-sent once the switch settles: Android can drop a style set while it is
-  // still changing configuration (a theme switch with a rotation).
-  const onChange = () => { if (getThemeMode() === 'system') { applyTheme(); setTimeout(refreshStatusBar, 600); } };
+  const onChange = () => { if (getThemeMode() === 'system') applyTheme(); };
   mq.addEventListener('change', onChange);
   return () => mq.removeEventListener('change', onChange);
 }
