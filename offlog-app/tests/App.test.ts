@@ -203,7 +203,7 @@ describe('App Lock "Immediately"', () => {
 describe('keyboard shortcuts', () => {
   it('Ctrl+N again keeps what was typed in Quick Add', async () => {
     await renderReady(false);
-    const box = () => document.querySelector<HTMLInputElement>('[role="dialog"][aria-label="Quick add task"] input');
+    const box = () => document.querySelector<HTMLTextAreaElement>('[role="dialog"][aria-label="Quick add task"] .title-input');
     await fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
     await waitFor(() => expect(box()).toBeTruthy());
     await fireEvent.input(box()!, { target: { value: 'Half typed' } });

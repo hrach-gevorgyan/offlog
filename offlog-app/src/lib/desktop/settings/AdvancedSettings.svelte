@@ -13,6 +13,8 @@
   export let toggleAutoUpdateCheck: () => void;
   export let globalShortcutEnabled: boolean;
   export let toggleGlobalShortcut: () => void;
+  export let quickShortcutEnabled: boolean;
+  export let toggleQuickShortcut: () => void;
   export let appVersion: string;
   export let updateChecking: boolean;
   export let updateStatus: string;
@@ -51,7 +53,13 @@
                       <span class="toggle-knob"></span>
                     </button>
                   </div>
-                  <p class="setting-hint compact-hint">Turn off if Ctrl+Alt+O types a letter on your keyboard (AltGr).</p>
+                  <div class="setting-row">
+                    <span class="setting-label">Add a task with Ctrl+Alt+N from any app</span>
+                    <button class="toggle-btn" class:on={quickShortcutEnabled} on:click={toggleQuickShortcut} aria-label="Add a task with Ctrl+Alt+N from any app" role="switch" aria-checked={quickShortcutEnabled}>
+                      <span class="toggle-knob"></span>
+                    </button>
+                  </div>
+                  <p class="setting-hint compact-hint">Turn one off if it types a letter on your keyboard (AltGr).</p>
                 </div>
                 <div class="setting-group">
                   <div class="setting-section-title">Software updates</div>

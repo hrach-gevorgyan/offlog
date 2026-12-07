@@ -1,0 +1,86 @@
+<script lang="ts">
+  // Quick Add's own small window (Windows: Ctrl+Alt+N in any app, or the tray).
+  // It has no database; desktop/quickWindow.ts, in the main window, answers it.
+  // The window is Windows' frosted glass and always the form's own height: its
+  // lists open inside it. A click on another app puts it away.
+  import { onMount, tick } from 'svelte';
+  import { emitTo, listen } from '@tauri-apps/api/event';
+  import type { ProjectDoc, SpaceDoc } from '../types';
+  import type { QuickTask } from '../quickCreate';
+  import { invokeTauri } from '../../config';
+  import { applyTheme } from '../theme';
+  import { installNativeFeel } from './nativeFeel';
+  import QuickAddForm from './QuickAddForm.svelte';
+
+  let data: { projects: ProjectDoc[]; spaces: SpaceDoc[]; activeProjectId: string } | null = null;
+  // Bumped for an empty form. Put away by a click elsewhere, the form stays as
+  // it was; Escape and a finished add clear it.
+  let session = 0, saving = false, error = '';
+  let form: QuickAddForm | undefined;
+
+  const hide = () => invokeTauri('hide_quick_add').catch(() => {});
+  function done() { session++; error = ''; saving = false; hide(); }
+
+  async function show(d: typeof data) {
+    data = d;
+    applyTheme(); // the theme may have changed since the last time
+    await tick();
+    await invokeTauri('show_quick_add').catch(() => {});
+    form?.focus();
+  }
+
+  function fit(box: HTMLElement) {
+    const size = () => invokeTauri('size_quick_add', { height: Math.ceil(box.getBoundingClientRect().height) }).catch(() => {});
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(size);
+    ro?.observe(box);
+    return { destroy: () => ro?.disconnect() };
+  }
+
+  // No answer: the main window is gone or stuck.
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  function add(t: QuickTask) {
+    saving = true; error = '';
+    clearTimeout(waiting);
+    waiting = setTimeout(() => { saving = false; error = 'Could not add the task. Please try again.'; }, 8000);
+    emitTo('main', 'quick-save', t).catch(() => {});
+  }
+
+  onMount(() => {
+    const uninstall = installNativeFeel();
+    const subs = Promise.all([
+      listen<NonNullable<typeof data>>('quick-data', e => show(e.payload)),
+      listen<string>('quick-result', e => {
+        if (!saving) return;
+        clearTimeout(waiting);
+        if (e.payload) { saving = false; error = e.payload; }
+        else done();
+      }),
+    ]);
+    subs.then(() => emitTo('main', 'quick-ready'));
+    return () => { uninstall(); subs.then(fns => fns.forEach(f => f())); };
+  });
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && !e.defaultPrevented && !form?.closePanel()) done();
+  }
+</script>
+
+<svelte:window on:keydown={onKey} on:blur={hide} />
+
+{#if data}
+  <div class="box" role="dialog" aria-label="Quick add task" use:fit>
+    {#key session}
+      <QuickAddForm bind:this={form} projects={data.projects} spaces={data.spaces} activeProjectId={data.activeProjectId} {saving} {error}
+        on:add={(e) => add(e.detail)} />
+    {/key}
+  </div>
+{/if}
+
+<style>
+  :global(html), :global(body) { background: transparent !important; overflow: hidden; }
+  /* Solid unless the glass behind it is wanted. */
+  .box { background: var(--surface); }
+  @media (prefers-reduced-transparency: no-preference) {
+    :global(body:not(.reduce-transparency):not(.high-contrast)) .box { background: color-mix(in srgb, var(--surface) 52%, transparent); }
+  }
+</style>

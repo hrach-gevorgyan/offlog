@@ -494,21 +494,24 @@
     invokeTauri<boolean>('is_debug_build').then((v) => { isTauriDebug = v; }).catch(() => {});
   }
 
-  // Ctrl+Alt+O from anywhere. The off state lives on the Rust side, which
-  // registers the shortcut before this panel (or any frontend) loads.
-  let globalShortcutEnabled = true;
+  // Ctrl+Alt+O and Ctrl+Alt+N from anywhere. The off state lives on the Rust side, which
+  // registers the shortcuts before this panel (or any frontend) loads.
+  let globalShortcutEnabled = true, quickShortcutEnabled = true;
   if (isTauri) {
-    invokeTauri<boolean>('get_global_shortcut_enabled').then((v) => { globalShortcutEnabled = v; }).catch(() => {});
+    invokeTauri<boolean>('get_global_shortcut_enabled', { quick: false }).then((v) => { globalShortcutEnabled = v; }).catch(() => {});
+    invokeTauri<boolean>('get_global_shortcut_enabled', { quick: true }).then((v) => { quickShortcutEnabled = v; }).catch(() => {});
   }
-  async function toggleGlobalShortcut() {
-    const next = !globalShortcutEnabled;
+  async function setShortcut(quick: boolean, enabled: boolean): Promise<boolean> {
     try {
-      await invokeTauri('set_global_shortcut_enabled', { enabled: next });
-      globalShortcutEnabled = next;
+      await invokeTauri('set_global_shortcut_enabled', { quick, enabled });
+      return true;
     } catch {
-      showError(next ? 'Could not turn the shortcut on. Another app may be using Ctrl+Alt+O. Please try again.' : 'Could not turn the shortcut off. Please try again.');
+      showError(enabled ? `Could not turn the shortcut on. Another app may be using Ctrl+Alt+${quick ? 'N' : 'O'}. Please try again.` : 'Could not turn the shortcut off. Please try again.');
+      return false;
     }
   }
+  async function toggleGlobalShortcut() { if (await setShortcut(false, !globalShortcutEnabled)) globalShortcutEnabled = !globalShortcutEnabled; }
+  async function toggleQuickShortcut() { if (await setShortcut(true, !quickShortcutEnabled)) quickShortcutEnabled = !quickShortcutEnabled; }
 
   let selectedHost: DiscoveredHost | null = null;
   let pairingCode = '';
@@ -1237,7 +1240,7 @@
               <AdvancedSettings
                 {isTauri} {isTauriDebug} bind:showMaintenanceModal
                 {autoUpdateCheckEnabled} {toggleAutoUpdateCheck} {appVersion}
-                {globalShortcutEnabled} {toggleGlobalShortcut}
+                {globalShortcutEnabled} {toggleGlobalShortcut} {quickShortcutEnabled} {toggleQuickShortcut}
                 {updateChecking} {updateStatus} {onCheckForUpdate}
                 {syncEnabled} bind:syncUrl bind:credentialUser bind:credentialPass
                 {syncError} {lastErrorAt} {resetBusy} {resetPcTestData}

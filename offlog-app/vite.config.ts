@@ -47,5 +47,6 @@ export default defineConfig({
   // 500 kB and loaded only when a note editor opens; splitting it saves
   // nothing. The limit sits just above it, so any other chunk this big still
   // warns.
-  build: { chunkSizeWarningLimit: 560 },
+  // quickadd.html is Quick Add's small window in the Windows app.
+  build: { chunkSizeWarningLimit: 560, rollupOptions: { input: ['index.html', 'quickadd.html'] } },
 })

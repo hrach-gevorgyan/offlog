@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quickadd",
+  "description": "Quick Add's small window: events to and from the main window, and its own theme",
+  "windows": [
+    "quickadd"
+  ],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-set-theme"
+  ]
+}

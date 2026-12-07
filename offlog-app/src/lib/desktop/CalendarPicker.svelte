@@ -19,6 +19,8 @@
   export let placeholder = 'Select date…';
   // Off where the parent already offers its own date shortcuts.
   export let shortcuts = true;
+  // Only the calendar, in the parent's own place: no trigger, nothing floating.
+  export let inline = false;
 
   const dispatch = createEventDispatcher<{ change: string }>();
 
@@ -64,7 +66,7 @@
   // Re-sync the visible month to the selected date only while opening —
   // otherwise navigating to another month while picking a time (withTime)
   // keeps snapping back to the selected date's month.
-  $: if (open) { const d = selected ?? new Date(); viewYear = d.getFullYear(); viewMonth = d.getMonth(); }
+  $: if (open || inline) { const d = selected ?? new Date(); viewYear = d.getFullYear(); viewMonth = d.getMonth(); }
 
   // A new reminder starts at the default reminder time.
   const defTime = getDefaultReminderTime();
@@ -156,15 +158,17 @@
 <svelte:window on:keydown={onWindowKeydown} on:keydown|capture={onWindowKeydownCapture} />
 
 <div class="cal-field" bind:this={wrapEl}>
+  {#if !inline}
   <button type="button" class="cal-trigger" class:has-value={!!value} class:open bind:this={triggerEl} on:click={toggle} {disabled} aria-haspopup="dialog" aria-expanded={open}>
     <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <rect x="2" y="3" width="12" height="11" rx="1.5"/><line x1="2" y1="6.5" x2="14" y2="6.5"/><line x1="5.5" y1="1.5" x2="5.5" y2="4.5"/><line x1="10.5" y1="1.5" x2="10.5" y2="4.5"/>
     </svg>
     <span>{displayLabel}</span>
   </button>
+  {/if}
 
-  {#if open}
-    <div class="cal-popover glass pop" bind:this={popoverEl} style={popoverStyle} in:fly={popIn} out:fly={popOut}>
+  {#if open || inline}
+    <div class={inline ? 'cal-inline' : 'cal-popover glass pop'} bind:this={popoverEl} style={inline ? '' : popoverStyle} in:fly={popIn} out:fly={popOut}>
       {#if shortcuts}
       <div class="cal-chips" role="group" aria-label="Shortcuts">
         {#each SHORTCUTS as s (s.label)}
@@ -242,6 +246,7 @@
     /* Sits inside field labels; none of their lettering applies here. */
     text-transform: none; letter-spacing: normal; font-family: 'Hanken Grotesk', sans-serif;
   }
+  .cal-inline { max-width: 318px; margin: 0 auto; }
   .cal-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .cal-chip, .cal-time {
     padding: .3rem .6rem; border: 0; border-radius: 999px; background: none; color: var(--muted);

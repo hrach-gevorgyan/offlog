@@ -584,8 +584,12 @@ describe('SettingsPanel Windows shortcut switch', () => {
     const toggle = await findByRole('switch', { name: 'Open Offlog with Ctrl+Alt+O from any app' });
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     await fireEvent.click(toggle);
-    expect(invokeTauri).toHaveBeenCalledWith('set_global_shortcut_enabled', { enabled: false });
+    expect(invokeTauri).toHaveBeenCalledWith('set_global_shortcut_enabled', { quick: false, enabled: false });
     await vi.waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    const quick = await findByRole('switch', { name: 'Add a task with Ctrl+Alt+N from any app' });
+    expect(quick.getAttribute('aria-checked')).toBe('true'); // each on its own
+    await fireEvent.click(quick);
+    expect(invokeTauri).toHaveBeenCalledWith('set_global_shortcut_enabled', { quick: true, enabled: false });
   });
 
   it('says so and keeps the switch on when it could not be changed', async () => {

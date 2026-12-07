@@ -51,6 +51,7 @@ let topLayer = true;
 
 import QuickAdd from '../src/lib/desktop/QuickAdd.svelte';
 import { expectNoAxeViolations } from './axe';
+import { localDateStr } from '../src/lib/utils';
 
 function mkProject(id: string, name: string): ProjectDoc {
   return {
@@ -208,12 +209,14 @@ describe('QuickAdd Escape', () => {
     await waitFor(() => expect(q.close).toHaveBeenCalledTimes(1));
   });
 
-  it('closes the help popover first, then the panel', async () => {
+  it('closes an open list first, then the panel', async () => {
     const q = renderQuickAdd();
-    await fireEvent.click(q.container.querySelector('.help-btn') as HTMLButtonElement);
+    await fireEvent.click(q.getByLabelText(/^Priority:/));
+    expect(q.container.querySelector('.drawer')).toBeTruthy();
     await fireEvent.keyDown(titleInput(q), { key: 'Escape' });
     await new Promise(r => setTimeout(r, 400));
     expect(q.close).not.toHaveBeenCalled();
+    expect(q.container.querySelector('.drawer')).toBeNull();
 
     await fireEvent.keyDown(titleInput(q), { key: 'Escape' });
     await waitFor(() => expect(q.close).toHaveBeenCalledTimes(1));
@@ -226,5 +229,68 @@ describe('QuickAdd Escape', () => {
     await new Promise(r => setTimeout(r, 400));
 
     expect(q.close).not.toHaveBeenCalled();
+  });
+});
+
+describe('QuickAdd date and priority buttons', () => {
+  const pickPriority = async (q: ReturnType<typeof renderQuickAdd>, label: string) => {
+    await fireEvent.click(q.getByLabelText(/^Priority:/));
+    await fireEvent.click([...q.container.querySelectorAll<HTMLElement>('.opts button')].find(o => o.textContent === label)!);
+  };
+  const pickDate = async (q: ReturnType<typeof renderQuickAdd>, label: string) => {
+    await fireEvent.click(q.getByLabelText(/^Date:/));
+    await fireEvent.click([...q.container.querySelectorAll<HTMLElement>('.cal-inline button')].find(b => b.textContent === label)!);
+  };
+  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return localDateStr(d); };
+  const add = async (q: ReturnType<typeof renderQuickAdd>) => {
+    await fireEvent.click(q.getByRole('button', { name: 'Add task' }));
+    return createTask.mock.calls[0][4];
+  };
+
+  it('show what was typed', async () => {
+    const q = renderQuickAdd();
+    await fireEvent.input(titleInput(q), { target: { value: 'Call !high' } });
+    expect(q.getByLabelText('Priority: High')).toBeTruthy();
+  });
+
+  it('a picked one beats a typed one, and a typed time goes with a picked date', async () => {
+    const q = renderQuickAdd();
+    await fireEvent.input(titleInput(q), { target: { value: 'Call today 5pm !high' } });
+    await pickDate(q, 'Tomorrow');
+    await pickPriority(q, 'Low');
+    const opts = await add(q);
+    expect(opts).toMatchObject({ due_date: day(1), priority: 1 });
+    const at = new Date(opts.reminder_at);
+    expect([localDateStr(at), at.getHours()]).toEqual([day(1), 17]);
+  });
+
+  it('the project list picks one, over an @mention', async () => {
+    const q = renderQuickAdd();
+    await fireEvent.input(titleInput(q), { target: { value: 'Run @errands' } });
+    await fireEvent.click(q.getByLabelText('Project: Errands'));
+    await fireEvent.click([...q.container.querySelectorAll<HTMLElement>('.opt')].find(o => o.textContent === 'Fitness')!);
+    await add(q);
+    expect(createTask.mock.calls[0][0]).toBe('project:2');
+  });
+
+  it('pasted line breaks become spaces', async () => {
+    const q = renderQuickAdd();
+    await fireEvent.input(titleInput(q), { target: { value: 'Buy paint\n  and tape' } });
+    await waitFor(() => expect(titleInput(q).value).toBe('Buy paint and tape'));
+  });
+
+  it('lights up the words it understood', async () => {
+    const q = renderQuickAdd();
+    await fireEvent.input(titleInput(q), { target: { value: 'Call friday about tea #home' } });
+    expect([...q.container.querySelectorAll('mark')].map(m => m.textContent)).toEqual(['friday', '#home']);
+    expect(q.container.querySelector('.mirror')!.textContent).toBe('Call friday about tea #home ');
+  });
+
+  it('cleared, a typed date and priority are dropped', async () => {
+    const q = renderQuickAdd();
+    await fireEvent.input(titleInput(q), { target: { value: 'Call tomorrow !high' } });
+    await pickDate(q, 'Clear');
+    await pickPriority(q, 'None');
+    expect(await add(q)).toMatchObject({ due_date: null, priority: undefined });
   });
 });

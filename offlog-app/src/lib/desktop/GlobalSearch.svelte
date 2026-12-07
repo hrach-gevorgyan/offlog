@@ -166,7 +166,13 @@
   // Only for matches that would otherwise be invisible in the row: the
   // title is already highlighted and tags get their own row (result-tags),
   // so neither needs a hint.
-  const MATCH_HINT: Partial<Record<string, string>> = { body: 'Matched in Notes', checklist: 'Matched in Checklist', attachments: 'Matched in an attachment name' };
+  // Where the hit is when the title doesn't say: the text around it.
+  function hit(r: (typeof results)[number], q: string): [string, string, string] | null {
+    const text = r.matchedIn === 'body' ? r.body
+      : r.matchedIn === 'checklist' ? r.checklist?.find(i => i.text.toLowerCase().includes(q))?.text
+      : r.matchedIn === 'attachments' ? r.attachments?.find(a => a.filename.toLowerCase().includes(q))?.filename : undefined;
+    return text ? snippetAround(text, q) : null;
+  }
 </script>
 
 <svelte:window on:keydown={onWindowKeydown}/>
@@ -226,6 +232,7 @@
       {#if matchingCommands.length > 0}<div class="section-label">Tasks</div>{/if}
       {#each results as r, ri (r._id)}
         {@const i = matchingCommands.length + ri}
+        {@const sn = hit(r, query.trim().toLowerCase())}
         <div
           class="result-row"
           id="search-option-{i}"
@@ -242,9 +249,7 @@
             {#if r.tags?.length}
               <span class="result-tags">{r.tags.join(' · ')}</span>
             {/if}
-            {#if MATCH_HINT[r.matchedIn]}
-              <span class="result-match-hint">{MATCH_HINT[r.matchedIn]}</span>
-            {/if}
+            {#if sn}<span class="result-match-hint">{sn[0]}<mark>{sn[1]}</mark>{sn[2]}</span>{/if}
           </div>
           <div class="result-meta">
             <span class="result-proj">{#if r.archived}<span class="result-archived">Archived · </span>{/if}{r.project_name}{#if r.priority >= 2}<span class="result-prio" class:high={r.priority === 3}>{' · '}{PRIORITY_LABEL[r.priority]}</span>{/if}</span>

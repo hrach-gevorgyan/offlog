@@ -88,6 +88,19 @@ describe('GlobalSearch matching', () => {
       .toEqual(['Go to Dashboard', 'Quick Add Task']);
   });
 
+  it('shows the text around a hit in a note, a step or a file name', async () => {
+    searchAllTasks.mockResolvedValue([
+      mkResult({ _id: 'task:n', body: 'Ask about the Paint color', matchedIn: 'body' } as Partial<TaskDoc>),
+      mkResult({ _id: 'task:s', checklist: [{ text: 'Tape', done: false }, { text: 'Buy paint', done: false }], matchedIn: 'checklist' } as Partial<TaskDoc>),
+      mkResult({ _id: 'task:f', attachments: [{ key: 'a', filename: 'paint-list.pdf' }], matchedIn: 'attachments' } as unknown as Partial<TaskDoc>),
+    ]);
+    const { container } = render(GlobalSearch, { props: { commands: [] } });
+    await typeQuery(container, 'paint');
+    await waitFor(() => expect(rows(container)).toHaveLength(3));
+    expect(rows(container).map(r => r.querySelector('.result-match-hint')?.textContent)).toEqual(['Ask about the Paint color', 'Buy paint', 'paint-list.pdf']);
+    expect(rows(container).map(r => r.querySelector('.result-match-hint mark')?.textContent)).toEqual(['Paint', 'paint', 'paint']);
+  });
+
   it('matches a command by its keywords, not only its label', async () => {
     const { container } = render(GlobalSearch, { props: { commands: COMMANDS } });
 

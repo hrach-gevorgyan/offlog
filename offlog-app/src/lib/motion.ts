@@ -185,14 +185,14 @@ export function quickAddIn(_node: Element) {
   return {
     duration: d(DUR.large),
     easing: easeDecelerate,
-    css: (t: number) => `transform: translateX(-50%) translateY(${(1 - t) * 24}px); opacity: ${t};`,
+    css: (t: number) => `transform: translateY(${(1 - t) * 24}px); opacity: ${t};`,
   };
 }
 export function quickAddOut(_node: Element) {
   return {
     duration: d(OUT(DUR.large)),
     easing: easeAccelerate,
-    css: (t: number) => `transform: translateX(-50%) translateY(${(1 - t) * 16}px); opacity: ${t};`,
+    css: (t: number) => `transform: translateY(${(1 - t) * 16}px); opacity: ${t};`,
   };
 }
 

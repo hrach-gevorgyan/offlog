@@ -14,7 +14,7 @@ use tauri::{Emitter, Manager};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, ShortcutState};
 use tauri_plugin_window_state::{AppHandleExt as WindowStateExt, StateFlags};
 
 struct NyxdbProcess(Mutex<Option<std::process::Child>>);
@@ -31,11 +31,16 @@ const LAUNCH_HIDDEN_ARG: &str = "--minimized";
 static LAUNCHED_HIDDEN: AtomicBool = AtomicBool::new(false);
 
 const GLOBAL_SHORTCUT: &str = "Ctrl+Alt+O";
-// Present when the user switched the global shortcut off. A file, not
+// Quick Add's small window, over whatever app is in front.
+const QUICK_SHORTCUT: &str = "Ctrl+Alt+N";
+const QUICK_WINDOW: &str = "quickadd";
+const QUICK_WIDTH: f64 = 680.0;
+// Present when the user switched that global shortcut off. A file, not
 // localStorage, because the shortcut is registered in setup(), before the
 // frontend has loaded; AltGr layouts (Polish "ó" is AltGr+O) arrive as
 // Ctrl+Alt, so for some people the shortcut swallows a letter.
 const SHORTCUT_OFF_FILE: &str = "global-shortcut-off";
+const QUICK_OFF_FILE: &str = "quick-add-shortcut-off";
 
 // Size, position and maximized state, restored by tauri-plugin-window-state.
 // Never VISIBLE: the window's visibility belongs to the start-up reveal and
@@ -313,32 +318,37 @@ fn save_window_state(app: tauri::AppHandle) {
     }
 }
 
-fn shortcut_off_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
-    app.path().app_config_dir().ok().map(|d| d.join(SHORTCUT_OFF_FILE))
+fn shortcut_key(quick: bool) -> &'static str {
+    if quick { QUICK_SHORTCUT } else { GLOBAL_SHORTCUT }
+}
+
+fn shortcut_off_path(app: &tauri::AppHandle, quick: bool) -> Option<std::path::PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join(if quick { QUICK_OFF_FILE } else { SHORTCUT_OFF_FILE }))
 }
 
 #[tauri::command]
 // On only when wanted and actually held: another app can own Ctrl+Alt+O, and
 // the switch must not claim a hotkey that does nothing.
-fn get_global_shortcut_enabled(app: tauri::AppHandle) -> bool {
-    shortcut_off_path(&app).map_or(true, |p| !p.exists()) && app.global_shortcut().is_registered(GLOBAL_SHORTCUT)
+fn get_global_shortcut_enabled(app: tauri::AppHandle, quick: bool) -> bool {
+    shortcut_off_path(&app, quick).map_or(true, |p| !p.exists()) && app.global_shortcut().is_registered(shortcut_key(quick))
 }
 
 #[tauri::command]
-fn set_global_shortcut_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
-    let path = shortcut_off_path(&app).ok_or("no config folder")?;
+fn set_global_shortcut_enabled(app: tauri::AppHandle, quick: bool, enabled: bool) -> Result<(), String> {
+    let key = shortcut_key(quick);
+    let path = shortcut_off_path(&app, quick).ok_or("no config folder")?;
     if enabled {
         // Registered first: if another app holds the key, the "off" marker
         // stays and the preference keeps matching what the switch shows.
-        if !app.global_shortcut().is_registered(GLOBAL_SHORTCUT) {
-            app.global_shortcut().register(GLOBAL_SHORTCUT).map_err(|e| e.to_string())?;
+        if !app.global_shortcut().is_registered(key) {
+            app.global_shortcut().register(key).map_err(|e| e.to_string())?;
         }
         let _ = std::fs::remove_file(&path);
     } else {
         if let Some(dir) = path.parent() { std::fs::create_dir_all(dir).map_err(|e| e.to_string())?; }
         std::fs::write(&path, b"").map_err(|e| e.to_string())?;
-        if app.global_shortcut().is_registered(GLOBAL_SHORTCUT) {
-            app.global_shortcut().unregister(GLOBAL_SHORTCUT).map_err(|e| e.to_string())?;
+        if app.global_shortcut().is_registered(key) {
+            app.global_shortcut().unregister(key).map_err(|e| e.to_string())?;
         }
     }
     Ok(())
@@ -362,6 +372,78 @@ fn bring_to_front(app: &tauri::AppHandle) {
         let _ = w.set_focus();
         let _ = w.set_always_on_top(true);
         let _ = w.set_always_on_top(false);
+    }
+}
+
+// Quick Add's small window (QuickAddWindow.svelte). The main window's page
+// answers the shortcut (quickWindow.ts): it knows whether Offlog is locked and
+// has the projects to offer. Made on first use and kept, hidden, after that.
+// True when it already existed. Async: creating a window in a plain command
+// deadlocks on Windows.
+#[tauri::command]
+async fn open_quick_add(app: tauri::AppHandle) -> Result<bool, String> {
+    if app.get_webview_window(QUICK_WINDOW).is_some() {
+        return Ok(true);
+    }
+    let mut window = tauri::WebviewWindowBuilder::new(&app, QUICK_WINDOW, tauri::WebviewUrl::App("quickadd.html".into()))
+        .title("Quick Add")
+        .inner_size(QUICK_WIDTH, 130.0)
+        .decorations(false)
+        .transparent(true)
+        .effects(tauri::window::EffectsBuilder::new().effect(tauri::window::Effect::Acrylic).build())
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false);
+    // Windows sharing one WebView2 profile must be started with the same
+    // arguments, or creating the second fails.
+    if let Some(args) = app.config().app.windows.iter().find(|w| w.label == "main").and_then(|w| w.additional_browser_args.clone()) {
+        window = window.additional_browser_args(&args);
+    }
+    #[cfg(debug_assertions)]
+    {
+        window = window.data_directory(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("webview-dev"));
+    }
+    let window = window.build().map_err(|e| e.to_string())?;
+    // Windows 11 rounds framed windows only, unless asked.
+    if let Ok(hwnd) = window.hwnd() {
+        use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+        let round = DWMWCP_ROUND;
+        let _ = unsafe {
+            DwmSetWindowAttribute(windows::Win32::Foundation::HWND(hwnd.0), DWMWA_WINDOW_CORNER_PREFERENCE, &round as *const _ as *const _, std::mem::size_of_val(&round) as u32)
+        };
+    }
+    Ok(false)
+}
+
+// On the screen the mouse is on, in its upper part.
+#[tauri::command]
+fn show_quick_add(app: tauri::AppHandle) {
+    let Some(w) = app.get_webview_window(QUICK_WINDOW) else { return };
+    let screen = app.cursor_position().ok().and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten());
+    if let (Some(m), Ok(size)) = (screen, w.outer_size()) {
+        let x = m.position().x + (m.size().width as i32 - size.width as i32) / 2;
+        let y = m.position().y + m.size().height as i32 / 6;
+        let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
+// As tall as its form, whose lists open inside it.
+#[tauri::command]
+fn size_quick_add(app: tauri::AppHandle, height: f64) {
+    if let Some(w) = app.get_webview_window(QUICK_WINDOW) {
+        let _ = w.set_size(tauri::LogicalSize::new(QUICK_WIDTH, height.clamp(80.0, 700.0)));
+    }
+}
+
+#[tauri::command]
+fn hide_quick_add(app: tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window(QUICK_WINDOW) {
+        let _ = w.hide();
     }
 }
 
@@ -627,7 +709,7 @@ pub fn run() {
         bring_to_front(app);
     }));
     builder
-        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(window_state_flags()).build())
+        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(window_state_flags()).with_denylist(&[QUICK_WINDOW]).build())
         // Backup/Export can't use a blob URL + `<a download>`: WebView2 has
         // no download manager to hand the file off to, so the download is
         // silently inert. These two give the frontend a real native
@@ -644,11 +726,12 @@ pub fn run() {
         // The global shortcut handler only shows the window and emits an
         // event; navigation lives in the frontend (App.svelte), the same
         // split as send_task_notification's 'notification-action' event.
-        // It lands on Dashboard rather than Quick Add -- Quick Add has its
-        // own in-app shortcut (Ctrl+N) and the tray menu's "Quick Add" item,
-        // which emits 'quick-capture'.
-        .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, _shortcut, event| {
+        .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, shortcut, event| {
             if event.state() == ShortcutState::Pressed {
+                if shortcut.matches(Modifiers::CONTROL | Modifiers::ALT, Code::KeyN) {
+                    let _ = app.emit("quick-add", ());
+                    return;
+                }
                 bring_to_front(app);
                 let _ = app.emit("show-dashboard", ());
             }
@@ -856,8 +939,7 @@ pub fn run() {
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "show" => bring_to_front(app),
                     "quickadd" => {
-                        bring_to_front(app);
-                        let _ = app.emit("quick-capture", ());
+                        let _ = app.emit("quick-add", ());
                     }
                     "settings" => {
                         bring_to_front(app);
@@ -906,11 +988,11 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            // Global "back to Offlog" shortcut -- works without Offlog
-            // focused. Registered once at startup; the handler lives in the
-            // plugin() call above.
+            // Global shortcuts -- they work without Offlog focused.
+            // Registered once at startup; the handler lives in the plugin()
+            // call above.
             //
-            // Deliberately NOT `?`. Ctrl+Alt+O may already be owned by
+            // Deliberately NOT `?`. The key may already be owned by
             // another running app, and Windows refuses the second
             // registration. Propagating that error out of setup() would
             // fail .build() and panic the whole app on startup -- tray,
@@ -918,15 +1000,18 @@ pub fn run() {
             // failure must stay non-fatal: log and carry on.
             // Only the off marker decides: get_global_shortcut_enabled() also asks
             // whether the key is held, which nothing has done yet.
-            if shortcut_off_path(app.handle()).map_or(true, |p| !p.exists()) {
-                if let Err(e) = app.global_shortcut().register(GLOBAL_SHORTCUT) {
-                    log::warn!("global shortcut {GLOBAL_SHORTCUT} unavailable (already bound by another app?): {e}");
+            for quick in [false, true] {
+                let key = shortcut_key(quick);
+                if shortcut_off_path(app.handle(), quick).map_or(true, |p| !p.exists()) {
+                    if let Err(e) = app.global_shortcut().register(key) {
+                        log::warn!("global shortcut {key} unavailable (already bound by another app?): {e}");
+                    }
                 }
             }
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_sync_info, get_device_name,is_debug_build, generate_pairing_code, reset_sync_data, show_main_window, show_main_window_at_start, save_window_state, get_global_shortcut_enabled, set_global_shortcut_enabled, send_task_notification, check_desktop_notification_setting, open_web_link, open_attachment, get_detected_other_hosts, get_sync_data_set_aside, store_sync_secret, get_sync_secret, snap_layout::set_snap_overlay])
+        .invoke_handler(tauri::generate_handler![get_sync_info, get_device_name,is_debug_build, generate_pairing_code, reset_sync_data, show_main_window, show_main_window_at_start, save_window_state, get_global_shortcut_enabled, set_global_shortcut_enabled, open_quick_add, show_quick_add, size_quick_add, hide_quick_add, send_task_notification, check_desktop_notification_setting, open_web_link, open_attachment, get_detected_other_hosts, get_sync_data_set_aside, store_sync_secret, get_sync_secret, snap_layout::set_snap_overlay])
         .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {

@@ -12,7 +12,8 @@
   import { filterTasks, shortcutLetter, type CustomFieldFilter } from './lib/utils';
   import { pendingOpenTaskId, notificationActionError } from './lib/notifications';
   import { undoToasts, offerUndo, dismissUndo, runUndo, holdUndo, releaseUndo, releasePointerHolds, shortTitle } from './lib/undoToast';
-  import { applyTheme, watchSystemTheme, getThemeMode, setThemeMode, isEffectivelyDark, getHighContrast, setHighContrast } from './lib/theme';
+  import { listenForQuickWindow } from './lib/desktop/quickWindow';
+  import { applyTheme, watchSystemTheme, getThemeMode, setThemeMode, isEffectivelyDark } from './lib/theme';
   import { getCommands, printCommand, projectCommands } from './lib/desktop/commands';
   import { printGroups } from './lib/desktop/printGroups';
   import { installNativeFeel } from './lib/desktop/nativeFeel';
@@ -177,7 +178,6 @@
     goToAgenda,
     openQuickAdd,
     toggleTheme: () => setThemeMode(isEffectivelyDark(getThemeMode()) ? 'light' : 'dark'),
-    toggleHighContrast: () => setHighContrast(!getHighContrast()),
     openSettings: () => sidebarRef?.openSettings(),
     openTimeTravel: () => sidebarRef?.openTimeTravel(),
     openTrash: () => sidebarRef?.openTrash(),
@@ -450,16 +450,16 @@
   // trigger the same navigation every other entry point (command palette,
   // Sidebar) already uses. 'show-dashboard' is the global shortcut
   // (Ctrl+Alt+O, deliberately Dashboard rather than Quick Add, which
-  // already has its own in-app Ctrl+N); 'quick-capture' and
-  // 'open-settings' are the tray menu's "Quick Add"/"Settings"
-  // items. A no-op everywhere else since isTauri() gates it, same pattern
+  // already has its own in-app Ctrl+N); 'quick-add' is the small
+  // window's shortcut (Ctrl+Alt+N) and the tray's "Quick Add", 'open-settings'
+  // the tray's "Settings". A no-op everywhere else since isTauri() gates it, same pattern
   // as revealTauriWindow above.
   async function listenForTrayEvents() {
     if (!isTauri()) return;
     try {
       const { listen } = await import('@tauri-apps/api/event');
       await listen('show-dashboard', () => goToDashboard());
-      await listen('quick-capture', () => openQuickAdd());
+      await listenForQuickWindow({ blocked: () => locked || !ready, inApp: () => openQuickAdd() });
       // Closed to the tray or minimized: the page itself is never told.
       await listen('window-away', () => { if (isAppLockEnabled() && getAppLockTimeoutMinutes() === 0) locked = true; });
       await listen('open-settings', () => { if (!locked) sidebarRef?.openSettings(); });
@@ -932,7 +932,8 @@
         <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>K</kbd><span class="shortcut-desc">Commands and search</span></div>
         <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>F</kbd><span class="shortcut-desc">Search (same as Ctrl+K)</span></div>
         <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>N</kbd><span class="shortcut-desc">Quick add task</span></div>
-        {#if isTauri()}<div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>O</kbd><span class="shortcut-desc">Bring Offlog to the front, from any app</span></div>{/if}
+        {#if isTauri()}<div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>O</kbd><span class="shortcut-desc">Bring Offlog to the front, from any app</span></div>
+        <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>N</kbd><span class="shortcut-desc">Quick add, from any app</span></div>{/if}
         <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>P</kbd><span class="shortcut-desc">Print the open project</span></div>
         <div class="shortcut-row"><kbd>?</kbd><span class="shortcut-desc">Show this list</span></div>
         <div class="shortcut-row"><kbd>Esc</kbd><span class="shortcut-desc">Close any open panel</span></div>

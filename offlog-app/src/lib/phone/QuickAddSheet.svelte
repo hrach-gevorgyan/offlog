@@ -5,11 +5,11 @@
   import { projects, spaces, reloadTasks, showError } from '../store';
   import { createTask, findTasksByTitleInProject, ensureFreshTagColor } from '../db';
   import { permissionState, requestPermission } from '../notifications';
-  import { parseQuickAdd, type ParsedSpan, type ParsedSpanKind } from '../nlpParse';
+  import { parseQuickAdd, type ParsedSpan } from '../nlpParse';
   import { lastProject, rememberProject, keyboardHeight, trackKeyboard } from './quickadd/memory';
   import { PRIORITY_LABEL, PRIORITY_COLOR } from '../constants';
   import { confirmRequest } from '../confirm';
-  import { localDateStr } from '../utils';
+  import { localDateStr, onDay } from '../utils';
   import { duePill, shortDate, reminderWhen } from './format';
   import { literalTitle, type SharedDraft } from '../share';
   import { I } from './icons';
@@ -22,6 +22,7 @@
   import Panel from './quickadd/Panel.svelte';
   import DueSheet from './task/DueSheet.svelte';
   import ReminderPanel from './quickadd/ReminderPanel.svelte';
+  import { toSegments } from '../shared/parsedSegments';
   import ProjectPanel from './quickadd/ProjectPanel.svelte';
   import TagsPanel from './quickadd/TagsPanel.svelte';
 
@@ -59,11 +60,6 @@
   let removedTags: string[] = [];
 
   $: parsed = parseQuickAdd(text, $projects, new Date(), dueDate ? new Date(dueDate + 'T12:00:00') : undefined);
-  function onDay(iso: string, day: string): string {
-    const at = new Date(iso), d = new Date(`${day}T00:00:00`);
-    d.setHours(at.getHours(), at.getMinutes(), 0, 0);
-    return d.toISOString();
-  }
   const exists = (id: string | null | undefined) => !!id && $projects.some(p => p._id === id);
   const remembered = lastProject();
   $: targetId = (exists(pickedProject) && pickedProject)
@@ -114,18 +110,6 @@
   // mirror follows the input's horizontal scroll.
   let mirror: HTMLDivElement;
   $: segments = toSegments(text, parsed.spans);
-  function toSegments(t: string, spans: ParsedSpan[]) {
-    const out: { text: string; kind: ParsedSpanKind | null }[] = [];
-    let i = 0;
-    for (const s of spans) {
-      if (s.start > i) out.push({ text: t.slice(i, s.start), kind: null });
-      out.push({ text: t.slice(s.start, s.end), kind: s.kind });
-      i = s.end;
-    }
-    // A trailing space keeps the mirror's scroll range at least the input's.
-    out.push({ text: t.slice(i) + ' ', kind: null });
-    return out;
-  }
   function syncScroll() { if (mirror && input) mirror.scrollLeft = input.scrollLeft; }
   let syncFrame = 0;
   const onSelectionChange = () => { cancelAnimationFrame(syncFrame); syncFrame = requestAnimationFrame(syncScroll); };

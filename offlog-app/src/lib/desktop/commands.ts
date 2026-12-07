@@ -29,7 +29,6 @@ export interface CommandContext {
   goToAgenda: () => void;
   openQuickAdd: () => void;
   toggleTheme: () => void;
-  toggleHighContrast: () => void;
   openSettings: () => void;
   openTimeTravel: () => void;
   openTrash: () => void;
@@ -63,7 +62,6 @@ export function getCommands(ctx: CommandContext): Command[] {
     { id: 'agenda', label: 'Go to Agenda', keywords: 'deadlines calendar view week', run: ctx.goToAgenda, icon: 'agenda' },
     { id: 'quickadd', label: 'Add task', keywords: 'new task create', run: ctx.openQuickAdd, opensOverlay: true, icon: 'plus' },
     { id: 'theme', label: 'Switch dark / light mode', keywords: 'appearance dark light theme', run: ctx.toggleTheme, icon: 'theme' },
-    { id: 'contrast', label: 'Turn high contrast on or off', keywords: 'appearance accessibility', run: ctx.toggleHighContrast, icon: 'contrast' },
     { id: 'settings', label: 'Open settings', keywords: 'preferences config organize sync notifications', run: ctx.openSettings, opensOverlay: true, icon: 'gear' },
     { id: 'timetravel', label: 'Open History', keywords: 'history activity log journal retrospective', run: ctx.openTimeTravel, opensOverlay: true, icon: 'history' },
     { id: 'trash', label: 'Open Recycle bin', keywords: 'recycle bin deleted restore trash', run: ctx.openTrash, opensOverlay: true, icon: 'trash' },

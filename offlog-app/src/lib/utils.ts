@@ -230,6 +230,13 @@ export function findDuplicateChecklistItems(items: { text: string }[]): string[]
 // The status a card shows under: its own, or the first one when its status
 // no longer exists (removed on another device while this task moved there).
 // Hiding it would make it vanish from the board until someone ran Repair.
+// The same time of day, on another day (YYYY-MM-DD).
+export function onDay(iso: string, day: string): string {
+  const at = new Date(iso), d = new Date(`${day}T00:00:00`);
+  d.setHours(at.getHours(), at.getMinutes(), 0, 0);
+  return d.toISOString();
+}
+
 // The letter a shortcut was pressed with: Caps Lock and Shift make e.key a
 // capital, and a Cyrillic or Armenian layout makes it that script's letter.
 export function shortcutLetter(e: { key: string; code?: string }): string {

@@ -162,7 +162,7 @@ src/
       ConfirmPinGate.svelte  Proves the current PIN before changing or removing it
       CardDetail.svelte + carddetail/, SettingsPanel.svelte + settings/
       Sidebar, DashboardView, FocusView, KanbanBoard, ListView, AgendaView, FilterBar,
-      TimeTravelView, QuickAdd, GlobalSearch, TrashView, SpaceManager, TagManager,
+      TimeTravelView, QuickAdd + QuickAddForm, QuickAddWindow (+ quickWindow.ts), GlobalSearch, TrashView, SpaceManager, TagManager,
       CustomFieldManager, ArchivedProjectsManager, CustomSelect (replaces every
       <select>), CalendarPicker, TimePicker, ConfirmDialog, NamePrompt, UpdateModal,
       PinStar, NotesPanel .svelte; commands.ts, updateChecker.ts
@@ -857,10 +857,17 @@ cleanup. `bring_to_front()` toggles `always_on_top` because a bare
 - **Window placement** (tauri-plugin-window-state) never restores
   visibility. The plugin saves only on normal exit, so lib.rs also saves on
   close-to-tray, Quit and before an update.
-- **Global shortcut** `Ctrl+Alt+O` brings the window back on Dashboard;
-  skipped if `global-shortcut-off` exists in the config folder (Settings ›
-  Advanced › Windows, `set_global_shortcut_enabled`), since AltGr arrives
-  as Ctrl+Alt and would swallow e.g. Polish "ó".
+- **Global shortcuts**: `Ctrl+Alt+O` brings the window back on Dashboard,
+  `Ctrl+Alt+N` opens Quick Add's small window. Each is skipped if its file
+  (`global-shortcut-off`, `quick-add-shortcut-off`) exists in the config
+  folder (Settings › Advanced › Windows, `set_global_shortcut_enabled`),
+  since AltGr arrives as Ctrl+Alt and would swallow e.g. Polish "ó".
+- **Quick Add window** (`quickadd.html`, label `quickadd`): made on first use,
+  then kept hidden. Windows' acrylic glass, always its form's height.
+  It has no database and only event and theme permissions: the main window's page
+  (`quickWindow.ts`, alive in the tray) sends it the projects and creates the
+  task it sends back. Behind App Lock it never opens; the main window does.
+  WebView2 arguments must match the main window's, and window-state skips it.
 
 **Content Security Policy.** Desktop: `tauri.conf.json`; web and Android:
 `vite.config.ts`'s `cspPlugin` (build only). Rule-by-rule rationale:

@@ -29,9 +29,6 @@ stays empty until real use puts something there.
 
 ## Ours to do
 
-- **Quick Add window** (Windows): a shortcut in any app opens a small box to
-  type a task; Offlog's own window stays hidden.
-
 - **Windows without the SmartScreen warning, at no cost, via winget**
   (`winget install Offlog`; decisions.md, "Windows code signing"). Check
   winget's current terms first. Installers it downloads carry no download
