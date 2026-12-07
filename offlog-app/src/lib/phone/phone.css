@@ -17,12 +17,13 @@
      --p-gap-s between cards of one list and from a label to its card,
      --p-gap-m from a switch or pill row to what it controls, --p-gap-l
      between sections. */
+  --p-bar: 48px; /* a screen's title row */
   --p-edge: 16px;
   --p-in: 16px;
   --p-lead: 34px;
   --p-gap-s: 8px;
-  --p-gap-m: 16px;
-  --p-gap-l: 24px;
+  --p-gap-m: 12px;
+  --p-gap-l: 16px;
   /* One elevation for every card, group, tile and field. */
   --p-shadow: var(--elev-1);
 }
@@ -52,6 +53,8 @@
 /* Home's project lists and the Settings screens read as plain groups, no
    dividers between rows. */
 .phone-shell .home .p-row + .p-row, .phone-shell .no-lines .p-row + .p-row { border-top: 0; }
+/* A row with an icon tile: the tile already gives it height. */
+.phone-shell .p-row:has(> .ri) { padding-block: 9px; }
 .phone-shell .p-row:active, .psheet .p-row:active { background: var(--col-bg); }
 .phone-shell .p-row:disabled, .psheet .p-row:disabled { opacity: .45; cursor: default; }
 .phone-shell .p-row .p-k, .psheet .p-row .p-k { flex: 1; min-width: 0; display: flex; flex-direction: column; }

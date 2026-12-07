@@ -123,7 +123,7 @@
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      const end = heroH - 64, span = 40;
+      const end = heroH - 48, span = 40; // 48: --p-bar
       const lin = Math.min(1, Math.max(0, (y - (end - span)) / span));
       t = lin * lin * (3 - 2 * lin); // smoothstep: the muddy middle of the mix passes quickly
       // The mark fades out as the hero leaves.
@@ -231,7 +231,7 @@
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 
   .appbar {
-    position: absolute; top: 0; left: 0; right: 0; z-index: 6; height: 64px;
+    position: absolute; top: 0; left: 0; right: 0; z-index: 6; height: var(--p-bar);
     display: flex; align-items: center; gap: 12px; padding: 0 20px 0 calc(var(--p-edge) + var(--p-in));
     background: color-mix(in srgb, var(--top-tint) calc(var(--t) * 100%), transparent);
     color: var(--text);
@@ -254,7 +254,7 @@
      would cut the panel's shadow at the bottom. */
   .hero {
     position: relative; overflow-x: clip;
-    margin: 0 -16px; padding: 64px 16px 14px;
+    margin: 0 -16px; padding: var(--p-bar) 16px 10px;
     background:
       radial-gradient(80% 80% at 15% 45%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
       radial-gradient(60% 70% at 95% 40%, color-mix(in srgb, var(--hero) 7%, transparent), transparent 70%),
@@ -313,8 +313,6 @@
 
   /* Sideways: a shorter hero, so the projects start on the first screen. */
   @media (orientation: landscape) and (max-height: 500px) {
-    .appbar { height: 56px; }
-    .hero { padding: 56px 16px 10px; }
     .hpanel { padding: 12px var(--p-in) 14px; }
     .hi { margin-bottom: 6px; }
     .count b { font-size: 40px; }

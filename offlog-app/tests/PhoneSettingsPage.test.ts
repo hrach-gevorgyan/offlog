@@ -399,7 +399,7 @@ describe('phone settings pages', () => {
     try {
       const { getByRole } = render(SettingsPage, { page: 'data' });
       const sw = getByRole('switch', { name: 'Daily safety copy' });
-      expect(sw.textContent).toContain('Keeps the last 7 on this phone');
+      expect(sw.textContent).toContain('Keeps 7 on this phone');
     } finally { m.native = false; delete (window as { Capacitor?: unknown }).Capacitor; }
   });
 

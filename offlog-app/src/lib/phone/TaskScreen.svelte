@@ -448,13 +448,13 @@
   $: canFinish = (project?.columns.length ?? 0) > 1;
 
   // The bar fills in and shows the title once the title field has scrolled
-  // under it (64px: the bar's height).
+  // under it (48px: the bar's height, --p-bar).
   let stuck = false;
   function watchTitle(node: HTMLElement) {
     if (typeof IntersectionObserver === 'undefined') return;
     // A fast fling can batch several entries; the newest is the current state.
     const io = new IntersectionObserver(entries => { stuck = !entries[entries.length - 1].isIntersecting; },
-      { root: node.closest('.screen'), rootMargin: '-64px 0px 0px 0px' });
+      { root: node.closest('.screen'), rootMargin: '-48px 0px 0px 0px' });
     io.observe(node);
     return { destroy: () => io.disconnect() };
   }

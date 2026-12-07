@@ -35,7 +35,7 @@
 </div>
 
 <style>
-  .bar { display: flex; align-items: center; gap: 4px; min-height: 64px; }
+  .bar { display: flex; align-items: center; gap: 4px; min-height: var(--p-bar); }
   h1 { flex: 1; min-width: 0; margin: 0; font-size: var(--p-fs-t); font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   h1.root { margin-left: 2px; }
   h1.wrap { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.2; overflow-wrap: anywhere; padding: 6px 0; }
@@ -52,23 +52,23 @@
   .ib, .acts :global(.ib) { position: relative; }
   .ib::before, .acts :global(.ib::before) { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
   .acts :global(.ib.on) { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
-  .sub { font-size: var(--p-fs-s); color: var(--faint); margin: -6px 2px 16px; display: flex; align-items: center; gap: 6px; }
+  .sub { font-size: var(--p-fs-s); color: var(--faint); margin: -4px 2px 12px; display: flex; align-items: center; gap: 6px; }
   /* Without a panel the wrappers drop out of layout. */
   .wrap-stage:not(.stage), .wrap-stage:not(.stage) > div { display: contents; }
   /* Sticks to the top of the screen's scroller, so Back and the screen's
      actions stay in reach and the list passes under the glass. */
   .stage {
     position: sticky; top: 0; z-index: 3;
-    margin: 0 calc(-1 * var(--p-edge)) 18px; padding: 10px var(--p-edge) 6px;
+    margin: 0 calc(-1 * var(--p-edge)) 10px; padding: 2px var(--p-edge) 4px;
     background:
       radial-gradient(70% 110% at 10% 55%, color-mix(in srgb, var(--space, var(--accent)) 9%, transparent), transparent 70%),
       radial-gradient(50% 100% at 90% 50%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%),
       linear-gradient(var(--top-tint), var(--bg));
   }
   /* Title and sub on the content line; the last icon ends where card content does. */
-  .head { padding: 2px 4px 2px var(--p-in); }
+  .head { padding: 0 4px 0 var(--p-in); }
   .head .sub { margin-left: 0; margin-right: 0; }
-  .head .sub { margin-bottom: 12px; }
+  .head .sub { margin-bottom: 10px; }
   .head h1.root { margin-left: 0; }
   /* Sideways, a page keeps a centred column with a wider gutter (PhoneApp),
      so the stage stays inside it; a project screen keeps the 16px gutter. */

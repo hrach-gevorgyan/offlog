@@ -507,7 +507,7 @@
         </div>
         <button class="p-row" on:click={() => push({ k: 'set', page: 'privacy' })}>
           <span class="ri">{@html I.shield}</span>
-          <span class="p-k"><span>Privacy</span><span class="p-sub">No accounts, no tracking, nothing in the cloud</span></span>
+          <span class="p-k"><span>Privacy</span><span class="p-sub">No accounts, no tracking, no cloud</span></span>
           <span class="chev">{@html I.chev}</span>
         </button>
         <button class="p-row" on:click={() => openLink(REPO_URL)}>
@@ -655,6 +655,9 @@
      extra padding, or a one-switch card reads as half empty. */
   .pset :global(.setting-group:has(> .setting-row:first-child > .toggle-btn)) { padding-top: 4px; }
   .pset :global(.setting-group:has(> .setting-row:last-child > .toggle-btn)) { padding-bottom: 4px; }
+  .pset :global(.setting-group:has(> .time-row:first-child)) { padding-top: 4px; }
+  .pset :global(.setting-group:has(> .setting-row:last-child > .theme-segment)) { padding-bottom: 9px; }
+  .pset :global(.setting-section-title + .setting-row) { margin-top: -8px; }
   .pset :global(.setup > .setting-label) { font-weight: 600; }
   .pset :global(.setting-row.step) { flex-wrap: nowrap; padding-top: 4px; }
   .pset :global(.setting-row.step + .setting-row.step) { padding-top: 10px; }
@@ -669,6 +672,16 @@
   .pset :global(.setting-label) { flex: 1; min-width: 0; font-size: 16px; color: var(--text); }
   .pset :global(.setting-value) { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .pset :global(.setting-hint) { margin: 0; font-size: 13.5px; color: var(--faint); line-height: 1.5; }
+  /* The label opening a page follows the header; no section gap above it. */
+  .pset :global(.p-sec:first-child) { margin-top: 0; }
+  /* A switch row's own height already spaces it: the next row follows at
+     once, and its explanation moves up to its label. */
+  .pset :global(.setting-row:has(> .toggle-btn) + .setting-row:has(> .toggle-btn)) { margin-top: -10px; }
+  .pset :global(.setting-row:has(> .toggle-btn) + .setting-hint) { margin-top: -18px; }
+  .pset :global(.reveal-wrap > .time-row:first-child) { margin-top: -10px; }
+  .pset :global(.reveal-wrap > .time-row + .time-row) { margin-top: -14px; }
+  .pset :global(.p-group:has(+ .setting-group)) { margin-bottom: 0; }
+  .pset :global(.time-row + .setting-hint.setting-hint) { margin-top: -14px; }
   .pset :global(.setting-hint.compact-hint) { margin-top: -6px; }
   .pset :global(.setting-hint-error) { color: var(--danger); }
   .pset :global(.setting-hint-warn) { color: var(--due-soon-ink); background: var(--due-soon-bg); padding: 10px 12px; border-radius: 10px; font-weight: 500; }
@@ -681,8 +694,12 @@
   .pset :global(.field-label input:focus) { outline: none; box-shadow: 0 0 0 2px var(--accent); }
   .pset :global(.field-label input:disabled) { opacity: .5; }
 
-  .pset :global(.theme-segment) { display: flex; background: var(--col-bg); border-radius: 12px; padding: 3px; gap: 2px; flex-shrink: 0; }
-  .pset :global(.theme-seg-btn) { min-height: 44px; padding: 0 14px; border-radius: 9px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  /* A slim control: each button's tap area reaches past it to 44px, the
+     row's height, so rows stack with no gap between them. */
+  .pset :global(.theme-segment) { display: flex; background: var(--col-bg); border-radius: 10px; padding: 2px; gap: 2px; flex-shrink: 0; }
+  .pset :global(.theme-seg-btn) { position: relative; height: 30px; padding: 0 12px; border-radius: 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .pset :global(.theme-seg-btn::before) { content: ''; position: absolute; inset: -7px -1px; }
+  .pset :global(.setting-row:has(> .theme-segment) + .setting-row:has(> .theme-segment)) { margin-top: -10px; }
   /* Same selected look as the shell's .p-seg (Board | List, Organize tabs). */
   .pset :global(.theme-seg-btn.active) { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
 

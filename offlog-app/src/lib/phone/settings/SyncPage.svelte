@@ -279,7 +279,7 @@
 <div class="p-group">
   <button class="p-row" aria-label="Name, {deviceName}" on:click={openRename}>
     <span class="ri">{@html I.pen}</span>
-    <span class="p-k"><span>Name</span><span class="p-sub">Shown on the changes you make</span></span>
+    <span class="p-k"><span>Name</span></span>
     <span class="p-v set name">{deviceName}</span>
     <span class="chev">{@html I.chev}</span>
   </button>

@@ -233,7 +233,7 @@
   .sfield { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 10px var(--p-in); margin: 0 0 var(--p-gap-m); color: var(--faint); box-shadow: var(--p-shadow); }
   .sfield input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: var(--p-fs-l); color: var(--text); }
   .sfield:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
-  .chips { margin-bottom: 10px; }
+  .p-chips.chips { margin-bottom: -3px; }
   .p-lab.gh { display: flex; gap: 6px; margin: var(--p-gap-l) var(--p-in) var(--p-gap-s); }
   .gh span { font-weight: 600; opacity: .8; }
   .rows { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); overflow: hidden; }
