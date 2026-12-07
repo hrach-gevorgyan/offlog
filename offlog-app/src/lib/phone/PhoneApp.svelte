@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
-  import { tab, stack, arrival, switchTab, push, actions, TABS, toast, addContext, takeQueuedAdd, reselect, showToast } from './nav';
+  import { tab, stack, arrival, switchTab, push, actions, TABS, toast, addContext, takeQueuedAdd, reselect, picking, showToast } from './nav';
   import { fabScrollTracker } from './fabScroll';
   import { sideways } from './sideways';
   import { prefersReducedMotion } from '../theme';
@@ -156,7 +156,7 @@
     {/key}
   </div>
 
-  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses' && top.k !== 'notes'}<button class="fab glass pop" in:scale={keyboardFabIn} class:lift={!!$toast && !$sideways} class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} on:click={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
+  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses' && top.k !== 'notes'}<button class="fab glass pop p-float" in:scale={keyboardFabIn} class:lift={!!$toast && !$sideways} class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} on:click={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
 
   {#if qa}
     {#key qaSession}
@@ -172,7 +172,7 @@
   <!-- A keyed each, not {#if}{#key}: a key block inside an {#if} drops its
        outro when the {#if} closes, so the snackbar would vanish on timeout. -->
   {#each $toast ? [$toast] : [] as t (t.id)}
-    <div class="snack glass" in:fly={swap ? snackSwapIn : snackIn} out:fly={swap ? snackSwapOut : snackOut}>
+    <div class="snack glass pop p-float" in:fly={swap ? snackSwapIn : snackIn} out:fly={swap ? snackSwapOut : snackOut}>
       <span class="msg">{t.text}</span>
       <!-- A leaving snackbar keeps its buttons through the outro: only the live one may act, so a fast double tap runs once. -->
       {#if t.undo}<button on:click={() => { if ($toast?.id !== t.id) return; const u = t.undo; toast.set(null); u?.(); }}>Undo</button>
@@ -186,8 +186,8 @@
 
   <!-- Out of the layout while the keyboard is up (it covers this space);
        rises back in as the keyboard goes down. -->
-  {#if !kb}
-  <nav class="tabbar glass pop" aria-label="Main" in:fly={keyboardBarIn}>
+  {#if !kb && !$picking}
+  <nav class="tabbar glass pop p-float" class:under={!!qa} aria-label="Main" in:fly={keyboardBarIn}>
     <span class="sel" style:--i={TABS.indexOf($tab)}></span>
     {#each TABS as t}
       <button class="tb" class:on={$tab === t} aria-current={$tab === t ? 'page' : undefined} on:click={() => switchTab(t)}>
@@ -207,14 +207,7 @@
     --menu-y: max(10px, calc(env(safe-area-inset-bottom, 0px) - 4px)); --menu-h: 62px; --menu-end: calc(var(--menu-y) + var(--menu-h) + 8px); }
   .phone-shell.kb { --menu-end: 0px; }
   /* Rows fade out before Android's own buttons or swipe line. */
-  .phone-shell:not(.kb)::after { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--menu-y) + var(--menu-h) / 2); z-index: 4; pointer-events: none; background: linear-gradient(transparent, var(--bg) calc(100% - env(safe-area-inset-bottom, 0px) / 2)); }
-  /* The floating menu and +: clearer glass than a pop-up menu's, with a softer edge. */
-  .tabbar, .fab {
-    --pop-fill: color-mix(in srgb, var(--surface) 64%, transparent); --pop-blur: blur(20px) saturate(1.6);
-    --pop-edge: color-mix(in srgb, var(--text) 7%, transparent); --pop-shadow: 0 1px 3px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.12);
-  }
-  /* A shade above the cards, which in the dark have almost the menu's own color. */
-  :global(body.dark) .tabbar, :global(body.dark) .fab { --pop-fill: color-mix(in srgb, color-mix(in srgb, var(--surface) 90%, var(--text)) 72%, transparent); --pop-hi: color-mix(in srgb, var(--text) 7%, transparent); --pop-shadow: 0 1px 3px rgba(0,0,0,.2), 0 8px 24px rgba(0,0,0,.35); }
+  .phone-shell:not(.kb)::after { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--menu-y) + var(--menu-h) / 2); z-index: 4; pointer-events: none; background: linear-gradient(transparent, var(--bg) calc(100% - var(--menu-y))); }
   .screens { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   .screen { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(var(--menu-end) + 72px); background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); scrollbar-width: none; }
   .screen::-webkit-scrollbar { display: none; }
@@ -241,13 +234,13 @@
     transition: translate var(--dur-medium-out) var(--ease-accelerate), scale var(--dur-hover) var(--ease-hover), transform var(--dur-medium-out) var(--ease-accelerate), opacity var(--dur-medium-out) var(--ease-accelerate); }
 
   .snack {
-    position: absolute; left: 12px; right: 12px; bottom: var(--menu-end); z-index: 20;
+    position: absolute; left: 20px; right: 20px; bottom: var(--menu-end); z-index: 20;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    color: var(--text); border-radius: 12px; padding: 4px 4px 4px 16px; min-height: 52px;
+    color: var(--text); border-radius: 26px; padding: 4px 8px 4px 20px; min-height: 52px;
     font-size: var(--p-fs-m); line-height: 1.35;
   }
   .msg { min-width: 0; padding: 8px 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .snack button { transition: background var(--dur-hover) var(--ease-hover); font: inherit; font-weight: 700; color: var(--accent-ink); background: none; border: 0; min-height: 44px; padding: 0 14px; border-radius: 8px; cursor: pointer; flex-shrink: 0; }
+  .snack button { transition: background var(--dur-hover) var(--ease-hover); font: inherit; font-weight: 700; color: var(--accent-ink); background: none; border: 0; min-height: 44px; padding: 0 14px; border-radius: 22px; cursor: pointer; flex-shrink: 0; }
   .snack button:active { background: var(--press); }
 
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -257,6 +250,8 @@
     position: absolute; left: 20px; right: 20px; bottom: var(--menu-y); z-index: 5; box-sizing: border-box; margin-inline: auto; max-width: 352px; height: var(--menu-h);
     display: flex; padding: 4px; border-radius: calc(var(--menu-h) / 2); background: var(--glass-solid);
   }
+  /* Quick add stands in its place. */
+  .tabbar.under { visibility: hidden; }
   .tb { position: relative; z-index: 0; flex: 1; min-width: 0; transition: color var(--dur-medium) var(--ease-standard); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; font-size: var(--p-fs-xs); line-height: 14px; font-weight: 600; color: color-mix(in srgb, var(--text) 78%, var(--surface)); background: none; border: 0; border-radius: calc(var(--menu-h) / 2 - 4px); padding: 0; cursor: pointer; }
   .tb:active .pill { scale: .86; }
   .tb.on { color: var(--text); }

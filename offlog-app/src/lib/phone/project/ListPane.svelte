@@ -10,6 +10,7 @@
   import { holdModal } from '../../modalHold';
   import { shownColumnId } from '../../utils';
   import { closeOnBack, isTopLayer, dropLayer } from '../../modalStack';
+  import { picking } from '../nav';
   import { popIn, popOut, collapseIn, collapseOut } from '../../motion';
   import { leaves, returns } from '../rowMotion';
   import { duePill } from '../format';
@@ -87,6 +88,7 @@
   export function startSelecting() {
     if (selecting) return;
     selecting = true;
+    picking.set(true);
     selected = new Set();
     release = holdModal();
     leaveSelect = closeOnBack(endSelecting);
@@ -95,6 +97,7 @@
   function endSelecting() {
     if (!selecting) return;
     selecting = false;
+    picking.set(false);
     selected = new Set();
     leaveSelect = null;
     release?.();
@@ -208,7 +211,7 @@
 {/each}
 
 {#if selecting}
-  <div class="bulkbar" role="toolbar" aria-label="Selected tasks" in:fly={popIn} out:fly={popOut}>
+  <div class="bulkbar glass pop p-float" role="toolbar" aria-label="Selected tasks" in:fly={popIn} out:fly={popOut}>
     <button class="x" aria-label="Exit selection" on:click={exitSelecting}>{@html I.x}</button>
     <b>{selected.size} <span class="p-sr">selected</span></b>
     <button on:click={() => (selected = allOn ? new Set() : new Set(rows.map(t => t._id)))}>{allOn ? 'None' : 'All'}</button>
@@ -285,18 +288,16 @@
   .chk.on, .chk.on::after { transition-delay: var(--dur-large); }
   .row.picked { background: var(--sel-fill); }
   .row.picked:active { background: color-mix(in srgb, var(--text) 12%, transparent); }
-  /* The tab bar under the screen already clears the gesture area. */
+  /* In the tab menu's place, and its shape. */
   .bulkbar {
-    position: absolute; left: 12px; right: 12px; bottom: max(12px, var(--menu-end)); z-index: 11;
-    display: flex; align-items: center; gap: 2px; padding: 0 6px 0 2px; border-radius: 16px;
-    background: var(--inverse-surface); color: var(--on-inverse); box-shadow: var(--elev-3);
+    position: absolute; left: 12px; right: 12px; bottom: var(--menu-y); z-index: 11; box-sizing: border-box; max-width: 440px; height: var(--menu-h); margin-inline: auto;
+    display: flex; align-items: center; gap: 2px; padding: 0 8px; border-radius: calc(var(--menu-h) / 2);
+    background: var(--glass-solid); color: var(--text);
   }
-  /* Sideways there are no tabs under it, only the system's swipe line. */
-  @media (orientation: landscape) and (max-height: 500px) { .bulkbar { left: var(--side); right: var(--side); } }
   .bulkbar b { font-size: var(--p-fs-m); margin-right: auto; padding-left: 2px; white-space: nowrap; }
-  .bulkbar button { font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: inherit; background: none; border: 0; padding: 0 9px; min-height: 44px; border-radius: 10px; cursor: pointer; }
+  .bulkbar button { font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: inherit; background: none; border: 0; padding: 0 9px; min-height: 44px; border-radius: 22px; cursor: pointer; }
   .bulkbar .x { width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
   .bulkbar .x :global(svg.i) { width: 18px; height: 18px; }
   .bulkbar button:disabled { opacity: .45; cursor: default; }
-  .bulkbar button:active { background: color-mix(in srgb, var(--on-inverse) 14%, transparent); }
+  .bulkbar button:active { background: var(--press); }
 </style>

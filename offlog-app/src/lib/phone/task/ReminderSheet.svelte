@@ -39,7 +39,8 @@
   }
 </script>
 
-<div class="p-group">
+<div class="rs">
+<div class="p-group due">
   <button class="p-row" role="switch" aria-checked={onDue} disabled={!task.due_date} on:click={toggleOnDue}>
     <span class="p-k">
       <span>On the due date</span>
@@ -68,7 +69,15 @@
     {/if}
   </p>
 {/if}
+</div>
 
 <style>
   .clear { display: block; width: 100%; height: 46px; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--p-fs-m); font-weight: 600; color: var(--muted); }
+  /* Sideways: one grid with the picker's (ReminderPicker). */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .rs:has(:global(.rp)) { display: grid; grid-template: repeat(7, auto) 1fr / minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 14px; }
+    .rs :global(.rp) { display: contents; }
+    .due { margin-bottom: 8px; }
+    .rs > .p-say { grid-column: 1 / -1; }
+  }
 </style>

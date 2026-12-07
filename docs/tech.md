@@ -587,8 +587,10 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 - **Color policy.** Primary buttons neutral (`--text` fill, `--bg` ink),
   destructive `--danger`. Only the + buttons and toast Undo are filled
   accent; otherwise accent marks state and wayfinding. No dashed lines.
-- **Phone tab menu** floats as a `.glass.pop` pill; scrollers pad their end
-  from `--menu-end`.
+- **Phone floating glass** (tab menu, +, toast, select bar) is
+  `.glass.pop.p-float` (`phone.css`); scrollers pad their end from
+  `--menu-end`. The select bar takes the menu's place. A chosen pill's fill is
+  `--p-on`.
 
 Other theme facts:
 

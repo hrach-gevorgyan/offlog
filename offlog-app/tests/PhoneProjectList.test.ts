@@ -57,7 +57,7 @@ vi.mock('../src/lib/store', async () => {
 
 import ProjectScreen from '../src/lib/phone/ProjectScreen.svelte';
 import { projects, projectTasks, activeProjectId, showError, reloadTasks, modalOpen } from '../src/lib/store';
-import { actions, stack, switchTab, push, toast } from '../src/lib/phone/nav';
+import { actions, stack, switchTab, push, toast, picking } from '../src/lib/phone/nav';
 
 const project: ProjectDoc = {
   _id: 'project:p', type: 'project', space_id: 'space:h', name: 'House', position: 0, default_view: 'kanban',
@@ -209,6 +209,7 @@ describe('phone Project screen — list', () => {
     const r = list();
     await select(r);
     expect(get(modalOpen)).toBe(true);
+    expect(get(picking)).toBe(true); // the bar stands in for the tab menu
     await fireEvent.click(r.getByRole('checkbox', { name: 'a' }));
     await fireEvent.click(r.getByRole('checkbox', { name: 'c' }));
     expect(bar(r.container)).toBe('2 selected');
@@ -226,6 +227,7 @@ describe('phone Project screen — list', () => {
     await waitFor(() => expect(r.queryByRole('dialog')).toBeNull());
     await fireEvent.click(r.getByLabelText('Exit selection'));
     await waitFor(() => expect(get(modalOpen)).toBe(false));
+    expect(get(picking)).toBe(false);
     expect(r.container.querySelector('.bulkbar')).toBeNull();
   });
 

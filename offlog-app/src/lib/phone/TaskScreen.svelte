@@ -672,7 +672,7 @@
   }
   .stbar button { flex: 0 0 auto; padding: 8px var(--p-in); border: 0; border-radius: 999px; background: none; cursor: pointer; white-space: nowrap;
     font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: var(--muted); transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover); }
-  .stbar button.on { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
+  .stbar button.on { background: var(--p-on); color: var(--text); box-shadow: var(--sel-ring); }
   /* Related rows: the line starts at the text, after the icon. */
   .p-group.vals :global(.p-row + .p-row) { border-top: 0; background-image: linear-gradient(var(--line), var(--line)); background-size: calc(100% - 50px) 1px; background-position: 50px 0; background-repeat: no-repeat; }
   .p-group.vals :global(.p-row) { min-height: 46px; padding-block: 10px; }

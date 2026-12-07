@@ -109,6 +109,9 @@ export function backAtRoot(): boolean {
 // offer Undo here instead of asking first.
 // `action` is a labelled button other than Undo (e.g. a settings fix).
 export interface Toast { id: number; text: string; undo?: () => void | Promise<void>; action?: { label: string; run: () => void } }
+// Tasks are being selected: the select bar takes the tab menu's place.
+export const picking = writable(false);
+
 export const toast = writable<Toast | null>(null);
 let toastSeq = 0, toastTimer: ReturnType<typeof setTimeout> | undefined;
 // Undo toasts that arrive while one is still up merge into it, so a quick

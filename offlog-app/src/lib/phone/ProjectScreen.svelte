@@ -152,6 +152,6 @@
   .vs button { position: relative; width: 28px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--faint); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background var(--dur-small) var(--ease-standard), color var(--dur-small) var(--ease-standard); }
   .vs button::before { content: ''; position: absolute; top: -8px; bottom: -16px; left: -16px; right: 0; }
   .vs button + button::before { left: 0; right: -16px; }
-  .vs button.on { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
+  .vs button.on { background: var(--p-on); color: var(--text); box-shadow: var(--sel-ring); }
   .vs :global(svg.i) { width: 14px; height: 14px; }
 </style>

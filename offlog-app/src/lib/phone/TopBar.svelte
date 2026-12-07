@@ -90,7 +90,7 @@
   @media (orientation: landscape) and (max-height: 500px) {
     .stick { margin: 0 0 4px; padding: 0; }
     .stick::before { left: calc(-1 * var(--side)); right: calc(-1 * var(--side)); }
-    .stick.stick, .stick:has(> div > .sub) { --fade-out: 0px; }
+    .wrap-stage.stick, .wrap-stage.stick:has(> div > .sub) { --fade-out: 0px; }
     h1, h1.wrap { font-size: 19px; white-space: nowrap; display: block; }
     .ib, .acts :global(.ib) { height: 40px; }
     .stick > div { display: flex; align-items: center; gap: 4px; min-height: var(--p-bar); }

@@ -119,7 +119,7 @@
   .psheet-scrim { position: fixed; inset: 0; background: rgba(0,0,0,.38); z-index: 650; }
   .psheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 651; outline: none;
-    max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
+    max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
     color: var(--text); border-radius: 22px 22px 0 0;
     border-width: 1px 0 0; box-shadow: var(--elev-3-up);
     /* Solid over the dimming scrim: any see-through fill reads as dirty grey
@@ -128,6 +128,7 @@
     padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
     transition: transform var(--dur-medium) var(--ease-standard);
   }
+  .psheet::-webkit-scrollbar { display: none; }
   .psheet-scrim.soft { background: rgba(0,0,0,.16); }
   .psheet.float {
     left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding: 0 12px 12px; overflow: hidden;

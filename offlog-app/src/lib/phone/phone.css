@@ -91,9 +91,24 @@
   padding: 7px 13px; border-radius: 999px; border: 1px solid var(--glass-edge); cursor: pointer; background: none; color: var(--muted);
   transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
 }
+/* A chosen pill's fill; in the dark it has to be lighter than the card under it. */
+.phone-shell, .psheet { --p-on: var(--surface); }
+body.dark .phone-shell, body.dark .psheet { --p-on: color-mix(in srgb, var(--surface) 86%, var(--text)); }
 /* The desktop's chosen pill: lifted, with the ring, no outline of its own. */
-.phone-shell .p-chip.on, .psheet .p-chip.on { background: var(--surface); border-color: transparent; color: var(--text); box-shadow: var(--sel-ring); }
+.phone-shell .p-chip.on, .psheet .p-chip.on { background: var(--p-on); border-color: transparent; color: var(--text); box-shadow: var(--sel-ring); }
 .phone-shell .p-chip svg.i, .psheet .p-chip svg.i { width: 16px; height: 16px; }
+
+/* Glass that floats over the page: the tab menu, +, messages, the select bar.
+   Opaque enough that its text reads over a filled button passing under it. */
+.phone-shell .p-float {
+  --pop-fill: color-mix(in srgb, var(--surface) 76%, transparent); --pop-blur: blur(20px) saturate(1.6);
+  --pop-edge: color-mix(in srgb, var(--text) 7%, transparent); --pop-shadow: 0 1px 3px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.12);
+}
+/* A shade above the cards, which in the dark have almost its own color. */
+body.dark .phone-shell .p-float {
+  --pop-fill: color-mix(in srgb, color-mix(in srgb, var(--surface) 90%, var(--text)) 84%, transparent);
+  --pop-hi: color-mix(in srgb, var(--text) 7%, transparent); --pop-shadow: 0 1px 3px rgba(0,0,0,.2), 0 8px 24px rgba(0,0,0,.35);
+}
 
 /* Segmented control. The selected background is one sliding indicator, not
    a per-button fill: set --n (segment count) and --i (selected index) on the
@@ -103,7 +118,7 @@
 .phone-shell .p-seg::before, .psheet .p-seg::before {
   content: ''; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; border-radius: 999px;
   width: calc((100% - 6px - (var(--n, 1) - 1) * 2px) / var(--n, 1));
-  background: var(--surface); box-shadow: var(--sel-ring);
+  background: var(--p-on); box-shadow: var(--sel-ring);
   transform: translateX(calc(var(--i, 0) * (100% + 2px)));
   transition: transform var(--dur-medium) var(--ease-standard);
 }

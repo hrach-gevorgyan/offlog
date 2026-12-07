@@ -46,6 +46,7 @@
   function preset(p: string) { date = p.slice(0, 10); time = p.slice(11, 16); wheelsKey++; }
 </script>
 
+<div class="rp">
 {#if PRESETS.length}
   <div class="p-chips sc" role="group" aria-label="Shortcuts">
     {#each PRESETS as p (p.at)}
@@ -53,7 +54,7 @@
     {/each}
   </div>
 {/if}
-<Month value={date} on:pick={(e) => (date = e.detail)} />
+<div class="m"><Month value={date} on:pick={(e) => (date = e.detail)} /></div>
 <div class="p-group tm">
   <button class="p-row" aria-expanded={wheels} on:click={() => (wheels = !wheels)}>
     <span class="p-ico">{@html I.clock}</span><span class="p-k"><span>Time</span></span>
@@ -71,10 +72,19 @@
 {#if value}
   <button class="clear" on:click={() => dispatch('set', '')}>No reminder</button>
 {/if}
+</div>
 
 <style>
   .sc { margin: -7px 0 6px; }
   .tm { margin: 10px 0 12px; }
   .wh { margin: -4px 0 12px; }
   .clear { display: block; width: 100%; height: 46px; margin-top: 4px; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--p-fs-m); font-weight: 600; color: var(--muted); }
+  /* Sideways: the month stands beside the rest, so the button stays in view.
+     The last row takes up whatever the month is taller by. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .rp { display: grid; grid-template: repeat(7, auto) 1fr / minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 14px; }
+    .rp > * { grid-column: 1; min-width: 0; }
+    .rp > .m { grid-column: 2; grid-row: 1 / span 8; }
+    .tm { margin: 6px 0 10px; }
+  }
 </style>
