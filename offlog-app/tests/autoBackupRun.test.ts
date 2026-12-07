@@ -31,7 +31,7 @@ beforeEach(() => {
   window.PouchDB = new Proxy(RealPouch, {
     construct(target, args) { opened++; return Reflect.construct(target, args); },
   });
-  reads = vi.spyOn(db, 'allDocs');
+  reads = vi.spyOn(db, 'allDocs').mockResolvedValue({ rows: [{ doc: { _id: 'task:a' } }] } as never);
   closes = vi.spyOn(db, 'close');
 });
 afterEach(() => { window.PouchDB = RealPouch; reads.mockRestore(); closes.mockRestore(); vi.useRealTimers(); fsMock.writeTextFile.mockReset(); fsMock.writeTextFile.mockImplementation(async () => {}); });
@@ -46,6 +46,14 @@ describe('runAutoBackupIfDue', () => {
     expect(reads).toHaveBeenCalledTimes(1);
     expect(opened).toBe(0);
     expect(closes).not.toHaveBeenCalled();
+  });
+
+  // Seven empty copies would push out every real one.
+  it('makes no copy of a database without tasks', async () => {
+    reads.mockResolvedValue({ rows: [{ doc: { _id: 'space:a' } }] });
+    await runAutoBackupIfDue();
+    expect(fsMock.writeTextFile).not.toHaveBeenCalled();
+    expect(localStorage.getItem('offlog_auto_backup_last_run')).toBeNull();
   });
 
   it('waits hours, not the next hourly housekeeping, before retrying a failed backup', async () => {

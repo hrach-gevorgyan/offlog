@@ -974,6 +974,9 @@
   .card-title { font-size: var(--fs-l); font-weight: 600; line-height: 1.4; color: var(--text); flex: 1; min-width: 0; overflow-wrap: anywhere; padding-right: 22px; }
   .card-menu-wrap { position: absolute; top: 9px; right: 9px; transition: transform var(--dur) var(--ease); }
   .card-slot:hover .card-menu-wrap { transform: translateY(-2px); }
+  /* An open menu covers the cards after it: the hover lift above makes the
+     wrap its own layer, under them without this. */
+  .card-slot:has(.card-menu) { z-index: 10; }
   .card-slot:has(.card.dragging) .card-menu-wrap { transform: none; }
   .card-menu-trigger {
     display: flex; align-items: center; justify-content: center;

@@ -43,7 +43,7 @@ A fresh look on the phone: a floating glass menu, and every screen now works sid
 - Reminders: put one off until tomorrow, beside Done and Snooze.
 - Today's Focus picks are shared between your devices.
 - Agenda has a Tomorrow group, and web addresses in notes can be tapped.
-- Phone: a floating glass menu, a new Quick Add, a cleaner project screen and less empty space.
+- Phone: a floating glass menu, a new Quick Add, cleaner project and Focus screens, and less empty space.
 - Phone: every screen has a sideways layout; the Board shows its statuses side by side.
 - Android: share text or a link from any app into Quick Add.
 - Android: a Today widget with what's left today and what's overdue.
@@ -61,6 +61,8 @@ A fresh look on the phone: a floating glass menu, and every screen now works sid
 - Windows: App Lock set to Immediately now locks, and F5 can't reload the app over an unsaved edit.
 - Android: the clock stays readable when you turn the phone in dark mode.
 - Windows: the title bar search no longer overlaps its neighbors, and pages no longer scroll past their end.
+- Windows: a card's menu no longer slips under the cards below it, and Settings is taller with arrows you can see in the dark.
+- Automatic backups skip an empty app, so they can't push out your real copies.
 
 ## v7.2.0
 

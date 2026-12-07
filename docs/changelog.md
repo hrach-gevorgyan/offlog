@@ -43,7 +43,8 @@ devices sync and restore each other's backups; 7.2 just doesn't show it.
 ### Changed
 - Phone: the tab bar is a floating glass pill (`.glass.pop.p-float`), shared
   by the +, toast and select bar; the + is neutral; Quick Add is frosted; one
-  background gradient; project tools move into ⋯; tighter spacing.
+  background gradient; project tools move into ⋯; tighter spacing; Focus is one card
+  holding the day's three.
 - Windows: one filter for Board and List; Related and Blocked by are one
   Linked tasks section; a frosted Quick Add.
 - The phone task menu drops Move up/down (the Board's card menu keeps them).
@@ -59,6 +60,11 @@ devices sync and restore each other's backups; 7.2 just doesn't show it.
   the app; pages bounced past their end; title bar search overlapped.
 - Android: the status bar icons reverted to their launch color on every
   rotation (Capacitor's SystemBars now hears theme changes).
+- Windows: Enter on the lock screen also clicked whatever regained focus, the
+  window's X after a close to the tray.
+- Windows: a hovered card's menu painted under later cards; Settings' arrows
+  were black in the dark; Maintenance results squeezed their labels.
+- Automatic backups of a database without tasks rotated out real copies.
 
 ### Security
 - Shared text is never parsed, is cut at 20,000 characters and waits behind

@@ -82,7 +82,8 @@
     <span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span>
   </button>
   <div class="slot slot-right" class:dim={appInert} inert={appInert} bind:this={right} bind:clientWidth={rightW}></div>
-  <div class="caption" bind:clientWidth={capW}>
+  <!-- A click leaves focus where it was, as in any window's own buttons. -->
+  <div class="caption" role="presentation" bind:clientWidth={capW} on:mousedown|preventDefault>
     <button class="cap-btn" on:click={() => run(w => w.minimize())} title="Minimize" aria-label="Minimize">
       <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><line x1="0" y1="5" x2="10" y2="5"/></svg>
     </button>

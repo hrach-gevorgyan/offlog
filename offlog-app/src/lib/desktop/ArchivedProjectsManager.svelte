@@ -112,7 +112,7 @@
 
   <div class="item-list">
     <div class="section-label">Archive a project</div>
-    <div class="picker-row">
+    <div class="picker-row group glass">
       <div class="picker-select">
         <CustomSelect options={pickerOptions} bind:value={pickerId} />
       </div>
@@ -121,7 +121,7 @@
 
     <div class="section-label">Archived{archivedProjects.length ? ` (${archivedProjects.length})` : ''}</div>
     {#if archivedProjects.length === 0}
-      <div class="empty">No archived projects yet.</div>
+      <div class="group glass empty">No archived projects yet.</div>
     {:else}
       <div class="group glass">
         {#each archivedProjects as p (p._id)}
@@ -174,12 +174,12 @@
   /* The archived list: one glass panel of lined rows. */
   .group { border-radius: var(--r-l); padding: 0 8px 0 14px; }
   .group > .row + .row { border-top: 1px solid var(--line); }
-  .empty { color: var(--faint); font-size: var(--fs-m); padding: 4px 2px; line-height: 1.5; }
+  .empty { color: var(--faint); font-size: var(--fs-m); padding: 14px; line-height: 1.5; }
 
   /* The task window's controls: a round outlined select and a pill button. */
   .picker-row {
     display: flex; align-items: center; gap: 8px;
-    margin-bottom: 24px;
+    margin-bottom: 24px; padding: 12px;
   }
   .picker-select { flex: 1; min-width: 0; }
   .picker-select :global(.custom-select .cs-trigger) { background: none; border-color: var(--glass-edge); border-radius: 999px; height: 32px; padding: 0 12px; font-size: var(--fs-s); }

@@ -54,6 +54,15 @@ describe('AppLock PIN entry', () => {
     expect(unlocked).toHaveBeenCalledTimes(1);
   });
 
+  // Focus returns to the window's X on unlock; the same press must not click it.
+  it('Enter unlocks and goes no further', async () => {
+    verifyAppLockPin.mockResolvedValue(true);
+    const { unlocked, getByLabelText } = renderLock();
+    await fireEvent.input(getByLabelText('PIN'), { target: { value: '1234' } });
+    expect(await fireEvent.keyDown(getByLabelText('PIN'), { key: 'Enter' })).toBe(false); // default prevented
+    expect(unlocked).toHaveBeenCalledTimes(1);
+  });
+
   it('a wrong PIN does not unlock and clears the input', async () => {
     verifyAppLockPin.mockResolvedValue(false);
     const { unlocked, getByLabelText, getByText } = renderLock();

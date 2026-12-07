@@ -68,19 +68,12 @@
                   </button>
                 </div>
                 <p class="setting-hint">
-                  {#if lastAutoBackupAt}
-                    Last saved: {fmtLastSynced(lastAutoBackupAt)}. This stays on your device, so it won't
-                    help if your device is lost or breaks — use "Back up" below for a copy you can keep
-                    somewhere else too.
-                  {:else}
-                    Saves a safety copy on your device every day, automatically. This won't help if your
-                    device is lost or breaks — use "Back up" below for a copy you can keep somewhere else too.
-                  {/if}
+                  Saves a copy on this device every day{lastAutoBackupAt ? `, last at ${fmtLastSynced(lastAutoBackupAt)}` : ''}.
+                  For a copy to keep somewhere else, use Back up below.
                 </p>
                 {#each autoBackups as b (b.name)}
                   <div class="setting-row">
-                    <span class="setting-label">{fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))}</span>
-                    <span class="storage-info">{formatAttachmentSize(b.bytes)}</span>
+                    <span class="setting-label">Daily copy, {fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))} <span class="storage-info">· {formatAttachmentSize(b.bytes)}</span></span>
                     <button class="export-btn" on:click={() => openAutoBackup(b)} disabled={importBusy} aria-label="Restore the copy from {fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))}">Restore…</button>
                   </div>
                 {/each}

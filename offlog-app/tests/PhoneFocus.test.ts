@@ -83,7 +83,7 @@ describe('phone Focus', () => {
     expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ date: TODAY, taskIds: ['task:Taxes', 'task:Dentist'] });
     await findByText('0 of 2 done');
     expect(getAllByText('Reset')).toHaveLength(1);
-    expect(container.querySelectorAll('.bar i')).toHaveLength(2);
+    expect(container.querySelectorAll('.meter .lk')).toHaveLength(2);
   });
 
   it('picks not yet committed survive opening a task and coming back', async () => {
@@ -199,8 +199,8 @@ describe('phone Focus', () => {
     localStorage.setItem(KEY, JSON.stringify({ date: TODAY, taskIds: ['task:Report', 'task:Socks', 'task:Dentist'] }));
     const { findByText, queryByText, getByLabelText, container } = render(FocusScreen);
     await findByText('3 of 3 done');
-    expect(queryByText('All done for today.')).toBeTruthy();
-    expect(container.querySelector('.meter')).toBeNull();
+    expect(queryByText('All done for today')).toBeTruthy();
+    expect(container.querySelectorAll('.meter .bars i.on')).toHaveLength(3);
     updateTask.mockReset().mockResolvedValue(undefined);
     await fireEvent.click(getByLabelText('Mark not done: Report'));
     await waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:Report', { column_id: 'col:todo' }));

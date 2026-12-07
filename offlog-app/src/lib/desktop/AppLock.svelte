@@ -96,7 +96,9 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Enter') submit();
+    // Unlocking hands focus back to what had it (the window's X, after a close
+    // to the tray); the same key press must not then click that.
+    if (e.key === 'Enter') { e.preventDefault(); submit(); }
   }
 
   function onPinInput(e: Event) {
@@ -124,7 +126,7 @@
   }
 
   function onRecoveryKey(e: KeyboardEvent) {
-    if (e.key === 'Enter') submitRecovery();
+    if (e.key === 'Enter') { e.preventDefault(); submitRecovery(); }
   }
 </script>
 

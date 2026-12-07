@@ -71,7 +71,9 @@ function backupFilename(now: Date): string {
 // PouchDB('offlog'): instances of one name share a single IndexedDB
 // connection, so closing the second one cuts the app's off too, and every
 // later read and write fails until a restart.
-async function collectBackupJson(): Promise<string> {
+// Null with no tasks: an empty copy is worth nothing, and seven of them would
+// push out every real one.
+async function collectBackupJson(): Promise<string | null> {
   // `attachments: true, binary: false` inlines each attachment as base64
   // `data` instead of a `{stub: true}` placeholder. Without it, a backup
   // containing any attachment doesn't merely lose the file -- restoring it
@@ -82,6 +84,7 @@ async function collectBackupJson(): Promise<string> {
   // A row can carry no doc (a deletion tombstone); reading _id off it
   // would throw mid-backup.
   const docs = all.rows.map(r => r.doc).filter(d => !!d && !d._id.startsWith('_'));
+  if (!docs.some(d => d!._id.startsWith('task:'))) return null;
   return JSON.stringify(docs, null, 2);
 }
 
@@ -135,6 +138,7 @@ export async function runAutoBackupIfDue(): Promise<void> {
   if (failedAt && now.getTime() - failedAt >= 0 && now.getTime() - failedAt < RETRY_AFTER_FAILURE_MS) return;
   try {
     const json = await collectBackupJson();
+    if (json === null) return;
     if (isNativePlatform()) await runNative(json, now);
     else if (isTauri()) await runTauri(json, now);
     localStorage.setItem(LAST_RUN_KEY, now.toISOString());

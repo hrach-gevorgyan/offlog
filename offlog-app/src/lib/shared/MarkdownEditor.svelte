@@ -90,6 +90,9 @@
     line-height: 1.5;
     padding: .1rem 0;
   }
+  /* The box around it shows focus; the text's own ring would only poke out at
+     the corners. */
+  .md-editor :global(.cm-editor .cm-content) { outline: none; border-radius: 0; }
   .md-editor :global(.cm-content) { padding: .5rem .65rem; color: var(--text); caret-color: var(--accent); }
   .md-editor :global(.cm-line) { padding: 0; }
   .md-editor :global(.cm-gutters) { display: none; }

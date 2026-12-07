@@ -1594,7 +1594,7 @@
   /* One steady size for every topic; the home of tiles fits its own height
      instead, and selectCategory()'s measured transition grows it on open. */
   @media (min-width: 641px) {
-    .settings-panel { height: min(85vh, 640px); width: min(760px, 92vw); }
+    .settings-panel { height: min(90vh, 760px); max-height: none; width: min(760px, 92vw); }
     .settings-panel.home { height: auto; }
   }
 
@@ -1877,7 +1877,7 @@
     display: flex; align-items: center; gap: .75rem;
     background: none; border: none; border-radius: var(--r-m);
     min-height: 40px; padding: 0 .5rem; margin: 0 -.5rem; width: calc(100% + 1rem);
-    cursor: pointer; text-align: left;
+    cursor: pointer; text-align: left; color: var(--muted);
     transition: background var(--dur-hover) var(--ease-hover);
   }
   .detail-content :global(.link-row:hover) { background: var(--hover); }
@@ -1889,7 +1889,7 @@
   .detail-content :global(.custom-select .cs-trigger:hover) { border-color: var(--glass-edge-hover); }
   .detail-content :global(.link-row-title) { flex: 1; font-size: var(--fs-m); font-weight: 500; color: var(--text); }
   .detail-content :global(.link-row-compact .link-row-title) { font-weight: 500; }
-  .detail-content :global(.link-row svg) { flex-shrink: 0; opacity: .5; }
+  .detail-content :global(.link-row svg) { flex-shrink: 0; }
   /* A row with a description: both lines are the button, so the arrow
      centres on the pair and a line starts the next row. */
   .detail-content :global(.link-row-text) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: .45rem 0; }
@@ -1926,7 +1926,7 @@
   .progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width var(--dur-small) var(--ease-standard); }
 
   .maint-steps { display: flex; flex-direction: column; gap: .5rem; }
-  .maint-step { display: flex; align-items: center; gap: .6rem; padding: .4rem .1rem; border-radius: var(--radius-sm); }
+  .maint-step { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 1px .7rem; padding: .4rem .1rem; border-radius: var(--radius-sm); }
   .maint-step.running { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 
   .maint-step-icon {
@@ -1948,8 +1948,8 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .maint-step-label { font-size: var(--fs-m); color: var(--text); flex: 1; }
-  .maint-step-note { font-size: var(--fs-xs); color: var(--faint); text-align: right; white-space: nowrap; }
+  .maint-step-label { font-size: var(--fs-m); color: var(--text); }
+  .maint-step-note { grid-column: 2; font-size: var(--fs-xs); color: var(--faint); }
 
   .integrity-list {
     display: flex; flex-direction: column; gap: 3px;

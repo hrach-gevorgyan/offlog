@@ -163,50 +163,46 @@
   {#if active}<button class="p-tbtn" on:click={reset}>Reset</button>{/if}
 </TopBar>
 
-{#if active}
-  <div class="bar" aria-hidden="true">{#each locked as t (t._id)}<i class:on={isDone(t)}></i>{/each}</div>
-  {#if allDone}<p class="p-say">All done for today.</p>{/if}
-  {#each locked as t (t._id)}
-    <div class="lk">
-      <div class="c"><TaskCard task={t} finished={repeatDoneToday(t)} on:open={() => actions.openTask(t)} on:changed={refresh} /></div>
-      <button class="p-ib" on:click={() => drop(t)} aria-label="Remove from focus: {t.title}">{@html I.x}</button>
+{#if loaded && (active || suggested.length || rest.length)}
+  <!-- The day's three places in one card: committed, then this pick, then free. -->
+  <div class="meter">
+    <div class="mt"><b>Today’s three</b><span>{allDone ? 'All done for today' : `${lockedN + picks.length} of ${MAX} picked`}</span></div>
+    <div class="bars" aria-hidden="true">
+      {#each Array(MAX) as _, i}<i class:on={i < doneN && active} class:full={i < lockedN} class:pend={i >= lockedN && i < lockedN + picks.length}></i>{/each}
     </div>
-  {/each}
+    {#if active}
+      {#each locked as t (t._id)}
+        <div class="lk">
+          <div class="c"><TaskCard flat task={t} finished={repeatDoneToday(t)} on:open={() => actions.openTask(t)} on:changed={refresh} /></div>
+          <button class="p-ib" on:click={() => drop(t)} aria-label="Remove from focus: {t.title}">{@html I.x}</button>
+        </div>
+      {/each}
+    {/if}
+    {#each picks as t (t._id)}
+      <button class="chip" on:click={() => toggle(t._id ?? '')} aria-label="Take {t.title} out of this pick"><span>{t.title}</span>{@html I.x}</button>
+    {/each}
+    {#if picks.length}
+      <button class="p-go go" on:click={commit}>
+        {active ? `Add ${selected.length} to focus` : `Let's focus on ${selected.length} task${selected.length > 1 ? 's' : ''}`}
+      </button>
+    {:else if room > 0 && (suggested.length || rest.length)}
+      <p class="mhint">Add {room === MAX ? 'up to three' : room === 1 ? 'one more' : `up to ${room} more`} from below.</p>
+    {/if}
+  </div>
 {/if}
 
 {#if loaded && room > 0}
   {#if suggested.length || rest.length}
-    <!-- The day's three places: committed, then this pick, then free. -->
-    <div class="meter">
-      <div class="mt"><b>Today’s three</b><span>{lockedN + picks.length} of {MAX} picked</span></div>
-      <div class="bars" aria-hidden="true">
-        {#each Array(MAX) as _, i}<i class:full={i < lockedN} class:pend={i >= lockedN && i < lockedN + picks.length}></i>{/each}
-      </div>
-      {#if picks.length}
-        <div class="chips">
-          {#each picks as t (t._id)}
-            <button class="chip" on:click={() => toggle(t._id ?? '')} aria-label="Take {t.title} out of this pick"><span>{t.title}</span>{@html I.x}</button>
-          {/each}
-        </div>
-      {:else}
-        <p class="mhint">Add {room === MAX ? 'up to three' : room === 1 ? 'one more' : `up to ${room} more`} from below.</p>
-      {/if}
-    </div>
     <div class="p-sec" role="heading" aria-level="2">Suggested</div>
     <div class="rows">
       {#each suggested as s (s.task._id)}
         {@const on = selected.includes(s.task._id ?? '')}
         <button class="lrow" class:picked={on} aria-pressed={on} on:click={() => toggle(s.task._id ?? '')}>
           <span class="t">{s.task.title}<span class="pj">{s.task.project_name ?? ''} · <span class="why {s.reason}">{why(s)}</span></span></span>
-          <span class="add">{on ? 'Added' : '+ Add'}</span>
+          <span class="add">{on ? 'Added' : 'Add'}{#if !on}{@html I.plus}{/if}</span>
         </button>
       {/each}
     </div>
-    {#if selected.length}
-      <button class="p-go go" on:click={commit}>
-        {active ? `Add ${selected.length} to focus` : `Let's focus on ${selected.length} task${selected.length > 1 ? 's' : ''}`}
-      </button>
-    {/if}
     {#if rest.length}
       {#if showAll}
         <div class="p-sec" role="heading" aria-level="2">Other open tasks <span class="p-n">{rest.length}</span></div>
@@ -215,7 +211,7 @@
             {@const on = selected.includes(t._id ?? '')}
             <button class="lrow" class:picked={on} aria-pressed={on} on:click={() => toggle(t._id ?? '')}>
               <span class="t">{t.title}<span class="pj">{t.project_name ?? ''}</span></span>
-              <span class="add">{on ? 'Added' : '+ Add'}</span>
+              <span class="add">{on ? 'Added' : 'Add'}{#if !on}{@html I.plus}{/if}</span>
             </button>
           {/each}
         </div>
@@ -229,43 +225,45 @@
 {/if}
 
 <style>
-  .bar { display: flex; gap: 5px; margin: 0 0 var(--p-gap-m); }
-  .bar i { flex: 1; height: 5px; border-radius: 3px; background: var(--col-bg); transition: background var(--dur-medium) var(--ease-standard); }
-  .bar i.on { background: var(--accent); }
-  .lk { display: flex; align-items: center; gap: 2px; }
+  .lk { display: flex; align-items: center; gap: 4px; margin-right: -12px; }
   .lk .c { flex: 1; min-width: 0; }
-  .lk .p-ib { margin-bottom: 8px; }
-  .rows { display: flex; flex-direction: column; gap: 8px; }
+  .lk + .lk, .lk + .chip, .chip + .chip { border-top: 1px solid var(--line); }
+  .lk .p-ib { color: var(--faint); }
+  .lk .p-ib :global(svg.i) { width: 18px; height: 18px; }
+  /* One card of rows, as in every other list. */
+  .rows { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); overflow: hidden; }
   .lrow {
-    width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 var(--p-in); min-height: 52px;
-    border-radius: 14px; box-shadow: var(--p-shadow);
-    font: inherit; font-size: var(--p-fs-m); color: var(--text); background: var(--surface); border: 0; text-align: left; cursor: pointer;
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px var(--p-in); min-height: 56px;
+    font: inherit; font-size: var(--p-fs-m); color: var(--text); background: none; border: 0; text-align: left; cursor: pointer;
     transition: background var(--dur-hover) var(--ease-hover);
   }
+  .lrow + .lrow { box-shadow: inset 0 1px 0 var(--line); }
   .lrow:active { background: var(--col-bg); }
   .lrow .t { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
   .pj { font-size: var(--p-fs-s); color: var(--faint); font-weight: 400; margin-top: 1px; }
-  .lrow.picked, .lrow.picked:active { background: var(--surface); box-shadow: var(--p-shadow), var(--sel-ring); }
+  .lrow.picked, .lrow.picked:active { background: var(--sel-fill); }
   .why { font-weight: 600; color: var(--faint); }
   .why.pinned { color: var(--accent-ink); }
   .why.overdue { color: var(--overdue-ink); }
   .why.due_soon { color: var(--due-soon-ink); }
-  .add { flex-shrink: 0; font-size: var(--p-fs-s); font-weight: 700; color: var(--accent-ink); }
+  .add { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; font-size: var(--p-fs-s); font-weight: 700; color: var(--accent-ink); }
+  .add :global(svg.i) { width: 16px; height: 16px; stroke-width: 2.2; }
   .picked .add { color: var(--faint); }
   @media (orientation: landscape) and (max-height: 500px) { .meter.meter { padding-block: 10px; margin-bottom: var(--p-gap-m); } .mt.mt { margin-bottom: 8px; } .lrow.lrow { min-height: 48px; } }
   .meter { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); padding: 14px var(--p-in); margin: 0 0 var(--p-gap-l); }
   .mt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: var(--p-fs-m); }
   .mt span { color: var(--muted); font-size: var(--p-fs-s); }
   .bars { display: flex; gap: 6px; }
-  .bars i { flex: 1; height: 6px; border-radius: 3px; background: var(--col-bg); transition: background var(--dur-small) var(--ease-decelerate); }
-  .bars i.full { background: var(--accent); }
-  .bars i.pend { background: color-mix(in srgb, var(--accent) 55%, var(--col-bg)); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 8px 6px 12px; border: 0; border-radius: 999px; cursor: pointer;
-    font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
-  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip :global(svg.i) { width: 16px; height: 16px; }
+  .bars { margin-bottom: 8px; }
+  .bars i { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); transition: background var(--dur-small) var(--ease-decelerate); }
+  /* Picked is a hint, done is the full colour. */
+  .bars i.full, .bars i.pend { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+  .bars i.on { background: var(--accent); }
+  .chip { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
+    font: inherit; font-size: var(--p-fs-l); font-weight: 600; color: var(--text); }
+  .chip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip :global(svg.i) { width: 18px; height: 18px; color: var(--faint); }
   .mhint { margin: 10px 0 0; font-size: var(--p-fs-s); color: var(--faint); }
-  .go { margin-top: 14px; }
+  .go { margin-top: 8px; }
   .more { display: block; margin: 10px auto 0; min-height: 44px; }
 </style>
