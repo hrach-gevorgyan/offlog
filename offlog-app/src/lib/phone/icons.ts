@@ -57,7 +57,6 @@ export const I = {
   key: svg(ICON.key),
   note: svg(ICON.note),
   share: svg('<path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/>'),
-  down: svg('<path d="M12 5v14M6 13l6 6 6-6"/>'),
   sliders: svg(ICON.sliders),
   date: svg(ICON.date),
   sync: svg(ICON.sync),

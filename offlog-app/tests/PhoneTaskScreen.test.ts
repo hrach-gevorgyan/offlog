@@ -18,7 +18,6 @@ const db = vi.hoisted(() => ({
   linkRelatedTask: vi.fn(),
   linkBlockedBy: vi.fn(),
   getCustomFieldDefs: vi.fn(),
-  getTasksForProject: vi.fn(),
   getAllTags: vi.fn(),
   ensureFreshTagColor: vi.fn(),
 }));
@@ -132,7 +131,6 @@ describe('phone TaskScreen', () => {
     db.getBlockingTasks.mockResolvedValue([]);
     db.searchTasksForLinking.mockResolvedValue([]);
     db.getCustomFieldDefs.mockResolvedValue([]);
-    db.getTasksForProject.mockResolvedValue([]);
     db.getAllTags.mockResolvedValue([]);
     db.ensureFreshTagColor.mockResolvedValue(undefined);
     (projects as Writable<ProjectDoc[]>).set([project]);
@@ -470,26 +468,6 @@ describe('phone TaskScreen', () => {
       await get(toast)!.undo!();
       expect(showError).toHaveBeenCalledWith('Could not undo. Please try again.');
     });
-  });
-
-  it('moves up and down within its status, among its pinned group', async () => {
-    const sib = (id: string, position: number, over: Partial<TaskDoc> = {}) => task({ _id: id, position, ...over });
-    db.getTasksForProject.mockResolvedValue([
-      sib('task:pin', 0, { pinned: true }), sib('task:a', 100), sib('task:t', 200), sib('task:b', 300), sib('task:x', 50, { column_id: 'col:todo' }),
-    ]);
-    const { getByLabelText } = await open(task({ position: 200 }));
-    await fireEvent.click(getByLabelText('More'));
-    await waitFor(() => sheetRow('Move up'));
-    await fireEvent.click(sheetRow('Move up'));
-    // Between the pinned card and task:a would cross groups; it lands before task:a only.
-    await waitFor(() => expect(db.updateTask).toHaveBeenCalledWith('task:t', { position: 50 }));
-
-    await waitFor(() => expect(document.querySelector('.psheet')).toBeNull());
-    await fireEvent.click(getByLabelText('More'));
-    await waitFor(() => sheetRow('Move down'));
-    expect(() => sheetRow('Move up')).toThrow();
-    await fireEvent.click(sheetRow('Move down'));
-    await waitFor(() => expect(db.updateTask).toHaveBeenLastCalledWith('task:t', { position: 200 }));
   });
 
   it('skips a repeating task to its next date, with Undo', async () => {

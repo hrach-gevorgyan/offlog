@@ -10,7 +10,7 @@
   import {
     getTaskById, updateTask, deleteTask, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, subscribe,
     getCustomFieldDefs, getTagColorOverrides, findTasksByTitleInProject, findSimilarNotes,
-    getRelatedTasks, getBlockingTasks, isBlockerResolved, getTasksForProject, moveTaskToProject,
+    getRelatedTasks, getBlockingTasks, isBlockerResolved, moveTaskToProject,
   } from '../db';
   import { projects, spaces, reloadTasks, showError } from '../store';
   import { resolveTagColor, soften } from '../tagColors';
@@ -35,7 +35,6 @@
   import FieldsSheet from './task/FieldsSheet.svelte';
   import Steps from './task/Steps.svelte';
   import { dueDateToReminderInput } from '../shared/taskHelpers';
-  import { columnTasks, stepPosition } from './project/filter';
 
   export let id: string;
 
@@ -357,19 +356,7 @@
   let afterClose: (() => void) | null = null;
   function openSheet(k: SheetKind) {
     sheet = k; sheetSession++;
-    if (k === 'more') loadSiblings();
   }
-
-  // Move up/down: within its status and its pinned group, as the board orders it.
-  let siblings: TaskDoc[] = [];
-  async function loadSiblings() {
-    if (!task) return;
-    try { siblings = await getTasksForProject(task.project_id); } catch { siblings = []; }
-  }
-  $: col = task ? columnTasks(siblings.map(t => (t._id === task!._id ? task! : t)), task.column_id) : [];
-  $: upPos = task ? stepPosition(col, task, -1) : null;
-  $: downPos = task ? stepPosition(col, task, 1) : null;
-  const move = (position: number) => save({ position }, 'Could not move this task. Please try again.');
   async function moveToProject(projectId: string) {
     if (!task || projectId === task.project_id) return;
     const tid = task._id, name = $projects.find(p => p._id === projectId)?.name ?? '';
@@ -497,7 +484,6 @@
   <div class="note" class:indent={canFinish} on:focusout={flushNote} role="group" aria-label="Note">
     {#if NoteEditor}<svelte:component this={NoteEditor} bind:value={body} placeholderText="Add a note" onLink={openLink} />{/if}
   </div>
-  {#if body.length > 500}<p class="p-say count">{body.length} characters</p>{/if}
   {#if noteHint}<p class="p-say hint" class:indent={canFinish}>{noteHint}</p>{/if}
 
   {#if project && project.columns.length > 1}
@@ -604,8 +590,6 @@
       {:else if sheet === 'more'}
         <div class="p-group">
           <button class="p-row" on:click={() => afterClosing(close, () => openSheet('history'))}><span class="p-ico">{@html I.history}</span><span class="p-k"><span>History</span></span></button>
-          {#if upPos !== null}<button class="p-row" on:click={() => { const p = upPos ?? 0; afterClosing(close, () => move(p)); }}><span class="p-ico">{@html I.up}</span><span class="p-k"><span>Move up</span></span></button>{/if}
-          {#if downPos !== null}<button class="p-row" on:click={() => { const p = downPos ?? 0; afterClosing(close, () => move(p)); }}><span class="p-ico">{@html I.down}</span><span class="p-k"><span>Move down</span></span></button>{/if}
           {#if $projects.length > 1}<button class="p-row" on:click={() => afterClosing(close, () => openSheet('project'))}><span class="p-ico">{@html I.moveTo}</span><span class="p-k"><span>Move to project</span></span></button>{/if}
           <button class="p-row" on:click={() => afterClosing(close, duplicate)}><span class="p-ico">{@html I.copy}</span><span class="p-k"><span>Duplicate</span></span></button>
           {#if task.archived}
@@ -697,5 +681,4 @@
   .vals .tags { flex-direction: row; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
   /* Row-sized, like the other details: the cards' small tag style is for cards. */
   .vals .tags .p-tag.plain { font-size: inherit; color: var(--text); gap: 7px; }
-  .count { text-align: right; font-size: var(--p-fs-xs); color: var(--faint); margin-top: -8px; }
 </style>

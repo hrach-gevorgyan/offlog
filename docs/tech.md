@@ -259,7 +259,8 @@ ordering, `column_id` and the prefixes. In addition:
 - **Related** (`related[]`): non-directional, stored only on the task it was
   added from; the reverse is computed at read time (PouchDB can't write two
   docs atomically).
-- **Blocked by** (`blocked_by[]`): directional; a blocker's done-ness uses the
+- **Blocked by** (`blocked_by[]`): directional (the desktop shows both kinds
+  in one Linked tasks block); a blocker's done-ness uses the
   positional rule, so it can't drift. A deleted blocker, or one in an archived
   project, no longer blocks.
 

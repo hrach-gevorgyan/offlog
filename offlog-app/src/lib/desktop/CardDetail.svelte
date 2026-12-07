@@ -21,8 +21,7 @@
   import RepeatReminderBlock from './carddetail/RepeatReminderBlock.svelte';
   import ChecklistBlock from './carddetail/ChecklistBlock.svelte';
   import CustomFieldsBlock from './carddetail/CustomFieldsBlock.svelte';
-  import RelatedBlock from './carddetail/RelatedBlock.svelte';
-  import BlockedByBlock from './carddetail/BlockedByBlock.svelte';
+  import LinkedBlock from './carddetail/LinkedBlock.svelte';
   import AttachmentsBlock from './carddetail/AttachmentsBlock.svelte';
   import MarkdownEditor from '../shared/MarkdownEditor.svelte';
   import { openWebLink } from './openWebLink';
@@ -124,10 +123,6 @@
     { label: '1 month', days: 0, months: 1 },
   ];
 
-  // Soft guardrail only — a visible counter past this length, not a hard
-  // block. Notes are unbounded markdown.
-  const NOTES_SOFT_LIMIT = 500;
-
   let title = task.title;
   let body = task.body;
 
@@ -140,7 +135,7 @@
   // its result: these resolve out of order, and a slow earlier one would
   // otherwise overwrite the answer for what is typed now. A plain const
   // object, so bumping it never re-triggers a reactive block.
-  const latestQuery = { title: 0, notes: 0, related: 0, blockedBy: 0 };
+  const latestQuery = { title: 0, notes: 0, links: 0 };
   let duplicateTitleHint = '';
   let titleCheckTimer: ReturnType<typeof setTimeout> | undefined;
   $: { clearTimeout(titleCheckTimer); titleCheckTimer = setTimeout(() => checkTitleDuplicate(title, project._id, task._id), 350); }
@@ -245,8 +240,8 @@
   // linkRelatedTask()/unlinkRelatedTask() calls when Save is actually
   // clicked, so closing the card any other way discards it same as a tag.
   let relatedTasks: TaskDoc[] = [];
-  let relatedInput = '';
-  let relatedSuggestions: TaskDoc[] = [];
+  let linkInput = '';
+  let linkSuggestions: TaskDoc[] = [];
   let originalRelatedIds = new Set<string>();
 
   async function loadRelatedTasks() {
@@ -254,12 +249,9 @@
     originalRelatedIds = new Set(relatedTasks.map(t => t._id!));
   }
 
-  // "Blocked by" — same batched pattern as Related above, kept as its own
-  // separate block/field rather than folded into Related, which stays
-  // non-directional and dependency-free.
+  // "Blocked by" — same batched pattern, its own list and field: Related stays
+  // non-directional and dependency-free. Both show in LinkedBlock.
   let blockingTasks: TaskDoc[] = [];
-  let blockedByInput = '';
-  let blockedBySuggestions: TaskDoc[] = [];
   let originalBlockedByIds = new Set<string>();
 
   async function loadBlockingTasks() {
@@ -290,8 +282,7 @@
   let showRepeatReminder = false;
   let showChecklistBlock = false;
   let showCustomFieldsBlock = false;
-  let showRelatedBlock = false;
-  let showBlockedByBlock = false;
+  let showLinkedBlock = false;
   let showAttachmentsBlock = false;
   // Cap how many custom fields show by default — a project with a dozen
   // fields defined shouldn't turn every card into a long form. Anything
@@ -430,60 +421,42 @@
     if (e.key === 'Backspace' && !tagInput && tags.length) { tags = tags.slice(0, -1); }
   }
 
-  $: searchRelated(relatedInput.trim(), relatedTasks.map(t => t._id!));
-  function searchRelated(q: string, excludeIds: string[]) {
-    const seq = ++latestQuery.related;
-    if (!q) { relatedSuggestions = []; return; }
-    searchTasksForLinking(q, task._id!, excludeIds)
-      .then(r => { if (seq === latestQuery.related) relatedSuggestions = r; })
-      .catch(() => { if (seq === latestQuery.related) relatedSuggestions = []; });
-  }
-
-  $: searchBlockedBy(blockedByInput.trim(), blockingTasks.map(t => t._id!));
-  function searchBlockedBy(q: string, excludeIds: string[]) {
-    const seq = ++latestQuery.blockedBy;
-    if (!q) { blockedBySuggestions = []; return; }
-    searchTasksForLinking(q, task._id!, excludeIds)
-      .then(r => { if (seq === latestQuery.blockedBy) blockedBySuggestions = r; })
-      .catch(() => { if (seq === latestQuery.blockedBy) blockedBySuggestions = []; });
+  $: searchLinks(linkInput.trim(), relatedTasks, blockingTasks);
+  function searchLinks(q: string, related: TaskDoc[], blocking: TaskDoc[]) {
+    const seq = ++latestQuery.links;
+    if (!q) { linkSuggestions = []; return; }
+    // Only a task linked both ways has nothing left to offer.
+    const both = related.map(t => t._id!).filter(id => blocking.some(b => b._id === id));
+    searchTasksForLinking(q, task._id!, both)
+      .then(r => { if (seq === latestQuery.links) linkSuggestions = r; })
+      .catch(() => { if (seq === latestQuery.links) linkSuggestions = []; });
   }
 
   function projectNameFor(t: TaskDoc): string {
     return $projects.find(p => p._id === t.project_id)?.name ?? '—';
   }
 
-  // These four just edit the local list -- see relatedTasks' own comment.
+  // These just edit the local lists -- see relatedTasks' own comment.
   // The suggestion is already a full TaskDoc (searchTasksForLinking()'s
   // result), so no round-trip through the database is needed to display it.
-  function addRelated(otherId: string) {
-    const found = relatedSuggestions.find(s => s._id === otherId);
-    relatedInput = '';
-    relatedSuggestions = [];
-    if (!found || relatedTasks.some(t => t._id === otherId)) return;
-    relatedTasks = [...relatedTasks, found];
+  function addLink(kind: 'related' | 'blocked', otherId: string) {
+    const found = linkSuggestions.find(s => s._id === otherId);
+    linkInput = '';
+    linkSuggestions = [];
+    if (!found) return;
+    if (kind === 'related') { if (!relatedTasks.some(t => t._id === otherId)) relatedTasks = [...relatedTasks, found]; }
+    else if (!blockingTasks.some(t => t._id === otherId)) blockingTasks = [...blockingTasks, found];
   }
 
-  function removeRelated(otherId: string) {
-    relatedTasks = relatedTasks.filter(t => t._id !== otherId);
-  }
-
-  function addBlockedBy(otherId: string) {
-    const found = blockedBySuggestions.find(s => s._id === otherId);
-    blockedByInput = '';
-    blockedBySuggestions = [];
-    if (!found || blockingTasks.some(t => t._id === otherId)) return;
-    blockingTasks = [...blockingTasks, found];
-  }
-
-  function removeBlockedBy(otherId: string) {
-    blockingTasks = blockingTasks.filter(t => t._id !== otherId);
+  function removeLink(kind: 'related' | 'blocked', otherId: string) {
+    if (kind === 'related') relatedTasks = relatedTasks.filter(t => t._id !== otherId);
+    else blockingTasks = blockingTasks.filter(t => t._id !== otherId);
   }
 
   // Replays the relatedTasks/blockingTasks diffs as real link/unlink calls
   // on Save, in place -- succeeded items are removed from the diff so a
   // second Save (after fixing an error below) doesn't redo them. A blocked-by
-  // cycle is only ever caught here, not at add time (see addBlockedBy's own
-  // comment): the invalid link is rolled back out of the local list so it
+  // cycle is only ever caught here, not at add time: the invalid link is rolled back out of the local list so it
   // doesn't sit there looking like it worked when it never will.
   async function flushRelated(): Promise<string[]> {
     const errors: string[] = [];
@@ -1056,7 +1029,6 @@
     <div class="notes-field">
       <span class="sr">Notes</span>
       <MarkdownEditor bind:value={body} placeholderText="Add notes…  **bold**, - list, # heading" onLink={openWebLink} />
-      {#if body.length > NOTES_SOFT_LIMIT}<div class="notes-counter">{body.length} characters</div>{/if}
       {#if similarNotesHint}<p class="dup-name-hint">{similarNotesHint}</p>{/if}
     </div>
 
@@ -1092,16 +1064,9 @@
             />
           {/if}
 
-          <RelatedBlock
-            bind:showRelatedBlock {relatedTasks} bind:relatedInput {relatedSuggestions}
-            {projectNameFor} {addRelated} {removeRelated}
-            on:openRelated={(e) => dispatch('openRelated', e.detail)}
-          />
-
-          <BlockedByBlock
-            bind:showBlockedByBlock {blockingTasks} {unresolvedBlockers} {lastColByProject}
-            bind:blockedByInput {blockedBySuggestions} {projectNameFor}
-            {addBlockedBy} {removeBlockedBy}
+          <LinkedBlock
+            bind:showLinkedBlock {relatedTasks} {blockingTasks} {unresolvedBlockers} {lastColByProject}
+            bind:linkInput {linkSuggestions} {projectNameFor} {addLink} {removeLink}
             on:openRelated={(e) => dispatch('openRelated', e.detail)}
           />
 
@@ -1507,10 +1472,6 @@
   .section-chevron.open, .extras-panel :global(.section-chevron.open) { transform: rotate(90deg); }
   .section-toggle:hover .section-chevron { color: var(--text); }
   .notes-field { display: flex; flex-direction: column; gap: .3rem; }
-  .notes-counter {
-    font-family: var(--mono); font-size: var(--fs-xs); color: var(--faint);
-    text-align: right; margin-top: 3px;
-  }
   .dup-name-hint, .extras-panel :global(.dup-name-hint) { font-size: var(--fs-xs); color: var(--due-soon-ink); margin: 4px 0 0; line-height: 1.3; }
 
   /* .detail-block (the mandatory, always-visible Due date field) stays
@@ -1546,14 +1507,12 @@
   }
   .extras-panel :global(.related-title-link:hover) { color: var(--accent); text-decoration: underline; }
   .extras-panel :global(.related-proj) {
-    font-family: var(--mono); font-size: var(--fs-xs); color: var(--faint);
-    text-transform: uppercase; letter-spacing: .03em; white-space: nowrap;
+    font-family: var(--mono); font-size: var(--fs-xs); color: var(--faint); white-space: nowrap;
   }
   .extras-panel :global(.related-deleted .related-title) { color: var(--faint); font-style: italic; }
 
-  /* "Blocked by" reuses .related-row/.related-proj above — only the
-     done/not-done status pill and the badge's active (still-blocking)
-     tint are new. */
+  /* A blocker's done/not-done pill, and the count's tint while one still
+     blocks. */
   .extras-panel :global(.blocked-status) {
     font-size: var(--fs-xs); font-weight: 700; white-space: nowrap;
     padding: 1px 7px; border-radius: 999px;

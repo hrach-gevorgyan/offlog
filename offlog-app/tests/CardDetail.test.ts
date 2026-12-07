@@ -308,10 +308,10 @@ describe('CardDetail batches related/blocked-by/attachments into Save', () => {
     const { container, getByText, getByPlaceholderText, getByLabelText } = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
 
     await fireEvent.click(container.querySelector('.extras-toggle') as HTMLButtonElement);
-    await openExtraBlock(container, 'Related');
-    await fireEvent.input(getByPlaceholderText('Link another task…'), { target: { value: 'Other' } });
+    await openExtraBlock(container, 'Linked tasks');
+    await fireEvent.input(getByPlaceholderText('Find a task to link…'), { target: { value: 'Other' } });
     await waitFor(() => expect(getByText('Other task')).toBeTruthy());
-    await fireEvent.mouseDown(getByText('Other task'));
+    await fireEvent.click(getByLabelText('Link Other task as related'));
 
     // Picking a suggestion only edits the local list -- no write yet.
     expect(linkRelatedTask).not.toHaveBeenCalled();
@@ -326,14 +326,33 @@ describe('CardDetail batches related/blocked-by/attachments into Save', () => {
     const { container, getByText, getByLabelText } = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
 
     await fireEvent.click(container.querySelector('.extras-toggle') as HTMLButtonElement);
-    await openExtraBlock(container, 'Related');
+    await openExtraBlock(container, 'Linked tasks');
     await waitFor(() => expect(getByText('Other task')).toBeTruthy());
-    await fireEvent.click(getByLabelText('Remove link'));
+    await fireEvent.click(getByLabelText('Remove link to Other task, related'));
 
     expect(unlinkRelatedTask).not.toHaveBeenCalled();
 
     await fireEvent.click(getByLabelText('Close'));
     await waitFor(() => expect(unlinkRelatedTask).toHaveBeenCalledWith('task:1', 'task:2'));
+  });
+
+  it('a task already related is still offered as a blocker, and each link is removed on its own', async () => {
+    const other = mkTask({ _id: 'task:2', title: 'Other task' });
+    getRelatedTasks.mockResolvedValue([other]);
+    searchTasksForLinking.mockResolvedValue([other]);
+    const { container, getByPlaceholderText, findByLabelText, queryByLabelText, getByLabelText } = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    await fireEvent.click(container.querySelector('.extras-toggle') as HTMLButtonElement);
+    await openExtraBlock(container, 'Linked tasks');
+    await findByLabelText('Remove link to Other task, related');
+    await fireEvent.input(getByPlaceholderText('Find a task to link…'), { target: { value: 'Other' } });
+    const add = await findByLabelText('Link Other task as blocked by');
+    expect(queryByLabelText('Link Other task as related')).toBeNull();
+    await fireEvent.click(add);
+    await fireEvent.click(getByLabelText('Remove link to Other task, related'));
+    await fireEvent.click(getByLabelText('Close'));
+    await waitFor(() => expect(linkBlockedBy).toHaveBeenCalledWith('task:1', 'task:2'));
+    expect(unlinkRelatedTask).toHaveBeenCalledWith('task:1', 'task:2');
+    expect(linkRelatedTask).not.toHaveBeenCalled();
   });
 
   it('rolls back a blocked-by link that turns out to be a cycle at Save time', async () => {
@@ -343,10 +362,10 @@ describe('CardDetail batches related/blocked-by/attachments into Save', () => {
     const { container, getByText, getByPlaceholderText, queryByText, getByLabelText } = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
 
     await fireEvent.click(container.querySelector('.extras-toggle') as HTMLButtonElement);
-    await openExtraBlock(container, 'Blocked by');
-    await fireEvent.input(getByPlaceholderText("This task can't start until…"), { target: { value: 'Blocker' } });
+    await openExtraBlock(container, 'Linked tasks');
+    await fireEvent.input(getByPlaceholderText('Find a task to link…'), { target: { value: 'Blocker' } });
     await waitFor(() => expect(getByText('Blocker task')).toBeTruthy());
-    await fireEvent.mouseDown(getByText('Blocker task'));
+    await fireEvent.click(getByLabelText('Link Blocker task as blocked by'));
 
     await fireEvent.click(getByLabelText('Close'));
     await waitFor(() => expect(showError).toHaveBeenCalled());
@@ -378,9 +397,9 @@ describe('CardDetail batches related/blocked-by/attachments into Save', () => {
     const { container, getByText, getByLabelText } = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
 
     await fireEvent.click(container.querySelector('.extras-toggle') as HTMLButtonElement);
-    await openExtraBlock(container, 'Related');
+    await openExtraBlock(container, 'Linked tasks');
     await waitFor(() => expect(getByText('Other task')).toBeTruthy());
-    await fireEvent.click(getByLabelText('Remove link'));
+    await fireEvent.click(getByLabelText('Remove link to Other task, related'));
     await openExtraBlock(container, 'Attachments');
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     Object.defineProperty(input, 'files', { value: [new File(['x'], 'notes.txt', { type: 'text/plain' })], configurable: true });
