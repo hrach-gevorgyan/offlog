@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { closeOnBack, closeAll, discardTop, dropLayer, openLayers, isTopLayer } from '../src/lib/modalStack';
+import { closeOnBack, closeAll, discardTop, dropLayer, releaseLayer, openLayers, isTopLayer } from '../src/lib/modalStack';
 
 // modalStack.ts is pure JS with no Svelte/DOM dependency beyond
 // window.history/popstate (see its own header comment) — a real target
@@ -198,4 +198,21 @@ describe('modalStack focus return', () => {
     expect(document.activeElement).not.toBe(field);
     field.remove();
   });
+});
+
+it('a layer destroyed without closing leaves the stack, and Back still closes only what is above it', () => {
+  closeAll();
+  const below = vi.fn(), gone = vi.fn(), next = vi.fn();
+  closeOnBack(below);
+  const req = closeOnBack(gone);
+  const goneState = history.state;
+  closeOnBack(next);
+  expect(releaseLayer(req)).toBe(true);
+  expect(releaseLayer(req)).toBe(false);
+  expect(get(openLayers)).toBe(2);
+  window.dispatchEvent(new PopStateEvent('popstate', { state: goneState }));
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(below).not.toHaveBeenCalled();
+  expect(gone).not.toHaveBeenCalled();
+  closeAll();
 });

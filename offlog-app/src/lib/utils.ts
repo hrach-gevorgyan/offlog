@@ -53,7 +53,7 @@ export function localDateStr(d: Date): string {
 // RepeatReminderBlock's "next occurrence" preview -- both need the exact
 // same month-clamping behaviour or the preview would lie about what saving
 // actually produces.
-export function advanceDate(dateStr: string, freq: 'daily' | 'weekly' | 'monthly', interval = 1, weekdaysOnly = false): string {
+export function advanceDate(dateStr: string, freq: 'daily' | 'weekly' | 'monthly', interval = 1, weekdaysOnly = false, monthDay?: number): string {
   const step = Math.max(1, interval);
   const d = new Date(`${dateStr}T00:00:00`);
   if (freq === 'daily') {
@@ -71,7 +71,7 @@ export function advanceDate(dateStr: string, freq: 'daily' | 'weekly' | 'monthly
   // rolls to Mar 3, skipping February's occurrence entirely. Clamp to the
   // target month's real last day so a task due the 31st recurs on the
   // 28th/29th/30th of a shorter month.
-  const day = d.getDate();
+  const day = monthDay ?? d.getDate();
   const targetMonth = d.getMonth() + step; // may exceed 11 -- Date normalizes into a later year
   const daysInTargetMonth = new Date(d.getFullYear(), targetMonth + 1, 0).getDate();
   d.setDate(1); // avoid overflow while still on the original month
@@ -230,6 +230,13 @@ export function findDuplicateChecklistItems(items: { text: string }[]): string[]
 // The status a card shows under: its own, or the first one when its status
 // no longer exists (removed on another device while this task moved there).
 // Hiding it would make it vanish from the board until someone ran Repair.
+// The letter a shortcut was pressed with: Caps Lock and Shift make e.key a
+// capital, and a Cyrillic or Armenian layout makes it that script's letter.
+export function shortcutLetter(e: { key: string; code?: string }): string {
+  if (/^[a-z]$/i.test(e.key)) return e.key.toLowerCase();
+  return /^Key[A-Z]$/.test(e.code ?? '') ? e.code!.slice(3).toLowerCase() : e.key;
+}
+
 export function shownColumnId(task: { column_id: string }, columns: { id: string }[]): string | undefined {
   return columns.some(c => c.id === task.column_id) ? task.column_id : columns[0]?.id;
 }

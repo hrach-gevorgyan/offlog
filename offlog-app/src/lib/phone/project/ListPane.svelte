@@ -7,7 +7,8 @@
   import { createEventDispatcher, onDestroy } from 'svelte';
   import { fly } from 'svelte/transition';
   import type { ProjectDoc, TaskDoc } from '../../types';
-  import { modalOpen } from '../../store';
+  import { holdModal } from '../../modalHold';
+  import { shownColumnId } from '../../utils';
   import { closeOnBack, isTopLayer, dropLayer } from '../../modalStack';
   import { popIn, popOut, collapseIn, collapseOut } from '../../motion';
   import { leaves, returns } from '../rowMotion';
@@ -55,7 +56,7 @@
   // within it), so a row needs no status label of its own.
   $: groups = sort === 'Status'
     ? project.columns
-      .map(c => ({ id: c.id, name: c.name, rows: tasks.filter(t => t.column_id === c.id).sort((a, b) => pinCmp(pinnedFirst, a, b) || cmp(sort, a, b)) }))
+      .map(c => ({ id: c.id, name: c.name, rows: tasks.filter(t => shownColumnId(t, project.columns) === c.id).sort((a, b) => pinCmp(pinnedFirst, a, b) || cmp(sort, a, b)) }))
       .filter(g => g.rows.length)
     : [{ id: '', name: '', rows: [...tasks].sort((a, b) => pinCmp(pinnedFirst, a, b) || cmp(sort, a, b)) }].filter(g => g.rows.length);
   $: rows = groups.flatMap(g => g.rows);
@@ -78,14 +79,13 @@
   // rather than the project.
   let selecting = false;
   let selected = new Set<string>();
-  let prevModal = false;
+  let release: (() => void) | undefined;
   let leaveSelect: (() => void) | null = null;
   function startSelecting() {
     if (selecting) return;
     selecting = true;
     selected = new Set();
-    prevModal = $modalOpen;
-    modalOpen.set(true);
+    release = holdModal();
     leaveSelect = closeOnBack(endSelecting);
   }
   // Runs from the history entry's pop; on-screen exits call exitSelecting.
@@ -94,7 +94,7 @@
     selecting = false;
     selected = new Set();
     leaveSelect = null;
-    modalOpen.set(prevModal);
+    release?.();
   }
   function exitSelecting() { leaveSelect?.(); }
   // Unmounted while selecting: if select mode is the top layer, pop it; if a

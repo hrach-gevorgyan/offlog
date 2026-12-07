@@ -102,7 +102,8 @@
     if (pinnedFirst && !!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
     for (const { col, asc } of sortSpec) {
       const cmp = cmpOne(col, a, b);
-      if (cmp !== 0) return asc ? cmp : -cmp;
+      const empty = (t: TaskDoc) => col.startsWith('field:') && (t.custom_values?.[col] ?? '') === '';
+      if (cmp !== 0) return asc || empty(a) || empty(b) ? cmp : -cmp;
     }
     return 0;
   });

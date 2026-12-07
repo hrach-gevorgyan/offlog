@@ -249,7 +249,11 @@ function extractPriority(w: Work): 1 | 2 | 3 | null {
 function extractTags(w: Work): string[] {
   const tags: string[] = [];
   let m: RegExpExecArray | null;
-  while ((m = find(w, /(?:^|\s)#([a-z0-9_-]+)/i))) { tags.push(m[1]); take(w, m, 'tag'); }
+  while ((m = find(w, /(?:^|\s)#([\p{L}\p{M}\p{N}_-]+)/u))) {
+    const tag = m[1].toLowerCase();
+    if (!tags.includes(tag)) tags.push(tag);
+    take(w, m, 'tag');
+  }
   return tags;
 }
 

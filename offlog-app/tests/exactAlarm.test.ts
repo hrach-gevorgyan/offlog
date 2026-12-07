@@ -7,6 +7,8 @@ import { get } from 'svelte/store';
 const ln = vi.hoisted(() => ({
   exact: 'denied' as 'granted' | 'denied',
   schedule: vi.fn(),
+  cancel: vi.fn(),
+  pending: [] as { id: number; extra: unknown }[],
 }));
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
@@ -15,8 +17,8 @@ vi.mock('@capacitor/local-notifications', () => ({
     checkPermissions: async () => ({ display: 'granted' }),
     createChannel: async () => {},
     registerActionTypes: async () => {},
-    getPending: async () => ({ notifications: [] }),
-    cancel: async () => {},
+    getPending: async () => ({ notifications: ln.pending }),
+    cancel: (...a: unknown[]) => ln.cancel(...a),
     schedule: (...a: unknown[]) => ln.schedule(...a),
   },
 }));
@@ -102,5 +104,38 @@ describe('native reminders and exact alarms', () => {
     ln.schedule.mockClear();
     await n.recheckGrants(); // unchanged: nothing to redo
     expect(ln.schedule).not.toHaveBeenCalled();
+  });
+});
+
+describe('a reminder that is due but has not rung', () => {
+  afterEach(() => { vi.useRealTimers(); ln.pending = []; ln.cancel.mockReset(); });
+  const at = (h: number, m = 0) => new Date(2026, 5, 10, h, m);
+
+  it('held by quiet hours, it is armed again for their end', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: at(23, 30) });
+    localStorage.setItem('offlog_quiet_hours', JSON.stringify({ enabled: true, start: '22:00', end: '07:00' }));
+    tasks.list = [{ _id: 'task:a', title: 'A', reminder_at: at(23).toISOString() }];
+    const n = await load();
+    const { setQuietHours } = await import('../src/config');
+    setQuietHours({ enabled: true, start: '22:00', end: '07:00' });
+    await n.rescheduleAll();
+    expect(ln.schedule.mock.calls[0][0].notifications[0].schedule.at).toEqual(new Date(2026, 5, 11, 7));
+  });
+
+  it('an alarm Android runs late with is neither cancelled nor armed twice; an old one is cancelled', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: at(12) });
+    tasks.list = [{ _id: 'task:a', title: 'A', reminder_at: at(12, 30).toISOString() }];
+    const n = await load();
+    await n.rescheduleAll();
+    const armed = ln.schedule.mock.calls[0][0].notifications[0];
+    ln.pending = [armed];
+    ln.schedule.mockClear();
+    vi.setSystemTime(at(12, 33));
+    await n.rescheduleAll();
+    expect(ln.cancel).not.toHaveBeenCalled();
+    expect(ln.schedule).not.toHaveBeenCalled();
+    vi.setSystemTime(at(14));
+    await n.rescheduleAll();
+    expect(ln.cancel).toHaveBeenCalledTimes(1);
   });
 });

@@ -182,6 +182,17 @@ export function dropLayer(request: CloseFn): void {
   stack.splice(idx, 1);
   sync();
 }
+// The owner is being destroyed without having closed (its view was swapped for
+// another). Returns whether the layer was still open. Its history slot stays
+// as an inert entry, as with discardTop.
+export function releaseLayer(request: CloseFn): boolean {
+  const idx = stack.findIndex(e => e.request === request);
+  if (idx === -1) return false;
+  dropped.set(stack[idx].id, stack[idx - 1]?.id);
+  stack.splice(idx, 1);
+  sync();
+  return true;
+}
 // Every open overlay's window-level Escape handler sees the same
 // keystroke, so each must check this or one Escape also closes the layer
 // underneath.

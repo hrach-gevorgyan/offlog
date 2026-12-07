@@ -9,7 +9,7 @@
   import { init, activeProject, activeProjectId, activeSpaceId, projectTasks, projects, spaces, reloadTasks, errorToast, modalOpen, showError } from './lib/store';
   import { updateProject, subscribeUndo, undoDelete, getTaskById, getProjectNote, syncNow, syncOnResume, getCustomFieldDefs, subscribe as subscribeDb } from './lib/db';
   import type { CustomFieldDef, ProjectDoc, TaskDoc } from './lib/types';
-  import { filterTasks, type CustomFieldFilter } from './lib/utils';
+  import { filterTasks, shortcutLetter, type CustomFieldFilter } from './lib/utils';
   import { pendingOpenTaskId, notificationActionError } from './lib/notifications';
   import { undoToasts, offerUndo, dismissUndo, runUndo, holdUndo, releaseUndo, releasePointerHolds, shortTitle } from './lib/undoToast';
   import { applyTheme, watchSystemTheme, getThemeMode, setThemeMode, isEffectivelyDark, getHighContrast, setHighContrast } from './lib/theme';
@@ -93,6 +93,8 @@
   // change on every open.
   let quickAddSession = 0;
   let searchSession = 0;
+  // Open and not on its way out: opening it again would wipe what was typed.
+  let quickAddLive = false, searchLive = false;
   // Month view's "Add task" (a day cell tapped in Agenda's Month mode)
   // passes the tapped date through here so the new task's due date is
   // prefilled instead of blank — reset to null after every open so a
@@ -101,8 +103,8 @@
   let quickAddShared: SharedDraft | null = null;
   // Overlays render outside the inert wrapper, so nothing may open one
   // behind the App Lock screen.
-  function openQuickAdd(dueDate: string | null = null, shared: SharedDraft | null = null) { if (locked) return; quickAddSession++; quickAddDueDate = dueDate; quickAddShared = shared; showQuickAdd = true; }
-  function openSearch() { if (locked) return; searchSession++; showSearch = true; }
+  function openQuickAdd(dueDate: string | null = null, shared: SharedDraft | null = null) { if (locked || quickAddLive) return; quickAddLive = true; quickAddSession++; quickAddDueDate = dueDate; quickAddShared = shared; showQuickAdd = true; }
+  function openSearch() { if (locked || searchLive) return; searchLive = true; searchSession++; showSearch = true; }
 
   // Board's filter state lives here (not inside KanbanBoard) so the
   // Filters button can sit in this shared board-header row. List view
@@ -271,10 +273,11 @@
     // On the phone layout (a phone or tablet with a keyboard) the shortcuts
     // go to the phone's own Search tab and quick-add sheet.
     // Ctrl+F too: unhandled, it opens the browser engine's own find-on-page bar.
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'f')) { e.preventDefault(); if (get(isPhone)) switchTab('search'); else openSearch(); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key === 'n') { e.preventDefault(); if (get(isPhone)) { if (!get(modalOpen)) phoneActions.quickAdd(); } else openQuickAdd(); return; }
+    const letter = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey ? shortcutLetter(e) : '';
+    if (letter === 'k' || letter === 'f') { e.preventDefault(); if (get(isPhone)) switchTab('search'); else openSearch(); return; }
+    if (letter === 'n') { e.preventDefault(); if (get(isPhone)) { if (!get(modalOpen)) phoneActions.quickAdd(); } else openQuickAdd(); return; }
     // Always taken: unhandled, the browser engine prints the app's own window.
-    if ((e.ctrlKey || e.metaKey) && e.key === 'p') { e.preventDefault(); if (!get(modalOpen)) printProject(); return; }
+    if (letter === 'p') { e.preventDefault(); if (!get(modalOpen)) printProject(); return; }
     // Don't hijack "?" while the user is typing in a field.
     const el = e.target as HTMLElement;
     const typing = el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.isContentEditable;
@@ -369,7 +372,7 @@
     if (get(isPhone)) return handlePhoneWidgetUrl(host, url);
     closeAll();
     if (host === 'quickadd') { openQuickAdd(); return false; } // an overlay, not a view change
-    if (host === 'agenda' || host === 'today' || host === 'overdue') { showDashboard = false; showAgenda = true; return true; }
+    if (host === 'agenda' || host === 'today' || host === 'overdue') { showDashboard = false; showFocus = false; showAgenda = true; return true; }
     if (host === 'focus') { showDashboard = false; showAgenda = false; showFocus = true; return true; }
     if (host === 'dashboard') { showAgenda = false; showFocus = false; showDashboard = true; return true; }
     if (host === 'project') {
@@ -377,7 +380,7 @@
       // been deleted — same "don't land on a broken view" caution as the
       // localStorage view-restore below, just via a different trigger.
       const id = new URL(url).searchParams.get('id');
-      if (id && get(projects).some(p => p._id === id)) { showDashboard = false; goToProject(id); return true; }
+      if (id && get(projects).some(p => p._id === id)) { showDashboard = false; showAgenda = false; showFocus = false; goToProject(id); return true; }
     }
     return false;
   }
@@ -459,6 +462,8 @@
       const { listen } = await import('@tauri-apps/api/event');
       await listen('show-dashboard', () => goToDashboard());
       await listen('quick-capture', () => openQuickAdd());
+      // Closed to the tray or minimized: the page itself is never told.
+      await listen('window-away', () => { if (isAppLockEnabled() && getAppLockTimeoutMinutes() === 0) locked = true; });
       await listen('open-settings', () => { if (!locked) sidebarRef?.openSettings(); });
     } catch {
       // Tray menu items just won't do anything -- not worth an error toast
@@ -883,7 +888,7 @@
 
 {#if showQuickAdd && Desktop}
   {#key quickAddSession}
-    <svelte:component this={Desktop.QuickAdd} initialDueDate={quickAddDueDate} shared={quickAddShared} on:close={() => showQuickAdd = false} on:created={() => reloadTasks().catch(() => {})} />
+    <svelte:component this={Desktop.QuickAdd} initialDueDate={quickAddDueDate} shared={quickAddShared} on:closing={() => quickAddLive = false} on:close={() => showQuickAdd = false} on:created={() => reloadTasks().catch(() => {})} />
   {/key}
 {/if}
 
@@ -892,9 +897,10 @@
     <svelte:component
       this={Desktop.GlobalSearch}
       commands={paletteCommands}
-      on:close={() => showSearch = false}
+      on:closing={() => searchLive = false}
+      on:close={() => { showSearch = false; searchLive = false; }}
       on:notes={(e) => { showDashboard = false; showAgenda = false; showFocus = false; goToProject(e.detail); notesOpen = true; }}
-      on:open={(e) => { openSearchDetail(e.detail.task, e.detail.project); showSearch = false; }}
+      on:open={(e) => { openSearchDetail(e.detail.task, e.detail.project); showSearch = false; searchLive = false; }}
     />
   {/key}
 {/if}

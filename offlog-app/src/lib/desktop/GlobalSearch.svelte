@@ -25,7 +25,7 @@
 
   export let commands: Command[] = [];
 
-  const dispatch = createEventDispatcher<{ open: { task: TaskDoc; project: ProjectDoc }; notes: string; close: void }>();
+  const dispatch = createEventDispatcher<{ open: { task: TaskDoc; project: ProjectDoc }; notes: string; close: void; closing: void }>();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -38,6 +38,7 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
+    dispatch('closing');
     setTimeout(() => dispatch('close'), exitMs.medium);
   });
 

@@ -145,6 +145,15 @@ export interface TaskDoc {
   // advancing. Only meaningful alongside `recurrence: 'daily'`.
   // Absent/undefined = false.
   recurrenceWeekdaysOnly?: boolean;
+  // The day of the month a monthly task belongs to, while a shorter month
+  // holds it on an earlier one (31 -> 28 Feb). Absent = due_date's own day.
+  repeat_day?: number;
+  // The reminder a Snooze replaced, so a repeating task's next reminder keeps
+  // its own time. Absent = reminder_at was set by the user.
+  snoozed_from?: string;
+  // Local day a repeating task was last finished: it never rests in the last
+  // status, so Focus has nothing else to tell that it was done today.
+  last_done?: string;
   // Task linking: non-directional "related to" only, deliberately carrying
   // no blocks/blocked-by dependency semantics (see `blocked_by` below for
   // that). Other task ids this task names as related, stored forward-only on

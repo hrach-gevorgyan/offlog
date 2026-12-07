@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeFileName } from '../src/lib/shared/taskHelpers';
+import { dateFromToday, safeFileName } from '../src/lib/shared/taskHelpers';
 
 // An attachment's filename is data, not a path. It rides on the task doc, so
 // it can arrive from another device over sync or from a hand-edited backup --
@@ -45,4 +45,10 @@ describe('safeFileName', () => {
     expect(safeFileName('   ')).toBe('attachment');
     expect(safeFileName('/')).toBe('attachment');
   });
+});
+
+it('a month from a day the next month does not have is its last day', () => {
+  expect(dateFromToday(0, 1, '2026-01-31')).toBe('2026-02-28');
+  expect(dateFromToday(0, 1, '2026-08-31')).toBe('2026-09-30');
+  expect(dateFromToday(0, 1, '2026-12-15')).toBe('2027-01-15');
 });

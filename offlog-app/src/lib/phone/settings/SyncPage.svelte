@@ -148,7 +148,8 @@
       const pairedName = selectedHost.name;
       await pairWithHost(selectedHost, pairingCode);
       syncUrl = getSyncUrl();
-      if (!syncEnabled) { syncEnabled = true; setSyncEnabled(true); }
+      // pairWithHost's own start did nothing while sync was off.
+      if (!syncEnabled) { syncEnabled = true; setSyncEnabled(true); startSync().catch(() => {}); }
       selectedHost = null;
       pairingCode = '';
       pairSuccessName = pairedName;

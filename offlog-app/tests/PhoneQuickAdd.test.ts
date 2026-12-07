@@ -184,6 +184,18 @@ describe('phone Quick add', () => {
     }));
   });
 
+  it('a typed time goes with the date picked in its panel', async () => {
+    const { getByLabelText, container } = render(QuickAddSheet, {});
+    const input = await type(getByLabelText, 'Call mom 5pm');
+    await fireEvent.click(getByLabelText(/^(Due|Date)/));
+    await fireEvent.click([...document.querySelectorAll('button')].find(b => b.textContent?.trim().startsWith('Tomorrow'))!);
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(createTask).toHaveBeenCalled());
+    const opts = createTask.mock.calls[0][4] as { due_date: string; reminder_at: string };
+    const at = new Date(opts.reminder_at);
+    expect([opts.due_date, localDateStr(at), at.getHours()]).toEqual([tomorrow(), tomorrow(), 17]);
+  });
+
   it('"No date" beats a prefilled date', async () => {
     const { getByLabelText, getByRole, findByLabelText } = render(QuickAddSheet, { props: { dueDate: '2026-10-05' } });
     await type(getByLabelText, 'Someday');

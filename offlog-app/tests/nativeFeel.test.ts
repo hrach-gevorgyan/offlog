@@ -42,3 +42,10 @@ describe('installNativeFeel', () => {
     expect(document.body.classList.contains('native-feel')).toBe(false);
   });
 });
+
+it('catches a reload typed with Caps Lock or on a Russian layout', () => {
+  const k = (key: string, code: string) => isBrowserKey({ key, code, ctrlKey: true, altKey: false, metaKey: false });
+  expect(k('R', 'KeyR')).toBe(true);
+  expect(k('к', 'KeyR')).toBe(true);
+  expect(k('т', 'KeyN')).toBe(false);
+});

@@ -196,3 +196,15 @@ describe('backup and restore — the picked file', () => {
     expect((await getTasksForProject('project:p1')).length).toBe(3);
   });
 });
+
+it('a project restored without its space lands in Unsorted, tasks too', async () => {
+  await importJSON([
+    { _id: 'project:gone', type: 'project', space_id: 'space:nowhere', name: 'Lost', columns: [{ id: 'col:x', name: 'X' }], position: 0 },
+    { _id: 'task:gone', type: 'task', project_id: 'project:gone', space_id: 'space:nowhere', column_id: 'col:x', title: 'T', tags: [] },
+    { _id: 'space:new', type: 'space', name: 'New', position: 0 },
+    { _id: 'project:new', type: 'project', space_id: 'space:new', name: 'Kept', columns: [{ id: 'col:y', name: 'Y' }], position: 0 },
+  ] as any);
+  expect((await db.get('project:gone') as any).space_id).toBe('space:unsorted');
+  expect((await db.get('task:gone') as any).space_id).toBe('space:unsorted');
+  expect((await db.get('project:new') as any).space_id).toBe('space:new');
+});

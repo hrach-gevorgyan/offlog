@@ -27,7 +27,7 @@
   // Shared from another app (a tablet shows this layout): the title, plus a note.
   export let shared: SharedDraft | null = null;
 
-  const dispatch = createEventDispatcher<{ close: void; created: void }>();
+  const dispatch = createEventDispatcher<{ close: void; closing: void; created: void }>();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -40,6 +40,7 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
+    dispatch('closing');
     setTimeout(() => dispatch('close'), exitMs.large);
   });
 

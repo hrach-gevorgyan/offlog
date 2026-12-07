@@ -47,6 +47,9 @@
     ])
   );
 
+  // What a status really holds, filters aside.
+  const heldBy = (colId: string) => tasks.filter(t => shownColumnId(t, project.columns) === colId).length;
+
   // ── Quick add ──────────────────────────────────────────────────────────────
   let quickAddCol: string | null = null;
   let quickAddTitle = '';
@@ -114,9 +117,9 @@
   }
 
   async function onCardListDrop(e: DragEvent, colId: string) {
+    if (!dragTask) return; // a dragged status: the column's own drop
     e.preventDefault();
     e.stopPropagation();
-    if (!dragTask) return;
 
     const colTasks = tasksByCol[colId] ?? [];
     const newPos = computeGroupDropPosition(colTasks, dragOverIndex, dragTask);
@@ -212,10 +215,13 @@
   }
 
   async function archiveAll(col: { id: string; name: string }) {
-    if (!(await confirmAction(`Archive all ${tasksByCol[col.id]?.length} tasks in "${col.name}"?`, { confirmLabel: 'Archive' }))) return;
+    // Only what the filters show.
+    const shown = (tasksByCol[col.id] ?? []).map(t => t._id!);
+    const all = shown.length === heldBy(col.id) ? 'all ' : '', n = shown.length;
+    if (!(await confirmAction(`Archive ${all}${n} ${all ? '' : 'shown '}task${n === 1 ? '' : 's'} in "${col.name}"?`, { confirmLabel: 'Archive' }))) return;
     let ids: string[];
     try {
-      ids = await archiveColumnTasks(project._id, col.id);
+      ids = await archiveColumnTasks(project._id, col.id, shown);
       await reloadTasks();
     } catch {
       showError('Could not archive tasks. Please try again.');
@@ -285,8 +291,8 @@
     const oldLast = project.columns.at(-1);
     const newLast = cols.at(-1);
     if (oldLast && newLast && oldLast.id !== newLast.id) {
-      const nowDone = tasksByCol[newLast.id]?.length ?? 0;
-      const nowUndone = tasksByCol[oldLast.id]?.length ?? 0;
+      const nowDone = heldBy(newLast.id);
+      const nowUndone = heldBy(oldLast.id);
       const ok = await confirmAction(
         `"${newLast.name}" would become the last status, which is what counts as done. ` +
         `${nowDone} task${nowDone === 1 ? '' : 's'} in it will be treated as complete, and ${nowUndone} in "${oldLast.name}" will go back to not-done.`,
@@ -313,6 +319,7 @@
   let addColBefore: string | null = null;
 
   async function saveColRename(colId: string) {
+    if (editingColId !== colId) return; // Escape: the blur that follows must not save
     const name = editingColName.trim();
     if (name) {
       try {
@@ -343,9 +350,9 @@
   }
 
   async function doRemoveCol(colId: string) {
-    const colTasks = tasksByCol[colId] ?? [];
-    let msg = colTasks.length
-      ? `Remove status? ${colTasks.length} task${colTasks.length === 1 ? '' : 's'} will move to the first status.`
+    const held = heldBy(colId);
+    let msg = held
+      ? `Remove status? ${held} task${held === 1 ? '' : 's'} will move to the first status.`
       : 'Remove this status?';
     // Removing the *last* status promotes the one before it, and "done"
     // is positional — so every task sitting in that now-last status
@@ -354,7 +361,7 @@
     // that cards move to the first status.
     if (project.columns.at(-1)?.id === colId && project.columns.length > 1) {
       const promoted = project.columns.at(-2)!;
-      const affected = tasksByCol[promoted.id]?.length ?? 0;
+      const affected = heldBy(promoted.id);
       msg += ` "${promoted.name}" then becomes the last status, so its ${affected} task${affected === 1 ? '' : 's'} will count as done.`;
     }
     if (!(await confirmAction(msg, { danger: true, confirmLabel: 'Remove' }))) return;

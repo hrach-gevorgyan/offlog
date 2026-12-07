@@ -51,7 +51,8 @@
   let title = '';
   let body = '';
   let titleFocused = false;
-  let noteFocused = false;
+  // Typed in, not only tapped: a rename synced in meanwhile must survive.
+  let titleDirty = false;
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
 
   $: project = task ? $projects.find(p => p._id === task!.project_id) : undefined;
@@ -72,8 +73,8 @@
       if (pending) return;
       task = t && !t.deleted ? t : null;
       if (task) {
-        if (!titleFocused) title = task.title;
-        if (!noteFocused && !noteTimer && !noteDirty) body = task.body ?? '';
+        if (!titleFocused || !titleDirty) title = task.title;
+        if (!noteTimer && !noteDirty) body = task.body ?? '';
       }
     } catch {
       showError('Could not load this task. Please try again.');
@@ -188,12 +189,15 @@
   }
 
   function saveTitle() {
-    if (!task || !title.trim()) return;
+    if (!task || !title.trim() || !titleDirty) return;
     if (title !== task.title) save({ title }, 'Could not save the title. Please try again.');
   }
   function commitTitle() {
     titleFocused = false;
+    const typed = titleDirty;
+    titleDirty = false;
     if (!task) return;
+    if (!typed) { title = task.title; return; }
     if (!title.trim()) { title = task.title; return; }
     if (title !== task.title) save({ title }, 'Could not save the title. Please try again.');
   }
@@ -234,7 +238,7 @@
 
   async function skip() {
     if (!task) return;
-    const before = { due_date: task.due_date, reminder_at: task.reminder_at, checklist: task.checklist };
+    const before = { due_date: task.due_date, reminder_at: task.reminder_at, checklist: task.checklist, repeat_day: task.repeat_day, snoozed_from: task.snoozed_from };
     const tid = task._id;
     try {
       const next = await skipRecurrence(tid);
@@ -485,12 +489,12 @@
 
   <div class="ttl" use:watchTitle>
     {#if canFinish}<button class="chk" class:prio={task.priority >= 2 && !!PRIORITY_COLOR[task.priority]} style:--prio={task.priority >= 2 ? PRIORITY_COLOR[task.priority] ?? null : null} class:on={done} aria-label={done ? 'Mark not done' : 'Finish'} on:click={toggleDone}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
-    <textarea rows="1" bind:value={title} use:autosize={title} aria-label="Title" placeholder="Task title"
+    <textarea rows="1" bind:value={title} use:autosize={title} on:input={() => titleDirty = true} aria-label="Title" placeholder="Task title"
       on:focus={() => titleFocused = true} on:blur={commitTitle} on:keydown={onTitleKey}></textarea>
   </div>
   {#if titleHint}<p class="p-say hint" class:indent={canFinish}>{titleHint}</p>{/if}
 
-  <div class="note" class:indent={canFinish} on:focusin={() => noteFocused = true} on:focusout={() => { noteFocused = false; flushNote(); }} role="group" aria-label="Note">
+  <div class="note" class:indent={canFinish} on:focusout={flushNote} role="group" aria-label="Note">
     {#if NoteEditor}<svelte:component this={NoteEditor} bind:value={body} placeholderText="Add a note" onLink={openLink} />{/if}
   </div>
   {#if body.length > 500}<p class="p-say count">{body.length} characters</p>{/if}
@@ -528,7 +532,7 @@
     <button class="p-row" aria-label="Tags: {task.tags.length ? task.tags.map(t => '#' + t).join(' ') : 'none'}" on:click={() => openSheet('tags')}>
       <span class="p-ico">{@html I.tag}</span>
       {#if task.tags.length}
-        <span class="p-k tags">{#each task.tags.slice(0, 3) as t (t)}<span class="p-tag plain" style="--tag:{tagColor(t)}">{t}</span>{/each}{#if task.tags.length > 3}<span class="more-tags">+{task.tags.length - 3}</span>{/if}</span>
+        <span class="p-k tags">{#each [...new Set(task.tags)].slice(0, 3) as t (t)}<span class="p-tag plain" style="--tag:{tagColor(t)}">{t}</span>{/each}{#if task.tags.length > 3}<span class="more-tags">+{task.tags.length - 3}</span>{/if}</span>
       {:else}<span class="p-k empty"><span>Add tags</span></span>{/if}
     </button>
     {#if blocking.length}

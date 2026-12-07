@@ -8,10 +8,11 @@
   import { resolveTagColor, soften } from '../tagColors';
   import { PRIORITY_COLOR } from '../constants';
   import { ATTACHMENT_MAX_BYTES, isAttachmentExtensionAllowed, isAttachmentImage, attachmentExtension, attachmentMimeType } from '../attachments';
-  import { reloadTasks, showError, modalOpen, projects, spaces } from '../store';
+  import { reloadTasks, showError, projects, spaces } from '../store';
   import { groupProjects } from '../shared/projectGroups';
   import { confirmAction } from '../confirm';
-  import { closeOnBack, isTopLayer } from '../modalStack';
+  import { closeOnBack, isTopLayer, releaseLayer } from '../modalStack';
+  import { holdModal } from '../modalHold';
   import { trapFocus } from '../focusTrap';
   import PinStar from './PinStar.svelte';
   import CalendarPicker from './CalendarPicker.svelte';
@@ -47,8 +48,11 @@
   let tagColorOverrides: Record<string, string> = {};
   onMount(() => { getTagColorOverrides().then(o => tagColorOverrides = o).catch(() => {}); });
 
-  export let task: TaskDoc;
-  export let project: ProjectDoc;
+  // Kept as opened: while this instance still saves on its way out, the parent's
+  // value may already be the next task, or none.
+  let taskProp: TaskDoc, projectProp: ProjectDoc;
+  export { taskProp as task, projectProp as project };
+  const task = taskProp, project = projectProp;
 
   const dispatch = createEventDispatcher<{ close: void; openRelated: string }>();
     // Closing hides the markup first and only tells the parent once the outro
@@ -68,14 +72,19 @@
   // gesture while finish() is still saving leaves that save to finish (`saving`),
   // or the edit is written twice.
   let leaving = false;
-  const requestClose = closeOnBack(() => {
-    if (!leaving && !saving) persist().then(reportErrors, () => reportErrors(['Could not save the task. Please try again.']));
+  const saveOnTheWay = () => { if (!leaving && !saving) persist().then(reportErrors, () => reportErrors(['Could not save the task. Please try again.'])); };
+  const layer = closeOnBack(() => {
+    saveOnTheWay();
     __introReady = false;
     setTimeout(() => dispatch('close'), exitMs.medium);
   });
+  // A save that outlives the window must not navigate back from what replaced it.
+  function requestClose() { if (!destroyed) layer(); }
+  // Replaced by another task or view without closing.
+  onDestroy(() => { if (releaseLayer(layer)) saveOnTheWay(); });
 
   function onWindowKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented || !isTopLayer(requestClose)) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || !isTopLayer(layer)) return;
     // The project list closes first, back to its menu row.
     if (movePlace) { movePlace = null; moveItemEl?.focus(); return; }
     // An open ⋯ menu takes the first Escape; the editor the next.
@@ -176,10 +185,15 @@
     { value: '3', label: 'High', dotColor: PRIORITY_COLOR[3] },
   ];
   let due_date = task.due_date ?? '';
-  let reminder_at = task.reminder_at ? isoToLocalInput(task.reminder_at) : '';
+  const reminderAtOpen = task.reminder_at ? isoToLocalInput(task.reminder_at) : '';
+  let reminder_at = reminderAtOpen;
   let remindOnDue = task.remindOnDue ?? false;
 
-  $: if (remindOnDue && due_date) reminder_at = dueDateToReminderInput(due_date);
+  // Only a changed date moves it: recomputing on open would replace a snoozed
+  // or already shown reminder, and ring it again.
+  $: if (remindOnDue && due_date) reminder_at = task.remindOnDue && due_date === task.due_date ? reminderAtOpen : dueDateToReminderInput(due_date);
+  // With no date left the reminder has nothing to follow, and its controls are off.
+  $: if (remindOnDue && !due_date) { remindOnDue = false; if (task.due_date) reminder_at = ''; }
   // Recurrence needs a due_date to advance from — see db.ts's
   // spawnNextRecurrence() comment. Clearing the due date while a repeat
   // rule is set would leave a rule nothing can act on, so clear it too
@@ -333,8 +347,8 @@
   let TaskHistoryPanelComp: typeof import('../shared/TaskHistoryPanel.svelte').default | null = null;
   let loadingHistory = false;
 
+  onDestroy(holdModal());
   onMount(async () => {
-    modalOpen.set(true);
     try {
       [allTags, projectTags, customFields] = await Promise.all([getAllTags(), getAllTags(project._id), getCustomFieldDefs()]);
       await Promise.all([loadRelatedTasks(), loadBlockingTasks()]);
@@ -342,7 +356,6 @@
       showError('Could not load task details. Please try again.');
     }
   });
-  onDestroy(() => modalOpen.set(false));
 
   async function loadHistory() {
     if (showHistory) { showHistory = false; return; }
@@ -617,7 +630,7 @@
   // the text wins.
   function onFilePaste(e: ClipboardEvent) {
     const files = Array.from(e.clipboardData?.files ?? []);
-    if (!files.length || !isTopLayer(requestClose)) return;
+    if (!files.length || !isTopLayer(layer)) return;
     const el = e.target as HTMLElement | null;
     const typing = el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || !!el?.closest?.('[contenteditable="true"]');
     if (typing && e.clipboardData!.types.includes('text/plain')) return;
@@ -751,6 +764,9 @@
   }
 
   async function persist(): Promise<string[]> {
+    // Typed but not entered yet.
+    addChecklistItem();
+    await addTag();
     await attachJob;
     const errors: string[] = [
       ...await flushAttachments(),
@@ -764,7 +780,8 @@
         title: title.trim() ? title : task.title, body,
         priority: priority as 1 | 2 | 3,
         due_date: due_date || null,
-        reminder_at: reminder_at ? new Date(reminder_at).toISOString() : null,
+        // The input drops seconds; untouched, it must not count as an edit.
+        reminder_at: reminder_at === reminderAtOpen ? task.reminder_at : reminder_at ? new Date(reminder_at).toISOString() : null,
         column_id, tags, pinned, remindOnDue,
         custom_values: customValues, checklist, recurrence,
         recurrenceInterval: recurrence ? recurrenceInterval : undefined,

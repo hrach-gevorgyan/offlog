@@ -70,6 +70,7 @@
   function startEdit(tag: string) { editingTag = tag; editingName = tag; }
 
   async function saveEdit(tag: string) {
+    if (editingTag !== tag) return; // Escape: the blur that follows must not save
     const next = editingName.trim().toLowerCase().replace(/\s+/g, '-');
     editingTag = null;
     if (!next || next === tag) return;
@@ -77,7 +78,8 @@
     // behavior) -- that's a wider-blast-radius action than plain delete,
     // so it needs at least as much confirmation, not less.
     const target = items.find(i => i.tag === next);
-    if (target && !(await confirmAction(`Merge "${tag}" into "${next}"? All ${target.count} task${target.count === 1 ? '' : 's'} tagged "${tag}" will be retagged "${next}" instead.`, { danger: true, confirmLabel: 'Merge' }))) return;
+    const count = items.find(i => i.tag === tag)?.count ?? 0;
+    if (target && !(await confirmAction(`Merge "${tag}" into "${next}"? ${count === 1 ? 'The 1 task' : `All ${count} tasks`} tagged "${tag}" will be retagged "${next}" instead.`, { danger: true, confirmLabel: 'Merge' }))) return;
     try {
       await renameTag(tag, next);
       await reloadTasks();

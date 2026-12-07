@@ -8,7 +8,7 @@
   import type { TaskDoc, ProjectDoc } from '../types';
   import { completionSnapshot } from '../completion';
   import { hapticToggle } from '../haptics';
-  import { today, loadFocusLock, saveFocusLock, type FocusLock } from '../focusLock';
+  import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, type FocusLock } from '../focusLock';
   import { onNewDay } from '../today';
   import { rankPicker, type Reason as SuggestReason } from '../shared/focusRank';
   import { offerUndo, shortTitle } from '../undoToast';
@@ -175,6 +175,7 @@
   let doneFromCol: Record<string, string> = {};
 
   async function markDone(t: TaskDoc) {
+    if (repeatDoneToday(t)) return; // again would finish the next one
     const proj = $projects.find(p => p._id === t.project_id);
     if (!proj) return;
     const lastCol = proj.columns.at(-1)?.id;
@@ -201,7 +202,7 @@
   // as done rather than looking identical to an untouched one.
   function isDone(t: TaskDoc): boolean {
     const proj = $projects.find(p => p._id === t.project_id);
-    return !!proj && t.column_id === proj.columns.at(-1)?.id;
+    return !!proj && focusDone(t, proj.columns.at(-1)?.id);
   }
   $: allDone = lock !== null && lockedTasks.length > 0 && lockedTasks.every(isDone);
 

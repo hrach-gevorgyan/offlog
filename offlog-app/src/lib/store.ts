@@ -6,7 +6,7 @@ import {
   scanConflicts, putSyncHostRecord, syncNow,
 } from './db';
 import { rescheduleAll, initNotificationListeners, checkPermission } from './notifications';
-import { initTauriSyncDefaults, checkForOtherHosts, watchSyncDataSetAside, initDeviceName, isNativePlatform, isTauri, syncsWithOwnSidecar, getDeviceId, getDeviceName } from '../config';
+import { initTauriSyncDefaults, checkForOtherHosts, watchSyncDataSetAside, initDeviceName, isNativePlatform, isTauri, syncsWithOwnSidecar, getDeviceId, getDeviceName, isSyncEnabled } from '../config';
 import { watchForStaleHost } from './discovery';
 import { runAutoBackupIfDue } from './autoBackup';
 import { updateTodayWidget } from './todayWidget';
@@ -150,7 +150,7 @@ export async function init() {
   // Android's reminders are OS alarms; desktop and web ones are JS timers.
   // Phones resync on resume; the tray window gets no such event, and its
   // replication may sit in a long retry wait from before the sleep.
-  if (!isNativePlatform()) watchForWake(() => { rescheduleAll().catch(() => {}); syncNow().catch(() => {}); });
+  if (!isNativePlatform()) watchForWake(() => { rescheduleAll().catch(() => {}); if (isSyncEnabled()) syncNow().catch(() => {}); });
 }
 
 // The desktop restarts NyxDB after a crash, sometimes after resting an hour;
@@ -159,7 +159,7 @@ export async function init() {
 export function watchSyncHostRestart() {
   if (!isTauri()) return;
   import('@tauri-apps/api/event')
-    .then(({ listen }) => listen('sync-host-restarted', () => { syncNow().catch(() => {}); }))
+    .then(({ listen }) => listen('sync-host-restarted', () => { if (isSyncEnabled()) syncNow().catch(() => {}); }))
     .catch(() => { /* no event bridge (tests, a non-Tauri host) */ });
 }
 

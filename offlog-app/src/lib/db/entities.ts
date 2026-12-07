@@ -833,6 +833,8 @@ export async function getBlockingTasks(taskId: string): Promise<TaskDoc[]> {
 // sync with a separately-stored boolean.
 export function isBlockerResolved(blocker: TaskDoc, lastColByProject: Record<string, string | undefined>): boolean {
   if (blocker.deleted) return true; // a deleted blocker can no longer hold anything up
+  // Nor can one in an archived project: it can't be reached to finish it.
+  if (!(blocker.project_id in lastColByProject)) return true;
   const lastCol = lastColByProject[blocker.project_id];
   return lastCol !== undefined && blocker.column_id === lastCol;
 }
@@ -942,7 +944,8 @@ function computeRecurrenceReset(doc: TaskDoc, proj: ProjectDoc): Partial<TaskDoc
   // every Monday stays on Monday even when completed on a Wednesday.
   // Advancing from "today" would drift the schedule on every late completion.
   const baseDate = doc.due_date ?? localDateStr(new Date());
-  const nextDate = advanceDate(baseDate, doc.recurrence, doc.recurrenceInterval, doc.recurrenceWeekdaysOnly);
+  const nextDate = advanceDate(baseDate, doc.recurrence, doc.recurrenceInterval, doc.recurrenceWeekdaysOnly, doc.repeat_day);
+  const monthDay = doc.recurrence === 'monthly' ? doc.repeat_day ?? Number(baseDate.slice(8)) : undefined;
 
   let nextReminder: string | null = null;
   if (doc.remindOnDue) {
@@ -954,14 +957,18 @@ function computeRecurrenceReset(doc: TaskDoc, proj: ProjectDoc): Partial<TaskDoc
     // Shift the reminder by the same wall-clock delta the due date moved,
     // so a reminder set for "the evening before" stays the evening before.
     const deltaMs = new Date(`${nextDate}T00:00:00`).getTime() - new Date(`${baseDate}T00:00:00`).getTime();
-    nextReminder = new Date(new Date(doc.reminder_at).getTime() + deltaMs).toISOString();
+    nextReminder = new Date(new Date(doc.snoozed_from ?? doc.reminder_at).getTime() + deltaMs).toISOString();
   }
 
   // Checklist structure carries over, but every item starts unchecked --
   // the new occurrence hasn't had any of its steps done yet.
   const resetChecklist = doc.checklist?.map(i => ({ text: i.text, done: false }));
 
-  return { column_id: firstColId, due_date: nextDate, reminder_at: nextReminder, checklist: resetChecklist };
+  return {
+    column_id: firstColId, due_date: nextDate, reminder_at: nextReminder, checklist: resetChecklist,
+    repeat_day: monthDay !== undefined && monthDay > Number(nextDate.slice(8)) ? monthDay : undefined,
+    snoozed_from: undefined, last_done: localDateStr(new Date()),
+  };
 }
 
 // Skip one recurrence occurrence: the same date/reminder/checklist advance a
@@ -977,7 +984,7 @@ export async function skipRecurrence(id: string): Promise<TaskDoc> {
   if (!proj) throw new Error("Could not find this task's project.");
   const reset = computeRecurrenceReset(doc, proj);
   if (!reset) throw new Error('This task is not set to repeat.');
-  const { column_id, ...rest } = reset;
+  const { column_id, last_done, ...rest } = reset;
   return updateTask(id, rest);
 }
 
@@ -1005,8 +1012,12 @@ export async function clearReminderIfUnchanged(id: string, reminderAt: string): 
 
 async function updateTaskImpl(id: string, changesOrCompute: Partial<TaskDoc> | ((doc: TaskDoc) => Partial<TaskDoc> | null)): Promise<TaskDoc> {
   const doc = await db.get<TaskDoc>(id);
-  const changes = typeof changesOrCompute === 'function' ? changesOrCompute(doc) : changesOrCompute;
-  if (!changes) return doc;
+  const asked = typeof changesOrCompute === 'function' ? changesOrCompute(doc) : changesOrCompute;
+  if (!asked) return doc;
+  // A date or reminder set anew no longer follows the old one.
+  const changes: Partial<TaskDoc> = { ...asked };
+  if (doc.repeat_day && 'due_date' in asked && asked.due_date !== doc.due_date && !('repeat_day' in asked)) changes.repeat_day = undefined;
+  if (doc.snoozed_from && 'reminder_at' in asked && asked.reminder_at !== doc.reminder_at && !('snoozed_from' in asked)) changes.snoozed_from = undefined;
 
   // Resolve project once -- needed both to detect "moved into the last
   // column" (this app's positional definition of "done") and, if so,
@@ -1023,7 +1034,10 @@ async function updateTaskImpl(id: string, changesOrCompute: Partial<TaskDoc> | (
   // moved somewhere else in the same call -- completion takes priority),
   // but everything else the caller sent (title/tags/priority edited in
   // the same CardDetail save, say) still applies normally.
-  const recurrenceReset = isCompleting && doc.recurrence && proj ? computeRecurrenceReset(doc, proj) : null;
+  // Computed from the task as edited: a step added, a date moved or Repeat
+  // turned off in the same save counts.
+  const edited: TaskDoc = { ...doc, ...changes };
+  const recurrenceReset = isCompleting && edited.recurrence && proj ? computeRecurrenceReset(edited, proj) : null;
   const finalChanges: Partial<TaskDoc> = recurrenceReset ? { ...changes, ...recurrenceReset } : changes;
 
   await db.put({ ...doc, ...finalChanges, updated_at: now(), source: currentSource() });
@@ -1034,7 +1048,7 @@ async function updateTaskImpl(id: string, changesOrCompute: Partial<TaskDoc> | (
   // a completed recurring task's diff list still reads as "what actually
   // changed" (due date moved, checklist reset) rather than being
   // swallowed by comparing against itself.
-  const skip = new Set(['updated_at', 'source', 'position', 'column_id']);
+  const skip = new Set(['updated_at', 'source', 'position', 'column_id', 'repeat_day', 'snoozed_from', 'last_done']);
   // undefined/null and an empty object/array both mean "nothing here".
   // CardDetail.save() always sends the full custom_values/checklist shape
   // (defaulting to {}/[]), while a task that never had either stores the field
@@ -1352,9 +1366,9 @@ export async function archiveTask(id: string): Promise<void> {
 }
 
 // Returns the ids it archived, so Undo restores exactly those.
-export async function archiveColumnTasks(projectId: string, columnId: string): Promise<string[]> {
+export async function archiveColumnTasks(projectId: string, columnId: string, only?: string[]): Promise<string[]> {
   const tasks = await getTasksForProject(projectId);
-  const toArchive = tasks.filter(t => t.column_id === columnId && !t.archived);
+  const toArchive = tasks.filter(t => (only ? only.includes(t._id!) : t.column_id === columnId) && !t.archived);
   if (!toArchive.length) return [];
   await Promise.all(toArchive.map(t => updateTask(t._id!, { archived: true })));
   return toArchive.map(t => t._id!);

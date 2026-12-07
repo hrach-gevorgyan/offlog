@@ -92,6 +92,7 @@ vi.mock('../src/lib/confirm', () => ({
 import { projects, spaces } from '../src/lib/store';
 import CardDetail from '../src/lib/desktop/CardDetail.svelte';
 import { get } from 'svelte/store';
+import { closeAll, openLayers } from '../src/lib/modalStack';
 import { undoToasts, runUndo } from '../src/lib/undoToast';
 
 function mkProject(): ProjectDoc {
@@ -839,5 +840,32 @@ describe('CardDetail steps', () => {
     expect(u.texts()).toEqual(['One', 'Three', 'Two']);
     await fireEvent.keyDown(u.getByLabelText('Edit step: One'), { key: 'ArrowUp', altKey: true });
     expect(u.texts()).toEqual(['One', 'Three', 'Two']);
+  });
+});
+
+describe('nothing typed is lost', () => {
+  it('replaced by another view, it saves itself and frees its layer', async () => {
+    closeAll();
+    const u = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    await fireEvent.input(u.getByPlaceholderText('Task title'), { target: { value: 'Kept' } });
+    expect(get(openLayers)).toBe(1);
+    u.unmount();
+    expect(get(openLayers)).toBe(0);
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:1', { title: 'Kept' }));
+  });
+
+  it('a tag typed but not entered is saved on close', async () => {
+    const u = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    const tag = u.container.querySelector('.tag-input, input[aria-label*="tag" i]') as HTMLInputElement;
+    await fireEvent.input(tag, { target: { value: 'Home' } });
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:1', { tags: ['home'] }));
+  });
+
+  it('opening and closing a task with a snoozed reminder writes nothing', async () => {
+    const u = render(CardDetail, { props: { task: mkTask({ reminder_at: '2026-07-15T10:23:45.123Z', due_date: '2026-07-15', remindOnDue: true }), project: mkProject() } });
+    await fireEvent.click(u.getByLabelText('Close'));
+    await waitFor(() => expect(reloadTasks).toHaveBeenCalled());
+    expect(updateTask).not.toHaveBeenCalled();
   });
 });

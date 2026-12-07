@@ -5,7 +5,7 @@
   import { getOpenTasksForFocusPicker, getTaskById, subscribe } from '../db';
   import { projects, showError } from '../store';
   import { PRIORITY_LABEL } from '../constants';
-  import { today, loadFocusLock, saveFocusLock, type FocusLock } from '../focusLock';
+  import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, type FocusLock } from '../focusLock';
   import { onNewDay } from '../today';
   import { actions, showToast, memo, sealUndo } from './nav';
   import { rankPicker, type Reason } from '../shared/focusRank';
@@ -74,7 +74,7 @@
   $: active = !!lock && locked.length > 0;
   $: isDone = (t: TaskDoc) => {
     const p = $projects.find(x => x._id === t.project_id);
-    return !!p && t.column_id === p.columns.at(-1)?.id;
+    return !!p && focusDone(t, p.columns.at(-1)?.id);
   };
   $: doneN = locked.filter(isDone).length;
   $: allDone = active && doneN === locked.length;
@@ -166,7 +166,7 @@
   {#if allDone}<p class="p-say">All done for today.</p>{/if}
   {#each locked as t (t._id)}
     <div class="lk">
-      <div class="c"><TaskCard task={t} on:open={() => actions.openTask(t)} on:changed={refresh} /></div>
+      <div class="c"><TaskCard task={t} finished={repeatDoneToday(t)} on:open={() => actions.openTask(t)} on:changed={refresh} /></div>
       <button class="p-ib" on:click={() => drop(t)} aria-label="Remove from focus: {t.title}">{@html I.x}</button>
     </div>
   {/each}

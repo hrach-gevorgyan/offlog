@@ -274,3 +274,13 @@ describe('reminderBody', () => {
     expect(reminderBody(t(null))).toBe('Reminder');
   });
 });
+
+it('keeps a repeating task\'s old reminder: the next one comes from it', async () => {
+  await seedSpace();
+  const project = await createProject('space:unsorted', 'Test');
+  const task = await createTask(project._id, 'space:unsorted', project.columns[0].id, 'Weekly');
+  const old = new Date(Date.now() - 30 * 3600e3).toISOString();
+  await updateTask(task._id!, { reminder_at: old, recurrence: 'weekly', due_date: '2026-03-02' });
+  await catchUpWeb([{ ...task, reminder_at: old, recurrence: 'weekly' }]);
+  expect((await db.get(task._id!) as any).reminder_at).toBe(old);
+});

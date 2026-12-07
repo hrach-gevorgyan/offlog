@@ -32,7 +32,7 @@
     else save(rule((v || null) as Rec | null, every, false), ERR);
   }
   // The same recurrence maths a real completion uses.
-  $: next = task.due_date && rec ? advanceDate(task.due_date, rec, every, rec === 'daily' && weekdays) : null;
+  $: next = task.due_date && rec ? advanceDate(task.due_date, rec, every, rec === 'daily' && weekdays, task.repeat_day) : null;
 
   // Interval and weekdays-only only mean something alongside a rule; without
   // one they are cleared, never left behind.

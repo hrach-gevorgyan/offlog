@@ -204,6 +204,17 @@ export async function importJSON(docs: ImportedDoc[]): Promise<{ ok: number; ski
     for (const row of r.rows) if ('doc' in row && row.doc) localById.set(row.id, row.doc);
   }
   const valid = candidates.map(d => sanitizeImportedDoc(d, localById.get(d._id)));
+  // One project's backup leaves its space out: where that space doesn't exist,
+  // the project and its tasks land in Unsorted instead of under nothing.
+  const projectDocs = valid.filter(d => d.type === 'project');
+  const spaceIds = [...new Set(projectDocs.map(d => d.space_id).filter((s): s is string => typeof s === 'string'))];
+  const have = new Set(valid.filter(d => d.type === 'space').map(d => d._id));
+  if (spaceIds.length) {
+    const r = await db.allDocs({ keys: spaceIds });
+    for (const row of r.rows as Array<{ id: string; error?: string; value?: { deleted?: boolean } }>) if (!row.error && !row.value?.deleted) have.add(row.id);
+  }
+  const homeless = new Set(projectDocs.filter(d => !have.has(d.space_id)).map(d => d._id));
+  for (const d of valid) if (homeless.has(d.type === 'task' ? d.project_id : d._id)) d.space_id = 'space:unsorted';
   // A doc whose id already exists locally must be overwritten with the
   // backup's content (restore "merges instead of duplicating"). Fetch each
   // existing doc's current _rev and attach it so bulkDocs treats a collision

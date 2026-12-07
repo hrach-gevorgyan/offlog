@@ -59,7 +59,7 @@ vi.mock('../src/lib/notifications', async () => {
 
 import TaskScreen from '../src/lib/phone/TaskScreen.svelte';
 import { projects, showError } from '../src/lib/store';
-import { unlinkRelatedTask, unlinkBlockedBy, deleteAttachment } from '../src/lib/db';
+import { subscribe, unlinkRelatedTask, unlinkBlockedBy, deleteAttachment } from '../src/lib/db';
 import { switchTab, push, stack, toast } from '../src/lib/phone/nav';
 import { dateFromToday } from '../src/lib/shared/taskHelpers';
 import { shortDate } from '../src/lib/phone/format';
@@ -153,6 +153,23 @@ describe('phone TaskScreen', () => {
   it('says so when the task no longer exists', async () => {
     const { findByText } = await open(null);
     expect(await findByText('This task was deleted.')).toBeTruthy();
+  });
+
+  it('a title only tapped does not undo a rename synced in meanwhile', async () => {
+    const { getByLabelText } = await open();
+    const t = getByLabelText('Title');
+    await fireEvent.focus(t);
+    stored = { ...stored!, title: 'Renamed on the PC' };
+    const feed = (subscribe as unknown as { mock: { calls: [() => Promise<void>][] } }).mock.calls.at(-1)![0];
+    await feed();
+    await fireEvent.blur(t);
+    expect(db.updateTask).not.toHaveBeenCalled();
+    await waitFor(() => expect((t as HTMLTextAreaElement).value).toBe('Renamed on the PC'));
+  });
+
+  it('opens a task holding the same tag twice', async () => {
+    await open(task({ tags: ['work', 'work'] }));
+    expect(document.querySelectorAll('.p-tag')).toHaveLength(1);
   });
 
   it('saves an edited title on blur, and refuses a blank one', async () => {

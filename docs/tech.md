@@ -233,8 +233,11 @@ ordering, `column_id` and the prefixes. In addition:
 
 - **Recurrence** (`daily`/`weekly`/`monthly`, interval, weekdays-only): one
   task per series. Finishing moves it back to the first status with the due
-  date advanced from the *original* date. Undo restores everything in
-  `COMPLETION_FIELDS` (due date, reminder, checklist), not just the status.
+  date advanced from the *original* date, computed from the task as edited in
+  that save. `repeat_day` brings a monthly task back to its own day after a
+  short month, `snoozed_from` keeps a Snooze out of the next reminder, and
+  `last_done` tells Focus it was finished today. Undo restores everything in
+  `COMPLETION_FIELDS`, not just the status.
 - **Attachments.** Bytes live in the task's `_attachments`, so they
   replicate with it; `TaskAttachment` holds metadata only, and its `key` is
   not the filename (two files can share one). 10 MB per file, 10 per task.
@@ -257,7 +260,8 @@ ordering, `column_id` and the prefixes. In addition:
   added from; the reverse is computed at read time (PouchDB can't write two
   docs atomically).
 - **Blocked by** (`blocked_by[]`): directional; a blocker's done-ness uses the
-  positional rule, so it can't drift.
+  positional rule, so it can't drift. A deleted blocker, or one in an archived
+  project, no longer blocks.
 
 ---
 
@@ -628,12 +632,15 @@ absolute ISO instant, independent of `due_date`.
   re-schedules all active tasks with a future reminder. Done, deleted or
   archived tasks simply drop out.
 - **Quiet hours** (`applyQuietHours()`) push a reminder to their end,
-  staggered, on every platform.
+  staggered, on every platform. Android re-arms by when a reminder rings, not
+  by `reminder_at`, and leaves an alarm due in the last 15 minutes alone: it
+  may only be late, and the plugin lists rung ones as pending too.
 - **Firing never writes to the task.** Desktop and web remember shown
   reminders in `offlog_fired_reminders` (localStorage, `id:reminder_at`,
   last 500). Clearing `reminder_at` would sync and cancel the phone's alarm,
   and offline clears would conflict. A fired reminder is cleared by catch-up
-  once 24 hours old. Permission is requested lazily, never on load.
+  once 24 hours old, except on a repeating task, whose next reminder comes
+  from it. Permission is requested lazily, never on load.
 
 **Android** schedules through `AlarmManager`, so reminders fire with the app
 closed. Task ids hash to 32-bit ints. Needs `POST_NOTIFICATIONS`,

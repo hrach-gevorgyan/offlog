@@ -101,6 +101,7 @@
   $: if (editingSpace) checkEditDuplicate(editingSpace._id, editingName, editingSpace.name); else editDupHint = '';
 
   async function saveEdit(s: SpaceDoc) {
+    if (editingId !== s._id) return; // Escape: the blur that follows must not save
     const name = editingName.trim();
     editingId = null;
     if (!name || name === s.name) return;

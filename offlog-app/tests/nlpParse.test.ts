@@ -337,3 +337,9 @@ describe('parseQuickAdd() -- spans and per-token escape', () => {
     expect(parseQuickAdd('Clean C:\\temp folder', [], NOW).title).toBe('Clean C:\\temp folder');
   });
 });
+
+it('tags: each once, lower case, any alphabet', () => {
+  const r = parseQuickAdd('Call #Work about tea #café #work #дом', []);
+  expect(r.tags).toEqual(['work', 'café', 'дом']);
+  expect(r.title).toBe('Call about tea');
+});

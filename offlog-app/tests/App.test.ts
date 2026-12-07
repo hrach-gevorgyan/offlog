@@ -18,7 +18,7 @@ vi.mock('../src/config', async (importOriginal) => {
 import App from '../src/App.svelte';
 import db, { createTask, deleteTask, getTaskById, putProjectNote, addCustomFieldDef } from '../src/lib/db';
 import { projects } from '../src/lib/store';
-import { closeAll } from '../src/lib/modalStack';
+import { closeAll, openLayers } from '../src/lib/modalStack';
 import { pendingOpenTaskId } from '../src/lib/notifications';
 
 async function renderReady(locked: boolean) {
@@ -189,5 +189,47 @@ describe('App Lock "Immediately"', () => {
       delete (document as { hidden?: boolean }).hidden;
       if (hidden) Object.defineProperty(Document.prototype, 'hidden', hidden);
     }
+  });
+});
+
+describe('keyboard shortcuts', () => {
+  it('Ctrl+N again keeps what was typed in Quick Add', async () => {
+    await renderReady(false);
+    const box = () => document.querySelector<HTMLInputElement>('[role="dialog"][aria-label="Quick add task"] input');
+    await fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
+    await waitFor(() => expect(box()).toBeTruthy());
+    await fireEvent.input(box()!, { target: { value: 'Half typed' } });
+    await fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
+    await new Promise(r => setTimeout(r, 50));
+    expect(box()!.value).toBe('Half typed');
+    closeAll();
+    await waitFor(() => expect(box()).toBeNull());
+    await fireEvent.keyDown(window, { key: 'N', ctrlKey: true }); // Caps Lock
+    await waitFor(() => expect(box()).toBeTruthy());
+  });
+
+  it('works on a Russian layout', async () => {
+    const { container } = await renderReady(false);
+    await fireEvent.keyDown(window, { key: 'л', code: 'KeyK', ctrlKey: true });
+    await waitFor(() => expect(container.ownerDocument.querySelector('.search-panel')).toBeTruthy());
+  });
+});
+
+// A task window swapped for another task's: the first saves itself, to itself.
+describe('opening another task over an edited one', () => {
+  it('keeps the edit, on the right task', async () => {
+    closeAll(); // layers other tests left
+    await renderReady(false);
+    const a = await firstProjectTask('Task A'), b = await firstProjectTask('Task B');
+    const title = () => document.querySelector<HTMLTextAreaElement>('.title-input');
+    pendingOpenTaskId.set(a._id!);
+    await waitFor(() => expect(title()?.value).toBe('Task A'));
+    await fireEvent.input(title()!, { target: { value: 'A edited' } });
+    pendingOpenTaskId.set(b._id!);
+    await waitFor(() => expect(title()?.value).toBe('Task B'));
+    await waitFor(async () => expect((await getTaskById(a._id!))?.title).toBe('A edited'));
+    expect((await getTaskById(b._id!))?.title).toBe('Task B');
+    expect(get(openLayers)).toBe(1);
+    closeAll();
   });
 });

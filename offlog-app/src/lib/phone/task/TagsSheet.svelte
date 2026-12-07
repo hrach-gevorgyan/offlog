@@ -56,7 +56,7 @@
 
 {#if tags.length}
   <div class="p-cpick">
-    {#each tags as t (t)}
+    {#each [...new Set(tags)] as t (t)}
       <button class="rm" on:click={() => set(tags.filter(x => x !== t))} aria-label="Remove tag {t}">
         <span class="p-tag" style="--tag:{color(t)}">#{t}<span class="x">{@html I.x}</span></span>
       </button>

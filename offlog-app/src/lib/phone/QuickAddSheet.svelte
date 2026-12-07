@@ -59,6 +59,11 @@
   let removedTags: string[] = [];
 
   $: parsed = parseQuickAdd(text, $projects, new Date(), dueDate ? new Date(dueDate + 'T12:00:00') : undefined);
+  function onDay(iso: string, day: string): string {
+    const at = new Date(iso), d = new Date(`${day}T00:00:00`);
+    d.setHours(at.getHours(), at.getMinutes(), 0, 0);
+    return d.toISOString();
+  }
   const exists = (id: string | null | undefined) => !!id && $projects.some(p => p._id === id);
   const remembered = lastProject();
   $: targetId = (exists(pickedProject) && pickedProject)
@@ -71,7 +76,9 @@
   // A typed date also beats the prefilled one.
   $: due = pickedDue !== undefined ? pickedDue : parsed.due_date ?? dueDate;
   $: priority = pickedPriority !== undefined ? pickedPriority : parsed.priority;
-  $: reminder = pickedReminder !== undefined ? pickedReminder : parsed.reminder_at;
+  // A typed time goes with a date picked in the panel.
+  $: typedReminder = parsed.reminder_at && pickedDue ? onDay(parsed.reminder_at, pickedDue) : parsed.reminder_at;
+  $: reminder = pickedReminder !== undefined ? pickedReminder : typedReminder;
   $: tags = [...parsed.tags.filter(t => !removedTags.includes(t)), ...addedTags.filter(t => !parsed.tags.includes(t))];
   // Highlighted only once the project was chosen, by hand or by @mention.
   $: projectSet = exists(pickedProject) || !!parsed.projectId;

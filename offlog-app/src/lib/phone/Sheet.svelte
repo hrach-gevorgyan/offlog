@@ -14,7 +14,7 @@
   import { get } from 'svelte/store';
   import { confirmRequest } from '../confirm';
   import { trapFocus } from '../focusTrap';
-  import { modalOpen } from '../store';
+  import { holdModal } from '../modalHold';
   import { prefersReducedMotion } from '../theme';
   import './phone.css';
 
@@ -79,13 +79,13 @@
     return () => (vv ?? window).removeEventListener('resize', onResize);
   });
 
-  let prevModal = false, opener: HTMLElement | null = null;
+  let release: (() => void) | undefined, opener: HTMLElement | null = null;
   onMount(() => {
     opener = document.activeElement as HTMLElement | null;
-    prevModal = $modalOpen; modalOpen.set(true); panel?.focus();
+    release = holdModal(); panel?.focus();
   });
   // Focus goes back to whatever opened the sheet, if it is still there.
-  onDestroy(() => { modalOpen.set(prevModal); if (opener?.isConnected) opener.focus(); });
+  onDestroy(() => { release?.(); if (opener?.isConnected) opener.focus(); });
   // The sticky title takes a hairline edge only while rows scroll under it.
   let scrolled = false;
 </script>

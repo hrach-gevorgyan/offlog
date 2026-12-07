@@ -817,6 +817,12 @@ pub fn run() {
                         api.prevent_close();
                         let _ = state_handle.save_window_state(window_state_flags());
                         let _ = w_hide.hide();
+                        let _ = state_handle.emit("window-away", ());
+                    }
+                    // App Lock's "Immediately": the page gets no visibilitychange
+                    // for a minimized or tray-hidden window.
+                    if matches!(event, tauri::WindowEvent::Resized(_)) && w_hide.is_minimized().unwrap_or(false) {
+                        let _ = state_handle.emit("window-away", ());
                     }
                 });
             }
@@ -910,7 +916,9 @@ pub fn run() {
             // fail .build() and panic the whole app on startup -- tray,
             // window and sync all gone over one key combo. Registration
             // failure must stay non-fatal: log and carry on.
-            if get_global_shortcut_enabled(app.handle().clone()) {
+            // Only the off marker decides: get_global_shortcut_enabled() also asks
+            // whether the key is held, which nothing has done yet.
+            if shortcut_off_path(app.handle()).map_or(true, |p| !p.exists()) {
                 if let Err(e) = app.global_shortcut().register(GLOBAL_SHORTCUT) {
                     log::warn!("global shortcut {GLOBAL_SHORTCUT} unavailable (already bound by another app?): {e}");
                 }

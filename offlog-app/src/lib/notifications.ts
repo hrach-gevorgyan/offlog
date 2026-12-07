@@ -300,7 +300,10 @@ const CATCH_UP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 // A failed clear isn't user-initiated and isn't worth a toast: the next
 // catch-up pass retries it.
+// A repeating task keeps its old reminder: finishing it derives the next one
+// from it.
 function clearStale(t: TaskDoc): Promise<void> {
+  if (t.recurrence) return Promise.resolve();
   const key = firedKey(t);
   return clearReminderIfUnchanged(t._id!, t.reminder_at!).then(() => forgetFired(key), () => {});
 }
@@ -366,6 +369,8 @@ async function ensureReminderChannel() {
   });
 }
 
+const LATE_ALARM_MS = 15 * 60 * 1000;
+
 async function scheduleNative(tasks: TaskDoc[]) {
   const { LocalNotifications } = await import('@capacitor/local-notifications');
   await ensureReminderChannel();
@@ -379,15 +384,28 @@ async function scheduleNative(tasks: TaskDoc[]) {
     }],
   });
   const pending = await LocalNotifications.getPending();
-  if (pending.notifications.length) {
-    await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+  // When a reminder rings, quiet hours included: one they hold is past its
+  // reminder_at and still has to ring.
+  const nowMs = Date.now();
+  const ringsAt = (t: TaskDoc, i = 0) => applyQuietHours(new Date(t.reminder_at!), i);
+  const upcoming = tasks.filter(t => t.reminder_at && ringsAt(t).getTime() > nowMs);
+  // A due alarm that Android may be running late with (no exact alarms, or
+  // staggered after quiet hours) is left alone; cancelling would silence it.
+  // The plugin also lists the ones that did ring, so re-arming would ring twice.
+  const due = new Map(tasks.filter(t => t.reminder_at && !upcoming.includes(t) && nowMs - ringsAt(t).getTime() < LATE_ALARM_MS).map(t => [numericId(t._id!), ringsAt(t).getTime()]));
+  const maybeLate = (n: { id: number; extra?: { at?: number } }) => {
+    const at = due.get(n.id);
+    return at !== undefined && typeof n.extra?.at === 'number' && n.extra.at >= at && n.extra.at - at < LATE_ALARM_MS;
+  };
+  const toCancel = pending.notifications.filter(n => !maybeLate(n));
+  if (toCancel.length) {
+    await LocalNotifications.cancel({ notifications: toCancel.map(n => ({ id: n.id })) });
   }
   if (get(exactAlarmState) === 'unsupported') await checkExactAlarmPermission();
   // isExactNotification must follow the grant: the plugin's schedule() opens
   // the system "Alarms & reminders" page by itself whenever an exact alarm
   // is requested without it, which would happen on every launch.
   const exact = get(exactAlarmState) === 'granted';
-  const upcoming = tasks.filter(t => t.reminder_at && new Date(t.reminder_at).getTime() > Date.now());
   const keys = new Set(upcoming.map(t => `${t._id}:${t.reminder_at}`));
   if (!exact && !exactNudged && knownReminders && [...keys].some(k => !knownReminders!.has(k))) {
     exactNudged = true;
@@ -399,8 +417,8 @@ async function scheduleNative(tasks: TaskDoc[]) {
       id: numericId(t._id!),
       title: t.title,
       body: reminderBody(t),
-      schedule: { at: applyQuietHours(new Date(t.reminder_at!), i) },
-      extra: { taskId: t._id },
+      schedule: { at: ringsAt(t, i) },
+      extra: { taskId: t._id, at: ringsAt(t, i).getTime() },
       actionTypeId: REMINDER_ACTION_TYPE,
       channelId: REMINDER_CHANNEL_ID,
       isExactNotification: exact,
@@ -501,12 +519,14 @@ async function completeTaskFromNotification(taskId: string): Promise<void> {
   const project = await db.get(task.project_id) as ProjectDoc;
   const lastCol = project.columns.at(-1);
   if (!lastCol) return;
-  await updateTask(taskId, { column_id: lastCol.id, reminder_at: null });
+  await updateTask(taskId, task.recurrence ? { column_id: lastCol.id } : { column_id: lastCol.id, reminder_at: null });
 }
 
 async function snoozeTaskFromNotification(taskId: string): Promise<void> {
   const at = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  await updateTask(taskId, { reminder_at: at });
+  const task = await getTaskById(taskId);
+  const from = task?.recurrence && !task.remindOnDue ? task.snoozed_from ?? task.reminder_at ?? undefined : undefined;
+  await updateTask(taskId, from ? { reminder_at: at, snoozed_from: from } : { reminder_at: at });
   // rescheduleAll() runs on the next store reload (triggered by the write
   // above via the live change feed) and will pick up the new reminder_at —
   // no need to reschedule this one notification directly here.

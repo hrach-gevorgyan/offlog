@@ -17,6 +17,8 @@
   // The date the surrounding section stands for; a date repeating it is hidden.
   export let sectionDate: string | null = null;
   export let menu = false;
+  // A repeating task already finished today (Focus): shown done, not finished again.
+  export let finished = false;
   // Search text to mark in the title.
   export let highlight = '';
   // A line under the title saying where a search matched: the matched text
@@ -27,7 +29,7 @@
 
   $: project = $projects.find(p => p._id === task.project_id);
   $: space = $spaces.find(s => s._id === task.space_id);
-  $: done = !!project && task.column_id === project.columns.at(-1)?.id;
+  $: done = finished || !!project && task.column_id === project.columns.at(-1)?.id;
   $: pill = task.due_date === sectionDate ? null : duePill(task.due_date, done, $today);
   $: steps = task.checklist ?? [];
   $: hit = split(task.title, highlight.trim());
@@ -45,7 +47,7 @@
 
   // The project list's path, so haptic, toast, Undo and errors match it.
   async function finish() {
-    if (!project || busy) return;
+    if (!project || busy || finished) return;
     busy = true;
     pending = !done;
     try {

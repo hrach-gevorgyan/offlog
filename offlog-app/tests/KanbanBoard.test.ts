@@ -408,3 +408,22 @@ describe('KanbanBoard archive Undo', () => {
     expect(unarchiveTask.mock.calls.map(c => c[0]).sort()).toEqual(['task:1', 'task:9']);
   });
 });
+
+describe('a filtered Board', () => {
+  it('Archive all takes only the tasks shown', async () => {
+    archiveColumnTasks.mockResolvedValueOnce(['task:1']);
+    const { getByLabelText } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask(), { ...mkTask(), _id: 'task:2', title: 'Hidden' }], search: 'Movable' });
+    await fireEvent.click(getByLabelText('Archive all tasks in Idea'));
+    await vi.waitFor(() => expect(archiveColumnTasks).toHaveBeenCalledWith('project:1', 'col:idea', ['task:1']));
+  });
+});
+
+it('a status dropped on another status\'s cards moves it', async () => {
+  const { reorderColumns } = await import('../src/lib/db');
+  vi.mocked(reorderColumns).mockResolvedValueOnce(mkProject());
+  const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+  const data = { effectAllowed: '', setData() {}, types: [] };
+  await fireEvent.dragStart(container.querySelectorAll('.col-header')[0], { dataTransfer: data });
+  await fireEvent.drop(container.querySelectorAll('.card-list')[1], { dataTransfer: data });
+  await vi.waitFor(() => expect(reorderColumns).toHaveBeenCalled());
+});

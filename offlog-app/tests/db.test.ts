@@ -3422,3 +3422,68 @@ describe('moveTaskToProject', () => {
     expect((await getTaskById(t._id!))!.project_id).toBe(a._id);
   });
 });
+
+describe('finishing a repeating task together with other edits', () => {
+  async function repeating(over: Record<string, unknown> = {}) {
+    await seedSpace();
+    const project = await createProject('space:unsorted', 'Repeats');
+    const task = await createTask(project._id, 'space:unsorted', project.columns[0].id, 'Water');
+    await updateTask(task._id!, { due_date: '2026-07-15', recurrence: 'weekly', ...over });
+    return { id: task._id!, first: project.columns[0].id, last: project.columns.at(-1)!.id };
+  }
+  const doc = async (id: string) => await db.get(id) as any;
+
+  it('keeps a step added and a date moved in the same save', async () => {
+    const { id, last, first } = await repeating();
+    await updateTask(id, { column_id: last, due_date: '2026-07-20', checklist: [{ text: 'New', done: true }] });
+    expect(await doc(id)).toMatchObject({ column_id: first, due_date: '2026-07-27', checklist: [{ text: 'New', done: false }] });
+  });
+
+  it('with Repeat turned off it is simply finished', async () => {
+    const { id, last } = await repeating();
+    await updateTask(id, { column_id: last, recurrence: null });
+    expect(await doc(id)).toMatchObject({ column_id: last, due_date: '2026-07-15' });
+  });
+
+  it('a monthly task on the 31st comes back to the 31st after a short month, until its date is changed', async () => {
+    const { id, last } = await repeating({ due_date: '2026-01-31', recurrence: 'monthly' });
+    await updateTask(id, { column_id: last });
+    expect((await doc(id)).due_date).toBe('2026-02-28');
+    await updateTask(id, { column_id: last });
+    expect((await doc(id)).due_date).toBe('2026-03-31');
+    await updateTask(id, { column_id: last });
+    await updateTask(id, { due_date: '2026-04-28' });
+    await updateTask(id, { column_id: last });
+    expect((await doc(id)).due_date).toBe('2026-05-28');
+  });
+
+  it('a snoozed reminder does not move the next one; one set by hand does', async () => {
+    const { id, last } = await repeating({ reminder_at: '2026-07-15T09:00:00.000Z' });
+    await updateTask(id, { reminder_at: '2026-07-15T10:04:30.000Z', snoozed_from: '2026-07-15T09:00:00.000Z' });
+    await updateTask(id, { column_id: last });
+    expect((await doc(id)).reminder_at).toBe('2026-07-22T09:00:00.000Z');
+    await updateTask(id, { reminder_at: '2026-07-22T10:00:00.000Z', snoozed_from: '2026-07-22T09:00:00.000Z' });
+    await updateTask(id, { reminder_at: '2026-07-22T12:00:00.000Z' });
+    await updateTask(id, { column_id: last });
+    expect((await doc(id)).reminder_at).toBe('2026-07-29T12:00:00.000Z');
+  });
+});
+
+it('a finished task in an archived project no longer blocks', async () => {
+  await seedSpace();
+  const p1 = await createProject('space:unsorted', 'A');
+  const p2 = await createProject('space:unsorted', 'B');
+  const x = await createTask(p1._id, 'space:unsorted', p1.columns.at(-1)!.id, 'X');
+  const t = await createTask(p2._id, 'space:unsorted', p2.columns[0].id, 'T');
+  await linkBlockedBy(t._id!, x._id!);
+  await archiveProject(p1._id);
+  expect((await getTaskIdsBlocked()).has(t._id!)).toBe(false);
+});
+
+it('archiveColumnTasks given a list archives only those', async () => {
+  await seedSpace();
+  const p = await createProject('space:unsorted', 'A');
+  const a = await createTask(p._id, 'space:unsorted', p.columns[0].id, 'a');
+  await createTask(p._id, 'space:unsorted', p.columns[0].id, 'b');
+  expect(await archiveColumnTasks(p._id, p.columns[0].id, [a._id!])).toEqual([a._id]);
+});

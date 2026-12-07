@@ -18,7 +18,12 @@ export function isoToLocalInput(iso: string): string {
 export function dateFromToday(days: number, months = 0, from?: string): string {
   const d = from ? new Date(`${from}T00:00:00`) : new Date();
   d.setHours(0, 0, 0, 0);
-  if (months) d.setMonth(d.getMonth() + months);
+  if (months) {
+    // A day the target month doesn't have becomes its last one (31 Jan -> 28 Feb).
+    const day = d.getDate();
+    d.setMonth(d.getMonth() + months);
+    if (d.getDate() !== day) d.setDate(0);
+  }
   d.setDate(d.getDate() + days);
   return localDateStr(d);
 }

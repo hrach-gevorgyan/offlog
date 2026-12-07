@@ -10,7 +10,7 @@
   import { today, onNewDay } from '../today';
   import type { TaskDoc, ProjectDoc } from '../types';
   import CardDetail from './CardDetail.svelte';
-  import { loadFocusLock, type FocusLock } from '../focusLock';
+  import { loadFocusLock, focusDone, type FocusLock } from '../focusLock';
 
   // Today and tomorrow by name; anything later by its day.
   function nextDueLabel(due: string, day: string): string {
@@ -66,7 +66,7 @@
 
   function isFocusTaskDone(t: TaskDoc): boolean {
     const proj = data?.allProjects.find(p => p._id === t.project_id);
-    return !!proj && t.column_id === proj.columns.at(-1)?.id;
+    return !!proj && focusDone(t, proj.columns.at(-1)?.id);
   }
 
   async function loadFocusSummary() {

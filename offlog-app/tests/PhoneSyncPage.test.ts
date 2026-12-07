@@ -412,6 +412,22 @@ describe('phone Sync page', () => {
     expect(pairWithHost).toHaveBeenCalledWith(host, '123456');
   });
 
+  it('Android: pairing while sync is off turns it on and starts it', async () => {
+    (window as { Capacitor?: unknown }).Capacitor = { getPlatform: () => 'android' };
+    const { getByText, getByLabelText, getByRole } = render(SettingsPage, { page: 'sync' });
+    const sw = document.querySelector('button[role="switch"][aria-checked="true"]');
+    if (sw) await fireEvent.click(sw);
+    await fireEvent.click(getByText('Connect a device'));
+    await fireEvent.click(getByText('Find my computer'));
+    (discoveredHosts as Writable<unknown[]>).set([{ uuid: 'h1', name: 'Office PC', address: '10.0.0.2', port: 1 }]);
+    await waitFor(() => getByText('Connect'));
+    await fireEvent.click(getByText('Connect'));
+    await fireEvent.input(getByLabelText('Pairing code'), { target: { value: '123456' } });
+    startSync.mockClear();
+    await fireEvent.click(getByText('Connect'));
+    await waitFor(() => expect(startSync).toHaveBeenCalled());
+  });
+
   it('Android: a failed pairing says why, and after three tries says what to check', async () => {
     (window as { Capacitor?: unknown }).Capacitor = { getPlatform: () => 'android' };
     const host = { uuid: 'h1', name: 'Office PC', address: '10.0.0.2', port: 1 };

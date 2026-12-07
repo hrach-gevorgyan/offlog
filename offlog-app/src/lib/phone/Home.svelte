@@ -12,7 +12,7 @@
   import type { ProjectDoc } from '../types';
   import { getDashboardData, getTaskById, subscribe } from '../db';
   import { spaces, projects, showError } from '../store';
-  import { loadFocusLock } from '../focusLock';
+  import { loadFocusLock, focusDone } from '../focusLock';
   import { prefersReducedMotion, claimStatusBar } from '../theme';
   import { push, actions } from './nav';
   import { greeting, shortDate } from './format';
@@ -37,7 +37,7 @@
       if (mine !== loadSeq) return;
       const last = (pid: string) => d.byProject[pid]?.lastColId;
       data = d;
-      focus = { total: locked.length, done: locked.filter(t => t!.column_id === last(t!.project_id)).length };
+      focus = { total: locked.length, done: locked.filter(t => focusDone(t!, last(t!.project_id))).length };
     } catch {
       if (mine === loadSeq) showError('Could not load Home. Reopen the app to try again.');
     }

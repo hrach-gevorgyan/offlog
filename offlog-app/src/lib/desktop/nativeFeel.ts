@@ -1,15 +1,17 @@
 // The Windows app is a page in a browser engine; this keeps the browser's own
 // habits out of it. Windows app only: in a real browser they belong to the user.
 
+import { shortcutLetter } from '../utils';
+
 // Shortcuts the engine would act on. A reload is the one that costs data: an
 // open task is saved only when it closes. Ctrl+F, Ctrl+K, Ctrl+N and Ctrl+P are
 // Offlog's own (App.svelte).
 const PLAIN = new Set(['F3', 'F5', 'F7', 'BrowserRefresh', 'BrowserForward', 'BrowserSearch']);
 const WITH_CTRL = new Set(['r', 'g', 'u', 's', 'o', 'j', 'h']);
-export function isBrowserKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey'>): boolean {
+export function isBrowserKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey'> & { code?: string }): boolean {
   if (PLAIN.has(e.key)) return true;
   // AltGr arrives as Ctrl+Alt and types letters in many layouts.
-  if (e.ctrlKey && !e.altKey && !e.metaKey) return WITH_CTRL.has(e.key.toLowerCase());
+  if (e.ctrlKey && !e.altKey && !e.metaKey) return WITH_CTRL.has(shortcutLetter(e));
   // Forward would reopen the history entry of a panel that is gone. Back stays:
   // it closes the open panel.
   return e.altKey && !e.ctrlKey && e.key === 'ArrowRight';

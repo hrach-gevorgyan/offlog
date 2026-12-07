@@ -36,7 +36,7 @@
   // db/entities.ts) -- a hand-rolled preview formula would drift from real
   // behaviour the moment either one changed without the other.
   $: nextOccurrence = due_date && recurrenceStr
-    ? advanceDate(due_date, recurrenceStr as 'daily' | 'weekly' | 'monthly', Number(recurrenceIntervalStr) || 1, recurrenceWeekdaysOnly)
+    ? advanceDate(due_date, recurrenceStr as 'daily' | 'weekly' | 'monthly', Number(recurrenceIntervalStr) || 1, recurrenceWeekdaysOnly, due_date === task.due_date ? task.repeat_day : undefined)
     : null;
   $: nextOccurrenceLabel = nextOccurrence
     ? fmtDay(dayOf(nextOccurrence), { weekday: true, year: true })
