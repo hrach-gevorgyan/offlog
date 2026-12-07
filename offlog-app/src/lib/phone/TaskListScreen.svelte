@@ -153,6 +153,7 @@
     transition: transform var(--dur-hover) var(--ease-hover);
   }
   .late-row .n { min-width: 26px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 13px; background: var(--danger); color: var(--on-accent); font-size: var(--p-fs-s); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  @media (orientation: landscape) and (max-height: 500px) { .late-row { padding-block: 8px; margin-bottom: 8px; } }
   .late-row:active { transform: scale(.98); }
   .late-row .lbl { flex: 1; }
   .late-row :global(svg) { width: 16px; height: 16px; color: var(--faint); }

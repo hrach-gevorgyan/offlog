@@ -99,8 +99,9 @@ async function menu(r: ReturnType<typeof setup>, label: string | RegExp) {
 }
 // Sheets finish closing only once their outro ends; with reduced motion
 // transitions take no time, so the close lands at once.
+let turned = false;
 window.matchMedia = ((q: string) => ({
-  matches: q.includes('reduce'), media: q, onchange: null,
+  matches: q.includes('reduce') || (turned && q.includes('landscape')), media: q, onchange: null,
   addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
 })) as unknown as typeof window.matchMedia;
 
@@ -240,6 +241,21 @@ describe('phone Project screen — board', () => {
     const { container } = setup();
     const stage = container.querySelector('.stage') as HTMLElement;
     expect(stage.querySelector('.glass h1')?.textContent).toBe('House');
+  });
+
+  it('sideways, every status shows at once with its own tasks, and + adds to the first', async () => {
+    turned = true;
+    try {
+      const r = setup();
+      const cols = [...r.container.querySelectorAll('.cols section')];
+      expect(cols.map(c => c.getAttribute('aria-label'))).toEqual(project.columns.map(c => c.name));
+      expect(cols.map(c => [...c.querySelectorAll('.card .t')].map(seen))).toEqual([['a', 'b', 'c'], ['d'], []]);
+      expect(r.container.querySelector('[role=tablist]')).toBeNull();
+      expect(get(addContext)).toEqual({ projectId: 'project:p', columnId: null });
+      const open = vi.spyOn(actions, 'openTask').mockImplementation(() => {});
+      await fireEvent.click(r.getByText('d'));
+      expect(open).toHaveBeenCalled();
+    } finally { turned = false; }
   });
 
   it('the title may wrap to two lines', () => {

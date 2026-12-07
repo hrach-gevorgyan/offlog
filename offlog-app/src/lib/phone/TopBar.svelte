@@ -85,10 +85,27 @@
   .head .split .sub { grid-area: sub; display: flex; align-items: center; gap: 8px; margin-right: 12px; overflow: visible; }
   .split .tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .head h1.root { margin-left: 0; }
-  /* Sideways, a page keeps a centred column with a wider gutter (PhoneApp),
-     so the bar stays inside it; a project screen keeps the 16px gutter. */
+  /* Sideways: one thin line, title then subtitle, and no panel around it. A
+     page keeps a centred column (PhoneApp), so the bar stays inside it. */
   @media (orientation: landscape) and (max-height: 500px) {
-    .stick { margin-inline: 0; padding-inline: 0; }
-    :global(.screen.board) .stick { margin-inline: calc(-1 * var(--p-edge)); padding-inline: var(--p-edge); }
+    .stick { margin: 0 0 4px; padding: 0; }
+    .stick::before { left: calc(-1 * var(--side)); right: calc(-1 * var(--side)); }
+    .stick.stick, .stick:has(> div > .sub) { --fade-out: 0px; }
+    h1, h1.wrap { font-size: 19px; white-space: nowrap; display: block; }
+    .ib, .acts :global(.ib) { height: 40px; }
+    .stick > div { display: flex; align-items: center; gap: 4px; min-height: var(--p-bar); }
+    .stick > div > .bar { display: contents; }
+    .stick .back { order: 0; flex-shrink: 0; }
+    .stick .ttl { order: 1; flex: 0 1 auto; padding: 0; }
+    .stick .acts { order: 3; margin: 0 -10px 0 auto; align-items: center; }
+    .stick > div > .sub, .head .sub { order: 2; margin: 0 0 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stick > div > .sub { flex: 1; min-width: 0; }
+    .stick.stage > .head.glass.fluid-panel { padding: 0; background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; }
+    .stage .ttl { display: flex; align-items: baseline; min-width: 0; flex: 1 1 auto; }
+    .stage h1 { flex: 0 1 auto; min-width: 0; }
+    .stage .sub { flex: 0 10000 auto; min-width: 0; }
+    .head > .bar.split .ttl { display: contents; }
+    .head > .bar.split h1 { order: 1; align-self: center; }
+    .head > .bar.split .sub { order: 2; flex: 1 1 auto; margin: 0 4px 0 8px; display: flex; overflow: visible; }
   }
 </style>

@@ -19,6 +19,7 @@
   import { localDateStr } from '../utils';
   import { onNewDay } from '../today';
   import { I } from './icons';
+  import { sideways } from './sideways';
   import { MARK_PATHS } from '../shared/mark';
   import { markIn } from '../motion';
 
@@ -107,7 +108,7 @@
   let heroEl: HTMLElement;
   function fadeHeroLines(y: number) {
     const body = heroEl?.querySelector<HTMLElement>('.hbody');
-    if (!body) return;
+    if (!body || $sideways) return;
     // All reads before any write: interleaving them forces a layout per line
     // on every scroll frame.
     const lines = Array.from(body.children) as HTMLElement[];
@@ -140,7 +141,7 @@
 <svelte:window on:pointerdown={hold} on:pointerup={letGo} on:pointercancel={letGo} />
 
 <div class="home">
-  <div class="appbar" style="--t:{t}">
+  <div class="appbar" style="--t:{$sideways ? 1 : t}">
     <span class="bt">
       <b>Offlog</b>
       <small>{firstRun ? 'No tasks yet' : total ? `${left} left` : 'Nothing due today'}</small>
@@ -149,6 +150,7 @@
   </div>
 
   <div class="scr" on:scroll={onScroll}>
+    <div class="lead">
     <div class="hero" bind:clientHeight={heroH} bind:this={heroEl}>
       {#if markShown}
         <div class="markwrap" aria-hidden="true" in:markEntrance>
@@ -187,6 +189,7 @@
       <button class="tile" on:click={() => push({ k: 'pinned' })}>
         <span class="top"><span class="ic">{@html I.pin}</span><b class:quiet={!pinned}>{pinned}</b></span><span class="lbl">Pinned</span>
       </button>
+    </div>
     </div>
 
     {#each shownSpaces as s (s._id)}
@@ -227,7 +230,7 @@
 
 <style>
   .home { position: absolute; inset: 0; overflow: hidden; }
-  .scr { position: absolute; inset: 0; overflow-y: auto; padding: 0 16px calc(96px + var(--tab-h, 0px)); scrollbar-width: none; }
+  .scr { position: absolute; inset: 0; overflow-y: auto; padding: 0 16px calc(var(--menu-end) + 72px); scrollbar-width: none; }
   .scr::-webkit-scrollbar { display: none; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 
@@ -306,12 +309,25 @@
      stays centred and wraps instead of running under the button. */
   .stat { font-size: var(--p-fs-s); color: var(--faint); text-align: center; text-wrap: balance; margin: 4px 0 0; padding: 0 56px; }
 
-  /* Sideways: a shorter hero, so the projects start on the first screen. */
+  /* Sideways: today and the three tiles share one row, so projects start at once. */
   @media (orientation: landscape) and (max-height: 500px) {
-    .hpanel { padding: 12px var(--p-in) 14px; }
-    .hi { margin-bottom: 6px; }
-    .count b { font-size: 40px; }
-    .track { margin-top: 10px; }
-    .markwrap { width: 180px; height: 180px; right: -60px; top: -24px; }
+    .scr { padding: 0 max(var(--side), calc((100% - var(--p-col)) / 2)) calc(var(--menu-end) + 12px); }
+    .appbar { padding-inline: calc(max(var(--side), calc((100% - var(--p-col)) / 2)) + 2px) max(var(--side), calc((100% - var(--p-col)) / 2)); }
+    .appbar::before { bottom: 0; }
+    .appbar .ibtn { margin-right: -10px; height: 40px; }
+    .bt b { font-size: 19px; }
+    .bt small, .markwrap { display: none; }
+    .lead { display: grid; grid-template-columns: 1.25fr 1.75fr; gap: 8px; padding-top: calc(var(--p-bar) + 4px); }
+    .hero { display: grid; margin: 0; padding: 0; overflow: visible; }
+    .hpanel { display: flex; align-items: center; padding: 8px 14px; border-radius: 14px; }
+    .hbody { gap: 6px; }
+    .hi { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+    .count b { font-size: 28px; }
+    .count span { font-size: var(--p-fs-m); }
+    .none { font-size: var(--p-fs-xl); margin: 0; }
+    .track { margin-top: 0; }
+    .tiles { margin: 0; }
+    .tile { padding: 9px 12px; gap: 4px; }
+    .p-sec.sec { margin-top: 4px; }
   }
 </style>

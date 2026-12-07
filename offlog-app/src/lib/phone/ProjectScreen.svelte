@@ -6,6 +6,7 @@
   import { actions, addContext, memo } from './nav';
   import { onMount, onDestroy, tick } from 'svelte';
   import { I } from './icons';
+  import { sideways } from './sideways';
   import { applyFilter, activeCount, EMPTY, type Filter, type Sort } from './project/filter';
   import { isList, setView } from './project/actions';
   import TopBar from './TopBar.svelte';
@@ -58,7 +59,7 @@
   // The + button adds to the status on show (the first one in List).
   // Never the last status: a task added there would be born finished, so +
   // on the Done pane adds to the default (first) status instead.
-  $: if (project) addContext.set({ projectId: id, columnId: list || (ci === project.columns.length - 1 && project.columns.length > 1) ? null : project.columns[ci]?.id ?? null });
+  $: if (project) addContext.set({ projectId: id, columnId: list || $sideways || (ci === project.columns.length - 1 && project.columns.length > 1) ? null : project.columns[ci]?.id ?? null });
   onDestroy(() => addContext.set(null));
 
   // Card decorations, refreshed on any change: links and blockers can be
@@ -98,7 +99,7 @@
 </script>
 
 {#if project}
-  <div class="scr">
+  <div class="scr" class:list>
     <TopBar panel wrap title={project.name} sub="{space?.name ?? ''} · {open} open{project.pinned ? ' · pinned' : ''}">
       <span slot="sub-end" class="vs" role="group" aria-label="View">
         <button class:on={!list} aria-pressed={!list} aria-label="Board" on:click={() => pickView(false)}>{@html I.board}</button>
@@ -138,8 +139,12 @@
 
 <style>
   /* Not positioned: the list's bulk bar anchors to the screen, not this scroller. */
-  .scr { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px 96px; scrollbar-width: none; }
+  .scr { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(var(--menu-end) + 72px); scrollbar-width: none; }
   .scr::-webkit-scrollbar { display: none; }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .scr { --p-edge: var(--side); padding-inline: var(--side); padding-bottom: calc(var(--menu-end) + 12px); }
+    .scr.list { padding-inline: max(var(--side), calc((100% - var(--p-col)) / 2)); }
+  }
   .fbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
   .fbar .p-pill { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); }
   /* Small to look at; the tap areas reach outward and into the header's edge. */

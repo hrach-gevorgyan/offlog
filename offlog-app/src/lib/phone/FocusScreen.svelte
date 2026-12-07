@@ -252,6 +252,7 @@
   .why.due_soon { color: var(--due-soon-ink); }
   .add { flex-shrink: 0; font-size: var(--p-fs-s); font-weight: 700; color: var(--accent-ink); }
   .picked .add { color: var(--faint); }
+  @media (orientation: landscape) and (max-height: 500px) { .meter.meter { padding-block: 10px; margin-bottom: var(--p-gap-m); } .mt.mt { margin-bottom: 8px; } .lrow.lrow { min-height: 48px; } }
   .meter { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); padding: 14px var(--p-in); margin: 0 0 var(--p-gap-l); }
   .mt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: var(--p-fs-m); }
   .mt span { color: var(--muted); font-size: var(--p-fs-s); }

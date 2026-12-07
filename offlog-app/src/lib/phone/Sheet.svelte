@@ -22,6 +22,8 @@
   export let label = '';
   // The confirm sheet: drawn above every other sheet, and owns Escape.
   export let raised = false;
+  // Quick add: a frosted card clear of the edges, over a light dim.
+  export let float = false;
 
   // `closing` fires as the exit starts, `close` once it has played.
   const dispatch = createEventDispatcher<{ closing: void; close: void }>();
@@ -94,9 +96,9 @@
 
 {#if open}
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-  <div class="psheet-scrim" class:raised on:click={requestClose} in:fade={scrimIn} out:fade={scrimOut}></div>
+  <div class="psheet-scrim" class:raised class:soft={float} on:click={requestClose} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div
-    class="psheet glass solid" class:raised class:dragging class:kbjump={kbJump} role="dialog" aria-modal="true" aria-label={label || title || 'Sheet'} tabindex="-1" bind:this={panel}
+    class="psheet glass solid" class:raised class:float class:dragging class:kbjump={kbJump} role="dialog" aria-modal="true" aria-label={label || title || 'Sheet'} tabindex="-1" bind:this={panel}
     on:scroll={() => (scrolled = panel.scrollTop > 4)}
     style:transform={dragY || kbOff ? `translateY(${dragY + kbOff}px)` : null}
     use:trapFocus
@@ -126,6 +128,24 @@
     padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
     transition: transform var(--dur-medium) var(--ease-standard);
   }
+  .psheet-scrim.soft { background: rgba(0,0,0,.16); }
+  .psheet.float {
+    left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding: 0 12px 12px; overflow: hidden;
+    border-width: 1px; border-color: var(--pop-edge); border-radius: 26px; box-shadow: inset 0 1px 0 var(--pop-hi), var(--elev-3);
+  }
+  .psheet.float .grab-zone { background: none; padding: 8px 0 4px; }
+  .psheet.float .grab { width: 32px; height: 4px; }
+  /* The frost sits on a layer of its own: a blurred sheet would be the
+     containing block of its fixed popovers. */
+  @supports (backdrop-filter: blur(1px)) {
+    @media (prefers-reduced-transparency: no-preference) {
+      :global(body:not(.reduce-transparency):not(.high-contrast)) .psheet.float { --glass-fill: transparent; }
+      :global(body:not(.reduce-transparency):not(.high-contrast)) .psheet.float::before {
+        content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+        background: color-mix(in srgb, var(--surface) 72%, transparent); backdrop-filter: blur(22px) saturate(1.3);
+      }
+    }
+  }
   .psheet-scrim.raised { z-index: 700; }
   .psheet.raised { z-index: 701; }
   .psheet.dragging, .psheet.kbjump { transition: none; }
@@ -138,5 +158,11 @@
   /* Sideways, a sheet keeps a phone's width, centred. */
   @media (orientation: landscape) and (max-height: 500px) {
     .psheet { left: max(0px, calc((100% - 600px) / 2)); right: max(0px, calc((100% - 600px) / 2)); max-height: 94dvh; }
+    .grab-zone { padding: 7px 0 5px; }
+    h2 { top: 17px; margin-bottom: 4px; font-size: var(--p-fs-l); }
+    .psheet { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+    .psheet.float { left: max(8px, env(safe-area-inset-left, 0px), calc((100% - 680px) / 2)); right: max(8px, env(safe-area-inset-right, 0px), calc((100% - 680px) / 2)); bottom: 6px; padding-bottom: 8px; }
+    .psheet.float .grab-zone { padding: 6px 0 0; }
+    .psheet.float .grab { display: none; }
   }
 </style>

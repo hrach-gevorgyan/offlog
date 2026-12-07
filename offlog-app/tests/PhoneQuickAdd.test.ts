@@ -45,7 +45,7 @@ const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); retur
 const sheetClosing = () => (document.querySelector('.psheet') as HTMLElement | null)?.inert === true;
 
 async function type(getByLabelText: (s: string) => HTMLElement, text: string) {
-  const input = getByLabelText('Task title') as HTMLInputElement;
+  const input = getByLabelText('Task title') as HTMLTextAreaElement;
   await fireEvent.input(input, { target: { value: text } });
   return input;
 }
@@ -388,19 +388,22 @@ describe('phone Quick add', () => {
   describe('keyboard-up layout', () => {
     const panelOpen = (name: string) => !!document.querySelector(`.pick [role="group"][aria-label="${name}"]`);
 
-    it('title and Add share one row; the chips, with ?, sit right under it', async () => {
+    it('the project sits on top, then the title, then the chips with Add', async () => {
       const { getByLabelText } = render(QuickAddSheet);
-      const input = getByLabelText('Task title');
-      const compose = input.closest('.compose')!;
-      expect([...compose.children]).toEqual([input.parentElement, getByLabelText('Add')]);
-      expect(input.parentElement!.classList.contains('field')).toBe(true);
-      const chips = compose.nextElementSibling!;
-      expect(chips.classList.contains('p-chips')).toBe(true);
-      expect(chips.contains(getByLabelText('Quick add syntax help'))).toBe(true);
-      expect(chips.lastElementChild).toBe(getByLabelText('Quick add syntax help'));
-      // Nothing below the chips until there is something to show.
-      expect(chips.nextElementSibling).toBeNull();
-      expect(document.querySelector('.foot')).toBeNull();
+      const root = getByLabelText('Task title').closest('.qa-root')!;
+      expect([...root.children].map(e => e.className.split(' ')[0])).toEqual(['top', 'field', 'bar']);
+      expect(root.children[0].contains(getByLabelText(/^Project: /))).toBe(true);
+      expect(root.children[2].contains(getByLabelText('Due: No date'))).toBe(true);
+      expect(root.children[2].lastElementChild).toBe(getByLabelText('Add'));
+    });
+
+    it('pasted line breaks become spaces, and a keyboard line break adds the task', async () => {
+      const { getByLabelText } = render(QuickAddSheet);
+      const input = await type(getByLabelText, 'Buy paint\nand tape');
+      await waitFor(() => expect(input.value).toBe('Buy paint and tape'));
+      await fireEvent(input, new InputEvent('beforeinput', { inputType: 'insertLineBreak', cancelable: true, bubbles: true }));
+      await waitFor(() => expect(createTask).toHaveBeenCalled());
+      expect(createTask.mock.calls[0][3]).toBe('Buy paint and tape');
     });
 
     it('a panel drops the keyboard and keeps the chips; a pick brings the title back', async () => {
@@ -519,13 +522,13 @@ describe('phone Quick add', () => {
       expect(marks()).toEqual([]);
     });
 
-    it('set chips come first, Reminder right after Date, ? last', async () => {
+    it('set chips come first, Reminder right after Date', async () => {
       const { getByLabelText } = render(QuickAddSheet);
-      expect(chipLabels()).toEqual(['Due', 'Reminder', 'Project', 'Priority', 'Tags', 'Quick add syntax help']);
+      expect(chipLabels()).toEqual(['Due', 'Reminder', 'Priority', 'Tags']);
       await type(getByLabelText, 'Stretch #gym !low');
-      expect(chipLabels()).toEqual(['Priority', 'Tags', 'Due', 'Reminder', 'Project', 'Quick add syntax help']);
+      expect(chipLabels()).toEqual(['Priority', 'Tags', 'Due', 'Reminder']);
       await type(getByLabelText, 'Stretch #gym tomorrow 11:59pm');
-      expect(chipLabels()).toEqual(['Due', 'Reminder', 'Tags', 'Project', 'Priority', 'Quick add syntax help']);
+      expect(chipLabels()).toEqual(['Due', 'Reminder', 'Tags', 'Priority']);
     });
 
     it('tapping a recognised word offers to keep it as text, which escapes it in place', async () => {

@@ -134,7 +134,7 @@ Same presets and tokens. A new phone animation joins a row or doesn't exist.
 |---|---|---|
 | Screen push / back | `screenIn`/`screenOut`, `{ kind: $arrival }`, 300ms standard | Shared axis X; both screens move as a pair, so no 0.75x exit. Push: new slides in from the right (edge shadow), old drifts to −24% and dims to 0.4. Back mirrors it, leaving screen on top (`z-index: 1`). `.screen` is `position: absolute; inset: 0`. No frame shows empty background. |
 | Tab switch | `screenIn`/`screenOut` `kind: 'tab'` | Fade through with desktop timings: out 90ms accelerate, in 150ms decelerate after 90ms, scale .98→1. |
-| Nav bar indicator | `pillIn` (200ms standard); label/icon color `--dur-medium --ease-standard` | Grows from center only on a real tab switch (`$arrival === 'tab'`). |
+| Tab menu | `.sel` `transform --dur-large --ease-standard`; label/icon color `--dur-medium --ease-standard`; press `scale` hover tokens | One capsule slides to the chosen tab. |
 | Bottom sheet | `sheetIn` / `sheetOut({ from })`, scrim `scrimIn`/`scrimOut` | Travels its height + 40px, never fades. Duration from travel, bounded 200–400ms; out 0.75x accelerate. |
 | Sheet drag | `.psheet` `transform --dur-medium --ease-standard`; `.psheet.dragging { transition: none }` | 1:1 while held. Released under 90px: glides back. Past it: exit starts from `from: dragY`. |
 | Soft keyboard | sheets `.psheet.kbjump` (no transition), then `--dur-large --ease-standard`; nav bar `keyboardBarIn`, + button `keyboardFabIn` | Android resizes in one step (~250ms slide). The sheet is put back and glides to its new place (resizes under 80px ignored). Nav bar and + leave at once, rise back as the keyboard goes. |

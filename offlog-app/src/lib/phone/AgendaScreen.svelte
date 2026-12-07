@@ -233,7 +233,14 @@
   .none { display: flex; flex-direction: column; align-items: center; padding: 0 0 12px; }
   .none .p-empty { padding-bottom: 6px; }
   @media (orientation: landscape) and (max-height: 500px) {
-    .days button { height: 38px; gap: 1px; }
-    .n { width: 30px; height: 30px; }
+    /* The whole month on one screen. */
+    .month { padding-block: 2px; }
+    .month .nav { height: 36px; }
+    .mh { padding-bottom: 0; }
+    .wd { padding: 2px 0; }
+    .days button { height: 36px; }
+    .days .n { width: 28px; height: 26px; border-radius: 13px; }
+    .p-seg.p-seg.mode { height: 34px; box-sizing: border-box; }
+    .p-seg.p-seg.mode button { height: 28px; min-height: 0; padding: 0; line-height: 28px; }
   }
 </style>

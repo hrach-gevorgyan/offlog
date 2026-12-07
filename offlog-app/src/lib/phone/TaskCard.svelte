@@ -109,6 +109,7 @@
     -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
   }
   .card.slim { padding-block: 11px; }
+  @media (orientation: landscape) and (max-height: 500px) { .card, .card.slim { padding-block: 9px; } }
   .card:active { transform: scale(.98); }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
   .g { flex: 1; min-width: 0; display: flex; flex-direction: column; }

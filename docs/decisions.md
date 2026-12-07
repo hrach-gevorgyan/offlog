@@ -198,6 +198,13 @@ selection as a soft glow (`--sel-*`), neutral primary buttons, one icon set
 the phone. Don't re-propose a sticky-note card, a narrower Board column, or
 a close × on Settings. Tokens: tech.md.
 
+### The phone's tab menu is a floating glass pill, bottom middle, both ways up
+
+Sideways, the camera hole is always at the left or right end, so a side menu
+either collides with it or leaves an empty strip; both were built and rejected,
+as were icons in the title line. Bottom middle clears it on every phone and is
+the same upright.
+
 ### Calendar sync (.ics), live-subscribe or one-shot export: declined
 A live feed works only while the host PC is on and reachable, and Android
 can't host it; a one-shot export serves too rare a case. Reopen only for a

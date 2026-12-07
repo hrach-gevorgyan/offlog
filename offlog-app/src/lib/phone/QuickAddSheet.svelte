@@ -36,7 +36,7 @@
   const dispatch = createEventDispatcher<{ created: TaskDoc; close: void }>();
 
   let sheet: Sheet;
-  let input: HTMLInputElement;
+  let input: HTMLTextAreaElement;
   let text = shared ? literalTitle(shared.title, get(projects)) : '';
   let body = shared?.body ?? '';
   let saving = false;
@@ -89,7 +89,7 @@
   // Set chips lead, so a value just parsed is on screen rather than past the
   // row's edge; otherwise Reminder sits next to Date. A newly set chip
   // scrolls the row back to its start.
-  const CHIP_ORDER: PanelKind[] = ['due', 'reminder', 'project', 'priority', 'tags'];
+  const CHIP_ORDER: PanelKind[] = ['due', 'reminder', 'priority', 'tags'];
   let chipOn: Record<PanelKind, boolean>;
   $: chipOn = { due: !!due, reminder: !!reminder, project: projectSet, priority: !!priority, tags: tags.length > 0 };
   $: chipList = [...CHIP_ORDER.filter(k => chipOn[k]), ...CHIP_ORDER.filter(k => !chipOn[k])];
@@ -106,14 +106,13 @@
 
   // The input's own text is transparent; a mirror behind it draws the same
   // text with recognised tokens tinted. Both must share every metric that
-  // affects glyph placement (font, size, line-height, padding), and the
-  // mirror follows the input's horizontal scroll.
-  let mirror: HTMLDivElement;
+  // affects glyph placement (font, size, line-height, padding); the mirror
+  // also makes the field as tall as the text wraps to.
+  let field: HTMLDivElement;
   $: segments = toSegments(text, parsed.spans);
-  function syncScroll() { if (mirror && input) mirror.scrollLeft = input.scrollLeft; }
-  let syncFrame = 0;
-  const onSelectionChange = () => { cancelAnimationFrame(syncFrame); syncFrame = requestAnimationFrame(syncScroll); };
-  afterUpdate(() => { syncScroll(); updateFade(); });
+  // A title is one line, however it wraps: pasted line breaks become spaces.
+  $: if (text.includes('\n')) text = text.replace(/\s*\n\s*/g, ' ');
+  afterUpdate(updateFade);
 
   // Tapping a highlighted token offers to keep it as text: a backslash goes
   // in front of it (the parser's own escape), so the choice survives any
@@ -228,26 +227,27 @@
     window.addEventListener('keydown', onKeyCapture, true);
     window.addEventListener('click', onClickCapture, true);
     window.addEventListener('resize', updateFade);
-    document.addEventListener('selectionchange', onSelectionChange);
     stopKeyboard = trackKeyboard(h => (kbHeight = h));
     await tick();
     // A chip tapped before this tick already took the keyboard down.
     if (!panel) input?.focus();
     // A long shared title shows its start, though the caret is at the end.
-    if (shared && input) input.scrollLeft = 0;
+    if (shared && field) field.scrollTop = 0;
   });
   onDestroy(() => {
     clearTimeout(dupTimer);
     window.removeEventListener('keydown', onKeyCapture, true);
     window.removeEventListener('click', onClickCapture, true);
     window.removeEventListener('resize', updateFade);
-    document.removeEventListener('selectionchange', onSelectionChange);
-    cancelAnimationFrame(syncFrame);
     stopKeyboard();
   });
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Enter') { e.preventDefault(); add(); }
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); }
+  }
+  // Some Android keyboards send Enter only as a line break.
+  function onBeforeInput(e: InputEvent) {
+    if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); add(); }
   }
 
   async function add() {
@@ -295,42 +295,46 @@
   }
 </script>
 
-<Sheet bind:this={sheet} label="Add task" on:close>
+<Sheet bind:this={sheet} label="Add task" float on:close>
   <!-- One column capped at the sheet's own room: the compose row and chips
        stay put; only the help or the panel below them scrolls. -->
   <div class="qa-root">
-    <div class="compose">
-      <div class="field">
-        <div class="mirror" aria-hidden="true" bind:this={mirror}>{#each segments as s}{#if s.kind}<mark class="tok">{s.text}</mark>{:else}{s.text}{/if}{/each}</div>
-        <input
-          bind:this={input} bind:value={text} class="qa" placeholder="What needs doing?"
-          autocomplete="off" enterkeyhint="done" aria-label="Task title" on:keydown={onKey} on:focus={onTitleFocus}
-          on:click={onTitleTap} on:input={() => (keep = null)} on:scroll={syncScroll}
-        />
-      </div>
-      <button class="send" on:mousedown={holdFocus} on:click={add} disabled={!parsed.title || !project || saving} aria-label="Add">{@html I.up}</button>
+    <div class="top">
+      <button class="proj" class:on={projectSet} aria-expanded={panel === 'project'} on:click={() => onChip('project')} aria-label="Project: {project?.name ?? 'none'}">
+        {#if space}<span class="p-dot" style="background:{soften(space.color)}"></span>{/if}<span class="pname">{project?.name ?? 'No project'}</span>{@html I.chev}
+      </button>
+      <button class="help" class:on={showHelp} on:mousedown={holdFocus} on:click={() => (showHelp = !showHelp)} aria-label="Quick add syntax help" aria-expanded={showHelp}>?</button>
     </div>
 
-    <div class="p-chips chips" class:fade-end={fadeEnd} bind:this={chipsEl} on:scroll={updateFade}>
-      {#if keep}
-        <button class="p-chip keep" on:mousedown={holdFocus} on:click={keepAsText} aria-label="Keep “{keep.word}” as text">{@html I.x}<span class="p-name">Keep “{keep.word}” as text</span></button>
-      {/if}
-      {#each chipList as k (k)}
-        {#if k === 'due'}
-          <button class="p-chip" class:on={!!due} aria-expanded={panel === 'due'} on:click={() => onChip('due')} aria-label="Due: {dueText(due)}">{@html I.date}{due ? dueText(due) : 'Date'}</button>
-        {:else if k === 'reminder'}
-          <button class="p-chip" class:on={!!reminder} aria-expanded={panel === 'reminder'} on:click={() => onChip('reminder')} aria-label="Reminder: {reminder ? reminderText(reminder) : 'none'}">{@html I.bell}{#if reminder}{reminderText(reminder)}{/if}</button>
-        {:else if k === 'project'}
-          <button class="p-chip" class:on={projectSet} aria-expanded={panel === 'project'} on:click={() => onChip('project')} aria-label="Project: {project?.name ?? 'none'}">
-            {#if space}<span class="p-dot" style="background:{soften(space.color)}"></span>{/if}<span class="p-name">{project?.name ?? 'No project'}</span>
-          </button>
-        {:else if k === 'priority'}
-          <button class="p-chip" class:on={!!priority} aria-expanded={panel === 'priority'} on:click={() => onChip('priority')} aria-label="Priority: {priority ? PRIORITY_LABEL[priority] : 'not set'}">{@html I.flag}{priority ? PRIORITY_LABEL[priority] : 'Priority'}</button>
-        {:else}
-          <button class="p-chip" class:on={tags.length > 0} aria-expanded={panel === 'tags'} on:click={() => onChip('tags')} aria-label="Tags: {tags.length ? tags.join(', ') : 'none'}">{@html I.tag}{tagText}</button>
+    <div class="field" bind:this={field}>
+      <div class="text">
+        <div class="mirror" aria-hidden="true">{#each segments as s}{#if s.kind}<mark class="tok">{s.text}</mark>{:else}{s.text}{/if}{/each}</div>
+        <textarea
+          rows="1" bind:this={input} bind:value={text} class="qa" placeholder="What needs doing?"
+          autocomplete="off" enterkeyhint="done" aria-label="Task title" on:keydown={onKey} on:beforeinput={onBeforeInput} on:focus={onTitleFocus}
+          on:click={onTitleTap} on:input={() => (keep = null)}
+        ></textarea>
+      </div>
+    </div>
+
+    <div class="bar">
+      <div class="p-chips chips" class:fade-end={fadeEnd} bind:this={chipsEl} on:scroll={updateFade}>
+        {#if keep}
+          <button class="p-chip keep" on:mousedown={holdFocus} on:click={keepAsText} aria-label="Keep “{keep.word}” as text">{@html I.x}<span class="p-name">Keep “{keep.word}” as text</span></button>
         {/if}
-      {/each}
-      <button class="p-chip help" class:on={showHelp} on:mousedown={holdFocus} on:click={() => (showHelp = !showHelp)} aria-label="Quick add syntax help" aria-expanded={showHelp}>?</button>
+        {#each chipList as k (k)}
+          {#if k === 'due'}
+            <button class="p-chip" class:on={!!due} aria-expanded={panel === 'due'} on:click={() => onChip('due')} aria-label="Due: {dueText(due)}">{@html I.date}{due ? dueText(due) : 'Date'}</button>
+          {:else if k === 'reminder'}
+            <button class="p-chip" class:on={!!reminder} aria-expanded={panel === 'reminder'} on:click={() => onChip('reminder')} aria-label="Reminder: {reminder ? reminderText(reminder) : 'none'}">{@html I.bell}{#if reminder}{reminderText(reminder)}{/if}</button>
+          {:else if k === 'priority'}
+            <button class="p-chip" class:on={!!priority} aria-expanded={panel === 'priority'} on:click={() => onChip('priority')} aria-label="Priority: {priority ? PRIORITY_LABEL[priority] : 'not set'}">{@html I.flag}{priority ? PRIORITY_LABEL[priority] : 'Priority'}</button>
+          {:else}
+            <button class="p-chip" class:on={tags.length > 0} aria-expanded={panel === 'tags'} on:click={() => onChip('tags')} aria-label="Tags: {tags.length ? tags.join(', ') : 'none'}">{@html I.tag}{tagText}</button>
+          {/if}
+        {/each}
+      </div>
+      <button class="send" on:mousedown={holdFocus} on:click={add} disabled={!parsed.title || !project || saving} aria-label="Add">{@html I.up}</button>
     </div>
 
     {#if body}
@@ -383,44 +387,52 @@
 </Sheet>
 
 <style>
-  /* Sheet.svelte: max-height 88dvh, a 27px handle zone, 16px + safe-area
-     bottom padding. The WebView resizes with the keyboard (adjustResize),
+  /* Sheet.svelte: max-height 88dvh, a 16px handle zone, 12px bottom padding. The WebView resizes with the keyboard (adjustResize),
      so dvh is the room actually left above it. */
   .qa-root {
     display: flex; flex-direction: column;
-    max-height: calc(88dvh - 27px - 16px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(88dvh - 16px - 12px - 2px);
   }
-  .compose, .chips, .snote, .note, .warn { flex: none; }
-  .compose { display: flex; align-items: center; gap: 8px; }
-  .field { position: relative; flex: 1; min-width: 0; display: flex; }
-  /* Inset, so a scrolling parent can't clip it. */
-  .field:focus-within { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 10px; }
+  .top, .bar, .snote, .note, .warn { flex: none; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .proj, .help { position: relative; border: 0; background: none; font: inherit; font-size: var(--p-fs-s); cursor: pointer; border-radius: 999px; color: var(--muted); transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover); }
+  .proj { display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 32px; padding: 0 10px; font-weight: 500; }
+  .proj.on { color: var(--text); }
+  .proj::before, .help::before { content: ''; position: absolute; inset: -6px 0; }
+  .proj :global(svg.i) { width: 13px; height: 13px; opacity: .7; transform: rotate(90deg); }
+  .proj[aria-expanded="true"], .help.on, .proj:active, .help:active { background: var(--rail-bg); color: var(--text); }
+  .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .help { width: 44px; height: 32px; padding: 0; font-weight: 600; color: var(--faint); flex-shrink: 0; }
+  /* Five lines, then it scrolls: text and mirror together. */
+  .field { flex: 0 1 auto; min-height: 44px; max-height: calc(5 * 1.45 * 19px + 12px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: 0 0 6px; }
+  .field::-webkit-scrollbar { display: none; }
+  .text { position: relative; }
   /* .qa and .mirror must stay metric-identical, or the caret drifts off the text. */
-  .qa, .mirror { font: inherit; font-size: var(--p-fs-xl); line-height: 1.5; letter-spacing: normal; padding: 10px 10px; border: 0; margin: 0; }
-  .qa { position: relative; flex: 1; min-width: 0; outline: none; background: none; color: transparent; caret-color: var(--text); }
-  .qa::placeholder { color: var(--faint); }
-  .mirror { position: absolute; inset: 0; overflow: hidden; white-space: pre; color: var(--text); pointer-events: none; }
+  .qa, .mirror { box-sizing: border-box; width: 100%; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; font: inherit; font-size: 19px; font-weight: 500; line-height: 1.45; letter-spacing: -.01em; padding: 6px 10px; border: 0; margin: 0; }
+  .qa { position: absolute; inset: 0; height: 100%; resize: none; overflow: hidden; outline: none; background: none; color: transparent; caret-color: var(--accent); }
+  .qa::placeholder { color: var(--faint); font-weight: 400; }
+  .mirror { min-height: calc(1.45 * 19px + 12px); color: var(--text); pointer-events: none; }
   .tok {
-    color: var(--accent); border-radius: 4px;
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent-ink); border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+    background: color-mix(in srgb, var(--accent) 15%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 15%, transparent);
   }
+  .bar { display: flex; align-items: center; gap: 8px; }
   .send {
-    width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; flex-shrink: 0;
+    position: relative; width: 38px; height: 38px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; flex-shrink: 0;
     background: var(--text); color: var(--bg); display: flex; align-items: center; justify-content: center;
   }
+  .send::before { content: ''; position: absolute; inset: -5px; }
   .send:not(:disabled):active { opacity: .8; }
-  .send:disabled { opacity: .4; cursor: default; }
+  .send:disabled { opacity: .28; cursor: default; }
   /* A scrolling row clips overflow on both axes; padding keeps the chips'
      44px tap extension inside it. */
-  .p-chips { padding: 7px 6px; margin: 2px -6px -3px; }
-  .chips .p-chip { min-height: 36px; flex-shrink: 0; }
+  .p-chips.chips { flex: 1; min-width: 0; gap: 2px; padding: 7px 0; margin: -3px 0; }
+  .chips .p-chip { min-height: 36px; padding-inline: 10px; border-color: transparent; font-weight: 500; }
+  .chips .p-chip.on { background: var(--rail-bg); color: var(--text); box-shadow: none; }
   .chips .p-chip::before { top: -4px; bottom: -4px; }
-  .chips .p-chip[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
-  .help { min-width: 44px; justify-content: center; font-weight: 700; }
-  .p-name { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .keep .p-name { max-width: 180px; }
-  .keep { color: var(--accent); }
+  .chips .p-chip[aria-expanded="true"] { background: var(--sel-fill); color: var(--text); box-shadow: var(--sel-ring); }
+  .keep .p-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chips .p-chip.keep { color: var(--accent-ink); }
   /* Overflow cue: the row's far edge fades while more chips sit past it. */
   .p-chips.fade-end {
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 56px), transparent);
@@ -442,4 +454,16 @@
   .helpbox dd { margin: 0; color: var(--text); }
   .helpbox code { font-family: var(--mono); font-size: var(--p-fs-xs); background: var(--col-bg); padding: 1px 5px; border-radius: 4px; color: var(--accent); }
   .pick { display: flex; flex-direction: column; }
+  /* Sideways the keyboard leaves about 110px: the title, then everything else
+     on one row. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .qa-root { flex-flow: row wrap; align-items: center; max-height: calc(94dvh - 20px); overflow: hidden auto; scrollbar-width: none; }
+    .qa-root::-webkit-scrollbar { display: none; }
+    .qa-root > * { flex: 0 0 100%; min-width: 0; }
+    .field { max-height: 44px; margin: 0; }
+    .qa-root > .top { order: 1; flex: 0 1 auto; max-width: 40%; }
+    .qa-root > .bar { order: 2; flex: 1 1 0; }
+    .qa-root > .field ~ :not(.bar) { order: 3; }
+    .help { width: 36px; }
+  }
 </style>

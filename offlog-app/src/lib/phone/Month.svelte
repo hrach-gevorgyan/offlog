@@ -69,6 +69,10 @@
   .day.on span { background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: none; }
   .day:not(.on):active span { background: var(--col-bg); }
   @media (orientation: landscape) and (max-height: 500px) {
+    .month { padding-block: 2px; }
+    .mh { padding-bottom: 0; }
+    .nav { height: 38px; }
+    .wd { padding: 2px 0; }
     .day { height: 34px; }
     .day span { width: 30px; height: 30px; }
   }

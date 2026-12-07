@@ -95,6 +95,7 @@
     transition: transform var(--dur-hover) var(--ease-hover);
     -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
   }
+  @media (orientation: landscape) and (max-height: 500px) { .card { padding: 10px 12px; gap: 10px; } }
   .card:active { transform: scale(.98); }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
   .g { flex: 1; min-width: 0; display: flex; flex-direction: column; }

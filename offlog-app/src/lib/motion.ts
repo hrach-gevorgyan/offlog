@@ -248,11 +248,6 @@ export function screenOut(_node: Element, { kind }: Arrival) {
   return { duration: 0 };
 }
 
-// The navigation bar's active pill grows out from its centre on a tab switch.
-export function pillIn(_node: Element) {
-  return { duration: d(DUR.medium), easing: easeStandard, css: (t: number) => `clip-path: inset(0 ${(1 - t) * 50}% round 16px)` };
-}
-
 // Phone snackbar: spans the width (no centring offset), so a plain rise.
 // One replacing another does not rise again from the edge: the old one fades
 // where it is and the new one settles over it with a short lift.

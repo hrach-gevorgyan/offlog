@@ -3,12 +3,13 @@
   import { get } from 'svelte/store';
   import { tab, stack, arrival, switchTab, push, actions, TABS, toast, addContext, takeQueuedAdd, reselect, showToast } from './nav';
   import { fabScrollTracker } from './fabScroll';
+  import { sideways } from './sideways';
   import { prefersReducedMotion } from '../theme';
   import { exactAlarmNudge, requestExactAlarmPermission } from '../notifications';
   import type { Tab } from './nav';
-  import { keyboardBarIn, keyboardFabIn, screenIn, screenOut, pillIn, snackIn, snackOut, snackSwapIn, snackSwapOut } from '../motion';
+  import { keyboardBarIn, keyboardFabIn, screenIn, screenOut, snackIn, snackOut, snackSwapIn, snackSwapOut } from '../motion';
   import { fly, scale } from 'svelte/transition';
-  import { I } from './icons';
+  import { I, ON } from './icons';
   import './phone.css';
   import { modalOpen } from '../store';
   import Home from './Home.svelte';
@@ -45,9 +46,6 @@
   // height left; hide them. The WebView resizes (adjustResize), so a large
   // drop from the tallest height seen at this width means the keyboard.
   let kb = false;
-  // The tab bar floats over the screens (glass needs something passing
-  // behind it); screens add this much room at the end so nothing hides.
-  let tabH = 0;
   onMount(() => {
     const vv = window.visualViewport;
     let tallest = 0, width = 0, lastH = 0;
@@ -127,7 +125,7 @@
   });
 </script>
 
-<div class="phone-shell" class:kb style:--tab-h="{kb ? 0 : tabH}px">
+<div class="phone-shell" class:kb>
   <div class="screens" bind:this={screensEl}>
     {#key key}
       <div class="screen" class:flush={top.k === 'home'} class:board={top.k === 'project'} class:no-lines={top.k === 'settings' || top.k === 'set'} in:screenIn={{ kind: $arrival }} out:screenOut={{ kind: $arrival }}>
@@ -158,7 +156,7 @@
     {/key}
   </div>
 
-  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses' && top.k !== 'notes'}<button class="fab" in:scale={keyboardFabIn} class:lift={!!$toast} class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} on:click={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
+  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses' && top.k !== 'notes'}<button class="fab glass pop" in:scale={keyboardFabIn} class:lift={!!$toast && !$sideways} class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} on:click={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
 
   {#if qa}
     {#key qaSession}
@@ -189,15 +187,11 @@
   <!-- Out of the layout while the keyboard is up (it covers this space);
        rises back in as the keyboard goes down. -->
   {#if !kb}
-  <nav class="tabbar" aria-label="Main" in:fly={keyboardBarIn} bind:offsetHeight={tabH}>
+  <nav class="tabbar glass pop" aria-label="Main" in:fly={keyboardBarIn}>
+    <span class="sel" style:--i={TABS.indexOf($tab)}></span>
     {#each TABS as t}
       <button class="tb" class:on={$tab === t} aria-current={$tab === t ? 'page' : undefined} on:click={() => switchTab(t)}>
-        <span class="pill">
-          {#if $tab === t}
-            {#if $arrival === 'tab'}<span class="pillbg" in:pillIn></span>{:else}<span class="pillbg"></span>{/if}
-          {/if}
-          {@html I[t]}
-        </span>
+        <span class="pill">{@html $tab === t ? ON[t] : I[t]}</span>
         {LABEL[t]}
       </button>
     {/each}
@@ -207,19 +201,31 @@
 
 <style>
   .phone-shell { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); color: var(--text);
-    padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+    padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+    /* The menu floats this far up (dipping 4px into the swipe area's empty top);
+       above --menu-end nothing hides behind it. */
+    --menu-y: max(10px, calc(env(safe-area-inset-bottom, 0px) - 4px)); --menu-h: 62px; --menu-end: calc(var(--menu-y) + var(--menu-h) + 8px); }
+  .phone-shell.kb { --menu-end: 0px; }
+  /* Rows fade out before Android's own buttons or swipe line. */
+  .phone-shell:not(.kb)::after { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--menu-y) + var(--menu-h) / 2); z-index: 4; pointer-events: none; background: linear-gradient(transparent, var(--bg) calc(100% - env(safe-area-inset-bottom, 0px) / 2)); }
+  /* The floating menu and +: clearer glass than a pop-up menu's, with a softer edge. */
+  .tabbar, .fab {
+    --pop-fill: color-mix(in srgb, var(--surface) 64%, transparent); --pop-blur: blur(20px) saturate(1.6);
+    --pop-edge: color-mix(in srgb, var(--text) 7%, transparent); --pop-shadow: 0 1px 3px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.12);
+  }
+  /* A shade above the cards, which in the dark have almost the menu's own color. */
+  :global(body.dark) .tabbar, :global(body.dark) .fab { --pop-fill: color-mix(in srgb, color-mix(in srgb, var(--surface) 90%, var(--text)) 72%, transparent); --pop-hi: color-mix(in srgb, var(--text) 7%, transparent); --pop-shadow: 0 1px 3px rgba(0,0,0,.2), 0 8px 24px rgba(0,0,0,.35); }
   .screens { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-  .screen { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(96px + var(--tab-h, 0px)); background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); scrollbar-width: none; }
+  .screen { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(var(--menu-end) + 72px); background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); scrollbar-width: none; }
   .screen::-webkit-scrollbar { display: none; }
   .screen.flush { padding: 0; overflow: hidden; }
-  .screen.board { padding: 0; display: flex; flex-direction: column; overflow: hidden; bottom: var(--tab-h, 0px); }
+  .screen.board { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 
   .fab {
-    position: absolute; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 10;
-    width: 56px; height: 56px; border-radius: 20px; border: 0; padding: 0; cursor: pointer;
-    background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center;
-    /* The one accent object on screen, with the Fluid glow under it. */
-    box-shadow: var(--elev-3), 0 0 18px var(--glow);
+    position: absolute; right: 16px; bottom: calc(var(--menu-end) + 4px); z-index: 10;
+    width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--glass-edge); padding: 0; cursor: pointer;
+    /* Neutral as on the desktop, not accent: the brightest thing on screen should be content, not this button. */
+    background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center;
     /* translate rides with the snackbar (its timings: rises decelerating,
        drops accelerating); scale is the press. Separate properties, so a
        press is never slowed to the lift's pace. */
@@ -235,7 +241,7 @@
     transition: translate var(--dur-medium-out) var(--ease-accelerate), scale var(--dur-hover) var(--ease-hover), transform var(--dur-medium-out) var(--ease-accelerate), opacity var(--dur-medium-out) var(--ease-accelerate); }
 
   .snack {
-    position: absolute; left: 12px; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 20;
+    position: absolute; left: 12px; right: 12px; bottom: var(--menu-end); z-index: 20;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     color: var(--text); border-radius: 12px; padding: 4px 4px 4px 16px; min-height: 52px;
     font-size: var(--p-fs-m); line-height: 1.35;
@@ -246,41 +252,32 @@
 
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+  /* A floating glass pill, bottom middle, that pages pass under. */
   .tabbar {
-    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
-    display: flex; justify-content: space-around; align-items: flex-start;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-    background: var(--bg);
+    position: absolute; left: 20px; right: 20px; bottom: var(--menu-y); z-index: 5; box-sizing: border-box; margin-inline: auto; max-width: 352px; height: var(--menu-h);
+    display: flex; padding: 4px; border-radius: calc(var(--menu-h) / 2); background: var(--glass-solid);
   }
-  /* No edge: rows fade into the page's own colour as they reach the bar. */
-  .tabbar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 16px; pointer-events: none; background: linear-gradient(transparent, var(--bg)); }
-  :global(body.high-contrast) .tabbar { border-top: 2px solid var(--border-strong); }
-  :global(body.high-contrast) .tabbar::before { display: none; }
-  @media (prefers-contrast: more) { .tabbar { border-top: 2px solid var(--border-strong); } .tabbar::before { display: none; } }
-  .tb { transition: color var(--dur-medium) var(--ease-standard); display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 64px; font: inherit; font-size: var(--p-fs-xs); font-weight: 600; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; }
-  .tb:active .pill { background: var(--col-bg); }
+  .tb { position: relative; z-index: 0; flex: 1; min-width: 0; transition: color var(--dur-medium) var(--ease-standard); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; font-size: var(--p-fs-xs); line-height: 14px; font-weight: 600; color: color-mix(in srgb, var(--text) 78%, var(--surface)); background: none; border: 0; border-radius: calc(var(--menu-h) / 2 - 4px); padding: 0; cursor: pointer; }
+  .tb:active .pill { scale: .86; }
   .tb.on { color: var(--text); }
-  .pill { transition: background var(--dur-hover) var(--ease-hover), color var(--dur-medium) var(--ease-standard); position: relative; display: flex; align-items: center; justify-content: center; width: 60px; height: 32px; border-radius: 16px; }
-  .pill :global(svg.i) { position: relative; width: 22px; height: 22px; }
+  .pill { transition: scale var(--dur-hover) var(--ease-hover), color var(--dur-medium) var(--ease-standard); display: flex; align-items: center; justify-content: center; height: 25px; }
+  .pill :global(svg.i) { width: 24px; height: 24px; }
   .tb.on .pill { color: var(--accent); }
-  /* app.css .is-selected, drawn on the moving pill. */
-  .pillbg { position: absolute; inset: 0; border-radius: 16px; background: var(--sel-fill); box-shadow: var(--sel-ring); }
+  /* The selected tab's capsule: one, sliding between them. */
+  .sel { position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 4); border-radius: calc(var(--menu-h) / 2 - 4px); background: var(--sel-fill); transform: translateX(calc(var(--i) * 100%)); transition: transform var(--dur-large) var(--ease-standard); }
+  :global(body.high-contrast) .sel { box-shadow: inset 0 0 0 2px var(--text); }
+  @media (prefers-contrast: more) { .sel { box-shadow: inset 0 0 0 2px var(--text); } }
 
-  /* A phone held sideways has little height: the tabs move to a rail on the
-     left, the + and the snackbar drop to the bottom edge, and pages keep a
-     readable column instead of rows the full width of the screen. */
+  /* Sideways, the camera hole (and Android's three buttons) is at the left or
+     right end: both ends keep the same clear margin (--side). */
   @media (orientation: landscape) and (max-height: 500px) {
-    .phone-shell { flex-direction: row; }
-    .tabbar {
-      position: static;
-      order: -1; flex-direction: column; justify-content: center; align-items: center; gap: 12px; width: 80px;
-      padding: calc(8px + env(safe-area-inset-top, 0px)) 0 calc(8px + env(safe-area-inset-bottom, 0px));
-      background: none;
-    }
-    .tabbar::before { display: none; }
-    .phone-shell { --tab-h: 0px !important; }
-    .fab { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
-    .snack { left: 12px; right: 84px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 560px; }
-    .screen:not(.flush):not(.board) { padding-inline: max(16px, calc((100% - 680px) / 2)); }
+    .phone-shell { padding-inline: 0; --side: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --menu-h: 54px; }
+    .tb { gap: 0; }
+    .tb .pill { height: 24px; }
+    .pill :global(svg.i) { width: 22px; height: 22px; }
+    .fab { right: var(--side); bottom: var(--menu-y); width: 54px; height: 54px; }
+    .snack { left: calc(var(--side) + 64px); right: calc(var(--side) + 64px); bottom: var(--menu-end); max-width: 560px; margin-inline: auto; }
+    .screen { padding-bottom: calc(var(--menu-end) + 12px); }
+    .screen:not(.flush):not(.board) { padding-inline: max(var(--side), calc((100% - var(--p-col)) / 2)); }
   }
 </style>

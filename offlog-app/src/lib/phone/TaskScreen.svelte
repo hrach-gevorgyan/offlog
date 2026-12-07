@@ -650,8 +650,6 @@
   }
   /* The screen's own background, with no edge (TopBar's .stick). */
   .tbar::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); -webkit-mask-image: linear-gradient(black calc(100% - 10px), transparent); mask-image: linear-gradient(black calc(100% - 10px), transparent); }
-  /* Sideways the page's gutter widens (PhoneApp): the bar spans just the column. */
-  @media (orientation: landscape) and (max-height: 500px) { .tbar { --tp: 0px; } }
   .tbar :global(h1) { font-size: var(--p-fs-xl); opacity: 0; transition: opacity var(--dur-small-out) var(--ease-accelerate); }
   .tbar.stuck :global(h1) { opacity: 1; transition: opacity var(--dur-small) var(--ease-decelerate); }
   .hint { color: var(--faint); }
@@ -690,4 +688,15 @@
   .vals .tags { flex-direction: row; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
   /* Row-sized, like the other details: the cards' small tag style is for cards. */
   .vals .tags .p-tag.plain { font-size: inherit; color: var(--text); gap: 7px; }
+  /* Sideways the page's gutter widens (PhoneApp): the bar spans just the column. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .tbar { --tp: 0px; }
+    .crumb { left: 38px; right: 84px; }
+    .tbar :global(.acts) { margin-right: -10px; }
+    .ttl textarea { font-size: 20px; }
+    .chk { margin-top: 0; }
+    .note { margin-bottom: 2px; }
+    .stbar { margin-bottom: 6px; }
+    .p-group.vals :global(.p-row) { min-height: 44px; padding-block: 7px; }
+  }
 </style>

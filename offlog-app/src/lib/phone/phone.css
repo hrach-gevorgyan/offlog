@@ -24,8 +24,14 @@
   --p-gap-s: 8px;
   --p-gap-m: 12px;
   --p-gap-l: 16px;
+  /* Sideways, where a page's column ends at the latest. */
+  --p-col: 760px;
   /* One elevation for every card, group, tile and field. */
   --p-shadow: var(--elev-1);
+}
+/* Sideways, height is what runs short: thinner bars, rows and gaps, taps still 44px. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .phone-shell, .psheet { --p-bar: 40px; --p-gap-m: 8px; --p-gap-l: 12px; }
 }
 
 /* Two classes only: every component sizes its own icons with one class plus
@@ -171,3 +177,7 @@
 .phone-shell .p-loop path, .psheet .p-loop path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset var(--dur-small-out) var(--ease-accelerate), opacity 0s linear var(--dur-small-out); }
 /* Hidden at rest: a round line cap still paints a dot at zero dash length. */
 .phone-shell .on > .p-loop path, .psheet .on > .p-loop path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset var(--dur-large) var(--ease-standard), opacity 0s; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .phone-shell .p-row, .psheet .p-row { min-height: 44px; padding-block: 8px; }
+}

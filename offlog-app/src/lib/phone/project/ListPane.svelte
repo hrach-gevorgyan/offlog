@@ -287,10 +287,12 @@
   .row.picked:active { background: color-mix(in srgb, var(--text) 12%, transparent); }
   /* The tab bar under the screen already clears the gesture area. */
   .bulkbar {
-    position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 11;
+    position: absolute; left: 12px; right: 12px; bottom: max(12px, var(--menu-end)); z-index: 11;
     display: flex; align-items: center; gap: 2px; padding: 0 6px 0 2px; border-radius: 16px;
     background: var(--inverse-surface); color: var(--on-inverse); box-shadow: var(--elev-3);
   }
+  /* Sideways there are no tabs under it, only the system's swipe line. */
+  @media (orientation: landscape) and (max-height: 500px) { .bulkbar { left: var(--side); right: var(--side); } }
   .bulkbar b { font-size: var(--p-fs-m); margin-right: auto; padding-left: 2px; white-space: nowrap; }
   .bulkbar button { font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: inherit; background: none; border: 0; padding: 0 9px; min-height: 44px; border-radius: 10px; cursor: pointer; }
   .bulkbar .x { width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; }

@@ -7,6 +7,14 @@ import { ICON } from '../shared/iconPaths';
 // shapes stay here.
 const svg = (d: string) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 
+// The tab menu's selected icons: the same shapes, filled.
+export const ON = {
+  home: svg('<path fill="currentColor" d="M4 11l8-6.5 8 6.5V19a1.5 1.5 0 01-1.5 1.5H14V15h-4v5.5H5.5A1.5 1.5 0 014 19z"/>'),
+  today: svg('<path d="M8 2.5v3M16 2.5v3"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M6.5 3.6h11a3.9 3.9 0 013.9 3.9v10a3.9 3.9 0 01-3.9 3.9h-11a3.9 3.9 0 01-3.9-3.9v-10a3.9 3.9 0 013.9-3.9zM5.6 8.7h12.8v1.5H5.6zM12 13a2.3 2.3 0 100 4.6 2.3 2.3 0 000-4.6z"/>'),
+  agenda: svg('<path d="M8 2.5v3M16 2.5v3"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M6.5 3.6h11a3.9 3.9 0 013.9 3.9v10a3.9 3.9 0 01-3.9 3.9h-11a3.9 3.9 0 01-3.9-3.9v-10a3.9 3.9 0 013.9-3.9zM5.6 8.7h12.8v1.5H5.6zM7 12.8h10v1.5H7zM7 16.4h6v1.5H7z"/>'),
+  search: svg('<circle cx="11" cy="11" r="6.5" fill="currentColor" fill-opacity=".22" stroke-width="2.5"/><path stroke-width="2.5" d="M16 16l4.5 4.5"/>'),
+};
+
 export const I = {
   home: svg('<path d="M4 11l8-6.5 8 6.5V19a1.5 1.5 0 01-1.5 1.5H14V15h-4v5.5H5.5A1.5 1.5 0 014 19z"/>'),
   today: svg(ICON.today),

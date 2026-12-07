@@ -69,8 +69,10 @@ database: `offlog`, or `offlog-e-…` with a sync key (How Sync Works).
 never in the Tauri window: four tabs (Home, Today, Agenda, Search), each a
 stack of screens.
 
-- **Landscape** (`(orientation: landscape) and (max-height: 500px)`): tabs
-  become a left rail; pages 680px, sheets 600px.
+- **Landscape** (`(orientation: landscape) and (max-height: 500px)`): both
+  ends keep the same margin, clear of the camera hole (`--side`); pages keep
+  one column, at most 760px (`--p-col`), sheets 600px. The Board alone uses
+  the width: its statuses sit side by side (`phone/sideways.ts`).
 - **Note editor chunk.** CodeMirror (~0.5 MB) is a third chunk, prefetched
   1.5 s after mount (`phone/noteEditor.ts`). Nothing on the phone path may
   import `MarkdownEditor.svelte` statically.
@@ -571,8 +573,9 @@ low has no hue (`--border-strong`), so green keeps meaning done.
   Settings → Reduce transparency (`body.reduce-transparency`; Android feeds
   the media query nothing) objects. Also solid inside other glass (except
   `.glass-inner`) and under High contrast (2px edge). Never glass on forms
-  or over a scrim (turns muddy): palette, quick add, dialogs and phone
-  sheets stay solid (`.glass.solid`).
+  or over a scrim (turns muddy): palette, dialogs and phone sheets
+  stay solid (`.glass.solid`). Quick add is the exception: frosted, over a
+  lighter scrim.
 - **Blur gotchas.** A parent with `opacity`, `filter` or `clip-path` confines
   the blur. A blurred element contains its `position: fixed` descendants and
   walls off what a menu inside can blur, so static glass (Board columns,
@@ -584,8 +587,8 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 - **Color policy.** Primary buttons neutral (`--text` fill, `--bg` ink),
   destructive `--danger`. Only the + buttons and toast Undo are filled
   accent; otherwise accent marks state and wayfinding. No dashed lines.
-- **Phone tab bar** floats; scrollers pad their end by the measured
-  `--tab-h`.
+- **Phone tab menu** floats as a `.glass.pop` pill; scrollers pad their end
+  from `--menu-end`.
 
 Other theme facts:
 
@@ -701,7 +704,7 @@ Notification icons, build steps and the no-Gradle rule: CLAUDE.md.
   (`quickadd/memory.ts`).
 - **Quick add parse feedback**: the input has transparent text over an
   `aria-hidden` mirror tinting `parseQuickAdd()`'s `spans`; both must share
-  font, line-height and padding, and the mirror copies `scrollLeft`. "Keep
+  font, line-height and padding; the mirror sizes the field as text wraps. "Keep
   as text" inserts the parser's `\` escape.
 - **Home-screen widget** (`OffologWidgetProvider.java`,
   `res/xml/offlog_widget_info.xml`): "Quick actions" (Focus, Quick Add,

@@ -2,7 +2,7 @@
   // One status at a time: pills on top, that status's cards below. A
   // sideways drag over the cards pulls the pane along and, let go far or
   // fast enough, pages to the next or previous status.
-  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { createEventDispatcher, tick } from 'svelte';
   import type { ProjectDoc, TaskDoc } from '../../types';
   import { paneIn, paneOut, collapseIn, collapseOut } from '../../motion';
   import { prefersReducedMotion } from '../../theme';
@@ -10,6 +10,7 @@
   import { actions } from '../nav';
   import { columnTasks } from './filter';
   import { I } from '../icons';
+  import { sideways } from '../sideways';
   import BoardCard from './BoardCard.svelte';
 
   export let project: ProjectDoc;
@@ -40,11 +41,16 @@
   let pills: HTMLDivElement;
   const showPill = (smooth: boolean) =>
     pills?.querySelector('.on')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto' });
-  onMount(() => showPill(false));
   // Overflow cue: the row's far edge fades while more pills sit past it.
   let fadeEnd = false;
   function updateFade() { fadeEnd = !!pills && pills.scrollLeft + pills.clientWidth < pills.scrollWidth - 1; }
-  onMount(() => { updateFade(); const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateFade); if (ro && pills) ro.observe(pills); return () => ro?.disconnect(); });
+  // The row comes and goes as the phone turns, so it is watched from its own mount.
+  function watchPills(node: HTMLElement) {
+    showPill(false); updateFade();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateFade);
+    ro?.observe(node);
+    return { destroy: () => ro?.disconnect() };
+  }
   async function go(i: number, at = 0) {
     if (i < 0 || i >= cols.length || i === ci) return;
     dir = i > ci ? 1 : -1;
@@ -100,7 +106,24 @@
   function touchCancel() { tracking = false; axis = null; dx = 0; }
 </script>
 
-<div class="pills" class:fade-end={fadeEnd} bind:this={pills} on:scroll={updateFade} role="tablist" aria-label="Statuses">
+{#if $sideways}
+<!-- The one view that gains from width: every status side by side. -->
+<div class="cols">
+  {#each cols as c (c.id)}
+    <section aria-label={c.name}>
+      <h2>{c.name} <i>{counts[c.id]}</i></h2>
+      {#each columnTasks(tasks, c.id, cols) as t (t._id)}
+        <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}>
+          <BoardCard task={t} {project} {tagColors} blocked={blockedIds.has(t._id)} related={relatedIds.has(t._id)}
+            on:open={() => dispatch('open', t)} on:menu={() => dispatch('menu', t)} />
+        </div>
+      {/each}
+    </section>
+  {/each}
+</div>
+{#if filtered && !tasks.length}<div class="empty"><p>No tasks match the filter.</p></div>{/if}
+{:else}
+<div class="pills" class:fade-end={fadeEnd} bind:this={pills} use:watchPills on:scroll={updateFade} role="tablist" aria-label="Statuses">
   {#each cols as c, i (c.id)}
     <button role="tab" aria-selected={i === ci} class:on={i === ci} on:click={() => go(i)}>{c.name} <i>{counts[c.id]}</i></button>
   {/each}
@@ -135,6 +158,7 @@
     </div>
   {/if}
 </div>
+{/if}
 
 <style>
   /* Block padding: room inside the scroll clip for the selected pill's glow. */
@@ -165,4 +189,10 @@
   .hint { display: flex; align-items: center; justify-content: center; gap: 8px; }
   .tick { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--success) 22%, transparent); color: var(--text); }
   .tick :global(svg.i) { width: 14px; height: 14px; }
+  /* Runs to the screen's right edge, so a cut-off column says there is more. */
+  .cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(212px, 1fr); gap: 12px; margin: 0 calc(-1 * var(--p-edge)) 0 calc(-1 * var(--p-edge)); padding: 0 var(--p-edge) 6px var(--p-edge); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--p-edge); scrollbar-width: none; }
+  .cols::-webkit-scrollbar { display: none; }
+  .cols section { min-width: 0; scroll-snap-align: start; }
+  .cols h2 { margin: 0; padding: 2px 4px 8px; font-size: var(--p-fs-s); font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cols h2 i { font-style: normal; font-size: var(--p-fs-xs); opacity: .75; }
 </style>
