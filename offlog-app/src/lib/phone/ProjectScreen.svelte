@@ -4,8 +4,8 @@
   import type { CustomFieldDef, TaskDoc } from '../types';
   import { PRIORITY_LABEL } from '../constants';
   import { claimStatusBar } from '../theme';
-  import { actions, addContext, memo, push } from './nav';
-  import { onMount, onDestroy } from 'svelte';
+  import { actions, addContext, memo } from './nav';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { I } from './icons';
   import { applyFilter, activeCount, EMPTY, type Filter, type Sort } from './project/filter';
   import { isList, setView } from './project/actions';
@@ -52,6 +52,12 @@
     const i = project.columns.findIndex(c => hits.some(t => t.column_id === c.id));
     if (i >= 0) ci = i;
   }
+  // Open while there is text, so a search kept from before is never out of sight.
+  let searching = !!m.filter.search;
+  // A closing sheet hands focus back to its button first.
+  async function openSearch() { await tick(); searching = true; }
+  function closeSearch() { searching = false; filter = { ...filter, search: '' }; }
+  let pane: ListPane | undefined;
   $: nFilters = activeCount(filter);
   // The + button adds to the status on show (the first one in List).
   // Never the last status: a task added there would be born finished, so +
@@ -98,15 +104,11 @@
 {#if project}
   <div class="scr">
     <TopBar panel space={space?.color ?? null} wrap title={project.name} sub="{space?.name ?? ''} · {open} open{project.pinned ? ' · pinned' : ''}">
-      <span slot="sub-end" class="end">
-      <button class="note" class:has={hasNote} on:click={() => push({ k: 'notes', id })} aria-label={hasNote ? 'Notes' : 'Notes, empty'}>{@html I.note}</button>
-      <span class="p-seg view" style="--n:2;--i:{list ? 1 : 0}" role="group" aria-label="View">
-        <button class:on={!list} aria-pressed={!list} on:click={() => pickView(false)}>Board</button>
-        <button class:on={list} aria-pressed={list} on:click={() => pickView(true)}>List</button>
+      <span slot="sub-end" class="vs" role="group" aria-label="View">
+        <button class:on={!list} aria-pressed={!list} aria-label="Board" on:click={() => pickView(false)}>{@html I.board}</button>
+        <button class:on={list} aria-pressed={list} aria-label="List" on:click={() => pickView(true)}>{@html I.list}</button>
       </span>
-      </span>
-      <button class="ib" class:on={nFilters > 0} on:click={() => openSheet('filter')} aria-label={nFilters ? `Filter, ${nFilters} on` : 'Filter'}>{@html I.filter}</button>
-      <button class="ib" on:click={() => openSheet('more')} aria-label="More">{@html I.more}</button>
+      <button class="ib" class:on={nFilters > 0} on:click={() => openSheet('more')} aria-label="More">{@html I.more}</button>
     </TopBar>
 
     {#if chips.length}
@@ -117,7 +119,7 @@
     {/if}
 
     {#if list}
-      <ListPane {project} tasks={shown} bind:search={filter.search} bind:sort filtered={nFilters > 0 || !!filter.search} on:open={e => actions.openTask(e.detail)} />
+      <ListPane bind:this={pane} {project} tasks={shown} {searching} on:closeSearch={closeSearch} bind:search={filter.search} bind:sort filtered={nFilters > 0 || !!filter.search} on:open={e => actions.openTask(e.detail)} />
     {:else}
       <Board {project} tasks={shown} filtered={nFilters > 0} bind:ci {blockedIds} {relatedIds} {tagColors}
         on:open={e => actions.openTask(e.detail)} on:menu={e => openSheet('card', e.detail)} />
@@ -128,7 +130,8 @@
     {#if sheet === 'filter'}
       <FilterSheet {project} tasks={mine} {filter} {list} {customFields} on:apply={e => applyNew(e.detail)} on:close={() => (sheet = null)} />
     {:else if sheet === 'more'}
-      <ProjectMenuSheet {project} tasks={mine} on:close={() => (sheet = null)} />
+      <ProjectMenuSheet {project} {hasNote} tasks={mine} {list} {sort} {nFilters} on:close={() => (sheet = null)}
+        on:filter={() => openSheet('filter')} on:sort={() => pane?.openSort()} on:select={() => pane?.startSelecting()} on:search={openSearch} />
     {:else if sheet === 'card' && menuTask}
       <CardMenuSheet task={menuTask} {project} tasks={mine} {shown} on:close={() => (sheet = null)} />
     {/if}
@@ -141,18 +144,13 @@
   /* Not positioned: the list's bulk bar anchors to the screen, not this scroller. */
   .scr { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px 96px; scrollbar-width: none; }
   .scr::-webkit-scrollbar { display: none; }
-  .fbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: -6px 0 12px; }
+  .fbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
   .fbar .p-pill { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); }
-  /* On the meta line, clear of the buttons above; each half still has a
-     44px tap area. */
-  .end { display: flex; align-items: center; flex-shrink: 0; margin: -5px 0 -5px auto; }
-  /* Pale while empty, dark once something is written. */
-  .note { position: relative; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: color-mix(in srgb, var(--faint) 72%, transparent); cursor: pointer; }
-  .note.has { color: var(--text); }
-  .note:active { background: var(--col-bg); }
-  .note::before { content: ''; position: absolute; inset: -6px -5px; }
-  .note :global(svg) { width: 20px; height: 20px; }
-  .p-seg.view { margin: 0; flex-shrink: 0; padding: 2px; background: transparent; }
-  .p-seg.view button { position: relative; flex: none; width: 56px; min-height: 30px; padding: 0; }
-  .p-seg.view button::before { content: ''; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+  /* Small to look at; the tap areas reach outward and into the header's edge. */
+  .vs { display: flex; flex-shrink: 0; padding: 2px; border-radius: 999px; background: var(--rail-bg); }
+  .vs button { position: relative; width: 28px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--faint); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background var(--dur-small) var(--ease-standard), color var(--dur-small) var(--ease-standard); }
+  .vs button::before { content: ''; position: absolute; top: -8px; bottom: -16px; left: -16px; right: 0; }
+  .vs button + button::before { left: 0; right: -16px; }
+  .vs button.on { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
+  .vs :global(svg.i) { width: 14px; height: 14px; }
 </style>

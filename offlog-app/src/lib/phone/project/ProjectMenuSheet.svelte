@@ -15,8 +15,13 @@
   export let project: ProjectDoc;
   // The project's tasks on show; archived ones are loaded here.
   export let tasks: TaskDoc[] = [];
+  export let hasNote = false;
+  // Sort, search and select belong to List.
+  export let list = false;
+  export let sort = '';
+  export let nFilters = 0;
 
-  const dispatch = createEventDispatcher<{ close: void }>();
+  const dispatch = createEventDispatcher<{ close: void; filter: void; sort: void; search: void; select: void }>();
   let sheet: Sheet;
   let view: 'main' | 'archived' | 'delete' | 'rename' | 'move' = 'main';
   let after: (() => void) | null = null;
@@ -123,7 +128,6 @@
 
   // ── Move to another space ──
   $: spaceList = [...$spaces].sort((a, b) => a.position - b.position);
-  $: spaceName = $spaces.find(x => x._id === project.space_id)?.name ?? '';
   async function move(spaceId: string) {
     const { _id, space_id: from, position } = project;
     if (spaceId === from) { view = 'main'; return; }
@@ -143,14 +147,23 @@
 <Sheet bind:this={sheet} title={view === 'archived' ? 'Archived tasks' : view === 'delete' ? 'Delete this project?' : view === 'rename' ? 'Rename project' : view === 'move' ? 'Move to another space' : project.name} on:close={closed}>
   {#if view === 'main'}
     <div class="p-group">
-      <button class="p-row" on:click={() => { newName = project.name; view = 'rename'; }}>Rename</button>
-      <button class="p-row" disabled={spaceList.length < 2} on:click={() => view = 'move'}>Move to another space<span class="p-v">{spaceName}</span></button>
-      <button class="p-row" on:click={() => then(() => push({ k: 'statuses', id: project._id }))}>Edit statuses</button>
-      <button class="p-row" on:click={() => view = 'archived'}>Archived tasks<span class="p-v">{archived.length}</span></button>
-      <button class="p-row" on:click={pin}>{project.pinned ? 'Unpin project' : 'Pin project'}</button>
-      <button class="p-row" disabled={busy} on:click={archive}>Archive project</button>
+      {#if list}<button class="p-row" aria-label="Sort: {sort}" on:click={() => then(() => dispatch('sort'))}><span class="p-ico">{@html I.sort}</span>Sort by<span class="p-v">{sort}</span></button>{/if}
+      <button class="p-row" aria-label={nFilters ? `Filter, ${nFilters} on` : 'Filter'} on:click={() => then(() => dispatch('filter'))}><span class="p-ico">{@html I.filter}</span>Filter<span class="p-v">{nFilters ? `${nFilters} on` : 'None'}</span></button>
     </div>
-    <div class="p-group"><button class="p-row danger" on:click={() => view = 'delete'}>Delete project</button></div>
+    <div class="p-group tiles" class:five={list}>
+      {#if list}
+        <button aria-label="Search this project" on:click={() => then(() => dispatch('search'))}>{@html I.search}<span>Search</span></button>
+        <button aria-label="Select tasks" on:click={() => then(() => dispatch('select'))}>{@html I.check}<span>Select</span></button>
+      {/if}
+      <button class:pale={!hasNote} aria-label={hasNote ? 'Notes' : 'Notes, empty'} on:click={() => then(() => push({ k: 'notes', id: project._id }))}>{@html I.note}<span>Notes</span></button>
+      <button aria-label={project.pinned ? 'Unpin project' : 'Pin project'} on:click={pin}>{@html I.pin}<span>{project.pinned ? 'Unpin' : 'Pin'}</span></button>
+      <button aria-label="Rename project" on:click={() => { newName = project.name; view = 'rename'; }}>{@html I.pen}<span>Rename</span></button>
+      <button aria-label="Edit statuses" on:click={() => then(() => push({ k: 'statuses', id: project._id }))}>{@html I.status}<span>Statuses</span></button>
+      <button aria-label="Move to another space" disabled={spaceList.length < 2} on:click={() => view = 'move'}>{@html I.moveTo}<span>Move</span></button>
+      <button aria-label="Archived tasks, {archived.length}" on:click={() => view = 'archived'}>{@html I.history}<span>Archived{archived.length ? ` ${archived.length}` : ''}</span></button>
+      <button aria-label="Archive project" disabled={busy} on:click={archive}>{@html I.arch}<span>Archive</span></button>
+      <button class="danger" aria-label="Delete project" on:click={() => view = 'delete'}>{@html I.trash}<span>Delete</span></button>
+    </div>
   {:else if view === 'archived'}
     {#if archived.length}
       <div class="p-group">
@@ -193,5 +206,18 @@
 </Sheet>
 
 <style>
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; margin-bottom: 4px; }
+  .tiles.five { grid-template-columns: repeat(5, 1fr); }
+  .tiles button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 68px; padding: 0 2px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+    color: var(--text); font: inherit; font-size: var(--p-fs-s); transition: background var(--dur-hover) var(--ease-hover);
+  }
+  .tiles button:active { background: var(--col-bg); }
+  .tiles button:disabled { opacity: .45; cursor: default; }
+  .tiles button.danger { color: var(--danger); }
+  .tiles span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tiles :global(svg.i) { width: 21px; height: 21px; }
+  /* The note's icon is pale while empty, dark once something is written. */
+  .tiles .pale :global(svg.i) { color: color-mix(in srgb, var(--faint) 72%, transparent); }
   .cancel { justify-content: center; font-weight: 600; margin-top: 4px; }
 </style>

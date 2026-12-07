@@ -30,7 +30,10 @@
   // Whether any filter or search is narrowing ; picks the empty message.
   export let filtered = false;
 
-  const dispatch = createEventDispatcher<{ open: TaskDoc }>();
+  // The project's ⋯ menu opens the field; its × closes it.
+  export let searching = false;
+
+  const dispatch = createEventDispatcher<{ open: TaskDoc; closeSearch: void }>();
 
   // Per device, shared with the desktop list's own toggle.
   const PINNED_KEY = 'offlog_list_pinned_first';
@@ -81,7 +84,7 @@
   let selected = new Set<string>();
   let release: (() => void) | undefined;
   let leaveSelect: (() => void) | null = null;
-  function startSelecting() {
+  export function startSelecting() {
     if (selecting) return;
     selecting = true;
     selected = new Set();
@@ -152,19 +155,21 @@
   // The sort sheet; {#key} bumped on every open (Sheet rule).
   let sorting = false, sortSession = 0;
   let sortSheet: Sheet;
+  export function openSort() { sortSession++; sorting = true; }
   function pickSort(v: string) { sort = v as Sort; sortSheet?.close(); }
+  const focusNow = (node: HTMLInputElement) => { if (!search) node.focus({ preventScroll: true }); };
 
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && selecting && !bulk && !sorting) exitSelecting(); }
 </script>
 
 <svelte:window on:keydown={onKey} />
 
-<label class="sfield">{@html I.search}<input bind:value={search} placeholder="Search tasks…" autocomplete="off" aria-label="Search tasks" /></label>
-<div class="p-chips chips">
-  <button class="p-chip" on:click={() => { sortSession++; sorting = true; }}>Sort: {sort}</button>
-  <button class="p-chip" class:on={pinnedFirst} aria-pressed={pinnedFirst} on:click={togglePinned}>{@html I.pin}Pinned first</button>
-  <button class="p-chip" class:on={selecting} aria-pressed={selecting} on:click={() => (selecting ? exitSelecting() : startSelecting())}>Select</button>
-</div>
+{#if searching}
+  <div class="sfield">
+    {@html I.search}<input bind:value={search} use:focusNow placeholder="Search tasks…" autocomplete="off" enterkeyhint="search" aria-label="Search tasks" />
+    <button class="sx" on:click={() => dispatch('closeSearch')} aria-label="Close search">{@html I.x}</button>
+  </div>
+{/if}
 
 {#each groups as g (g.id)}
   {#if g.name}<div class="p-lab gh">{g.name}<span>{g.rows.length}</span></div>{/if}
@@ -225,22 +230,27 @@
   {#key sortSession}
     <Sheet bind:this={sortSheet} title="Sort by" on:close={() => (sorting = false)}>
       <Pick options={SORTS.map(s => ({ value: s, label: s }))} current={sort} on:pick={e => pickSort(e.detail)} />
+      <div class="p-group">
+        <button class="p-row" role="switch" aria-checked={pinnedFirst} on:click={togglePinned}><span class="p-k"><span>Pinned first</span></span><span class="p-sw" class:on={pinnedFirst}></span></button>
+      </div>
     </Sheet>
   {/key}
 {/if}
 
 <style>
-  .sfield { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 10px var(--p-in); margin: 0 0 var(--p-gap-m); color: var(--faint); box-shadow: var(--p-shadow); }
+  .sfield { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 12px; padding: 0 4px 0 var(--p-in); margin: 0 0 var(--p-gap-m); min-height: 44px; color: var(--faint); box-shadow: var(--p-shadow); }
   .sfield input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: inherit; font-size: var(--p-fs-l); color: var(--text); }
   .sfield:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
-  .p-chips.chips { margin-bottom: -3px; }
+  .sx { width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--faint); cursor: pointer; }
+  .sx :global(svg.i) { width: 17px; height: 17px; }
   .p-lab.gh { display: flex; gap: 6px; margin: var(--p-gap-l) var(--p-in) var(--p-gap-s); }
   .gh span { font-weight: 600; opacity: .8; }
   .rows { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); overflow: hidden; }
   .rows + .rows { margin-top: 10px; }
   .row { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 var(--p-in); min-height: 48px; font: inherit; font-size: var(--p-fs-m); color: var(--text); background: none; border: 0; text-align: left; transition: background var(--dur-hover) var(--ease-hover); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   button.row { cursor: pointer; }
-  .rw + .rw .row { border-top: 1px solid var(--border); }
+  /* From the text, as on the task screen: the circles stay one clear column. */
+  .rw + .rw .row::before { content: ''; position: absolute; top: 0; right: 0; left: calc(var(--p-in) + var(--p-lead)); height: 1px; background: var(--line); }
   .row:active, .open:active { background: var(--col-bg); }
   .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; align-self: stretch; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 6px 0; }

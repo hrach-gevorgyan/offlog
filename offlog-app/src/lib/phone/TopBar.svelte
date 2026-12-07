@@ -22,23 +22,24 @@
 
 <div class="wrap-stage" class:stage={panel} style:--space={panel ? space : null}>
 <div class:head={panel} class:glass={panel} class:fluid-panel={panel}>
-<header class="bar">
+<header class="bar" class:split={panel && !!$$slots['sub-end']}>
   {#if !root}<button class="ib back" on:click={back} aria-label="Back">{@html I.back}</button>{/if}
-  <h1 class:root class:wrap>{title}</h1>
+  <div class="ttl"><h1 class:root class:wrap>{title}</h1>{#if sub && panel}<p class="sub"><span class="tx">{sub}</span><slot name="sub-end" /></p>{/if}</div>
   <span class="acts">
     <slot />
     {#if root}<button class="ib" on:click={() => actions.openSettings()} aria-label="Settings">{@html I.gear}</button>{/if}
   </span>
 </header>
-{#if sub}<p class="sub"><slot name="sub-lead" />{sub}<slot name="sub-end" /></p>{/if}
+{#if sub && !panel}<p class="sub" class:root>{sub}</p>{/if}
 </div>
 </div>
 
 <style>
   .bar { display: flex; align-items: center; gap: 4px; min-height: var(--p-bar); }
-  h1 { flex: 1; min-width: 0; margin: 0; font-size: var(--p-fs-t); font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ttl { flex: 1; min-width: 0; }
+  h1 { margin: 0; font-size: var(--p-fs-t); font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   h1.root { margin-left: 2px; }
-  h1.wrap { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.2; overflow-wrap: anywhere; padding: 6px 0; }
+  h1.wrap { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.2; overflow-wrap: anywhere; }
   .acts { display: flex; gap: 2px; flex-shrink: 0; }
   .ib, .acts :global(.ib) {
     width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -52,7 +53,10 @@
   .ib, .acts :global(.ib) { position: relative; }
   .ib::before, .acts :global(.ib::before) { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
   .acts :global(.ib.on) { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
-  .sub { font-size: var(--p-fs-s); color: var(--faint); margin: -4px 2px 12px; display: flex; align-items: center; gap: 6px; }
+  /* Under the title, where it starts: past the back arrow (44px, less its 10px
+     pull, plus the bar's 4px gap). */
+  .sub { font-size: var(--p-fs-s); color: var(--faint); margin: -6px 2px 12px 38px; }
+  .sub.root { margin-left: 2px; }
   /* Without a panel the wrappers drop out of layout. */
   .wrap-stage:not(.stage), .wrap-stage:not(.stage) > div { display: contents; }
   /* Sticks to the top of the screen's scroller, so Back and the screen's
@@ -67,8 +71,19 @@
   }
   /* Title and sub on the content line; the last icon ends where card content does. */
   .head { padding: 0 4px 0 var(--p-in); }
-  .head .sub { margin-left: 0; margin-right: 0; }
-  .head .sub { margin-bottom: 10px; }
+  .head .bar { min-height: 56px; }
+  .head .ttl { padding: 7px 0; }
+  .head h1 { line-height: 1.2; }
+  .head .sub { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* With a control on the second line: the actions sit beside the title and
+     the second line runs the full width under both. */
+  .split { display: grid; grid-template: "back title acts" auto "back sub sub" auto / auto minmax(0, 1fr) auto; row-gap: 0; padding: 6px 0 7px; }
+  .split .ttl { display: contents; }
+  .split .back { grid-area: back; }
+  .split h1 { grid-area: title; align-self: center; }
+  .split .acts { grid-area: acts; align-self: start; margin: -7px 0 -9px; }
+  .head .split .sub { grid-area: sub; display: flex; align-items: center; gap: 8px; margin-right: 12px; overflow: visible; }
+  .split .tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .head h1.root { margin-left: 0; }
   /* Sideways, a page keeps a centred column with a wider gutter (PhoneApp),
      so the stage stays inside it; a project screen keeps the 16px gutter. */

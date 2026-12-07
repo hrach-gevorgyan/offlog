@@ -81,6 +81,11 @@ function setup(p: Partial<ProjectDoc> = {}, ts: TaskDoc[] = tasks) {
   (projectTasks as Writable<TaskDoc[]>).set(ts);
   return render(ProjectScreen, { id: 'project:p' });
 }
+// Opens the project's ⋯ menu and picks a row by its label.
+async function menu(r: ReturnType<typeof setup>, label: string | RegExp) {
+  await fireEvent.click(r.getByLabelText('More'));
+  await fireEvent.click(await r.findByLabelText(label));
+}
 // Sheets finish closing only once their outro ends; with reduced motion
 // transitions take no time, so the close lands at once.
 window.matchMedia = ((q: string) => ({
@@ -111,8 +116,13 @@ describe('phone Project screen — list', () => {
   const seen = (e: Element) => [...e.childNodes].filter(n => !(n as Element).classList?.contains('p-sr')).map(n => n.textContent).join('').trim();
   const rowTitles = (c: HTMLElement) => [...c.querySelectorAll('.rows .t')].map(seen);
   const bar = (c: HTMLElement) => c.querySelector('.bulkbar b')?.textContent;
+  async function select(r: ReturnType<typeof setup>) {
+    await menu(r, 'Select tasks');
+    await waitFor(() => expect(r.container.querySelector('.bulkbar')).toBeTruthy());
+    await waitFor(() => expect(r.queryByRole('dialog')).toBeNull());
+  }
   async function sortBy(r: ReturnType<typeof setup>, from: string, to: string) {
-    await fireEvent.click(r.getByText(`Sort: ${from}`));
+    await menu(r, `Sort: ${from}`);
     await waitFor(() => r.getByRole('dialog', { name: 'Sort by' }));
     await fireEvent.click(r.getByText(to, { selector: '.psheet .p-row span' }));
     await waitFor(() => expect(r.queryByRole('dialog')).toBeNull());
@@ -127,43 +137,61 @@ describe('phone Project screen — list', () => {
     expect(r.container.querySelector('.chk.prio')).toBeTruthy();
   });
 
-  it('the sort chip opens a sheet with a tick on the current sort; other sorts show the status on each row', async () => {
+  it('Sort by opens a sheet with a tick on the current sort; other sorts show the status on each row', async () => {
     const r = list();
-    await fireEvent.click(r.getByText('Sort: Status'));
+    await menu(r, 'Sort: Status');
     await waitFor(() => r.getByRole('dialog', { name: 'Sort by' }));
     expect(r.getByRole('button', { name: 'Status', pressed: true })).toBeTruthy();
     await fireEvent.click(r.getByText('Due', { selector: '.psheet .p-row span' }));
     await waitFor(() => expect(r.queryByRole('dialog')).toBeNull());
-    expect(r.getByText('Sort: Due')).toBeTruthy();
     expect(rowTitles(r.container)).toEqual(['c', 'a', 'b', 'd']);
     expect([...r.container.querySelectorAll('.rows .st')].map(e => e.textContent)).toEqual(['To do', 'To do', 'To do', 'Doing']);
+    await menu(r, 'Search this project');
+    await waitFor(() => r.getByLabelText('Search tasks'));
     await fireEvent.input(r.getByLabelText('Search tasks'), { target: { value: 'd' } });
     expect(rowTitles(r.container)).toEqual(['d']);
+  });
+
+  it('closing the search clears it and shows every task again', async () => {
+    const r = list();
+    expect(r.queryByLabelText('Search tasks')).toBeNull();
+    await menu(r, 'Search this project');
+    await waitFor(() => r.getByLabelText('Search tasks'));
+    await fireEvent.input(r.getByLabelText('Search tasks'), { target: { value: 'd' } });
+    expect(rowTitles(r.container)).toEqual(['d']);
+    await fireEvent.click(r.getByLabelText('Close search'));
+    expect(r.queryByLabelText('Search tasks')).toBeNull();
+    expect(rowTitles(r.container)).toEqual(['a', 'b', 'c', 'd']);
   });
 
   it('sort and search survive leaving the screen and coming back', async () => {
     push({ k: 'project', id: 'project:p' });
     const r = list();
     await sortBy(r, 'Status', 'Title');
+    await menu(r, 'Search this project');
+    await waitFor(() => r.getByLabelText('Search tasks'));
     await fireEvent.input(r.getByLabelText('Search tasks'), { target: { value: 'b' } });
     cleanup();
     const back = render(ProjectScreen, { id: 'project:p' });
-    expect(back.getByText('Sort: Title')).toBeTruthy();
+    expect(back.container.querySelectorAll('.rows .st')).toHaveLength(1);
     expect((back.getByLabelText('Search tasks') as HTMLInputElement).value).toBe('b');
     expect(rowTitles(back.container)).toEqual(['b']);
+    await fireEvent.click(back.getByLabelText('More'));
+    expect(await back.findByLabelText('Sort: Title')).toBeTruthy();
   });
 
   it('Pinned first lifts pinned rows within their status, shows the pin, and is remembered on this device', async () => {
     localStorage.removeItem('offlog_list_pinned_first');
     const r = list({}, [tasks[0], tasks[1], task('task:c', { position: 3072, pinned: true }), tasks[3]]);
     expect(rowTitles(r.container)).toEqual(['a', 'b', 'c', 'd']);
-    await fireEvent.click(r.getByText('Pinned first'));
+    await menu(r, 'Sort: Status');
+    await fireEvent.click(await r.findByRole('switch', { name: 'Pinned first' }));
     expect(rowTitles(r.container)).toEqual(['c', 'a', 'b', 'd']);
     expect(r.container.querySelector('.rows .t .pin svg')).toBeTruthy();
     // The pin follows the title, so every title starts at the same place.
     expect(r.container.querySelector('.rows .t .pin')!.previousSibling?.textContent).toBe('c');
     expect(localStorage.getItem('offlog_list_pinned_first')).toBe('true');
-    await fireEvent.click(r.getByText('Pinned first'));
+    await fireEvent.click(r.getByRole('switch', { name: 'Pinned first' }));
   });
 
   it('the row checkbox finishes a task; a one-status project has none', async () => {
@@ -179,7 +207,7 @@ describe('phone Project screen — list', () => {
 
   it('Select mode: rows toggle, the bar moves every selected task, and Undo restores them', async () => {
     const r = list();
-    await fireEvent.click(r.getByText('Select'));
+    await select(r);
     expect(get(modalOpen)).toBe(true);
     await fireEvent.click(r.getByRole('checkbox', { name: 'a' }));
     await fireEvent.click(r.getByRole('checkbox', { name: 'c' }));
@@ -203,7 +231,7 @@ describe('phone Project screen — list', () => {
 
   it('Select mode: More archives or deletes the selection, each with one Undo; a failure says so', async () => {
     const r = list();
-    await fireEvent.click(r.getByText('Select'));
+    await select(r);
     await fireEvent.click(r.getByRole('checkbox', { name: 'a' }));
     await fireEvent.click(r.getByRole('checkbox', { name: 'c' }));
     await fireEvent.click(r.getByLabelText('More for selected tasks'));
@@ -238,7 +266,7 @@ describe('phone Project screen — list', () => {
 
   it('a bulk archive that fails partway still offers Undo for the ones it did', async () => {
     const r = list();
-    await fireEvent.click(r.getByText('Select'));
+    await select(r);
     await fireEvent.click(r.getByRole('checkbox', { name: 'a' }));
     await fireEvent.click(r.getByRole('checkbox', { name: 'c' }));
     await fireEvent.click(r.getByLabelText('More for selected tasks'));
@@ -290,7 +318,7 @@ describe('phone Project screen — list', () => {
   it('Android back leaves Select mode, not the project', async () => {
     push({ k: 'project', id: 'project:p' });
     const r = list();
-    await fireEvent.click(r.getByText('Select'));
+    await select(r);
     await fireEvent.click(r.getByRole('checkbox', { name: 'a' }));
     history.back();
     await waitFor(() => expect(r.container.querySelector('.bulkbar')).toBeNull());
@@ -301,7 +329,7 @@ describe('phone Project screen — list', () => {
 
   it('bulk priority and tag write each task; a failure surfaces an error', async () => {
     const r = list();
-    await fireEvent.click(r.getByText('Select'));
+    await select(r);
     await fireEvent.click(r.getByText('All'));
     await fireEvent.click(r.getByText('Tag', { selector: '.bulkbar button' }));
     await waitFor(() => r.getByRole('dialog', { name: 'Add a tag to 4' }));

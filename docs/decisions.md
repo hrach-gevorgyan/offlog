@@ -259,7 +259,7 @@ Reopen only if many users ask.
 ### Project notes: one per project, text only
 
 A project has one free-text note, opened by a button (a side panel on Windows,
-a full screen on the phone) so it takes no room on the board. It is its own
+a full screen from the project's ⋯ menu on the phone) so it takes no room on the board. It is its own
 doc, not a field on the project, so typing cannot conflict with a status edit
 on another device. No files and no list of notes: those belong to tasks. The
 button's icon is dark once something is written and pale while empty; a dot on

@@ -92,6 +92,11 @@ function setup(p: Partial<ProjectDoc> = {}, ts: TaskDoc[] = tasks) {
   (projectTasks as Writable<TaskDoc[]>).set(ts);
   return render(ProjectScreen, { id: 'project:p' });
 }
+// Opens the project's ⋯ menu and picks a row by its label.
+async function menu(r: ReturnType<typeof setup>, label: string | RegExp) {
+  await fireEvent.click(r.getByLabelText('More'));
+  await fireEvent.click(await r.findByLabelText(label));
+}
 // Sheets finish closing only once their outro ends; with reduced motion
 // transitions take no time, so the close lands at once.
 window.matchMedia = ((q: string) => ({
@@ -123,16 +128,19 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe('phone Project screen — notes', () => {
-  it('the button says whether the note is empty and opens it', async () => {
+  it('the ⋯ menu says whether the note is empty and opens it once the sheet has closed', async () => {
     getProjectNote.mockResolvedValueOnce('wifi');
     const a = setup();
-    await waitFor(() => expect(a.getByRole('button', { name: 'Notes' }).classList.contains('has')).toBe(true));
+    await fireEvent.click(a.getByLabelText('More'));
+    await waitFor(() => expect(a.getByRole('button', { name: 'Notes' }).classList.contains('pale')).toBe(false));
     a.unmount();
+    await new Promise(r => setTimeout(r, 20));
     const b = setup();
+    await fireEvent.click(b.getByLabelText('More'));
     const btn = b.getByRole('button', { name: 'Notes, empty' });
-    expect(btn.classList.contains('has')).toBe(false);
+    expect(btn.classList.contains('pale')).toBe(true);
     await fireEvent.click(btn);
-    expect(get(stack).at(-1)).toMatchObject({ k: 'notes', id: 'project:p' });
+    await waitFor(() => expect(get(stack).at(-1)).toMatchObject({ k: 'notes', id: 'project:p' }));
   });
 });
 
@@ -299,34 +307,30 @@ describe('phone Project screen — board', () => {
   it('Board or List is kept on this device, never written to the synced project', async () => {
     const r = setup();
     expect(r.getByRole('button', { name: 'Board' }).getAttribute('aria-pressed')).toBe('true');
-    expect(r.getByRole('button', { name: 'List' }).getAttribute('aria-pressed')).toBe('false');
     await fireEvent.click(r.getByRole('button', { name: 'List' }));
-    expect(await r.findByLabelText('Search tasks')).toBeTruthy();
     expect(r.getByRole('button', { name: 'List' }).getAttribute('aria-pressed')).toBe('true');
+    expect(r.container.querySelector('.rows')).toBeTruthy();
     expect(localStorage.getItem('offlog_phone_view_project:p')).toBe('list');
     expect(updateProject).not.toHaveBeenCalled();
-    // Tapping the view on show changes nothing.
-    await fireEvent.click(r.getByRole('button', { name: 'List' }));
-    expect(r.getByLabelText('Search tasks')).toBeTruthy();
     cleanup();
     // The desktop's default_view no longer decides once this device chose.
     const again = setup({ default_view: 'kanban' });
-    expect(again.getByLabelText('Search tasks')).toBeTruthy();
+    expect(again.getByRole('button', { name: 'List' }).getAttribute('aria-pressed')).toBe('true');
     await fireEvent.click(again.getByRole('button', { name: 'Board' }));
     expect(localStorage.getItem('offlog_phone_view_project:p')).toBe('board');
-    expect(again.queryByLabelText('Search tasks')).toBeNull();
+    expect(again.getByRole('button', { name: 'Board' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('without a choice on this device, the first open follows default_view', () => {
     const r = setup({ default_view: 'list' });
-    expect(r.getByLabelText('Search tasks')).toBeTruthy();
+    expect(r.getByRole('button', { name: 'List' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('status and filter survive leaving the screen and coming back', async () => {
     push({ k: 'project', id: 'project:p' });
     const r = setup();
     await fireEvent.click(r.getByRole('tab', { name: 'Doing 1' }));
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     await fireEvent.click(chip(r, 'Medium'));
     await fireEvent.click(r.getByText('Show 3 tasks'));
@@ -334,7 +338,7 @@ describe('phone Project screen — board', () => {
     cleanup();
     const back = render(ProjectScreen, { id: 'project:p' });
     expect(back.getByRole('tab', { name: 'Doing 1' }).getAttribute('aria-selected')).toBe('true');
-    expect(back.getByLabelText('Filter, 1 on')).toBeTruthy();
+    expect(back.getByLabelText('More').classList.contains('on')).toBe(true);
     expect(titles(back.container)).toEqual(['d']);
   });
 });
@@ -356,7 +360,7 @@ describe('phone Project screen — card menu', () => {
 
   it('Move to status appends after every card there, filtered-out ones included', async () => {
     const r = setup();
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     await fireEvent.click(chip(r, 'High'));
     await fireEvent.click(r.getByText('Show 1 task'));
@@ -373,7 +377,7 @@ describe('phone Project screen — card menu', () => {
       task('task:a', { position: 1024, priority: 3 }),
       task('task:c', { position: 3072, priority: 3 }),
     ]);
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     await fireEvent.click(chip(r, 'High'));
     await fireEvent.click(r.getByText('Show 2 tasks'));
@@ -503,12 +507,12 @@ describe('phone Project screen — card menu', () => {
 describe('phone Project screen — filter', () => {
   it('filters the board by priority and tag, and Clear restores it', async () => {
     const r = setup();
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     await fireEvent.click(chip(r, 'High'));
     await fireEvent.click(r.getByText('Show 1 task'));
     await waitFor(() => expect(titles(r.container)).toEqual(['c']));
-    expect(r.getByLabelText('Filter, 1 on')).toBeTruthy();
+    expect(r.getByLabelText('More').classList.contains('on')).toBe(true);
     await waitFor(() => expect(r.queryByRole('dialog')).toBeNull());
     await fireEvent.click(r.getByText('Clear'));
     expect(titles(r.container)).toEqual(['a', 'b', 'c']);
@@ -516,7 +520,7 @@ describe('phone Project screen — filter', () => {
 
   it('a filter whose matches are all in another status moves the board there', async () => {
     const r = setup({}, [task('task:a'), task('task:x', { column_id: 'col:doing', priority: 3 })]);
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     await fireEvent.click(chip(r, 'High'));
     await fireEvent.click(r.getByText('Show 1 task'));
@@ -525,7 +529,7 @@ describe('phone Project screen — filter', () => {
 
   it('a filter with no match anywhere says so on the board', async () => {
     const r = setup({}, [task('task:a')]);
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     await fireEvent.click(chip(r, 'High'));
     await fireEvent.click(r.getByText('Show 0 tasks'));
@@ -534,8 +538,10 @@ describe('phone Project screen — filter', () => {
 
   it("the sheet's Clear keeps List's search text", async () => {
     const r = setup({ default_view: 'list' });
+    await menu(r, 'Search this project');
+    await waitFor(() => r.getByLabelText('Search tasks'));
     await fireEvent.input(r.getByLabelText('Search tasks'), { target: { value: 'a' } });
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     await fireEvent.click(chip(r, 'High'));
     await fireEvent.click(r.getByText('Clear', { selector: '.psheet .p-tbtn' }));
@@ -546,7 +552,7 @@ describe('phone Project screen — filter', () => {
 
   it('each chip counts what it would show with the rest of the draft; a chip that would show nothing is dimmed', async () => {
     const r = setup();
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     const k = (l: string) => chip(r, l).querySelector('i')?.textContent;
     expect([k('To do'), k('Doing'), k('Done'), k('High'), k('Medium'), k('Low')]).toEqual(['3', '1', '0', '1', '3', '0']);
@@ -560,7 +566,7 @@ describe('phone Project screen — filter', () => {
   it('a filter that could not be saved says so', async () => {
     putSavedFilterRecord.mockRejectedValueOnce(new Error('boom'));
     const r = setup();
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     await fireEvent.click(chip(r, '#tiles'));
     await fireEvent.input(r.getByLabelText('Filter name'), { target: { value: 'Tiles' } });
@@ -573,7 +579,7 @@ describe('phone Project screen — filter', () => {
     getSavedFilterRecords.mockImplementation(async () => [...recs.values()]);
     putSavedFilterRecord.mockImplementation(async (_id: string, f: { name: string }, deleted = false) => { recs.set(f.name, { name: f.name, deleted, filter: f }); });
     const r = setup();
-    await fireEvent.click(r.getByLabelText('Filter'));
+    await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     // Nothing to save until a chip is chosen.
     expect(r.queryByLabelText('Filter name')).toBeNull();
@@ -599,7 +605,7 @@ describe('phone Project screen — project menu', () => {
     push({ k: 'project', id: 'project:p' });
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Edit statuses'));
+    await fireEvent.click(r.getByLabelText('Edit statuses'));
     await waitFor(() => expect(get(stack).at(-1)).toMatchObject({ k: 'statuses', id: 'project:p' }));
   });
 
@@ -607,7 +613,7 @@ describe('phone Project screen — project menu', () => {
     findProjectsByName.mockResolvedValue([{ _id: 'project:x', name: 'Garden', space_id: 'space:h' }]);
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Rename'));
+    await fireEvent.click(r.getByLabelText('Rename project'));
     const field = await r.findByLabelText('Project name') as HTMLInputElement;
     expect(field.value).toBe('House');
     await fireEvent.input(field, { target: { value: ' Garden ' } });
@@ -625,10 +631,10 @@ describe('phone Project screen — project menu', () => {
     findProjectsByName.mockResolvedValue([]);
     const r = setup();
     await openMore(r);
-    for (const [item, back] of [['Rename', 'Cancel'], ['Move to another space', 'Cancel'], ['Archived tasks', 'Back']]) {
-      await fireEvent.click(r.getByText(item));
+    for (const [item, back] of [['Rename project', 'Cancel'], ['Move to another space', 'Cancel'], ['Archived tasks, 0', 'Back']]) {
+      await fireEvent.click(r.getByLabelText(item));
       await fireEvent.click(await r.findByText(back));
-      await waitFor(() => r.getByText('Edit statuses'));
+      await waitFor(() => r.getByLabelText('Edit statuses'));
     }
     expect(updateProject).not.toHaveBeenCalled();
   });
@@ -638,7 +644,7 @@ describe('phone Project screen — project menu', () => {
     updateProject.mockRejectedValue(new Error('boom'));
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Rename'));
+    await fireEvent.click(r.getByLabelText('Rename project'));
     await fireEvent.input(await r.findByLabelText('Project name'), { target: { value: 'Garden' } });
     await fireEvent.click(r.getByText('Save'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not rename this project. Please try again.'));
@@ -648,7 +654,7 @@ describe('phone Project screen — project menu', () => {
   it('Move to another space puts it last there and offers Undo; with one space the row is off', async () => {
     let r = setup();
     await openMore(r);
-    expect((r.getByText('Move to another space').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    expect((r.getByLabelText('Move to another space') as HTMLButtonElement).disabled).toBe(true);
     r.unmount();
     (spaces as unknown as Writable<unknown[]>).set([
       { _id: 'space:h', name: 'Home', color: '#3b82f6', position: 0 },
@@ -658,7 +664,7 @@ describe('phone Project screen — project menu', () => {
       r = setup();
       (projects as Writable<ProjectDoc[]>).update(ps => [...ps, { ...ps[0], _id: 'project:o', name: 'Office', space_id: 'space:w', position: 7 }]);
       await openMore(r);
-      await fireEvent.click(r.getByText('Move to another space'));
+      await fireEvent.click(r.getByLabelText('Move to another space'));
       await waitFor(() => r.getByRole('dialog', { name: 'Move to another space' }));
       await fireEvent.click(r.getByRole('button', { name: 'Work' }));
       await waitFor(() => expect(updateProject).toHaveBeenCalledWith('project:p', { space_id: 'space:w', position: 8 }));
@@ -675,7 +681,7 @@ describe('phone Project screen — project menu', () => {
   it('Pin project writes pinned and offers Undo', async () => {
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Pin project'));
+    await fireEvent.click(r.getByLabelText('Pin project'));
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith('project:p', { pinned: true }));
     await waitFor(() => expect(get(toast)?.text).toBe('Project pinned'));
     await get(toast)!.undo!();
@@ -687,13 +693,13 @@ describe('phone Project screen — project menu', () => {
     updateProject.mockRejectedValue(new Error('boom'));
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Pin project'));
+    await fireEvent.click(r.getByLabelText('Pin project'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not update this project. Please try again.'));
     expect(get(projects)[0].pinned).toBeFalsy();
     expect(get(toast)).toBeNull();
   });
 
-  it('has no Opens as row; Board or List lives on the meta line', async () => {
+  it('has no Opens as row; Board or List lives in the header', async () => {
     const r = setup();
     await openMore(r);
     expect(r.queryByText('Opens as')).toBeNull();
@@ -703,7 +709,7 @@ describe('phone Project screen — project menu', () => {
     getArchivedTasksForProject.mockResolvedValue([task('task:old', { archived: true })]);
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Archived tasks'));
+    await fireEvent.click(await r.findByLabelText('Archived tasks, 1'));
     await fireEvent.click(await r.findByText('Restore'));
     await waitFor(() => expect(unarchiveTask).toHaveBeenCalledWith('task:old'));
     expect(reloadTasks).toHaveBeenCalled();
@@ -714,7 +720,7 @@ describe('phone Project screen — project menu', () => {
     unarchiveTask.mockRejectedValue(new Error('boom'));
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Archived tasks'));
+    await fireEvent.click(await r.findByLabelText('Archived tasks, 1'));
     await fireEvent.click(await r.findByText('Restore'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not restore this task. Please try again.'));
     expect(r.getByText('old')).toBeTruthy();
@@ -725,7 +731,7 @@ describe('phone Project screen — project menu', () => {
     archiveProject.mockRejectedValue(new Error('boom'));
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Archive project'));
+    await fireEvent.click(r.getByLabelText('Archive project'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not archive this project. Please try again.'));
     expect(get(stack).map(s => s.k)).toEqual(['home', 'project']);
     expect(get(activeProjectId)).toBe('project:p');
@@ -736,7 +742,7 @@ describe('phone Project screen — project menu', () => {
     push({ k: 'project', id: 'project:p' });
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Archive project'));
+    await fireEvent.click(r.getByLabelText('Archive project'));
     await waitFor(() => expect(archiveProject).toHaveBeenCalledWith('project:p'));
     await waitFor(() => expect(get(stack).map(s => s.k)).toEqual(['home']));
     expect(get(activeProjectId)).toBe('');
@@ -750,7 +756,7 @@ describe('phone Project screen — project menu', () => {
       fn.mockImplementation(async () => { (projects as Writable<ProjectDoc[]>).set([]); await tick(); });
       const r = setup();
       await openMore(r);
-      await fireEvent.click(r.getByText(item));
+      await fireEvent.click(r.getByLabelText(item));
       if (item === 'Delete project') await fireEvent.click(r.getByText('Delete project', { selector: '.p-go' }));
       await waitFor(() => expect(get(stack).map(s => s.k)).toEqual(['home']));
       if (item === 'Archive project') expect(get(toast)?.text).toBe('Project archived');
@@ -764,7 +770,7 @@ describe('phone Project screen — project menu', () => {
     unarchiveProject.mockRejectedValue(new Error('boom'));
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Archive project'));
+    await fireEvent.click(r.getByLabelText('Archive project'));
     await waitFor(() => expect(get(toast)?.text).toBe('Project archived'));
     await get(toast)!.undo!();
     expect(unarchiveProject).toHaveBeenCalledWith('project:p');
@@ -776,7 +782,7 @@ describe('phone Project screen — project menu', () => {
     deleteProject.mockRejectedValueOnce(new Error('boom'));
     const r = setup();
     await openMore(r);
-    await fireEvent.click(r.getByText('Delete project'));
+    await fireEvent.click(r.getByLabelText('Delete project'));
     expect(deleteProject).not.toHaveBeenCalled();
     expect(r.container.ownerDocument.querySelector('.psheet .p-say')?.textContent?.replace(/\s+/g, ' ').trim())
       .toBe('Deletes House and its 4 tasks. Can’t be undone.');
@@ -795,7 +801,7 @@ describe('phone Project screen — project menu', () => {
     const r = setup({}, [tasks[0]]);
     await openMore(r);
     await waitFor(() => expect(getArchivedTasksForProject).toHaveBeenCalled());
-    await fireEvent.click(r.getByText('Delete project'));
+    await fireEvent.click(r.getByLabelText('Delete project'));
     await waitFor(() => expect(r.container.ownerDocument.querySelector('.psheet .p-say')?.textContent?.replace(/\s+/g, ' ').trim())
       .toBe('Deletes House and its 2 tasks, archived ones included. Can’t be undone.'));
   });
