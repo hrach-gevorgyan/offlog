@@ -136,7 +136,8 @@ src/
     lockThrottle.ts   Wrong-PIN count and pause, in localStorage (a restart resets neither)
     confirm.ts        confirmAction(): desktop ConfirmDialog or phone ConfirmSheet answers
     discovery.ts, pairingCode.ts   mDNS discovery, pairing handshake and code entry
-    focusLock.ts      The day's Focus commitment; per-day UI state, never synced
+    focusLock.ts      The day's Focus commitment, as this device's views read it
+    focusSync.ts      Shares it between devices through the meta:focus doc
     logFormat.ts      log: docs → plain English for History; isRealDiff()
     nlpParse.ts       parseQuickAdd(): local regex parsing, no network
     haptics.ts        Single gate for every haptic call
@@ -191,7 +192,7 @@ One PouchDB database, `offlog`. The `_id` prefix is the document type.
 | `project:` | ProjectDoc | `space_id`, `name`, `columns[]`, `default_view`, `archived` |
 | `task:` | TaskDoc | `project_id`, `column_id`, `title`, `body`, `priority`, `due_date`, `tags`, `deleted`, `archived` |
 | `log:` | LogDoc | `ts`, `source`, `source_id`, `ref`, `action`, then `field`/`from`/`to` or `diffs` |
-| `meta:` | `meta:custom_fields` (field definitions), `meta:sync-host` (hosting PC's name), `meta:filter:<projectId>:<name>` (one saved filter each), `meta:note:<projectId>` (a project's note) | `fields[]`; `device_id`, `name`; `project_id`, `name`, `deleted`, filter fields; `project_id`, `body` |
+| `meta:` | `meta:custom_fields` (field definitions), `meta:sync-host` (hosting PC's name), `meta:filter:<projectId>:<name>` (one saved filter each), `meta:note:<projectId>` (a project's note), `meta:focus` (today's Focus picks; a conflict settles itself, the later pick wins) | `fields[]`; `device_id`, `name`; `project_id`, `name`, `deleted`, filter fields; `project_id`, `body`; `date`, `taskIds[]` |
 | `tag:` | Tag color override | `tag`, `color` |
 
 ### Rules

@@ -10,6 +10,7 @@ import { initTauriSyncDefaults, checkForOtherHosts, watchSyncDataSetAside, initD
 import { watchForStaleHost } from './discovery';
 import { runAutoBackupIfDue } from './autoBackup';
 import { updateTodayWidget } from './todayWidget';
+import { startFocusSync } from './focusSync';
 
 export const modalOpen = writable(false);
 export const errorToast = writable<string>('');
@@ -134,6 +135,7 @@ export async function init() {
   watchSyncDataSetAside().catch(() => {});
   watchSyncHostRestart();
   subscribe(scheduleReload);
+  startFocusSync(() => showError('Could not share your focus. Please try again.'));
   checkPermission();
   // Listener setup failing (e.g. platform plugin unavailable) shouldn't
   // block the rest of startup -- notifications degrade, the rest of the

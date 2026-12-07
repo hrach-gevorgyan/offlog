@@ -5,7 +5,7 @@ import { getSyncUrl, getSyncCredentials, isSyncEnabled, getSyncKey, getPairedHos
 import { importSyncKey } from '../syncCrypto';
 import { encryptedFetch, EncryptedSyncError } from './encryptedFetch';
 import { db, invalidateTaskCache, now } from './core';
-import { PRISTINE_DEFAULTS, NOTE_PREFIX, mergeColumns, type PristineDoc } from './entities';
+import { PRISTINE_DEFAULTS, NOTE_PREFIX, FOCUS_DOC_ID, getFocusRecord, mergeColumns, type PristineDoc } from './entities';
 import type { Source, Column, ProjectDoc } from '../types';
 
 // PouchDB.Core.Error minus the fields this file never reads, plus statusCode:
@@ -328,7 +328,10 @@ async function cleanPhantomsOnce(): Promise<void> {
 export async function scanConflicts(): Promise<number> {
   await autoResolvePristineDefaultConflicts();
   const rows = await conflictBearingRows();
-  const count = rows.filter(row => row.doc?._conflicts?.length).length;
+  // Today's Focus settles by itself.
+  const split = rows.filter(row => row.doc?._conflicts?.length);
+  if (split.some(row => row.id === FOCUS_DOC_ID)) await getFocusRecord().catch(() => {});
+  const count = split.filter(row => row.id !== FOCUS_DOC_ID).length;
   syncState.conflictCount = count;
   notify();
   return count;
@@ -527,7 +530,7 @@ export async function getConflicts(): Promise<ConflictInfo[]> {
     // See scanConflicts()'s comment — conflicts live on row.doc._conflicts,
     // never on row.value.
     const revs: string[] = row.doc?._conflicts ?? [];
-    if (!revs.length) continue;
+    if (!revs.length || row.id === FOCUS_DOC_ID) continue;
     const current = row.doc!;
 
     const versions: ConflictVersion[] = [

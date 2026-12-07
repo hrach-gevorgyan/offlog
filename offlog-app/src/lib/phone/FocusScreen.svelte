@@ -5,7 +5,7 @@
   import { getOpenTasksForFocusPicker, getTaskById, subscribe } from '../db';
   import { projects, showError } from '../store';
   import { PRIORITY_LABEL } from '../constants';
-  import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, type FocusLock } from '../focusLock';
+  import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, FOCUS_CHANGED, type FocusLock } from '../focusLock';
   import { onNewDay } from '../today';
   import { actions, showToast, memo, sealUndo } from './nav';
   import { rankPicker, type Reason } from '../shared/focusRank';
@@ -142,10 +142,12 @@
     // drops yesterday's commitment.
     const unsubDay = onNewDay(() => refresh());
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener(FOCUS_CHANGED, refresh);
     return () => {
       unsub();
       unsubDay();
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener(FOCUS_CHANGED, refresh);
     };
   });
 

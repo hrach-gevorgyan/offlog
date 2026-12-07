@@ -125,8 +125,10 @@
 
   $: overdue   = all.filter(t => t.due_date! < today);
   $: dueToday  = all.filter(t => t.due_date === today);
-  $: thisWeek  = all.filter(t => t.due_date! > today && t.due_date! <= weekEnd);
-  $: later     = all.filter(t => t.due_date! > weekEnd);
+  $: tomorrow = (() => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() + 1); return localDateStr(d); })();
+  $: dueTomorrow = all.filter(t => t.due_date === tomorrow);
+  $: thisWeek  = all.filter(t => t.due_date! > tomorrow && t.due_date! <= weekEnd);
+  $: later     = all.filter(t => t.due_date! > tomorrow && t.due_date! > weekEnd);
   // "3d overdue · Wed 25 Nov" → ["3d overdue", " · Wed 25 Nov"]: only the
   // first part carries the overdue colour.
   function lateParts(due: string, day: string): [string, string] {
@@ -136,7 +138,7 @@
   $: summary = [
     overdue.length && `${overdue.length} overdue`,
     dueToday.length && `${dueToday.length} today`,
-    (thisWeek.length + later.length) && `${thisWeek.length + later.length} coming up`,
+    (dueTomorrow.length + thisWeek.length + later.length) && `${dueTomorrow.length + thisWeek.length + later.length} coming up`,
   ].filter(Boolean).join(', ') || 'Nothing due';
 
   function openDetail(t: DueTask) {
@@ -338,6 +340,29 @@
         <section class="glass flat">
           <div class="group-label">Today <span class="badge-count">{dueToday.length}</span></div>
           {#each dueToday as t (t._id)}
+            <div
+              class="task-row"
+              title={PRIO_LABEL[t.priority]}
+              role="button"
+              tabindex="0"
+              on:click={() => openDetail(t)}
+              on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
+            >
+              <button class="circle" on:click|stopPropagation={() => markDone(t)} title="Mark done" aria-label="Mark done"></button>
+              <div class="task-body">
+                <span class="task-title">{t.title}</span>
+                <span class="proj-badge">{t.project_name ?? '—'}</span>
+              </div>
+              {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
+            </div>
+          {/each}
+        </section>
+      {/if}
+
+      {#if dueTomorrow.length}
+        <section class="glass flat">
+          <div class="group-label">Tomorrow <span class="badge-count">{dueTomorrow.length}</span></div>
+          {#each dueTomorrow as t (t._id)}
             <div
               class="task-row"
               title={PRIO_LABEL[t.priority]}

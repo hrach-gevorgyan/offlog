@@ -453,6 +453,40 @@ export async function putSyncHostRecord(deviceId: string, name: string): Promise
   for (const rev of current?._conflicts ?? []) await db.remove(SYNC_HOST_DOC_ID, rev).catch(() => {});
 }
 
+// Today's Focus picks, shared by every device. One doc: yesterday's is simply
+// replaced. Bookkeeping like the sync-host record, so no History entry.
+export const FOCUS_DOC_ID = 'meta:focus';
+export interface FocusRecord { date: string; taskIds: string[] }
+type FocusDoc = FocusRecord & { _id: string; _rev: string; _conflicts?: string[]; updated_at?: string };
+
+// Two devices picking while apart is not worth asking about: the later pick
+// wins, by the same rule on every device, and the others are removed.
+async function settledFocusDoc(): Promise<FocusDoc | null> {
+  let doc: FocusDoc;
+  try { doc = await db.get<FocusDoc>(FOCUS_DOC_ID, { conflicts: true }); }
+  catch (e) { if ((e as { status?: number }).status === 404) return null; throw e; }
+  if (!doc._conflicts?.length) return doc;
+  const versions = [doc];
+  for (const rev of doc._conflicts) try { versions.push(await db.get<FocusDoc>(FOCUS_DOC_ID, { rev })); } catch { /* already gone */ }
+  const key = (d: FocusDoc) => `${d.updated_at ?? ''} ${d._rev}`;
+  const newest = versions.reduce((a, b) => (key(b) > key(a) ? b : a));
+  for (const v of versions) if (v._rev !== newest._rev) await db.remove(FOCUS_DOC_ID, v._rev).catch(() => {});
+  return newest;
+}
+
+export async function getFocusRecord(): Promise<FocusRecord | null> {
+  const d = await settledFocusDoc();
+  if (!d || typeof d.date !== 'string' || !Array.isArray(d.taskIds)) return null;
+  return { date: d.date, taskIds: d.taskIds.filter(id => typeof id === 'string' && id.startsWith('task:')).slice(0, 3) };
+}
+
+export function putFocusRecord(rec: FocusRecord): Promise<void> {
+  return queueTaskWrite(FOCUS_DOC_ID, async () => {
+    const old = await settledFocusDoc();
+    await db.put({ _id: FOCUS_DOC_ID, _rev: old?._rev, type: 'meta', date: rec.date, taskIds: rec.taskIds, updated_at: now(), source: currentSource() });
+  });
+}
+
 // Saved filters: one doc per project and name, so two devices saving
 // different filters never touch the same doc. Deleting keeps the doc with
 // deleted: true, so a copy another device still holds locally from before

@@ -8,7 +8,7 @@
   import type { TaskDoc, ProjectDoc } from '../types';
   import { completionSnapshot } from '../completion';
   import { hapticToggle } from '../haptics';
-  import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, type FocusLock } from '../focusLock';
+  import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, FOCUS_CHANGED, type FocusLock } from '../focusLock';
   import { onNewDay } from '../today';
   import { rankPicker, type Reason as SuggestReason } from '../shared/focusRank';
   import { offerUndo, shortTitle } from '../undoToast';
@@ -108,11 +108,13 @@
     const unsub = subscribe(() => refresh());
     const unsubDay = onNewDay(() => refresh());
     window.addEventListener('focus', refresh);
+    window.addEventListener(FOCUS_CHANGED, refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       unsub();
       unsubDay();
       window.removeEventListener('focus', refresh);
+      window.removeEventListener(FOCUS_CHANGED, refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
   });
@@ -258,7 +260,7 @@
         {#if lock}
           Today's focus — knock these out, then everything else can wait
         {:else}
-          Pick up to {MAX_COMMIT} tasks for today. They stay here until done.
+          Pick up to {MAX_COMMIT} tasks for today. They stay here for today.
         {/if}
       </span>
     </div>

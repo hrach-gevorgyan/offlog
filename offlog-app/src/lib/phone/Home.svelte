@@ -12,7 +12,7 @@
   import type { ProjectDoc } from '../types';
   import { getDashboardData, getTaskById, subscribe } from '../db';
   import { spaces, projects, showError } from '../store';
-  import { loadFocusLock, focusDone } from '../focusLock';
+  import { loadFocusLock, focusDone, FOCUS_CHANGED } from '../focusLock';
   import { prefersReducedMotion, claimStatusBar } from '../theme';
   import { push, actions } from './nav';
   import { greeting, shortDate } from './format';
@@ -58,6 +58,7 @@
   function onVisible() { if (!document.hidden) { todayStr = localDateStr(new Date()); applyHeroShift(); load(); } }
   onMount(() => { document.addEventListener('visibilitychange', onVisible); return () => document.removeEventListener('visibilitychange', onVisible); });
   onMount(() => onNewDay(d => { todayStr = d; load(); }));
+  onMount(() => { window.addEventListener(FOCUS_CHANGED, load); return () => window.removeEventListener(FOCUS_CHANGED, load); });
 
   // A fresh install: the band invites the first task; everything else stays.
   $: firstRun = !!data && data.totalTasks === 0;

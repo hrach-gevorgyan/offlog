@@ -10,7 +10,7 @@
   import { today, onNewDay } from '../today';
   import type { TaskDoc, ProjectDoc } from '../types';
   import CardDetail from './CardDetail.svelte';
-  import { loadFocusLock, focusDone, type FocusLock } from '../focusLock';
+  import { loadFocusLock, focusDone, FOCUS_CHANGED, type FocusLock } from '../focusLock';
 
   // Today and tomorrow by name; anything later by its day.
   function nextDueLabel(due: string, day: string): string {
@@ -93,11 +93,13 @@
     const unsub = subscribe(() => load());
     const unsubDay = onNewDay(() => load());
     window.addEventListener('focus', loadFocusSummary);
+    window.addEventListener(FOCUS_CHANGED, loadFocusSummary);
     document.addEventListener('visibilitychange', loadFocusSummary);
     return () => {
       unsub();
       unsubDay();
       window.removeEventListener('focus', loadFocusSummary);
+      window.removeEventListener(FOCUS_CHANGED, loadFocusSummary);
       document.removeEventListener('visibilitychange', loadFocusSummary);
     };
   });

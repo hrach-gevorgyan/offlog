@@ -199,6 +199,20 @@ describe('AgendaView due-date grouping', () => {
     expect(groupCount(container, /Later/)).toBe(1);
   });
 
+  it('tomorrow has its own group, the last day of the week included', async () => {
+    getAllTasksDue.mockResolvedValueOnce([mkTask('task:tom', '2026-03-12'), mkTask('task:fri', '2026-03-13')]);
+    const { container } = render(AgendaView);
+    await waitFor(() => expect(groupCount(container, /Tomorrow/)).toBe(1));
+    expect(groupCount(container, /This week/i)).toBe(1);
+    cleanup();
+    vi.setSystemTime(new Date('2026-03-15T10:00:00')); // Sunday: tomorrow is next week
+    window.dispatchEvent(new Event('focus'));
+    getAllTasksDue.mockResolvedValueOnce([mkTask('task:mon', '2026-03-16'), mkTask('task:tue', '2026-03-17')]);
+    const sunday = render(AgendaView).container;
+    await waitFor(() => expect(groupCount(sunday, /Tomorrow/)).toBe(1));
+    expect(groupCount(sunday, /Later/)).toBe(1);
+  });
+
   // The app sits in the tray past Sunday night: next week becomes this week.
   it('a view left open into a new week moves This week on with it', async () => {
     getAllTasksDue.mockResolvedValue([mkTask('task:fri', '2026-03-20')]);

@@ -675,17 +675,17 @@
                          input first — a plain click blurs (submitting a blank project
                          via the input's on:blur) before this button's on:click even
                          fires, since blur precedes click in the browser's event order. -->
-                    <button type="button" class="template-toggle" on:mousedown|preventDefault on:click={() => templateMode = true}>Use a template…</button>
+                    <button type="button" class="template-toggle" on:mousedown|preventDefault on:click={() => templateMode = true}>Copy from a project…</button>
                   {/if}
                 {:else}
                   <CustomSelect
                     options={$projects.map(p => ({ value: p._id, label: p.name }))}
                     bind:value={templateProjectId}
-                    placeholder="Copy status structure from…"
+                    placeholder="Choose a project…"
                   />
                   <label class="template-checkbox">
                     <input type="checkbox" bind:checked={copyOpenTasks} />
-                    Also copy open tasks
+                    Also copy its open tasks
                   </label>
                   <div class="template-actions">
                     <button type="button" on:mousedown|preventDefault on:click={closeAddProject}>Cancel</button>
