@@ -70,7 +70,9 @@ updates:
           - "patch"
 
   - package-ecosystem: "cargo"
-    directory: "/offlog-desktop/src-tauri"
+    directories:
+      - "/offlog-desktop/src-tauri"
+      - "/offlog-desktop/setup"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5

@@ -37,6 +37,9 @@ devices sync and restore each other's backups; 7.2 just doesn't show it.
 - Windows: Ctrl+Alt+N Quick Add window; the main window's page does the work.
 - Windows: print or PDF of the open project; files dropped or pasted onto a
   task; steps edited and reordered; Archive and Delete in Select.
+- Windows: Setup, our own installer and uninstaller window over Tauri's NSIS
+  installer (`offlog-desktop/setup/`); older versions no longer install over
+  newer ones.
 - Phone: landscape layout for every screen (`--side`, `sideways.ts`), Board
   statuses side by side.
 

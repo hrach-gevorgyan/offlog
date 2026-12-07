@@ -39,3 +39,13 @@
 !define MUI_UNTEXT_FINISH_SUBTITLE "Offlog is removed from this PC."
 !define MUI_UNTEXT_ABORT_TITLE "Not uninstalled"
 !define MUI_UNTEXT_ABORT_SUBTITLE "Offlog is still installed."
+
+; Windows' Uninstall button opens Offlog's own window (setup/) where it was
+; bundled; scripts still get the plain uninstaller. It must stay in $INSTDIR:
+; Tauri reads the install folder back from this value.
+!macro NSIS_HOOK_POSTINSTALL
+  ${If} ${FileExists} "$INSTDIR\offlog-setup.exe"
+    WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\offlog-setup.exe$\""
+    WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
+  ${EndIf}
+!macroend

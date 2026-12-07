@@ -16,7 +16,8 @@ try {
   const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers });
   if (!res.ok) throw new Error(`GitHub API ${res.status}`);
   const rel = await res.json();
-  const exe = rel.assets.find(a => /_x64-setup\.exe$/.test(a.name));
+  // Releases before 7.3 have only the plain installer.
+  const exe = rel.assets.find(a => /_Setup\.exe$/.test(a.name)) ?? rel.assets.find(a => /_x64-setup\.exe$/.test(a.name));
   const apk = rel.assets.find(a => a.name === 'app-release.apk');
   if (!exe || !apk) throw new Error('release is missing the installer or the APK');
   const version = rel.tag_name.replace(/^v/, '');

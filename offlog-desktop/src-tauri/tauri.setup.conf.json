@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../setup/target/release/offlog-setup.exe": "offlog-setup.exe"
+    }
+  }
+}

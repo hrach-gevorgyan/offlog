@@ -1,8 +1,8 @@
 [package]
 name = "app"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "Offlog, a task manager that stays on your PC"
+authors = ["Offlog"]
 license = "MIT"
 repository = "https://github.com/hrach-gevorgyan/offlog"
 edition = "2021"

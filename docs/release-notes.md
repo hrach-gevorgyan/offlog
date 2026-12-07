@@ -47,6 +47,7 @@ A fresh look on the phone: a floating glass menu, and every screen now works sid
 - Phone: every screen has a sideways layout; the Board shows its statuses side by side.
 - Android: share text or a link from any app into Quick Add.
 - Android: a Today widget with what's left today and what's overdue.
+- Windows: a new installer and uninstaller, with your choices on one page.
 - Windows: Ctrl+Alt+N opens Quick Add over any app.
 - Windows: print a project or save it as a PDF (Ctrl+P).
 - Windows: drop or paste files onto an open task.

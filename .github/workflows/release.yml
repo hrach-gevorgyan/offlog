@@ -248,6 +248,12 @@ jobs:
           NYXDB_BIN: ${{ github.workspace }}/offlog-desktop/vendor/nyxdb-win/nyxdb.exe
         run: npx vitest run tests/encryptedSync.e2e.test.ts
 
+      # The window people see (offlog-desktop/setup). Built first: the plain
+      # installer carries a copy, which is Offlog's uninstaller.
+      - name: Build the Setup window
+        working-directory: offlog-desktop/setup
+        run: cargo build --release --locked
+
       - name: Extract this version's user-facing release notes
         id: notes
         shell: bash
@@ -276,6 +282,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: offlog-desktop
+          args: --config src-tauri/tauri.setup.conf.json
           tagName: ${{ github.ref_name }}
           releaseName: ${{ github.ref_name }}
           releaseBody: ${{ steps.notes.outputs.body }}
@@ -284,6 +291,22 @@ jobs:
           # offlog-app/dist was already built above; tauri.conf.json's
           # frontendDist points straight at it, so there's no separate
           # frontend build step for tauri-action to run here.
+
+      # What people download. The plain _x64-setup.exe stays in the release
+      # too: the updater installs that one.
+      - name: Pack the Setup download
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          v="${TAG#v}"
+          node offlog-desktop/scripts/pack-setup.cjs offlog-desktop/setup/target/release/offlog-setup.exe "offlog-desktop/src-tauri/target/release/bundle/nsis/Offlog_${v}_x64-setup.exe" "Offlog_${v}_Setup.exe"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: windows-setup
+          path: Offlog_*_Setup.exe
+          if-no-files-found: error
 
   draft-release:
     needs: [build-android, build-desktop-windows]
@@ -294,13 +317,21 @@ jobs:
           name: android-apk
           path: artifacts
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: windows-setup
+          path: artifacts
+
       # The Windows job already created the draft release (with the
       # installer/.sig/latest.json attached); this just appends the
-      # APK to that same release by tag -- action-gh-release updates
+      # APK and Setup to that same release by tag -- action-gh-release updates
       # an existing release matching tag_name rather than duplicating it.
-      - name: Attach Android APK to the draft release
+      - name: Attach the APK and Setup to the draft release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v3.0.4
         with:
           draft: true
           tag_name: ${{ github.ref_name }}
-          files: artifacts/*.apk
+          fail_on_unmatched_files: true
+          files: |
+            artifacts/*.apk
+            artifacts/*_Setup.exe

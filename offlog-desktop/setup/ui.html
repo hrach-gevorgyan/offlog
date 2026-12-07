@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Offlog Setup</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:">
+<style>
+@font-face { font-family: Hanken; src: url(data:font/woff2;base64,{{FONT}}); font-weight: 100 900; }
+:root {
+  --solid: #f6f7f9; --rail: rgba(31,41,55,.03); --card: #fff; --pop: #fff;
+  --text: #1f2937; --muted: #5b6475; --accent: #575fca; --ink: #484fb5; --on-accent: #fff; --line: rgba(31,41,55,.09); --ghost: rgba(31,41,55,.07);
+  --off: #838b9a; --track: #d3d8e6; --danger: #b3372f; --on-danger: #fff; --scrim: rgba(8,9,13,.32);
+}
+@media (prefers-color-scheme: dark) { :root {
+  --solid: #181a20; --rail: rgba(255,255,255,.025); --card: #20242d; --pop: #262a35;
+  --text: #f3f4f6; --muted: #a3a9b7; --accent: #8590e5; --ink: #a5adf2; --on-accent: #181a20; --line: rgba(255,255,255,.08); --ghost: rgba(255,255,255,.08);
+  --off: #6b7283; --track: #3a4050; --danger: #e5746c; --on-danger: #1a1214; --scrim: rgba(0,0,0,.5);
+} }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { font: 14px/1.4 Hanken, "Segoe UI", sans-serif; color: var(--text); background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 11%, var(--solid)), var(--solid) 55%); user-select: none; cursor: default; display: flex; flex-direction: column; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+header { height: 38px; flex: none; display: flex; align-items: center; gap: 9px; padding-left: 14px; font-size: 12.5px; color: var(--muted); }
+header span { flex: 1; }
+header button { width: 46px; height: 100%; display: grid; place-items: center; border-radius: 0; }
+header button:hover { background: var(--ghost); color: var(--text); }
+header button.x:hover { background: #c42b1c; color: #fff; }
+header button:focus-visible { outline-offset: -3px; }
+header svg.c { width: 10px; height: 10px; stroke: currentColor; fill: none; }
+.mk path { fill: var(--accent); fill-rule: evenodd; }
+.body { flex: 1; display: flex; min-height: 0; border-top: 1px solid var(--line); }
+aside { width: 220px; flex: none; background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding-top: 30px; text-align: center; }
+aside svg { width: 128px; height: 128px; overflow: visible; }
+#logo .t { fill: none; stroke: var(--track); stroke-width: 7; opacity: 0; }
+#logo .o { fill: none; stroke: var(--accent); stroke-width: 14; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+#logo .f { fill: var(--accent); fill-rule: evenodd; transition: opacity .45s; }
+#logo.draw .t, #logo.draw .o { opacity: 1; }
+#logo.draw .f { opacity: 0; }
+aside h1 { font-size: 24px; letter-spacing: -.01em; margin-top: 12px; }
+aside .ver { color: var(--muted); }
+aside .said { color: var(--muted); margin: 26px 26px 0; }
+ol { list-style: none; padding: 0; margin-top: 30px; width: 116px; }
+ol li { height: 42px; display: flex; align-items: center; gap: 11px; color: var(--muted); position: relative; font-size: 15px; }
+ol i { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--off); font-style: normal; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+ol li + li::before { content: ''; position: absolute; left: 11px; top: -9px; width: 1.5px; height: 18px; background: var(--off); opacity: .5; }
+ol .on { color: var(--text); font-weight: 700; } ol .on i { border-color: var(--accent); color: var(--accent); }
+ol .ok i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+main { flex: 1; min-width: 0; padding: 28px 34px 16px; overflow-y: auto; scrollbar-width: none; animation: in .25s cubic-bezier(.05,.7,.1,1); }
+@keyframes in { from { opacity: 0; transform: translateY(6px); } }
+h2 { font-size: 23px; letter-spacing: -.01em; }
+main > p { color: var(--muted); font-size: 15px; margin: 3px 0 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; }
+.row { display: flex; align-items: center; gap: 13px; min-height: 60px; width: 100%; text-align: left; padding: 8px 0; }
+.row + .row { border-top: 1px solid var(--line); }
+.row b, .pick b { display: block; font-size: 15px; font-weight: 600; }
+.row > span.g, .pick > span.g { flex: 1; min-width: 0; }
+small { font-size: 13px; color: var(--muted); }
+.ic { width: 34px; height: 34px; border-radius: 10px; background: var(--ghost); display: grid; place-items: center; flex: none; }
+.sw { width: 40px; height: 23px; border-radius: 12px; background: var(--off); position: relative; flex: none; transition: background .16s; }
+.sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: transform .16s; }
+[aria-checked=true] .sw { background: var(--accent); } [aria-checked=true] .sw::after { transform: translateX(17px); }
+.lab { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 2px 6px; }
+.loc { display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 8px; }
+.loc bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.space { display: flex; justify-content: space-between; margin: 7px 3px 0; }
+.link { color: var(--ink); font-weight: 600; padding: 4px 2px; border-radius: 6px; }
+.link:hover { text-decoration: underline; }
+footer { height: 66px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 22px; border-top: 1px solid var(--line); background: var(--rail); }
+footer .l { flex: 1; color: var(--muted); font-size: 13px; }
+.btn { height: 38px; min-width: 104px; padding: 0 22px; border-radius: 19px; background: var(--text); color: var(--solid); font-weight: 600; transition: opacity .16s; }
+.btn:hover { opacity: .88; } .btn.sec { background: var(--ghost); color: var(--text); } .btn.bad { background: var(--danger); color: var(--on-danger); }
+.pr { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.pr strong { font-size: 32px; font-variant-numeric: tabular-nums; } .pr span { color: var(--muted); }
+.bar { height: 7px; border-radius: 4px; background: var(--ghost); margin-bottom: 20px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--accent); } .bar.bad i { background: var(--danger); }
+.st .row { min-height: 46px; padding: 0; } .st .row b { font-weight: 600; }
+.st i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--off); font-style: normal; font-size: 12px; font-weight: 700; display: grid; place-items: center; flex: none; }
+.st .ok i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.st .now i { border-color: var(--accent); border-right-color: transparent; animation: spin .9s linear infinite; }
+.st .no i { border-color: var(--danger); color: var(--danger); }
+.st .row:not(.ok):not(.now):not(.no) b { color: var(--muted); }
+@keyframes spin { to { transform: rotate(1turn); } }
+kbd { font: inherit; font-weight: 600; font-size: 13px; padding: 5px 11px; border-radius: 8px; background: var(--ghost); white-space: nowrap; }
+.picks { display: grid; gap: 10px; }
+.pick { display: flex; align-items: center; gap: 13px; width: 100%; text-align: left; padding: 13px 15px; min-height: 74px; }
+.pick[aria-checked=true] { border-color: transparent; box-shadow: 0 0 0 2px var(--accent); }
+.pick u { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--off); flex: none; } .pick[aria-checked=true] u { border: 6px solid var(--accent); }
+.tag { color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, transparent); font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 8px; margin-left: 9px; vertical-align: 1px; }
+.open { margin-top: 12px; }
+dialog { margin: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--pop); color: var(--text); padding: 22px 24px 20px; width: 420px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+dialog.big { width: 580px; } dialog::backdrop { background: var(--scrim); }
+dialog h3 { font-size: 19px; } dialog > p { color: var(--muted); font-size: 15px; margin: 6px 0 20px; }
+dialog .tx { height: 280px; overflow-y: auto; margin: 14px 0 16px; padding: 14px 18px; border-radius: 12px; background: var(--ghost); user-select: text; }
+.tx h4 { color: var(--ink); margin: 10px 0 5px; } .tx p { margin: 0 0 8px; } .tx .li { padding-left: 14px; position: relative; } .tx .li::before { content: '•'; position: absolute; left: 1px; color: var(--muted); }
+dialog .bs { display: flex; justify-content: flex-end; gap: 10px; }
+::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--off); border-radius: 4px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-height: 560px) { aside { padding-top: 16px; } aside svg { width: 96px; height: 96px; } ol, aside .said { margin-top: 14px; } main { padding-top: 18px; } dialog .tx { height: 200px; } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 0s !important; transition: none !important; } }
+@media (forced-colors: active) { .sw, .bar i, ol .ok i, .st .ok i { forced-color-adjust: none; } .pick[aria-checked=true] { outline: 3px solid Highlight; } .btn { border: 1px solid ButtonText; } }
+</style></head>
+<body>
+<header id="top"><svg class="mk" viewBox="150 150 724 724" width="16" height="16" aria-hidden="true"></svg><span id="name">Offlog Setup</span>
+  <button id="min" aria-label="Minimize" tabindex="-1"><svg class="c" viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+  <button id="x" class="x" aria-label="Close" tabindex="-1"><svg class="c" viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></button></header>
+<div class="body"><aside><svg id="logo" viewBox="150 150 724 724" aria-hidden="true"></svg><h1>Offlog</h1><span class="ver">Version {{VERSION}}</span><ol id="steps"></ol><p id="said" class="said"></p></aside><main id="main"></main></div>
+<footer><span class="l" id="fl"></span><span id="fr" style="display:contents"></span></footer>
+<div id="say" class="sr" aria-live="polite"></div>
+<dialog id="dlg" aria-labelledby="dh"></dialog>
+<template id="notes">{{NOTES}}</template><template id="license">{{LICENSE}}</template>
+<script>
+const VERSION = '{{VERSION}}', NEED_MB = 26, PATHS = {{PATHS}};
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const inApp = !!window.ipc, send = (what, extra = {}) => inApp ? window.ipc.postMessage(JSON.stringify({ do: what, ...extra })) : fake(what, extra);
+const q = new URLSearchParams(location.search);
+// In a browser (design and tests) everything is pretend.
+const S = window.SETUP ?? { mode: q.get('mode') ?? 'install', installed: q.get('mode') === 'install' || !q.get('mode') ? null : q.get('was') ?? VERSION, dir: 'C:\\Users\\You\\AppData\\Local\\Offlog', free: 195e9, running: q.has('running') };
+
+const ICON = {
+  desk: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>', pow: '<path d="M12 3v8"/><path d="M6.6 7a8 8 0 1010.8 0"/>',
+  key: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>', fold: '<path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+  up: '<path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"/>', again: '<path d="M20 12a8 8 0 11-2.3-5.6"/><path d="M20 3.5V8h-4.5"/>', del: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/>',
+  ph: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>', plus: '<path d="M12 5v14M5 12h14"/>', win: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/>',
+  keep: '<path d="M12 3l7.5 3v5.5c0 4.5-3 7.8-7.5 9.5-4.5-1.7-7.5-5-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/>',
+};
+const ic = n => `<span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg></span>`;
+const paths = c => PATHS.map(d => `<path class="${c}" d="${d}" pathLength="1"/>`).join('');
+document.querySelector('.mk').innerHTML = paths('');
+$('logo').innerHTML = paths('t') + paths('f') + paths('o');
+const outline = [...document.querySelectorAll('#logo .o')];
+
+const opts = { desktop: true, startup: false, quick: true };
+let removing = S.mode === 'uninstall', choice = 0, timer = 0, page = '';
+
+function btn(text, run, kind = '') { const b = document.createElement('button'); b.className = `btn ${kind}`; b.textContent = text; b.onclick = run; return b; }
+function link(text, run) { const b = document.createElement('button'); b.className = 'link'; b.textContent = text; b.onclick = run; return b; }
+function show(name, html, left, right, focus = true) {
+  page = name;
+  requestAnimationFrame(() => { $('say').textContent = $('main').querySelector('h2').textContent; });
+  $('main').innerHTML = html;
+  $('main').style.animation = 'none'; $('main').offsetWidth; $('main').style.animation = '';
+  $('fl').replaceChildren(...left); $('fr').replaceChildren(...right);
+  if (focus) right.at(-1)?.focus({ focusVisible: false });
+}
+function rail(step, said) {
+  $('steps').hidden = said !== undefined; $('said').hidden = said === undefined; $('said').textContent = said ?? '';
+  $('steps').innerHTML = ['Options', 'Install', 'Finish'].map((t, i) => `<li class="${i < step ? 'ok' : i === step ? 'on' : ''}"${i === step ? ' aria-current="step"' : ''}><i>${i < step ? '✓' : i + 1}</i>${t}</li>`).join('');
+}
+function draw(p) { outline.forEach(o => { o.style.strokeDashoffset = 1 - p; }); }
+function ask(title, html, buttons, big) {
+  const d = $('dlg');
+  d.className = big ? 'big' : '';
+  d.innerHTML = `<h3 id="dh">${title}</h3>${html}<div class="bs"></div>`;
+  d.lastChild.append(...buttons.map(([t, run, k]) => btn(t, () => { d.close(); run?.(); }, k)));
+  d.showModal();
+  if (big) d.querySelector('.bs .btn').focus({ focusVisible: false });
+}
+const read = (title, id) => ask(title, `<div class="tx" tabindex="0">${$(id).innerHTML}</div>`, [['Close']], true);
+const whatsNew = () => link(`What's new in ${VERSION}`, () => read(`What's new in ${VERSION}`, 'notes'));
+const license = () => link('MIT License', () => read('License', 'license'));
+const gb = n => n >= 1e9 ? `${Math.round(n / 1e9)} GB` : `${Math.round(n / 1e6)} MB`;
+
+function options() {
+  rail(0);
+  const row = (k, i, t, d) => `<button class="row" role="switch" data-k="${k}" aria-checked="${opts[k]}">${ic(i)}<span class="g"><b>${t}</b><small>${d}</small></span><span class="sw"></span></button>`;
+  const left = document.createElement('span'); left.append('Free and open source. ', license());
+  show('options', `<h2>Choose your options</h2><p>The recommended settings are already selected.</p><div class="card">${row('desktop', 'desk', 'Desktop shortcut', 'Add Offlog to your desktop')}${row('startup', 'pow', 'Start with Windows', 'Runs quietly in the tray so reminders arrive on time')}${row('quick', 'key', 'Quick Add shortcut', 'Add a task from any app with Ctrl + Alt + N')}</div><span class="lab">Install location</span><div class="card loc">${ic('fold')}<bdi id="dir"></bdi><button class="link" id="change">Change</button></div><div class="space"><small>Needs ${NEED_MB} MB</small><small id="free"></small></div>`,
+    [left], [btn('Cancel', () => send('close'), 'sec'), btn('Install', start)]);
+  document.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { opts[b.dataset.k] = !opts[b.dataset.k]; b.setAttribute('aria-checked', opts[b.dataset.k]); }; });
+  $('change').onclick = () => send('browse');
+  folder(S);
+}
+function folder(f) {
+  S.dir = f.dir; S.free = f.free;
+  if (!$('dir')) return;
+  $('dir').textContent = f.dir; $('dir').title = f.dir; $('free').textContent = f.free ? `${gb(f.free)} free` : '';
+}
+
+function picks(list) {
+  choice = 0;
+  return { html: `<div class="picks" role="radiogroup">${list.map(([i, t, d, tag], n) => `<button class="pick card" role="radio" aria-checked="${!n}" tabindex="${n ? -1 : 0}">${ic(i)}<span class="g"><b>${t}${tag ? `<span class="tag">${tag}</span>` : ''}</b><small>${d}</small></span><u></u></button>`).join('')}</div>`,
+    wire() {
+      const all = [...document.querySelectorAll('.pick')];
+      const set = (n, focus) => { choice = n; all.forEach((b, i) => { b.setAttribute('aria-checked', i === n); b.tabIndex = i === n ? 0 : -1; }); if (focus) all[n].focus(); };
+      all.forEach((b, n) => { b.onclick = () => set(n); b.onkeydown = e => { const s = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); set((n + s + all.length) % all.length, true); } }; });
+    } };
+}
+function already() {
+  rail(0, S.mode === 'newer' ? `Version ${S.installed} on this PC is newer` : `Version ${S.installed} is on this PC`);
+  const un = ['del', 'Uninstall', 'Remove Offlog from this PC'];
+  if (S.mode === 'newer') {
+    show('newer', `<h2>You have a newer Offlog</h2><p>Version ${esc(S.installed)} is installed, so there is nothing to do.</p>`, [], [btn('Close', () => send('close'), 'sec'), btn('Open Offlog', () => send('launch'))]);
+    return;
+  }
+  const p = picks([S.mode === 'update' ? ['up', `Update to ${VERSION}`, 'Get the newest features and fixes', 'Recommended'] : ['again', 'Reinstall', 'Put back missing or damaged app files', 'Recommended'], un]);
+  show('already', `<h2>Offlog is already installed</h2><p>What would you like to do? Your tasks are kept.</p>${p.html}`, [whatsNew()], [btn('Cancel', () => send('close'), 'sec'), btn('Continue', () => (choice ? uninstallPage() : start()))]);
+  p.wire();
+}
+function uninstallPage() {
+  removing = true;
+  $('name').textContent = 'Uninstall Offlog';
+  rail(0, 'Offlog will be removed from this PC');
+  const p = picks([['keep', 'Keep my tasks', 'They come back if you install Offlog again', 'Recommended'], ['del', 'Delete everything', 'Tasks, backups and settings on this PC']]);
+  show('uninstall', `<h2>Uninstall Offlog</h2><p>Choose what happens to your tasks.</p>${p.html}`, [], [btn('Cancel', () => send('close'), 'sec'), btn('Uninstall', () => choice
+    ? ask('Delete all your tasks?', "<p>Tasks, backups and settings on this PC are deleted. This can't be undone.</p>", [['Cancel', null, 'sec'], ['Delete everything', () => guard(work), 'bad']])
+    : guard(work), 'bad')], false);
+  p.wire();
+}
+
+// Offlog must be closed first; `run` waits for the answer.
+let after = null;
+function guard(run) { after = run; send('check'); }
+function checked(st) {
+  S.free = st.free; S.running = st.running;
+  const run = after; after = null;
+  if (!run) return;
+  if (st.running) ask('Offlog is open', `<p>It has to close before ${removing ? 'it can be removed' : 'Setup can continue'}.</p>`, [['Cancel', null, 'sec'], ['Close Offlog', run]]);
+  else run();
+}
+const start = () => guard(() => {
+  if (S.free && S.free < NEED_MB * 1e6) return ask('Not enough space', `<p>Offlog needs ${NEED_MB} MB and this drive has ${gb(S.free)} free.</p>`, [['OK']]);
+  work();
+});
+
+const STEPS = () => removing ? ['Close Offlog', 'Remove app files', choice ? 'Delete your data' : 'Remove shortcuts'] : ['Prepare your PC', 'Copy application files', S.mode === 'install' ? 'Create shortcuts' : 'Finish the update'];
+let shown = 0, began = 0, result;
+function steps(p, failed) {
+  const at = p >= 1 ? 3 : p < .15 ? 0 : p < .85 ? 1 : 2;
+  return STEPS().map((t, i) => { const k = i < at ? 'ok' : i === at ? (failed ? 'no' : 'now') : ''; return `<div class="row ${k}"><i>${{ ok: '✓', no: '!' }[k] ?? ''}</i><span class="g"><b>${t}</b></span><small>${{ ok: 'Done', now: 'In progress', no: 'Stopped' }[k] ?? 'Waiting'}</small></div>`; }).join('');
+}
+function paint(p, failed) {
+  shown = p;
+  $('pc').textContent = `${Math.floor(p * 100)}%`;
+  document.querySelector('.bar i').style.width = `${p * 100}%`;
+  document.querySelector('.bar').setAttribute('aria-valuenow', Math.floor(p * 100));
+  const at = p < .15 ? 0 : p < .85 ? 1 : 2, key = `${at}${failed ? 'x' : ''}${p >= 1}`;
+  if ($('st').dataset.k !== key) { $('st').dataset.k = key; $('st').innerHTML = steps(p, failed); $('doing').textContent = failed ? 'Stopped' : p >= 1 ? 'Done' : STEPS()[at]; }
+  draw(removing ? 1 - p : p);
+}
+function work() {
+  if (removing) rail(0, 'Removing Offlog'); else rail(1);
+  show('work', `<h2>${removing ? 'Uninstalling' : S.mode === 'update' ? 'Updating' : 'Installing'} Offlog</h2><p>This takes a few seconds.</p><div class="pr"><strong id="pc">0%</strong><span id="doing"></span></div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Progress"><i></i></div><div class="card st" id="st"></div>`, [], [], false);
+  $('logo').classList.add('draw');
+  result = undefined; began = performance.now();
+  paint(0);
+  send(removing ? 'uninstall' : 'install', { ...opts, dir: S.dir, delete: removing && choice === 1 });
+  cancelAnimationFrame(timer); timer = requestAnimationFrame(tick);
+}
+// The installer reports only that it has finished, so until then the line
+// slows as it nears the end.
+function tick(now) {
+  const t = (now - began) / 1000;
+  let p = Math.max(shown, .94 * (1 - Math.exp(-t / 2.2)));
+  if (result === null && t > 1.2) p = Math.min(1, shown + .025);
+  if (result) { paint(shown, true); return failed(result); }
+  paint(p);
+  if (p >= 1) setTimeout(done, 350); else timer = requestAnimationFrame(tick);
+}
+function finished(error) { result = error ?? null; }
+function failed(text) {
+  document.querySelector('.bar').classList.add('bad');
+  $('main').querySelector('h2').textContent = removing ? "Offlog couldn't be uninstalled" : "Offlog couldn't be installed";
+  $('main').querySelector('p').textContent = text;
+  $('say').textContent = text;
+  $('fr').replaceChildren(!removing && S.mode === 'install' ? btn('Back', () => { $('logo').classList.remove('draw'); options(); }, 'sec') : btn('Close', () => send('close'), 'sec'), btn('Try again', () => guard(work)));
+  $('fr').lastChild.focus();
+}
+function done() {
+  if (removing) {
+    draw(0); rail(0, 'Offlog is removed');
+    show('gone', `<h2>Offlog is removed</h2><p>${choice ? 'Your tasks and settings on this PC are deleted.' : 'Your tasks are still on this PC, ready if you come back.'}</p>`, [], [btn('Close', () => send('close'))]);
+    return;
+  }
+  $('logo').classList.remove('draw');
+  rail(3);
+  const row = (i, t, k) => `<div class="row">${ic(i)}<span class="g"><b>${t}</b></span><kbd>${k}</kbd></div>`;
+  let open = true;
+  show('done', `<h2>Offlog is ${S.mode === 'update' ? 'updated' : 'installed'}</h2><p>${S.mode === 'install' ? 'Everything is ready. Here is how to get started.' : 'Everything is ready.'}</p><div class="card">${row('win', 'Open Offlog from anywhere', 'Ctrl + Alt + O')}${opts.quick || S.mode !== 'install' ? row('plus', 'Add a task from any app', 'Ctrl + Alt + N') : ''}${row('ph', 'Connect your phone', 'Settings → Sync')}</div><div class="card open"><button class="row" id="open" role="switch" aria-checked="true">${ic('up')}<span class="g"><b>Open Offlog now</b></span><span class="sw"></span></button></div>`, [whatsNew()], [btn('Finish', () => send(open ? 'launch' : 'close'))]);
+  $('open').onclick = () => { open = !open; $('open').setAttribute('aria-checked', open); };
+}
+
+function fake(what) {
+  if (what === 'check') setTimeout(() => checked({ ...S }), 50);
+  if (what === 'install' || what === 'uninstall') setTimeout(() => finished(q.get('fail')), 2500);
+  if (what === 'browse') folder({ dir: 'D:\\Apps\\Offlog', free: 64e9 });
+}
+
+$('top').onmousedown = e => { if (e.button === 0 && !e.target.closest('button')) send('drag'); };
+$('min').onclick = () => send('min');
+$('x').onclick = () => { if (page !== 'work' || result) send('close'); };
+onkeydown = e => { if (e.key === 'Escape' && !$('dlg').open && page !== 'work') send('close'); };
+$('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').close(); };
+
+if (removing) uninstallPage(); else if (S.mode === 'install') options(); else already();
+document.fonts.ready.then(() => requestAnimationFrame(() => send('ready')));
+</script></body></html>

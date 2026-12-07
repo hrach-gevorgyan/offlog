@@ -379,7 +379,7 @@ Test conventions: CLAUDE.md's Testing section.
 | `desktop-ci.yml` | `src-tauri/**`, NyxDB fetch script, `scripts/phase0-repro/**`, the sync-encryption files, `package-lock.json` (not all of `offlog-desktop/**`, on purpose) | edit-replication check and encrypted-sync e2e against real NyxDB, then release `cargo build` |
 | `codeql.yml` | any non-docs change + weekly | JS/TS, Rust, Actions; build-mode `none` |
 | `codeql-android.yml` | `android/**`, `capacitor.config.ts`, `package-lock.json` + weekly | Java/Kotlin via `compileDebugJavaWithJavac --no-build-cache` (a cached compile runs no javac); JDK must install *before* CodeQL init, or the extractor sees nothing. `node_modules` excluded in `.github/codeql/codeql-config.yml` |
-| `release.yml` | `vX.Y.Z` tag | version/type/tests first; then APK (refuses without the release keystore; never debug-signed) and, after the encrypted-sync e2e and an updater-key check, the Windows installer; both to a draft Release |
+| `release.yml` | `vX.Y.Z` tag | version/type/tests first; then APK (refuses without the release keystore; never debug-signed) and, after the encrypted-sync e2e and an updater-key check, the Windows installers; all to a draft Release |
 | `pages.yml`, `release-published.yml` | see Website | |
 
 All but `release.yml` cancel superseded runs on the same ref.
@@ -882,7 +882,23 @@ security.md §5. `connect-src` needs `http://*:* https://*:*` (bare
 `http://*` is port 80 only; sync targets use random ports); `style-src`
 keeps `'unsafe-inline'` for per-space color attributes.
 
-**Installer** (NSIS).
+**Installer.** Two files per release: `Offlog_X_Setup.exe`, the download,
+and Tauri's NSIS `Offlog_X_x64-setup.exe`, which the updater installs.
+
+- Setup (`offlog-desktop/setup/`, a wry window of its own crate) is one HTML
+  page (`ui.html`, opened in a browser it only pretends) over `engine.rs`,
+  which runs the NSIS installer packed behind it (`scripts/pack-setup.cjs`)
+  with `/S`. No links leave it; release notes and license are built in.
+- A bare copy is bundled into the app (`tauri.setup.conf.json`, release
+  only) and is what Windows' Uninstall opens (`NSIS_HOOK_POSTINSTALL`).
+  Without WebView2 both fall back to NSIS's own pages, below.
+- Build with `node scripts/build-setup.cjs --test <folder>`, never by hand: a
+  window rebuilt alone leaves the old one as the uninstaller. `--test` makes
+  `OfflogSetupTest`, which shares nothing with the real Offlog; never test
+  under the real name. `engine.rs`'s ignored test does the whole round trip.
+
+The NSIS pages:
+
 
 - `sidebarImage`: 24-bit uncompressed BMP (NSIS requires it) from
   `generate-installer-art.cjs`, at 1.5x (246x471). **No `headerImage`**:

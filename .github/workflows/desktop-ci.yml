@@ -26,10 +26,10 @@ name: Desktop CI
 on:
   push:
     branches: [main]
-    paths: ['offlog-desktop/src-tauri/**', '!offlog-desktop/src-tauri/tauri.conf.json', 'offlog-desktop/scripts/fetch-nyxdb-win.ps1', 'offlog-desktop/scripts/phase0-repro/**', 'offlog-app/src/lib/syncCrypto.ts', 'offlog-app/src/lib/db/encryptedFetch.ts', 'offlog-app/src/lib/db/sync.ts', 'offlog-app/tests/encryptedSync.e2e.test.ts', 'offlog-app/package-lock.json', '.github/workflows/desktop-ci.yml']
+    paths: ['offlog-desktop/src-tauri/**', '!offlog-desktop/src-tauri/tauri.conf.json', 'offlog-desktop/setup/**', 'offlog-desktop/scripts/fetch-nyxdb-win.ps1', 'offlog-desktop/scripts/phase0-repro/**', 'offlog-app/src/lib/syncCrypto.ts', 'offlog-app/src/lib/db/encryptedFetch.ts', 'offlog-app/src/lib/db/sync.ts', 'offlog-app/tests/encryptedSync.e2e.test.ts', 'offlog-app/package-lock.json', '.github/workflows/desktop-ci.yml']
   pull_request:
     branches: [main]
-    paths: ['offlog-desktop/src-tauri/**', 'offlog-desktop/scripts/fetch-nyxdb-win.ps1', 'offlog-desktop/scripts/phase0-repro/**', 'offlog-app/src/lib/syncCrypto.ts', 'offlog-app/src/lib/db/encryptedFetch.ts', 'offlog-app/src/lib/db/sync.ts', 'offlog-app/tests/encryptedSync.e2e.test.ts', 'offlog-app/package-lock.json', '.github/workflows/desktop-ci.yml']
+    paths: ['offlog-desktop/src-tauri/**', 'offlog-desktop/setup/**', 'offlog-desktop/scripts/fetch-nyxdb-win.ps1', 'offlog-desktop/scripts/phase0-repro/**', 'offlog-app/src/lib/syncCrypto.ts', 'offlog-app/src/lib/db/encryptedFetch.ts', 'offlog-app/src/lib/db/sync.ts', 'offlog-app/tests/encryptedSync.e2e.test.ts', 'offlog-app/package-lock.json', '.github/workflows/desktop-ci.yml']
 
 # Least-privilege default -- this workflow only checks out code, runs
 # tests against the vendored NyxDB and a cargo build; it never needs to
@@ -111,3 +111,8 @@ jobs:
       - name: Cargo build (release profile, matches release.yml)
         working-directory: offlog-desktop/src-tauri
         run: cargo build --release
+
+      # The installer's own window; its full install test is local only.
+      - name: Test and build the Setup window
+        working-directory: offlog-desktop/setup
+        run: cargo test --release --locked

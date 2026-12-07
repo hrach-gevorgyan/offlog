@@ -157,6 +157,11 @@ SignPath's free program declined us for low visibility; no reapplication.
 The free route is winget (roadmap.md); until then Windows shows a
 first-install warning. Desktop updates are signature-verified separately.
 
+### The installer is a window of our own over Tauri's NSIS one
+NSIS's pages can't be restyled past a 2000s wizard. Replacing NSIS itself
+would risk updates and uninstalls that work, so Setup only runs it silently.
+Costs about 1 MB.
+
 ### Tauri, not Electron, for the PC standalone app
 Prototyped end to end: Tauri wraps the existing build unmodified, runs the
 sync server as a child process, advertises over mDNS, and ships a far
