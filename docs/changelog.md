@@ -17,6 +17,53 @@ exceeds 10 releases, move the oldest into the archive.
 
 ---
 
+## [7.3.0] — 2026-12-07
+
+Moving tasks between projects (issue #76), project notes, Android sharing and
+a Today widget, a Windows Quick Add window, a new phone look in both
+orientations, and an audit of both shells. New data is additive
+(`meta:focus`, `meta:note:*`, three optional task fields), so 7.2 and 7.3
+devices sync and restore each other's backups; 7.2 just doesn't show it.
+
+### Added
+- Move to another project, both shells, with Undo. Status by name, else done
+  stays done and the rest start first; repeating tasks never land done.
+- Project notes: one `meta:note:<project>` doc each, searched and synced.
+- Reminder action Tomorrow, at the reminder's own time; the due date stays.
+- Focus syncs through `meta:focus`; the later pick wins a split.
+- Agenda's Tomorrow group; plain web addresses in notes open.
+- Android: ACTION_SEND text fills Quick Add (`com.offlog.app://share`).
+- Android: Today widget (`TodayWidgetProvider`), numbers only under App Lock.
+- Windows: Ctrl+Alt+N Quick Add window; the main window's page does the work.
+- Windows: print or PDF of the open project; files dropped or pasted onto a
+  task; steps edited and reordered; Archive and Delete in Select.
+- Phone: landscape layout for every screen (`--side`, `sideways.ts`), Board
+  statuses side by side.
+
+### Changed
+- Phone: the tab bar is a floating glass pill (`.glass.pop.p-float`), shared
+  by the +, toast and select bar; the + is neutral; Quick Add is frosted; one
+  background gradient; project tools move into ⋯; tighter spacing.
+- Windows: one filter for Board and List; Related and Blocked by are one
+  Linked tasks section; a frosted Quick Add.
+- The phone task menu drops Move up/down (the Board's card menu keeps them).
+
+### Fixed
+- A task window replaced by another lost its unsaved edits.
+- Quiet hours dropped Android reminders: alarms re-arm by when they ring, not
+  by `reminder_at`.
+- Repeating tasks lost same-save edits, their reminder (`snoozed_from`) and
+  their month day (`repeat_day`).
+- Windows: App Lock "Immediately" did not lock; Ctrl+Alt+O did not register at
+  start; F5/Ctrl+R reloaded the page; a file dropped outside a task replaced
+  the app; pages bounced past their end; title bar search overlapped.
+- Android: the status bar icons reverted to their launch color on every
+  rotation (Capacitor's SystemBars now hears theme changes).
+
+### Security
+- Shared text is never parsed, is cut at 20,000 characters and waits behind
+  App Lock; the Today widget gets no task names while App Lock is on.
+
 ## [7.2.0] — 2026-12-05
 
 Four user-requested additions (Windows attachments that open in their own
@@ -403,84 +450,9 @@ or backup format changed — older installs read, sync and restore as before.
 - npm audit clean (source-map-js 1.2.2, GHSA-68fv-2mgg-jv7q); yoke-derive
   0.8.4 (0.8.3 yanked); NyxDB built from the tag's pinned commit, `--locked`.
 
-## [6.11.0] — 2026-10-04
-
-The phone app is rebuilt as its own shell (`src/lib/phone/`), replacing the
-squeezed desktop layout on phone-sized screens; the Tauri window never sees
-it. Alongside it: a readiness audit across both apps (accessibility, one
-vocabulary, error voice, data-layer races), the source split into
-`desktop/` and `shared/`, and the offlog.io website. No storage, sync or
-backup format changed — older installs read, sync and restore as before.
-
-### Added
-- **Phone shell**: four tabs (Home, Today, Agenda, Search) with a + button;
-  Home hero with what's left today and Overdue / Focus / Pinned tiles;
-  full-screen task with value-only rows and bottom-sheet pickers; project
-  screen on a band in its space colour with status pills, bulk select and
-  filters; Settings as pushed pages; Recycle bin, History and Archived as
-  phone screens; landscape layout with a tab rail.
-- **One date and time picker** on the phone (chips, a full-width month,
-  scroll wheels); the desktop date pop-up now matches it.
-- **Keypad lock screen**, a first-launch welcome page, and a Reminders
-  set-up card; Android asks for notification permission at the first
-  reminder instead of at launch.
-- **Rename a project or move it to another space** (phone menu, desktop
-  sidebar).
-- **Devices name themselves** from the Android device name or the Windows
-  computer name, so History shows where a change came from.
-- Android: predictive back at Home; a calmer quick-actions widget; splash
-  in the hero colour.
-- **offlog.io**: a static site in `site/`, published by
-  `.github/workflows/pages.yml`, which stamps the latest release's version,
-  date and file sizes into the download section daily
-  (`.github/scripts/stamp-release.mjs`).
-
-### Changed
-- Muted palette: chroma ×0.8 on the accent, status and priority colours;
-  icons, badges and installer art use the current brand colour (#575fca).
-- One vocabulary on phone and desktop — Board (not Kanban), History,
-  Recycle bin, Fields, Overdue (not Late) — one date style through `fmtDay`,
-  and one error voice ("Could not … Please try again.").
-- Code layout: desktop views in `src/lib/desktop/`, pieces both shells use in
-  `src/lib/shared/`; `tests/layout.test.ts` fails if `phone/` or `shared/`
-  imports from `desktop/`.
-- Default reminder time is 10:00.
-
-### Fixed
-- Finished tasks were flagged overdue, and maintenance flagged finished
-  tasks in archived projects.
-- Data layer: the task cache could miss a write made mid-read (one shared
-  change feed now); bulk actions reported success on partial failure;
-  project restore dropped attachments; conflict resolution, reload ordering
-  and sync/reminder races; a failed history write could fail the action.
-- Resume restarts phone sync; reminders re-arm hourly; future-dated stamps
-  are treated as due; Today/Tomorrow/Overdue roll over at local midnight; a
-  backup dated in the future rotates out first.
-- Desktop: duplicate adds, stranded archives, drop between pinned groups;
-  task Save writes only the edited fields; Escape closes only the top layer
-  and App Lock blocks overlays; the NyxDB sidecar is supervised and
-  restarted after a crash; a failed network scan no longer shows Scanning
-  forever.
-- Quick add keeps possessives ("Tomorrow's plan") in the title; backslash
-  escapes only at a word start.
-- The in-app Reduce motion switch also zeroes CSS transitions.
-- Accessibility audit, three rounds: contrast of greens, greys, off
-  switches (`--switch-off`, 3.5:1 / 4.2:1), band text (4.5:1 on every space
-  colour), status ticks (`--success-mark`, 3:1); dialogs announced, sheet
-  headings, named navigation and inputs, 24px hit areas in the List.
-
-### Security
-- The pairing server can no longer be stalled by a slow client, and the App
-  Lock recovery code comes from a CSPRNG.
-
-### Performance
-- Phone start-up loads about half a megabyte less JavaScript: PouchDB's
-  own minified build, the note editor loaded on first use, and the desktop
-  views and phone shell split into chunks neither platform loads for the
-  other.
-
 ---
 
+[7.3.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.2.0...v7.3.0
 [7.2.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.1.0...v7.2.0
 [7.1.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.0.3...v7.1.0
 [7.0.3]: https://github.com/hrach-gevorgyan/offlog/compare/v7.0.1...v7.0.3
@@ -490,4 +462,3 @@ backup format changed — older installs read, sync and restore as before.
 [6.12.2]: https://github.com/hrach-gevorgyan/offlog/compare/v6.12.1...v6.12.2
 [6.12.1]: https://github.com/hrach-gevorgyan/offlog/compare/v6.12.0...v6.12.1
 [6.12.0]: https://github.com/hrach-gevorgyan/offlog/compare/v6.11.0...v6.12.0
-[6.11.0]: https://github.com/hrach-gevorgyan/offlog/compare/v6.10.5...v6.11.0

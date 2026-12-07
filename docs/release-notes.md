@@ -31,6 +31,37 @@ for (const m of s.matchAll(/## (v[\d.]+)\n+### In short\n([\s\S]*?)\n\n/g))
 
 ---
 
+## v7.3.0
+
+### In short
+
+A fresh look on the phone: a floating glass menu, and every screen now works sideways. Move tasks to another project, keep notes on a project, and put a reminder off until tomorrow. On Android, share text into Offlog from any app and add the new Today widget. On Windows, add a task from any app with Ctrl+Alt+N, print a project, and drop files onto a task. Plus many fixes for reminders and repeating tasks.
+
+### New
+- Move a task to another project, with Undo.
+- Project notes: one note per project, found by search and synced.
+- Reminders: put one off until tomorrow, beside Done and Snooze.
+- Today's Focus picks are shared between your devices.
+- Agenda has a Tomorrow group, and web addresses in notes can be tapped.
+- Phone: a floating glass menu, a new Quick Add, a cleaner project screen and less empty space.
+- Phone: every screen has a sideways layout; the Board shows its statuses side by side.
+- Android: share text or a link from any app into Quick Add.
+- Android: a Today widget with what's left today and what's overdue.
+- Windows: Ctrl+Alt+N opens Quick Add over any app.
+- Windows: print a project or save it as a PDF (Ctrl+P).
+- Windows: drop or paste files onto an open task.
+- Windows: edit and reorder a task's steps.
+- Windows: one filter for Board and List, and Archive or Delete for several tasks at once.
+- Windows: Related and Blocked by are now one Linked tasks section.
+
+### Fixed
+- Opening another task no longer loses what you were typing in the first.
+- Android: quiet hours no longer swallow reminders.
+- Repeating tasks keep their reminder, their day of the month and edits made while completing them.
+- Windows: App Lock set to Immediately now locks, and F5 can't reload the app over an unsaved edit.
+- Android: the clock stays readable when you turn the phone in dark mode.
+- Windows: the title bar search no longer overlaps its neighbors, and pages no longer scroll past their end.
+
 ## v7.2.0
 
 ### In short
