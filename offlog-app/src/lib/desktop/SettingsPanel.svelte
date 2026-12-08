@@ -661,7 +661,7 @@
   // next write on — no reload needed the way changing the sync URL needs one.
   function saveDeviceName() { setDeviceName(deviceName); deviceName = getDeviceName(); announceSyncHost(); }
 
-  let deviceLastSeen = $state.raw<{ device: string; lastSeen: string }[]>([]);
+  let deviceLastSeen = $state.raw<{ device: string; lastSeen: string; id: string }[]>([]);
   let deviceLastSeenLoaded = $state(false);
   async function loadDeviceLastSeen() {
     deviceLastSeenLoaded = true; // set before the await — a genuinely-empty result must not retrigger this every reactive tick
@@ -1144,7 +1144,7 @@
   // Stop polling (and clear any stale success message on either side)
   // once the modal closes, so it doesn't keep running in the background
   // or show last time's result if it's reopened.
-  watch(() => showConnectModal, () => { if (!showConnectModal) { pcOffer = null; stopPcPairPoll(); clearPcPairingExpiryTimer(); pcPairedDeviceName = null; pcJustPaired = false; pcOldAppRefused = false; pairSuccessName = null; scanAttempted = false; } });
+  watch(() => showConnectModal, () => { if (!showConnectModal) { deviceLastSeenLoaded = false; pcOffer = null; stopPcPairPoll(); clearPcPairingExpiryTimer(); pcPairedDeviceName = null; pcJustPaired = false; pcOldAppRefused = false; pairSuccessName = null; scanAttempted = false; } });
   // scanForHosts() runs for a fixed 10s then flips isScanning back to
   // false on its own -- with nothing found, the button reverting to
   // "Find my computer" would be the only signal, indistinguishable from "still
@@ -1810,14 +1810,7 @@
      nothing else says which entry that is, so matching it against
      this device's own name (already known, right above in the same tab)
      is the only way to tell without remembering what you typed there. */
-  .detail-content :global(.device-name-row) { display: inline-flex; align-items: center; gap: 6px; }
 
-  .detail-content :global(.this-device-tag) {
-    font-family: 'Hanken Grotesk', sans-serif; font-size: var(--fs-xs); font-weight: 600;
-    line-height: 1; display: inline-flex; align-items: center;
-    color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, transparent);
-    padding: 3px 6px; border-radius: 999px;
-  }
 
   /* Headline reads as a plain sentence; the raw MB/quota numbers are
      demoted to a small mono detail line underneath, not the first thing

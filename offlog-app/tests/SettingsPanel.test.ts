@@ -25,6 +25,7 @@ vi.mock('../src/config', () => ({
   clearPairedHost: () => clearPairedHost(),
   getSyncCredentials: (...a: unknown[]) => getSyncCredentials(...a),
   setSyncCredentials: (...a: unknown[]) => setSyncCredentials(...a),
+  getDeviceId: () => 'dev:me',
   getDeviceName: () => 'PC', setDeviceName: vi.fn(),
   isSyncEnabled: () => true, setSyncEnabled: vi.fn(),
   getDefaultReminderTime: () => '09:00', setDefaultReminderTime: vi.fn(),
@@ -760,18 +761,18 @@ describe('SettingsPanel Connect a phone', () => {
   const open = async () => {
     tauri = true;
     const r = render(SettingsPanel, { initialCategory: 'sync' });
-    await fireEvent.click(r.getByText('Connect a phone', { selector: '.link-row-title' }));
+    await fireEvent.click(r.getByRole('button', { name: 'Connect a phone' }));
     return r;
   };
 
   it('opening it shows the QR and the code at once; each opening makes a new one', async () => {
     answer(() => offer);
-    const { findByText, findByRole, getByLabelText, getByText } = await open();
+    const { findByText, findByRole, getByLabelText, getByRole } = await open();
     await findByText('K7P2-9XQM-R4');
     await findByRole('img', { name: 'Pairing QR code' });
     expect(asked()).toBe(1);
     await fireEvent.click(getByLabelText('Close'));
-    await fireEvent.click(getByText('Connect a phone', { selector: '.link-row-title' }));
+    await fireEvent.click(getByRole('button', { name: 'Connect a phone' }));
     await waitFor(() => expect(asked()).toBe(2));
   });
 
