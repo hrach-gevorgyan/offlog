@@ -46,6 +46,83 @@ describe('getSyncCredentials()/setSyncCredentials()', () => {
   });
 });
 
+describe('sync credentials on Android', () => {
+  const stored: Record<string, { username: string; password: string }> = {};
+  const setCredentials = vi.fn(async ({ server, username, password }: { server: string; username: string; password: string }) => {
+    stored[server] = { username, password };
+  });
+  let gate: Promise<void> | null = null;
+  const load = async () => {
+    vi.resetModules();
+    vi.doMock('capacitor-native-biometric', () => ({
+      NativeBiometric: {
+        setCredentials,
+        getCredentials: async ({ server }: { server: string }) => {
+          if (!stored[server]) throw new Error('No credentials found');
+          const read = { ...stored[server] };
+          await gate;
+          return read;
+        },
+      },
+    }));
+    return import('../src/config');
+  };
+
+  beforeEach(() => {
+    localStorage.removeItem('offlog_sync_user');
+    localStorage.removeItem('offlog_sync_pass');
+    delete stored['offlog-sync'];
+    gate = null;
+    setCredentials.mockClear();
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' } as unknown as typeof window.Capacitor;
+  });
+  afterEach(() => {
+    delete window.Capacitor;
+    vi.doUnmock('capacitor-native-biometric');
+    vi.resetModules();
+  });
+
+  it('never hands the plugin a username, and reads both values back', async () => {
+    const c = await load();
+    await c.setSyncCredentials('offlog', 'secret');
+    expect(setCredentials).toHaveBeenCalledWith({ server: 'offlog-sync', username: '', password: 'secret\nofflog' });
+    await expect(c.getSyncCredentials()).resolves.toEqual({ user: 'offlog', pass: 'secret' });
+    expect(setCredentials).toHaveBeenCalledTimes(1);
+    await c.setSyncCredentials('', '');
+    await expect(c.getSyncCredentials()).resolves.toEqual({ user: '', pass: '' });
+  });
+
+  it('moves an entry from an older version over once, without pairing again', async () => {
+    stored['offlog-sync'] = { username: 'offlog', password: 'old-secret' };
+    const c = await load();
+    await expect(c.getSyncCredentials()).resolves.toEqual({ user: 'offlog', pass: 'old-secret' });
+    expect(stored['offlog-sync']).toEqual({ username: '', password: 'old-secret\nofflog' });
+    await expect(c.getSyncCredentials()).resolves.toEqual({ user: 'offlog', pass: 'old-secret' });
+    expect(setCredentials).toHaveBeenCalledTimes(1);
+  });
+
+  it('still reads an older entry when moving it fails', async () => {
+    stored['offlog-sync'] = { username: 'offlog', password: 'old-secret' };
+    setCredentials.mockRejectedValueOnce(new Error('Failed to save credentials'));
+    const c = await load();
+    await expect(c.getSyncCredentials()).resolves.toEqual({ user: 'offlog', pass: 'old-secret' });
+    expect(stored['offlog-sync']).toEqual({ username: 'offlog', password: 'old-secret' });
+  });
+
+  it('an older entry never overwrites a pairing saved while it was being read', async () => {
+    stored['offlog-sync'] = { username: 'offlog', password: 'old-secret' };
+    const c = await load();
+    let release = () => {};
+    gate = new Promise(r => { release = r; });
+    const reading = c.getSyncCredentials();
+    await new Promise(r => setTimeout(r, 20));
+    await c.setSyncCredentials('offlog', 'new-secret');
+    release();
+    await reading;
+    await expect(c.getSyncCredentials()).resolves.toEqual({ user: 'offlog', pass: 'new-secret' });
+  });
+});
+
 // App lock: a PIN gate on the UI, not data encryption (see docs/decisions.md).
 // The PIN itself is never stored in plaintext — only a salted hash —
 // so these tests go through setAppLockPin()/verifyAppLockPin() rather

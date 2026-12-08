@@ -27,6 +27,8 @@
   import { fmtLastSynced, localDateStr } from '../utils';
   import { discoveredHosts, isScanning, scanForHosts, stopScan, pairWithHost, type DiscoveredHost } from '../discovery';
   import { isPairingCodeComplete, formatPairingCode } from '../pairingCode';
+  import { pairingQrText, type PairingOffer } from '../pairingQr';
+  import PairingQr from './PairingQr.svelte';
   import { checkExactAlarmPermission, rescheduleAll } from '../notifications';
   import { updateState, showUpdateModal, checkForUpdate } from './updateChecker';
   import { showError, modalOpen, announceSyncHost } from '../store';
@@ -562,13 +564,13 @@
     } catch (e) {
       pairingFailCount++;
       pairingError = e instanceof Error ? e.message : 'Could not pair.';
-      if (pairingFailCount >= 3) pairingError += ' Double-check the code on the PC screen, or generate a new one there.';
+      if (pairingFailCount >= 3) pairingError += ' Check the code on your computer, or open Connect a phone there again for a new one.';
     } finally {
       pairingBusy = false;
     }
   }
 
-  let pcPairingCode = '';
+  let pcOffer: PairingOffer | null = null;
   let pcPairingBusy = false;
   // Same confirmation need as the phone side above, but the PC has no
   // direct signal that pairing finished — the phone drives that
@@ -630,7 +632,9 @@
     pcPairingExpired = false;
     clearPcPairingExpiryTimer();
     try {
-      pcPairingCode = await invokeTauri<string>('generate_pairing_code');
+      pcOffer = await invokeTauri<PairingOffer>('generate_pairing_code');
+      // Closed during the call: the code dies on its own, unseen.
+      if (!showConnectModal || settingsGone) { pcOffer = null; return; }
       pcPairingExpiryTimer = setTimeout(() => { pcPairingExpired = true; stopPcPairPoll(); }, 5 * 60 * 1000);
       startPcPairPoll();
     } catch {
@@ -654,10 +658,14 @@
       .then(un => { if (settingsGone) un(); else unlistenOldApp = un; }).catch(() => {});
   }
   onDestroy(() => { settingsGone = true; unlistenPairing?.(); unlistenOldApp?.(); });
+  // Opening the dialog makes the code; one fails or expires, a button makes another.
+  const connectTitle = isTauri ? 'Connect a phone' : 'Connect to my computer';
+  let pcConnectOpen = false;
+  $: if (isTauri && showConnectModal !== pcConnectOpen) { pcConnectOpen = showConnectModal; if (showConnectModal) generatePcPairingCode(); }
   // Stop polling (and clear any stale success message on either side)
   // once the modal closes, so it doesn't keep running in the background
   // or show last time's result if it's reopened.
-  $: if (!showConnectModal) { stopPcPairPoll(); clearPcPairingExpiryTimer(); pcPairedDeviceName = null; pcJustPaired = false; pcOldAppRefused = false; pairSuccessName = null; scanAttempted = false; }
+  $: if (!showConnectModal) { pcOffer = null; stopPcPairPoll(); clearPcPairingExpiryTimer(); pcPairedDeviceName = null; pcJustPaired = false; pcOldAppRefused = false; pairSuccessName = null; scanAttempted = false; }
   onDestroy(() => { stopPcPairPoll(); clearPcPairingExpiryTimer(); });
 
   // Dev-only: wipes this PC's NyxDB data and restarts, so testing "what
@@ -1273,9 +1281,9 @@
 
 {#if showConnectModal}
   <div class="mini-modal-scrim" on:click|self={() => showConnectModal = false} in:fade={scrimIn} out:fade={scrimOut}>
-    <div class="mini-modal" use:trapFocus role="dialog" aria-modal="true" aria-label="Connect a device" in:dialogIn out:dialogOut>
+    <div class="mini-modal" use:trapFocus role="dialog" aria-modal="true" aria-label={connectTitle} in:dialogIn out:dialogOut>
       <div class="mini-modal-head">
-        <span class="mini-modal-title">Connect a device</span>
+        <span class="mini-modal-title">{connectTitle}</span>
         <button class="mini-modal-close" on:click={() => showConnectModal = false} aria-label="Close">✕</button>
       </div>
       <div class="mini-modal-body">
@@ -1305,7 +1313,8 @@
           {/if}
         {:else if isTauri}
           {#if pcPairedDeviceName}
-            <p class="setting-hint success-hint">✓ Connected to "{pcPairedDeviceName}" — syncing now.</p>
+            <p class="pair-done">Connected to {pcPairedDeviceName}</p>
+            <p class="pair-note">Your tasks are syncing now.</p>
           {:else if pcJustPaired}
             <!-- The name isn't known yet -- pairing-succeeded fires before
                  the phone's first sync write ever reaches
@@ -1313,16 +1322,24 @@
                  learns a device's chosen name. The poll above keeps
                  running and upgrades this to the named message once it
                  resolves. -->
-            <p class="setting-hint success-hint">✓ A device just connected — syncing now.</p>
-          {:else if pcPairingCode && pcPairingExpired}
-            <p class="setting-hint setting-hint-warn">This code has expired. Generate a new one below.</p>
-          {:else if pcPairingCode}
-            <p class="setting-hint">Enter this code on your phone (Settings → Sync → Find my computer):</p>
-            <p class="storage-info pairing-code">{formatPairingCode(pcPairingCode)}</p>
-            <p class="setting-hint">Valid for 5 minutes, one-time use — this updates automatically once your phone connects.</p>
-            {#if pcOldAppRefused}<p class="setting-hint setting-hint-warn">A phone with an older Offlog tried this code. Update Offlog on the phone, then enter the code again.</p>{/if}
-          {:else}
-            <p class="setting-hint">Generates a one-time code to enter on your phone (Settings → Sync → "Find my computer"), so it can connect to this PC.</p>
+            <p class="pair-done">Your phone is connected</p>
+            <p class="pair-note">Your tasks are syncing now.</p>
+          {:else if pcOffer && pcPairingExpired}
+            <p class="setting-hint setting-hint-warn">This code has expired. Each one works for 5 minutes.</p>
+          {:else if pcOffer}
+            <ol class="pair-steps">
+              <li><span>Open Offlog on your phone</span></li>
+              <li><span>Go to <b>Settings</b>, then <b>Sync</b></span></li>
+              <li><span>Tap <b>Connect to my computer</b>, then <b>{pcOffer.addresses.length ? 'Scan the code' : 'Type it instead'}</b></span></li>
+            </ol>
+            {#if pcOffer.addresses.length}
+              <PairingQr text={pairingQrText(pcOffer)} />
+            {/if}
+            <p class="pairing-code">{formatPairingCode(pcOffer.code)}</p>
+            <p class="pair-note">Works once, for 5 minutes. Use the same Wi-Fi on both.</p>
+            {#if pcOldAppRefused}<p class="setting-hint setting-hint-warn">A phone with an older Offlog tried this code. Update Offlog on the phone, then try again.</p>{/if}
+          {:else if !pcPairingBusy}
+            <p class="setting-hint setting-hint-warn">Sync is still starting. Try again in a moment.</p>
           {/if}
         {/if}
       </div>
@@ -1351,10 +1368,10 @@
         <div class="mini-modal-actions">
           <button class="btn-primary" on:click={() => showConnectModal = false}>Done</button>
         </div>
-      {:else if isTauri}
+      {:else if isTauri && (!pcOffer || pcPairingExpired) && !pcPairingBusy}
         <div class="mini-modal-actions">
-          <button class="export-btn" on:click={generatePcPairingCode} disabled={pcPairingBusy}>
-            {pcPairingBusy ? 'Generating…' : pcPairingCode ? 'Generate a new code' : 'Generate a code'}
+          <button class="btn-primary" on:click={generatePcPairingCode}>
+            {pcOffer ? 'New code' : 'Try again'}
           </button>
         </div>
       {/if}
@@ -2033,5 +2050,11 @@
     font-family: 'Hanken Grotesk', sans-serif; cursor: pointer;
   }
   .recovery-ack-row input[type=checkbox] { accent-color: var(--accent); cursor: pointer; width: 15px; height: 15px; margin: 0; }
-  .pairing-code { font-size: 1.5rem; letter-spacing: 0.2em; text-align: center; }
+  .pair-steps { margin: 0 auto .5rem; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: .45rem; font-size: var(--fs-m); color: var(--muted); }
+  .pair-steps li { counter-increment: s; display: grid; grid-template-columns: 1.5rem 1fr; gap: .6rem; align-items: baseline; }
+  .pair-steps li::before { content: counter(s); height: 1.5rem; line-height: 1.5rem; border-radius: 50%; text-align: center; font-size: var(--fs-s); font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+  .pair-steps b { color: var(--text); font-weight: 600; }
+  .pair-note { margin: 0; text-align: center; font-size: var(--fs-s); color: var(--faint); }
+  .pair-done { margin: .4rem 0 0; text-align: center; font-size: var(--fs-l); font-weight: 700; color: var(--success-ink); }
+  .pairing-code { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: .12em; text-align: center; user-select: text; }
 </style>

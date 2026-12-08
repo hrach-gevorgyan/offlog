@@ -201,6 +201,16 @@ const DEFAULT_SYNC_PASS = envPass ?? '';
 const LEGACY_SYNC_USER_KEY = 'offlog_sync_user';
 const LEGACY_SYNC_PASS_KEY = 'offlog_sync_pass';
 const BIOMETRIC_SYNC_SERVER = 'offlog-sync';
+// The plugin encrypts username and password under one key and one fixed IV,
+// so a guessable username gives away as many characters of the password. Its
+// username is always empty; both values travel in the password, secret first.
+const packSecret = (user: string, pass: string) => `${pass}\n${user}`;
+function unpackSecret(secret: string): { user: string; pass: string } {
+  const at = secret.lastIndexOf('\n');
+  return at < 0 ? { user: '', pass: secret } : { user: secret.slice(at + 1), pass: secret.slice(0, at) };
+}
+// Set by every save, so re-storing an old entry can't overwrite a newer one.
+let nativeSecretSaved = false;
 
 async function migrateLegacyCredentialsIfNeeded(): Promise<void> {
   // Migrates credentials out of the old plaintext localStorage keys. Only
@@ -234,6 +244,12 @@ export async function getSyncCredentials(): Promise<{ user: string; pass: string
     try {
       const { NativeBiometric } = await import('capacitor-native-biometric');
       const creds = await NativeBiometric.getCredentials({ server: BIOMETRIC_SYNC_SERVER });
+      if (!creds.username) return unpackSecret(creds.password);
+      // Stored before packSecret: move it over; the old form still reads if that fails.
+      if (!nativeSecretSaved) {
+        nativeSecretSaved = true;
+        await NativeBiometric.setCredentials({ username: '', password: packSecret(creds.username, creds.password), server: BIOMETRIC_SYNC_SERVER }).catch(() => {});
+      }
       return { user: creds.username, pass: creds.password };
     } catch {
       // nothing stored yet (first run / never paired) -- same
@@ -255,7 +271,8 @@ export async function setSyncCredentials(user: string, pass: string): Promise<vo
   }
   if (isNativePlatform()) {
     const { NativeBiometric } = await import('capacitor-native-biometric');
-    await NativeBiometric.setCredentials({ username: user, password: pass, server: BIOMETRIC_SYNC_SERVER });
+    nativeSecretSaved = true;
+    await NativeBiometric.setCredentials({ username: '', password: packSecret(user, pass), server: BIOMETRIC_SYNC_SERVER });
     return;
   }
   localStorage.setItem(LEGACY_SYNC_USER_KEY, user);

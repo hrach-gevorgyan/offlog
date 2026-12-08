@@ -138,6 +138,7 @@ src/
     lockThrottle.ts   Wrong-PIN count and pause, in localStorage (a restart resets neither)
     confirm.ts        confirmAction(): desktop ConfirmDialog or phone ConfirmSheet answers
     discovery.ts, pairingCode.ts   mDNS discovery, pairing handshake and code entry
+    pairingQr.ts                   what the pairing QR holds (drawn with `qr`, read with `jsqr`; `qr`'s own reader misses tilted codes)
     focusLock.ts      The day's Focus commitment, as this device's views read it
     focusSync.ts      Shares it between devices through the meta:focus doc
     logFormat.ts      log: docs → plain English for History; isRealDiff()
@@ -534,7 +535,8 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 | `--check-ring` | `--faint` 75% | same | unticked check border, 3:1 on cards (declared on `body`) |
 | `--on-accent` | `#FFFFFF` | `#181A20` | ink on accent/overdue/due-soon/faint fills |
 | `--hero-base` / `--hero` | `#575FCA` | `#373D81` | phone loading screen and Home hero light; `--hero` = base shifted by `--hero-dh` / `--hero-dl` (`phone/livingHero.ts`) where relative color works |
-| `--ink-fixed-dark` | `#181A20` | `#181A20` | ink on `--success` |
+| `--ink-fixed-dark` | `#181A20` | `#181A20` | ink on `--success`, the pairing QR |
+| `--paper-fixed` | `#FFFFFF` | `#FFFFFF` | the pairing QR's paper, text over the camera |
 | `--danger` | `#BD4138` | `#E77F7C` | destructive actions |
 | `--prio-medium` | `#9A6412` | `#F0C25F` | Medium priority dot, bar, label |
 | `--prio-high` | `#C93445` | `#E35868` | High priority dot, bar, label |
@@ -813,6 +815,10 @@ use the installed app's data. Debug sets `create: false` on the window in
 Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-your-pc-pairing).
 
 - mDNS `_offlog._tcp` carries a uuid and pairing port, no credentials.
+- The PC's QR carries the code plus its LAN addresses, so pairing works
+  without mDNS; re-finding a PC whose address changed still needs mDNS. The
+  phone scans with the WebView's camera (`getUserMedia`, which Capacitor
+  turns into Android's permission question) and decodes in JS.
 - Pairing is a separate single-endpoint HTTP server. The PC shows a
   10-character code (Crockford base32; phone ignores case and dashes, reads
   O/I/L as 0/1), single-use, valid 5 minutes. The phone posts a

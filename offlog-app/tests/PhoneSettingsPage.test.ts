@@ -79,7 +79,7 @@ vi.mock('../src/lib/store', async () => {
 });
 vi.mock('../src/lib/discovery', async () => {
   const { writable: w } = await import('svelte/store');
-  return { discoveredHosts: w([]), isScanning: w(false), scanForHosts: vi.fn(), stopScan: vi.fn(), pairWithHost: vi.fn(), staleHostAlert: w(null) };
+  return { discoveredHosts: w([]), isScanning: w(false), scanForHosts: vi.fn(), stopScan: vi.fn(), pairWithHost: vi.fn(), pairFromQr: vi.fn(), staleHostAlert: w(null) };
 });
 vi.mock('../src/lib/notifications', async () => {
   const { writable: w } = await import('svelte/store');

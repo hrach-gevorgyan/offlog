@@ -753,6 +753,48 @@ describe('SettingsPanel home', () => {
   });
 });
 
+describe('SettingsPanel Connect a phone', () => {
+  const offer = { code: 'K7P29XQMR4', name: 'PC', port: 5000, addresses: ['192.168.1.20'] };
+  const answer = (f: () => unknown) => invokeTauri.mockImplementation(async (cmd: string) => (cmd === 'generate_pairing_code' ? f() : undefined));
+  const asked = () => invokeTauri.mock.calls.filter(c => c[0] === 'generate_pairing_code').length;
+  const open = async () => {
+    tauri = true;
+    const r = render(SettingsPanel, { initialCategory: 'sync' });
+    await fireEvent.click(r.getByText('Connect a phone', { selector: '.link-row-title' }));
+    return r;
+  };
+
+  it('opening it shows the QR and the code at once; each opening makes a new one', async () => {
+    answer(() => offer);
+    const { findByText, findByRole, getByLabelText, getByText } = await open();
+    await findByText('K7P2-9XQM-R4');
+    await findByRole('img', { name: 'Pairing QR code' });
+    expect(asked()).toBe(1);
+    await fireEvent.click(getByLabelText('Close'));
+    await fireEvent.click(getByText('Connect a phone', { selector: '.link-row-title' }));
+    await waitFor(() => expect(asked()).toBe(2));
+  });
+
+  it('off the network there is only the code to type', async () => {
+    answer(() => ({ ...offer, addresses: [] }));
+    const { findByText, queryByRole } = await open();
+    await findByText('K7P2-9XQM-R4');
+    await new Promise(r => setTimeout(r, 30));
+    expect(queryByRole('img', { name: 'Pairing QR code' })).toBeNull();
+  });
+
+  it('a code that can\'t be made says so, and Try again makes one', async () => {
+    let ok = false;
+    answer(() => { if (!ok) throw new Error('not ready'); return offer; });
+    const { findByText } = await open();
+    const again = await findByText('Try again');
+    expect(showError).toHaveBeenCalledWith('Could not generate a pairing code. Please try again.');
+    ok = true;
+    await fireEvent.click(again);
+    await findByText('K7P2-9XQM-R4');
+  });
+});
+
 describe('SettingsPanel storage', () => {
   it('says how much is used and what for, in two short lines', async () => {
     getStorageBreakdown.mockResolvedValue({ activeTasks: 50, archivedTasks: 4, deletedTasks: 9, logEntries: 800, attachmentCount: 1, attachmentBytes: 10 });

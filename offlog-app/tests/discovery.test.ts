@@ -53,7 +53,7 @@ vi.mock('../src/lib/db', () => ({
 }));
 
 import { ZeroConf } from 'capacitor-zeroconf';
-import { pairWithHost, scanForHosts, stopScan, isScanning, discoveredHosts, type DiscoveredHost } from '../src/lib/discovery';
+import { pairWithHost, pairFromQr, scanForHosts, stopScan, isScanning, discoveredHosts, type DiscoveredHost } from '../src/lib/discovery';
 import { normalizePairingCode, isPairingCodeComplete, formatPairingCode } from '../src/lib/pairingCode';
 
 const host: DiscoveredHost = { name: 'PC', url: '', uuid: 'test-uuid', address: '127.0.0.1', pairingPort: 5000 };
@@ -176,7 +176,40 @@ describe('pairWithHost', () => {
 
   it('surfaces a friendly message when the host is unreachable, not the raw fetch TypeError', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Could not fetch')));
-    await expect(pairWithHost(host, FIXTURE.code)).rejects.toThrow(/could not reach that computer/i);
+    await expect(pairWithHost(host, FIXTURE.code)).rejects.toThrow(/could not reach your computer/i);
+  });
+});
+
+describe('pairFromQr', () => {
+  const offer = { code: FIXTURE.code, name: 'PC', port: 5000, addresses: ['10.0.0.1', '10.0.0.2', '10.0.0.3'] };
+  const urls = (f: ReturnType<typeof vi.fn>) => f.mock.calls.map(c => c[0]);
+
+  it('moves on from an address nothing answers at, and stops at the one that pairs', async () => {
+    stubNonce(b64ToBytes(FIXTURE.nonceB64));
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new TypeError('unreachable'))
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ iv: FIXTURE.ivB64, ciphertext: FIXTURE.ciphertextB64 }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await pairFromQr(offer);
+    expect(urls(fetchMock)).toEqual(['http://10.0.0.1:5000/pair', 'http://10.0.0.2:5000/pair']);
+    expect(setSyncUrl).toHaveBeenCalledWith(`http://10.0.0.2:${FIXTURE.expected.port}/offlog`);
+    expect(setPairedHostName).toHaveBeenCalledWith('PC');
+  });
+
+  it('a computer that says no is the answer, not a reason to try the rest', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 403 });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(pairFromQr(offer)).rejects.toThrow('Incorrect or expired code.');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up on a silent address, and says so when none answers', async () => {
+    const real = setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms?: number) => real(f, ms === 4000 ? 5 : ms)) as typeof setTimeout);
+    const fetchMock = vi.fn((_u: string, i: RequestInit) => new Promise((_r, no) => i.signal!.addEventListener('abort', () => no(new Error('aborted')))));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(pairFromQr(offer)).rejects.toThrow(/could not reach your computer/i);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
 

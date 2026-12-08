@@ -13,8 +13,10 @@
   import { confirmAction } from '../../confirm';
   import { getSyncUrl, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, shouldAskDeviceNameForSync, markDeviceNameAskedForSync, getPairedHostName, getPairedHostUuid, getDeviceId } from '../../../config';
   import { fmtLastSynced, timeAgo } from '../../utils';
-  import { discoveredHosts, isScanning, scanForHosts, stopScan, pairWithHost, staleHostAlert, type DiscoveredHost } from '../../discovery';
+  import { discoveredHosts, isScanning, scanForHosts, stopScan, pairWithHost, pairFromQr, staleHostAlert, type DiscoveredHost } from '../../discovery';
   import { isPairingCodeComplete } from '../../pairingCode';
+  import type { PairingOffer } from '../../pairingQr';
+  import ScanCode from './ScanCode.svelte';
   import TopBar from '../TopBar.svelte';
   import Sheet from '../Sheet.svelte';
   import { push, showToast } from '../nav';
@@ -117,10 +119,41 @@
     close();
   }
 
-  // ── Connect a device ──
+  // ── Connect to my computer ──
   // Sheet calls closeOnBack() at setup, so each real open needs a fresh {#key}.
   let showConnect = false, connectSession = 0;
-  function openConnect() { connectSession++; showConnect = true; }
+  function openConnect() { connectSession++; showConnect = true; typing = false; pairingError = ''; }
+
+  // Scan first; typing is the way round a phone without a camera to spare.
+  let typing = false, showScan = false, scanSession = 0, scanBusy = false;
+  function openScan() { pairingError = ''; scanSession++; showScan = true; }
+  function typeInstead() { typing = true; startDeviceScan(); }
+  function onScanDone(r: { offer?: PairingOffer; type?: boolean }) {
+    showScan = false;
+    if (!showConnect) return;
+    if (r.type) typeInstead();
+    else if (r.offer) pairScanned(r.offer);
+  }
+  async function pairScanned(offer: PairingOffer) {
+    scanBusy = true;
+    pairingError = '';
+    try {
+      await pairFromQr(offer);
+      onPaired(offer.name);
+    } catch (e) {
+      pairingError = e instanceof Error ? e.message : 'Could not connect. Please try again.';
+      // A scanned code can't be mistyped, so it was used or is too old.
+      if (/^Incorrect or expired/.test(pairingError)) pairingError = 'That code has expired. Open Connect a phone on your computer again, then scan the new one.';
+    } finally {
+      scanBusy = false;
+    }
+  }
+  function onPaired(name: string) {
+    syncUrl = getSyncUrl();
+    // pairWithHost's own start did nothing while sync was off.
+    if (!syncEnabled) { syncEnabled = true; setSyncEnabled(true); startSync().catch(() => {}); }
+    pairSuccessName = name;
+  }
 
   let selectedHost: DiscoveredHost | null = null;
   let pairingCode = '';
@@ -147,17 +180,14 @@
     try {
       const pairedName = selectedHost.name;
       await pairWithHost(selectedHost, pairingCode);
-      syncUrl = getSyncUrl();
-      // pairWithHost's own start did nothing while sync was off.
-      if (!syncEnabled) { syncEnabled = true; setSyncEnabled(true); startSync().catch(() => {}); }
+      onPaired(pairedName);
       selectedHost = null;
       pairingCode = '';
-      pairSuccessName = pairedName;
       pairingFailCount = 0;
     } catch (e) {
       pairingFailCount++;
       pairingError = e instanceof Error ? e.message : 'Could not pair.';
-      if (pairingFailCount >= 3) pairingError += ' Double-check the code on the PC screen, or generate a new one there.';
+      if (pairingFailCount >= 3) pairingError += ' Check the code on your computer, or open Connect a phone there again for a new one.';
     } finally {
       pairingBusy = false;
     }
@@ -270,7 +300,7 @@
     {#if isAndroid}
       <button class="p-row acc" on:click={openConnect}>
         <span class="ri">{@html I.plus}</span>
-        <span class="p-k"><span>Connect a device</span></span>
+        <span class="p-k"><span>Connect to my computer</span></span>
       </button>
     {/if}
   </div>
@@ -318,15 +348,29 @@
 <div class="under">
   {#if showConnect}
     {#key connectSession}
-      <Sheet title="Connect a device" on:close={onConnectClosed} let:close>
+      <Sheet title={pairSuccessName ? '' : 'Connect to my computer'} label="Connect to my computer" on:close={onConnectClosed} let:close>
         <div class="sh">
           {#if isAndroid}
             {#if pairSuccessName}
-              <p class="paired">Connected to “{pairSuccessName}”. Syncing now.</p>
+              <div class="joined">
+                <span class="tick">{@html I.check}</span>
+                <h2>Connected to {pairSuccessName}</h2>
+                <p class="p-say">Your tasks are syncing now.</p>
+              </div>
               <button class="p-go" on:click={close}>Done</button>
+            {:else if !typing}
+              <ol class="steps">
+                <li><span>Open Offlog on your computer</span></li>
+                <li><span>Go to <b>Settings</b>, then <b>Sync</b></span></li>
+                <li><span>Click <b>Connect a phone</b> to see the code</span></li>
+              </ol>
+              {#if pairingError}<p class="warn">{pairingError}</p>{/if}
+              <button class="p-go" on:click={openScan} disabled={scanBusy}>{scanBusy ? 'Connecting…' : 'Scan the code'}</button>
+              <button class="p-tbtn wide" on:click={typeInstead} disabled={scanBusy}>Type it instead</button>
             {:else if !selectedHost}
+              <p class="p-say">Choose your computer, then type the code it shows.</p>
               <button class="p-go" on:click={startDeviceScan} disabled={$isScanning}>
-                {$isScanning ? 'Looking for your computer…' : 'Find my computer'}
+                {$isScanning ? 'Looking for your computer…' : 'Look again'}
               </button>
               {#if $discoveredHosts.length}
                 <div class="p-group">
@@ -338,10 +382,10 @@
                 </div>
               {/if}
               {#if scanFoundNothing}
-                <p class="warn">No computer found. Turn on Sync there and use the same Wi-Fi, then try again.</p>
+                <p class="warn">No computer found. Open Offlog there, turn on Sync, and use the same Wi-Fi on both. Scanning the code may still work.</p>
               {/if}
             {:else}
-              <p class="p-say">Enter the code shown on “{selectedHost.name}”.</p>
+              <p class="p-say">Type the code shown on {selectedHost.name}. Capitals and dashes don't matter.</p>
               <input class="p-fld" bind:value={pairingCode} placeholder="K7P2-9XQM-R4" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="16" disabled={pairingBusy} aria-label="Pairing code" />
               {#if pairingError}<p class="warn">{pairingError}</p>{/if}
               <button class="p-go" on:click={submitPairingCode} disabled={pairingBusy || !isPairingCodeComplete(pairingCode)}>
@@ -352,6 +396,12 @@
           {/if}
         </div>
       </Sheet>
+    {/key}
+  {/if}
+
+  {#if showScan}
+    {#key scanSession}
+      <ScanCode on:done={(e) => onScanDone(e.detail)} />
     {/key}
   {/if}
 
@@ -455,7 +505,14 @@
   .sh .p-say, .sh .p-fld, .sh .p-group, .sh .warn { margin-bottom: 0; }
   .wide { width: 100%; }
   /* Not .ok: the card carries its tone as a class, and .ok is one. */
-  .paired { margin: 0; color: var(--text); background: color-mix(in srgb, var(--success) 14%, transparent); padding: 12px 14px; border-radius: 12px; font-weight: 600; }
+  .steps { margin: 0 0 6px; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 10px; font-size: var(--p-fs-m); color: var(--muted); }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: center; }
+  .steps li::before { content: counter(s); height: 26px; line-height: 26px; border-radius: 50%; text-align: center; font-size: var(--p-fs-s); font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+  .steps b { color: var(--text); font-weight: 600; }
+  .joined { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 6px; text-align: center; }
+  .joined h2 { margin: 8px 0 0; font-size: var(--p-fs-xl); font-weight: 700; overflow-wrap: anywhere; }
+  .tick { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--success); color: var(--ink-fixed-dark); }
+  .tick :global(svg.i) { width: 38px; height: 38px; }
   .crow { display: flex; align-items: center; gap: 10px; }
   .cmeta { flex: 1; min-width: 0; font-size: var(--p-fs-s); color: var(--muted); }
   .conflict { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }

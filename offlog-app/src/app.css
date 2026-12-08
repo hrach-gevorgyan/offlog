@@ -74,6 +74,8 @@
      lightness per theme, so it needs a text color that doesn't swap
      either. Used by AgendaView.svelte's success-colored badge. */
   --ink-fixed-dark: #181a20;
+  /* Fixed too: the QR's paper, and text over the camera. */
+  --paper-fixed: #ffffff;
   --danger: #bd4138;
   /* Priority marks double as small text ("Medium", "High"), so they need 4.5:1 on white. */
   --prio-medium: #9a6412;

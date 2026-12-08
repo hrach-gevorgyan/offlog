@@ -57,13 +57,18 @@ vi.mock('../src/lib/store', async () => {
   return { showError: vi.fn(), modalOpen: w(false), projects: w([]), spaces: w([]) };
 });
 const pairWithHost = vi.fn();
+const pairFromQr = vi.fn();
+const releaseCameraPermission = vi.fn();
+vi.mock('../src/lib/phone/settings/cameraPermission', () => ({ releaseCameraPermission: () => releaseCameraPermission() }));
+const decodeQR = vi.hoisted(() => vi.fn());
+vi.mock('jsqr', () => ({ default: (...a: unknown[]) => { const t = decodeQR(...a); return t ? { data: t } : null; } }));
 const scanForHosts = vi.fn();
 vi.mock('../src/lib/discovery', async () => {
   const { writable: w } = await import('svelte/store');
   return {
     discoveredHosts: w([]), isScanning: w(false),
     scanForHosts: (...a: unknown[]) => scanForHosts(...a), stopScan: vi.fn(),
-    pairWithHost: (...a: unknown[]) => pairWithHost(...a), staleHostAlert: w(null),
+    pairWithHost: (...a: unknown[]) => pairWithHost(...a), pairFromQr: (...a: unknown[]) => pairFromQr(...a), staleHostAlert: w(null),
   };
 });
 const confirmAction = vi.fn();
@@ -272,11 +277,11 @@ describe('phone Sync page', () => {
     const { getByRole, getByText, queryByText } = render(SettingsPage, { page: 'sync' });
     expect(getByRole('heading', { name: 'Pair this phone again' })).toBeTruthy();
     expect(getByText(/Office PC no longer accepts this phone/)).toBeTruthy();
-    expect(getByText('Connect to my computer')).toBeTruthy();
+    expect(getByText('Connect to my computer', { selector: '.cbtn' })).toBeTruthy();
     expect(queryByText('Try again')).toBeNull();
   });
 
-  // The page stays open across a pairing (Own server → Connect a device), so
+  // The page stays open across a pairing (Own server → Connect to my computer), so
   // what it knows about the computer must follow sync, not the moment it opened.
   it('a page opened on Own server follows a pairing made while it is open', async () => {
     (window as { Capacitor?: unknown }).Capacitor = { getPlatform: () => 'android' };
@@ -384,23 +389,23 @@ describe('phone Sync page', () => {
     const { getByText, getByLabelText } = render(SettingsPage, { page: 'sync' });
     expect(getByText(/Keep this phone and your computer in step/)).toBeTruthy();
     await fireEvent.click(getByText('Connect to my computer'));
-    await fireEvent.click(getByText('Find my computer'));
+    await fireEvent.click(getByText('Type it instead'));
     (discoveredHosts as Writable<unknown[]>).set([host]);
     await waitFor(() => getByText('Connect'));
     await fireEvent.click(getByText('Connect'));
     await fireEvent.input(getByLabelText('Pairing code'), { target: { value: '123456' } });
     m.url = 'http://10.0.0.2:1/offlog';
     await fireEvent.click(getByText('Connect'));
-    await waitFor(() => getByText(/Connected to “Office PC”/));
+    await waitFor(() => getByText('Connected to Office PC'));
     expect(setSyncEnabled).toHaveBeenLastCalledWith(true);
   });
 
-  it('Android: Connect a device finds the computer and pairs with the code', async () => {
+  it('Android: Connect to my computer finds the computer and pairs with the code', async () => {
     (window as { Capacitor?: unknown }).Capacitor = { getPlatform: () => 'android' };
     const host = { uuid: 'h1', name: 'Office PC', address: '10.0.0.2', port: 1 };
     const { getByText, getByLabelText } = render(SettingsPage, { page: 'sync' });
-    await fireEvent.click(getByText('Connect a device'));
-    await fireEvent.click(getByText('Find my computer'));
+    await fireEvent.click(getByText('Connect to my computer'));
+    await fireEvent.click(getByText('Type it instead'));
     expect(scanForHosts).toHaveBeenCalledTimes(1);
     (discoveredHosts as Writable<unknown[]>).set([host]);
     await waitFor(() => getByText('Connect'));
@@ -408,7 +413,7 @@ describe('phone Sync page', () => {
     await fireEvent.input(getByLabelText('Pairing code'), { target: { value: '123456' } });
     m.url = 'http://10.0.0.2:1/offlog';
     await fireEvent.click(getByText('Connect'));
-    await waitFor(() => getByText(/Connected to “Office PC”/));
+    await waitFor(() => getByText('Connected to Office PC'));
     expect(pairWithHost).toHaveBeenCalledWith(host, '123456');
   });
 
@@ -417,8 +422,8 @@ describe('phone Sync page', () => {
     const { getByText, getByLabelText, getByRole } = render(SettingsPage, { page: 'sync' });
     const sw = document.querySelector('button[role="switch"][aria-checked="true"]');
     if (sw) await fireEvent.click(sw);
-    await fireEvent.click(getByText('Connect a device'));
-    await fireEvent.click(getByText('Find my computer'));
+    await fireEvent.click(getByText('Connect to my computer'));
+    await fireEvent.click(getByText('Type it instead'));
     (discoveredHosts as Writable<unknown[]>).set([{ uuid: 'h1', name: 'Office PC', address: '10.0.0.2', port: 1 }]);
     await waitFor(() => getByText('Connect'));
     await fireEvent.click(getByText('Connect'));
@@ -433,8 +438,8 @@ describe('phone Sync page', () => {
     const host = { uuid: 'h1', name: 'Office PC', address: '10.0.0.2', port: 1 };
     pairWithHost.mockRejectedValueOnce(new Error('Wrong code.')).mockRejectedValueOnce('x').mockRejectedValueOnce('x');
     const { getByText, getByLabelText, queryByText } = render(SettingsPage, { page: 'sync' });
-    await fireEvent.click(getByText('Connect a device'));
-    await fireEvent.click(getByText('Find my computer'));
+    await fireEvent.click(getByText('Connect to my computer'));
+    await fireEvent.click(getByText('Type it instead'));
     (discoveredHosts as Writable<unknown[]>).set([host]);
     await waitFor(() => getByText('Connect'));
     await fireEvent.click(getByText('Connect'));
@@ -444,9 +449,99 @@ describe('phone Sync page', () => {
     await fireEvent.click(getByText('Connect'));
     await waitFor(() => getByText('Could not pair.'));
     await fireEvent.click(getByText('Connect'));
-    await waitFor(() => getByText('Could not pair. Double-check the code on the PC screen, or generate a new one there.'));
+    await waitFor(() => getByText('Could not pair. Check the code on your computer, or open Connect a phone there again for a new one.'));
     expect(pairWithHost).toHaveBeenCalledTimes(3);
     expect(queryByText(/Connected to/)).toBeNull();
+  });
+
+  describe('scanning the computer\'s QR', () => {
+    const QR = 'offlog-pair:1?c=K7P29XQMR4&p=5000&a=10.0.0.2&n=Office+PC';
+    const offer = { code: 'K7P29XQMR4', port: 5000, addresses: ['10.0.0.2'], name: 'Office PC' };
+    const stopTrack = vi.fn();
+    const getUserMedia = vi.fn();
+    const scanOpen = () => document.querySelector('.scan');
+    const openScan = async () => {
+      const r = render(SettingsPage, { page: 'sync' });
+      await fireEvent.click(r.getByText('Connect to my computer'));
+      await fireEvent.click(r.getByText('Scan the code'));
+      return r;
+    };
+    beforeEach(() => {
+      (window as { Capacitor?: unknown }).Capacitor = { getPlatform: () => 'android' };
+      m.url = '';
+      getUserMedia.mockResolvedValue({ getTracks: () => [{ stop: stopTrack }] });
+      pairFromQr.mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+      vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(1280);
+      vi.spyOn(HTMLVideoElement.prototype, 'videoHeight', 'get').mockReturnValue(720);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage() {}, getImageData: () => ({ data: [] }) } as never);
+      decodeQR.mockReset();
+      decodeQR.mockImplementation(() => null);
+    });
+    afterEach(() => { vi.restoreAllMocks(); delete (navigator as { mediaDevices?: unknown }).mediaDevices; });
+
+    it('pairs with what it read, and turns the camera off', async () => {
+      const { getByText } = await openScan();
+      await waitFor(() => expect(decodeQR).toHaveBeenCalled());
+      expect(scanOpen()).not.toBeNull();
+      decodeQR.mockImplementation(() => QR);
+      await waitFor(() => getByText('Connected to Office PC'));
+      expect(pairFromQr).toHaveBeenCalledWith(offer);
+      expect(pairFromQr).toHaveBeenCalledTimes(1);
+      expect(stopTrack).toHaveBeenCalled();
+      expect(releaseCameraPermission).toHaveBeenCalledTimes(1);
+      expect(scanOpen()).toBeNull();
+    });
+
+    it('another app\'s QR is named as such, and it keeps looking', async () => {
+      decodeQR.mockImplementation(() => 'https://example.com');
+      const { getByText } = await openScan();
+      await waitFor(() => getByText(/isn't Offlog's code/));
+      expect(pairFromQr).not.toHaveBeenCalled();
+      expect(scanOpen()).not.toBeNull();
+    });
+
+    it('a failed pairing says why, ready to scan again', async () => {
+      pairFromQr.mockRejectedValue(new Error('Incorrect or expired code.'));
+      decodeQR.mockImplementation(() => QR);
+      const { getByText } = await openScan();
+      await waitFor(() => getByText(/^That code has expired/));
+      expect((getByText('Scan the code') as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('no camera allowed: says so, and typing still works', async () => {
+      getUserMedia.mockRejectedValue(Object.assign(new Error('denied'), { name: 'NotAllowedError' }));
+      const { getByText, getAllByText } = await openScan();
+      await waitFor(() => getByText(/can't use the camera/));
+      await fireEvent.click(getAllByText('Type it instead').at(-1)!);
+      await waitFor(() => getByText('Look again'));
+      expect(scanForHosts).toHaveBeenCalledTimes(1);
+      expect(scanOpen()).toBeNull();
+      expect(releaseCameraPermission).not.toHaveBeenCalled();
+    });
+
+    it('a camera granted after Back was pressed is turned straight off', async () => {
+      let grant!: (s: unknown) => void;
+      getUserMedia.mockReturnValue(new Promise(r => { grant = r; }));
+      const { getByText } = await openScan();
+      await fireEvent.keyDown(document, { key: 'Escape' });
+      await waitFor(() => expect(scanOpen()).toBeNull());
+      // Only the camera closed; the sheet under it is still there.
+      await settle(500);
+      expect(getByText('Scan the code')).toBeTruthy();
+      grant({ getTracks: () => [{ stop: stopTrack }] });
+      await waitFor(() => expect(stopTrack).toHaveBeenCalled());
+    });
+
+    it('leaving the app turns the camera off', async () => {
+      await openScan();
+      await waitFor(() => expect(decodeQR).toHaveBeenCalled());
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => expect(scanOpen()).toBeNull());
+      expect(stopTrack).toHaveBeenCalled();
+    });
   });
 
   it('a typed-in server shows as Your server, with its own advice when unreachable', () => {
@@ -461,7 +556,7 @@ describe('phone Sync page', () => {
 
   it('a web build has no Connect row', () => {
     const { queryByText } = render(SettingsPage, { page: 'sync' });
-    expect(queryByText('Connect a device')).toBeNull();
+    expect(queryByText('Connect to my computer')).toBeNull();
   });
 
   it('Use my own server opens Advanced; a stale paired host is shown in the card', async () => {

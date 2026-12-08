@@ -479,8 +479,19 @@ fn terminate_nyxdb(app_handle: &tauri::AppHandle) {
 const NYXDB_STOP_GRACE: Duration = Duration::from_millis(1500);
 
 #[tauri::command]
-fn generate_pairing_code(state: tauri::State<Arc<pairing::PairingState>>) -> String {
-    state.generate_code()
+fn generate_pairing_code(state: tauri::State<Arc<pairing::PairingState>>, port: tauri::State<PairingPort>) -> PairingOffer {
+    PairingOffer { code: state.generate_code(), name: device_name(), port: port.0, addresses: discovery::lan_addresses() }
+}
+
+struct PairingPort(u16);
+
+/// What the pairing screen shows and its QR holds (offlog-app pairingQr.ts).
+#[derive(serde::Serialize)]
+struct PairingOffer {
+    code: String,
+    name: String,
+    port: u16,
+    addresses: Vec<String>,
 }
 
 // Keeps polling after the initial readiness window instead of giving up:
@@ -529,6 +540,7 @@ fn start_pairing_and_discovery(app_handle: &tauri::AppHandle, info: &sync_host::
     let pairing_state = Arc::new(pairing::PairingState::new(info.clone()));
     match pairing::spawn_server(pairing_state.clone(), uuid.clone(), app_handle.clone()) {
         Ok(pairing_port) => {
+            app_handle.manage(PairingPort(pairing_port));
             app_handle.manage(pairing_state);
             let name = device_name();
             if let Some(daemon) = discovery::advertise(info.port, &uuid, &name, pairing_port) {

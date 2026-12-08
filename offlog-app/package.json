@@ -62,7 +62,9 @@
     "@tauri-apps/plugin-updater": "^2.13.0",
     "capacitor-native-biometric": "^4.2.2",
     "capacitor-zeroconf": "^4.0.0",
-    "pouchdb-find": "^9.0.0"
+    "jsqr": "^1.4.0",
+    "pouchdb-find": "^9.0.0",
+    "qr": "^0.7.2"
   },
   "allowScripts": {
     "sharp@0.32.6": true,

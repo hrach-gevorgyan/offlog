@@ -107,4 +107,10 @@
 
     <!-- App Lock: biometric unlock, opt-in fast path alongside the PIN -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- Scanning the PC's pairing QR; asked for only on Scan. Not required:
+         without this line Play hides the app from devices with no camera. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 </manifest>

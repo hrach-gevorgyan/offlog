@@ -55,6 +55,9 @@ limits of each — is in [security.md](security.md).
   app reads your device's name (Android's device name or model; Windows'
   computer name) once; you can change it. It is stored with your data and
   goes only where your data goes: your own devices or server.
+- **The camera** (Android) is used only if you tap Scan to pair with your
+  PC. The app looks for the QR code on the phone itself; no picture is kept
+  or sent anywhere, and typing the code works without it.
 - **Reminders** are scheduled and shown on-device by your OS's
   notification system; nothing goes through a server.
 - **Update checks** (Windows desktop app only; on by default, can be

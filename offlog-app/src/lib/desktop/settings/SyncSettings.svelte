@@ -41,11 +41,11 @@
                 <div class="setting-group">
                   {#if isAndroid || isTauri}
                     <button class="link-row link-row-compact" on:click={() => showConnectModal = true}>
-                      <span class="link-row-title">Connect a device</span>
+                      <span class="link-row-title">{isTauri ? 'Connect a phone' : 'Connect to my computer'}</span>
                       <svg viewBox="0 0 8 14" width="7" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 7,7 1,13"/></svg>
                     </button>
                   {:else}
-                    <p class="setting-hint">On your phone, open Settings → Sync → Find my computer.</p>
+                    <p class="setting-hint">On your phone, open Settings → Sync → Connect to my computer.</p>
                   {/if}
                   <p class="setting-hint">Using your own server? Set it up in Advanced.</p>
                 </div>

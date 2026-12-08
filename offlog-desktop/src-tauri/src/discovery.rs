@@ -112,3 +112,45 @@ pub fn advertise(port: u16, server_uuid: &str, device_name: &str, pairing_port: 
         }
     }
 }
+
+/// This PC's IPv4 addresses a phone could reach it at, the one its traffic
+/// really leaves by first. Virtual adapters and VPNs can't be told apart by
+/// address, so the phone tries each.
+pub fn lan_addresses() -> Vec<String> {
+    // Connecting a UDP socket sends nothing; it only picks the route.
+    let main = std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect("192.0.2.1:9").and_then(|_| s.local_addr()))
+        .ok()
+        .map(|a| a.ip());
+    let all = if_addrs::get_if_addrs().unwrap_or_default().into_iter().map(|i| i.ip()).collect();
+    order_addresses(main, all)
+}
+
+fn order_addresses(main: Option<std::net::IpAddr>, all: Vec<std::net::IpAddr>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for ip in main.into_iter().chain(all) {
+        let std::net::IpAddr::V4(v4) = ip else { continue };
+        // 100.64/10 is not `is_private`, and is what Tailscale hands out.
+        let shared = v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1]);
+        let s = v4.to_string();
+        if (v4.is_private() || shared) && !out.contains(&s) {
+            out.push(s);
+        }
+    }
+    out.truncate(4);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::order_addresses;
+
+    #[test]
+    fn the_pairing_qr_lists_reachable_addresses_main_one_first() {
+        let ip = |s: &str| s.parse().unwrap();
+        let all = ["127.0.0.1", "169.254.3.4", "fe80::1", "172.20.0.1", "192.168.1.20", "8.8.8.8", "100.100.1.1"].map(ip).to_vec();
+        assert_eq!(order_addresses(Some(ip("192.168.1.20")), all), ["192.168.1.20", "172.20.0.1", "100.100.1.1"]);
+        assert!(order_addresses(None, vec![ip("127.0.0.1")]).is_empty());
+        assert_eq!(order_addresses(None, (1..9).map(|n| ip(&format!("10.0.0.{n}"))).collect()).len(), 4);
+    }
+}

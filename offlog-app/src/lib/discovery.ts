@@ -4,6 +4,7 @@ import { encryptedDbName } from './syncCrypto';
 import { startSync, clearLocalSeedBeforeFirstPair, syncState } from './db';
 import { showError } from './store';
 import { normalizePairingCode } from './pairingCode';
+import type { PairingOffer } from './pairingQr';
 
 // Device-side half of "no human ever types an IP": listens for the PC app's
 // `_offlog._tcp` mDNS broadcast and surfaces found hosts so Settings can
@@ -134,6 +135,9 @@ async function deriveBits(code: string, nonce: Uint8Array, tag: string): Promise
   return new Uint8Array(bits);
 }
 
+// Nothing answered at that address, as opposed to a computer saying no.
+class HostUnreachableError extends Error {}
+
 // Posts a proof of the code the user read off the PC's "Pair a device"
 // screen to its one-shot pairing endpoint (pairing.rs) — on success,
 // decrypts and stores the real per-install credentials it returns and
@@ -146,19 +150,22 @@ async function deriveBits(code: string, nonce: Uint8Array, tag: string): Promise
 // derives an auth proof and a separate response-decryption key, matching
 // what the PC side derives from the same nonce and its own copy of the
 // code.
-export async function pairWithHost(host: DiscoveredHost, code: string): Promise<void> {
+export async function pairWithHost(host: DiscoveredHost, code: string, timeoutMs?: number): Promise<void> {
   if (!host.pairingPort) throw new Error('This computer is running an older version of the Offlog desktop app — update it and try again.');
   const trimmedCode = normalizePairingCode(code);
   const nonce = crypto.getRandomValues(new Uint8Array(16));
   const proof = await deriveBits(trimmedCode, nonce, 'auth');
 
   let res: Response;
+  const abort = timeoutMs ? new AbortController() : undefined;
+  const timer = abort && setTimeout(() => abort.abort(), timeoutMs);
   try {
     res = await fetch(`http://${host.address}:${host.pairingPort}/pair`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // v: pairing protocol 3 -- reads the sync key, takes the long code (pairing.rs).
       body: JSON.stringify({ nonce: toBase64(nonce), proof: toBase64(proof), v: 3 }),
+      signal: abort?.signal,
     });
   } catch {
     // fetch() itself rejects (not a non-ok response) when the host is
@@ -167,7 +174,9 @@ export async function pairWithHost(host: DiscoveredHost, code: string): Promise<
     // nothing to a non-technical reader. The caller's catch block just
     // shows e.message verbatim, so the friendly text has to originate
     // here, not there.
-    throw new Error("Could not reach that computer. Make sure it's turned on and both devices are on the same Wi-Fi network. If they are, Windows Firewall on the computer may be blocking Offlog: in Windows Security, open Firewall & network protection, then Allow an app through firewall, and allow Offlog and nyxdb.");
+    throw new HostUnreachableError("Could not reach your computer. Check that Offlog is open there and both use the same Wi-Fi. If so, Windows Firewall may be blocking it: on the computer, open Windows Security, Firewall & network protection, Allow an app through firewall, and allow Offlog and nyxdb.");
+  } finally {
+    clearTimeout(timer);
   }
   if (res.status === 426) throw new Error('That computer needs a newer Offlog on this device. Update the app, then pair again.');
   if (!res.ok) throw new Error('Incorrect or expired code.');
@@ -208,6 +217,19 @@ export async function pairWithHost(host: DiscoveredHost, code: string): Promise<
   setPairedHostUuid(data.uuid);
   setPairedHostName(host.name);
   startSync().catch(() => {});
+}
+
+// Pairing from the PC's QR. A PC on Wi-Fi and Ethernet, or with a virtual
+// adapter, lists several addresses and only some are reachable from here; the
+// code is spent only by the computer that answers, so trying each is safe.
+export async function pairFromQr(offer: PairingOffer): Promise<void> {
+  for (const [i, address] of offer.addresses.entries()) {
+    try {
+      return await pairWithHost({ name: offer.name, uuid: '', url: '', address, pairingPort: offer.port }, offer.code, 4000);
+    } catch (e) {
+      if (!(e instanceof HostUnreachableError) || i === offer.addresses.length - 1) throw e;
+    }
+  }
 }
 
 // mDNS is scanned again after pairing, not only at pairing time: a

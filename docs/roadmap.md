@@ -29,6 +29,13 @@ stays empty until real use puts something there.
 
 ## Ours to do
 
+- **Pair by QR code (7.5).** The PC shows a QR beside the pairing code,
+  holding the code and the PC's address, so it also works where the phone
+  can't find the PC by itself. The phone gets a Scan button inside pairing;
+  typing the code stays. Same handshake, nothing new in the crypto. Scanned
+  in the app, not through a link, so no web page can start a pairing.
+  Pictures first. Adds the camera permission, asked only on Scan: update
+  security.md, privacy.md and the Play Data safety answers with it.
 - **Windows without the SmartScreen warning, at no cost, via winget**
   (`winget install Offlog`; decisions.md, "Windows code signing"). Check
   winget's current terms first. Installers it downloads carry no download

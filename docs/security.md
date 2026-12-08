@@ -60,6 +60,13 @@ password to the phone across Wi-Fi others may share.
 - **The proof and the decryption key are derived separately** (mixing in
   `auth` and `enc`), so a captured proof can't decrypt the password.
 
+**Scanning instead of typing.** The PC also shows the code as a QR, with its
+name, local addresses and pairing port. The phone then runs this same
+exchange, so nothing above changes. It accepts only an Offlog QR naming
+addresses on a local network, and reads it inside the app: no link or web
+page can start a pairing. Anyone who photographs the screen has the code,
+just as if they had read it.
+
 **Why 10 characters.** Someone capturing a pairing in a café gets a random
 number, a 32-byte proof and ciphertext; each code guess costs 210,000
 PBKDF2 rounds, over about a quadrillion codes (32 choices × 10
@@ -96,13 +103,11 @@ change on one side fails loudly instead of breaking pairing.
   password.
 - **Android:** AES/GCM under a non-exportable **Android Keystore** key, via
   the `capacitor-native-biometric` plugin, usable only while the device is
-  unlocked; no fingerprint prompt at sync time. **Known weakness:** the
-  plugin uses a fixed IV (nonce) for every encryption and encrypts username
-  and password under the same key. As the username is the known word
-  `offlog`, anyone who can already read the app's private storage (a rooted
-  phone, a forensic copy) can recover the first six of the password's 24
-  characters without the key; the rest stays protected. Fixing it needs a
-  different storage plugin or an upstream fix.
+  unlocked; no fingerprint prompt at sync time. The plugin uses a fixed IV
+  (nonce), so a second, guessable value under the same key would give part
+  of the password away; Offlog therefore stores exactly one value, with the
+  username inside it after the password. An entry from an older version is
+  re-stored that way the first time the app syncs.
 - **Plain web browser:** `localStorage`, unencrypted — a development and
   testing surface, not how the app is meant to be used (section 13).
   Encrypting it ourselves would be theater, since code that can read the
@@ -355,12 +360,14 @@ Verified in the code:
   matching, never sent to a language model.
 - **Android's automatic cloud backup is off**, so app data isn't uploaded
   to your Google account.
-- **The Android app holds 11 permissions** (eight declared by Offlog,
+- **The Android app holds 12 permissions** (nine declared by Offlog,
   three added by plugins): internet; three networking permissions to find
   your PC on the Wi-Fi; notifications, exact alarms, restart-after-reboot
   and a wake lock for reminders; biometrics and the older fingerprint
-  permission for optional App Lock; vibration for haptics. No location,
-  camera, contacts, storage or accounts.
+  permission for optional App Lock; vibration for haptics; the camera, asked
+  for only when you tap Scan to pair and read only by the app itself (no
+  picture is kept or sent), and given back once the app closes on Android 13
+  and newer. No location, contacts, storage or accounts.
 
 ---
 
@@ -489,8 +496,9 @@ reasoning) — so you can judge whether Offlog fits your situation.
   PC stores in plain text (section 2). With it, someone can store junk,
   delete what's on the server or hold back updates; your devices refuse
   what they didn't write, and their own copies stay intact.
-- **The Android credential store uses a fixed IV** (section 2), inherited
-  from the plugin, not chosen by Offlog.
+- **The Android credential store uses a fixed IV**, inherited from the
+  plugin. With a single stored value (section 2) it reveals nothing unless
+  someone copies the storage both before and after the password changes.
 - **Offlog has never had a third-party security audit.** It's a one-person project; the
   measures above are real and deliberate but not independently reviewed.
 - **One dependency advisory is accepted**: a flaw in a Linux graphics

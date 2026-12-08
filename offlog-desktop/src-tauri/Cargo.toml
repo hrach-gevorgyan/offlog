@@ -45,6 +45,8 @@ rand = "0.10"
 # Loopback http only (sync_host.rs): no TLS, so it stays out of the updater's rustls features.
 ureq = { version = "3.6", default-features = false }
 mdns-sd = "0.22"
+# This PC's LAN addresses, for the pairing QR; the version mdns-sd already uses.
+if-addrs = "0.15"
 tiny_http = "0.12"
 # Pairing-handshake hardening (pairing.rs): the pairing code is now used
 # to authenticate and encrypt the /pair exchange instead of travelling
