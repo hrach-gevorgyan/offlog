@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TodayWidgetPlugin.class);
         registerPlugin(CameraPermissionPlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
+        registerPlugin(FocusCardPlugin.class);
         // A restored activity gets its first intent again; that share is done with.
         setIntent(shareAsLink(getIntent(), savedInstanceState != null));
         super.onCreate(savedInstanceState);

@@ -132,6 +132,8 @@ src/
   lib/
     db.ts             Barrel over db/ (modules described in CLAUDE.md)
     store.ts          The only reactive state layer
+    watch.svelte.ts   watch(deps, body): runs body before paint when deps change
+    touch.ts          nonpassive(): a touch listener that may preventDefault()
     syncCrypto.ts     End-to-end sync encryption
     completion.ts     COMPLETION_FIELDS: what a status change rewrites; Undo restores it
     modalStack.ts     closeOnBack(); a window Escape handler acts only if isTopLayer()
@@ -725,6 +727,12 @@ for the Android Gradle plugin 9.
   to private storage; the widget sorts them by day itself, so it turns over
   at midnight with the app closed. A change made on another device shows
   once the phone's app has synced it.
+- **Focus on the lock screen** (`FocusCard.java`, `focusCard.ts`): an ongoing
+  notification, on Android 16+ a Live Update with a status bar chip. Started
+  from the Focus screen only; ends when all are done, on Stop or a swipe, or
+  at midnight. Done is kept in private storage until `focusCard.ts` writes it
+  to the database: at once while the app is alive, else on the next open.
+  With App Lock on it carries no titles and no Done.
 - Breakpoints 900/768/600/440px.
 
 ---

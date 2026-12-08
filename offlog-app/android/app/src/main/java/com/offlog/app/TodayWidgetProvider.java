@@ -193,7 +193,7 @@ public class TodayWidgetProvider extends AppWidgetProvider {
 
     // Each link is its own intent, so one request code serves them all. The
     // flags are OffologWidgetProvider's; see there before changing them.
-    private static PendingIntent open(Context context, String link) {
+    static PendingIntent open(Context context, String link) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("com.offlog.app://" + link), context, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

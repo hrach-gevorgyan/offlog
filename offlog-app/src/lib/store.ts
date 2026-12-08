@@ -12,6 +12,7 @@ import { offerLan, watchLan } from './localNetwork';
 import { runAutoBackupIfDue } from './autoBackup';
 import { updateTodayWidget } from './todayWidget';
 import { startFocusSync } from './focusSync';
+import { startFocusCard } from './focusCard';
 
 export const modalOpen = writable(false);
 export const errorToast = writable<string>('');
@@ -139,6 +140,7 @@ export async function init() {
   watchSyncHostRestart();
   subscribe(scheduleReload);
   startFocusSync(() => showError('Could not share your focus. Please try again.'));
+  startFocusCard().catch(() => {});
   checkPermission();
   // Listener setup failing (e.g. platform plugin unavailable) shouldn't
   // block the rest of startup -- notifications degrade, the rest of the

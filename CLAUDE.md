@@ -153,7 +153,12 @@ store inside the factory and import it back.
 
 ## Style
 
-- Match existing code: compact CSS, Svelte 5 `on:` syntax, TypeScript, no CSS framework.
+- Match existing code: compact CSS, Svelte 5 runes, TypeScript, no CSS framework.
+- **Runes**: an object or array is `$state.raw`, replaced and never changed in place; deep `$state`
+  only where something mutates it, and never holding a document bound for `db.ts`. A value read
+  once at open is `untrack(() => prop)`. To react to listed inputs use `watch(() => deps, body)`,
+  not a bare `$effect`. `memo()` stays a plain const. Components talk up through callback props
+  (`onclose`, `onchange(value)`).
 - Wording: **Status**, never "Column"; **Board**, **History**, **Recycle bin**, **Fields**, **Add
   task** on both shells; American spelling (Color, Canceled). Errors read "Could not … Please try
   again.", never "Failed to". UI dates go through `fmtDay` (`utils.ts`); doc dates are absolute.

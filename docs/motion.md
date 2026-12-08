@@ -236,14 +236,14 @@ Animations API, so it reads `0s` even while running.
 
 ## A parent's `{#if}` destroys the outro
 
-An overlay that dispatches `close` and lets its parent unmount it has no outro:
+An overlay that calls `onclose` and lets its parent unmount it has no outro:
 the node is gone in the same tick. The overlay clears its intro flag (starting
-the outro) and delays only the dispatch:
+the outro) and delays only the call:
 
 ```js
 const requestClose = closeOnBack(() => {
   __introReady = false;
-  setTimeout(() => dispatch('close'), exitMs.panel(560));
+  setTimeout(() => onclose?.(), exitMs.panel(560));
 });
 ```
 
@@ -257,7 +257,7 @@ const requestClose = closeOnBack(() => {
 - `closeOnBack()` guards against double firing: at most one timer per open.
 
 The phone's `Sheet.svelte` needs no timer: `requestClose` flips its `open`
-flag (starting `sheetOut`) and it dispatches `close` from `on:outroend`.
+flag (starting `sheetOut`) and it calls `onclose` from `onoutroend`.
 
 ## Reduce Motion
 
@@ -352,7 +352,7 @@ No test asserts transition parameters. Motion changes are verified by eye, in
 5. `duration` is a getter or the transition is a function; nothing spread;
    any `setTimeout` on a transition reads `exitMs`.
 6. Two elements briefly mounted together share a grid cell.
-7. If a parent unmounts it, delay its `close` dispatch by `exitMs`.
+7. If a parent unmounts it, delay its `onclose` call by `exitMs`.
 8. Added an `out:`? Fix DOM-presence assertions in the same commit.
 9. New color token → `:root`, `body.dark`, tech.md's table. New motion token →
    `:root`, both Reduce Motion blocks in app.css, and the table above.

@@ -29,6 +29,13 @@ stays empty until real use puts something there.
 
 ## Ours to do
 
+- **Finish a task on the Today widget.** A tick beside each task; today a
+  tap only opens it. The widget can't reach the database: note it and let
+  the app finish it, as the Focus card does (`FocusCard.java`).
+- **Share photos to Offlog.** A picture shared from any app becomes a task
+  with it attached; today only text is accepted.
+- **Themed app icon.** A monochrome launcher layer, so Android 13+ can give
+  the icon the wallpaper's colors.
 - **Pair by QR code (7.5).** The PC shows a QR beside the pairing code,
   holding the code and the PC's address, so it also works where the phone
   can't find the PC by itself. The phone gets a Scan button inside pairing;

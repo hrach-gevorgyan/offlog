@@ -514,7 +514,7 @@ async function scheduleTauri(tasks: TaskDoc[]) {
 // Moves a task to its project's last column — the same "done" rule used
 // everywhere else in the app: "done" is positional, column_id ===
 // columns.at(-1), and there is no separate done boolean.
-async function completeTaskFromNotification(taskId: string): Promise<void> {
+export async function completeTaskFromNotification(taskId: string): Promise<void> {
   const task = await getTaskById(taskId);
   if (!task) return;
   const project = await db.get(task.project_id) as ProjectDoc;
