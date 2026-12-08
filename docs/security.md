@@ -305,7 +305,7 @@ invoke it; it's treated as untrusted:
   a date, tag or project, and it's cut at 20,000 characters. It waits behind
   App Lock.
 - Focus on the lock screen shows task titles outside the app, only once the
-  user turns it on for the day, and never with App Lock on. Its Done button
+  user turns it on in Settings, and never with App Lock on. Its Done button
   works without unlocking, as a reminder's does.
 - The Today widget opens `today`, `overdue` and `task`; a task id that
   isn't one, or no longer exists, opens nothing. **With App Lock on, the

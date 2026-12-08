@@ -7,6 +7,8 @@
   import { fmtTime } from '../../utils';
   import type { QuietHours } from '../../../config';
   import { requestPermission, permissionState, exactAlarmState, requestExactAlarmPermission } from '../../notifications';
+  import { focusCardEnabled, switchFocusCard } from '../../focusCard';
+  import { showError } from '../../store';
   import TimeSheet from './TimeSheet.svelte';
 
   interface Props {
@@ -28,6 +30,12 @@
     quietHours,
     saveQuietHours
   }: Props = $props();
+
+  async function toggleFocusCard() {
+    try {
+      if (!await switchFocusCard(!$focusCardEnabled)) showError('Allow notifications for Offlog first, in Android settings.');
+    } catch { showError('Could not change the lock screen. Please try again.'); }
+  }
 
   const timeLabel = (hhmm: string) => fmtTime(new Date(`1970-01-01T${hhmm}`));
 
@@ -113,6 +121,18 @@
                   {:else}
                     <p class="setting-hint compact-hint">No reminders at night, for example.</p>
                   {/if}
+                </div>
+              {/if}
+
+              {#if isAndroid}
+                <div class="setting-group">
+                  <div class="setting-row">
+                    <span class="setting-label">Focus on the lock screen</span>
+                    <button class="toggle-btn" class:on={$focusCardEnabled} onclick={toggleFocusCard} aria-label="Focus on the lock screen" role="switch" aria-checked={$focusCardEnabled}>
+                      <span class="toggle-knob"></span>
+                    </button>
+                  </div>
+                  <p class="setting-hint compact-hint">{$focusCardEnabled ? 'Your Focus tasks show there until they’re done.' : 'Turn on to see your Focus tasks there and finish them without opening Offlog.'}</p>
                 </div>
               {/if}
 

@@ -23,7 +23,7 @@ import org.json.JSONObject;
 // of reach here, so Done is noted and focusCard.ts finishes the task: at once
 // while the app is alive, else when it next opens.
 public class FocusCard extends BroadcastReceiver {
-    private static final String PREFS = "focus_card", DATA = "data", DONE = "done", CHANNEL = "focus";
+    private static final String PREFS = "focus_card", DATA = "data", DONE = "done", STOPPED = "stopped", CHANNEL = "focus";
     private static final String ACTION_DONE = "com.offlog.app.FOCUS_DONE", ACTION_STOP = "com.offlog.app.FOCUS_STOP";
     private static final int ID = 0x0F0C05;
 
@@ -31,7 +31,7 @@ public class FocusCard extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         // The task the button was drawn for: a second tap must not finish the next one.
         if (ACTION_DONE.equals(intent.getAction())) finish(context, intent.getStringExtra("id"));
-        else if (ACTION_STOP.equals(intent.getAction())) hide(context);
+        else if (ACTION_STOP.equals(intent.getAction())) stop(context, intent.getStringExtra("date"));
         else return;
         FocusCardPlugin.changed();
     }
@@ -50,6 +50,10 @@ public class FocusCard extends BroadcastReceiver {
         return load(context) != null;
     }
 
+    static boolean isStopped(Context context) {
+        return today().equals(prefs(context).getString(STOPPED, ""));
+    }
+
     // [{id, date}] finished on the card and not yet in the database.
     static JSONArray done(Context context) {
         try {
@@ -60,13 +64,20 @@ public class FocusCard extends BroadcastReceiver {
     }
 
     static void show(Context context, JSONObject data) {
-        prefs(context).edit().putString(DATA, data.toString()).apply();
+        prefs(context).edit().putString(DATA, data.toString()).remove(STOPPED).apply();
         draw(context);
     }
 
     static void hide(Context context) {
         prefs(context).edit().remove(DATA).apply();
         NotificationManagerCompat.from(context).cancel(ID);
+    }
+
+    // Away for the rest of `date`, the card's own day: at midnight Android's
+    // timeout ends yesterday's card, which says nothing about today's.
+    static void stop(Context context, String date) {
+        prefs(context).edit().putString(STOPPED, date == null ? today() : date).apply();
+        hide(context);
     }
 
     static void forgetDone(Context context, String id) {
@@ -148,7 +159,7 @@ public class FocusCard extends BroadcastReceiver {
     }
 
     private static PendingIntent tell(Context context, String action, String id) {
-        Intent intent = new Intent(action, null, context, FocusCard.class).putExtra("id", id);
+        Intent intent = new Intent(action, null, context, FocusCard.class).putExtra("id", id).putExtra("date", today());
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

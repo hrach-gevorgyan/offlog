@@ -50,7 +50,7 @@ vi.mock('../src/config', async () => {
     getAppLockHint: () => '', isNativePlatform: () => m.native,
     isAppLockBiometricEnabled: () => false, setAppLockBiometricEnabled: vi.fn(),
     syncPrivacyScreen: vi.fn(),
-    isHapticsEnabled: () => true, setHapticsEnabled: vi.fn(),
+    isFocusCardEnabled: () => false, isHapticsEnabled: () => true, setHapticsEnabled: vi.fn(),
     isPrivacyScreenEnabled: () => false, setPrivacyScreenEnabled: vi.fn(),
     otherHostsDetected: w([]),
   };

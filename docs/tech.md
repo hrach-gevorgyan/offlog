@@ -728,9 +728,9 @@ for the Android Gradle plugin 9.
   at midnight with the app closed. A change made on another device shows
   once the phone's app has synced it.
 - **Focus on the lock screen** (`FocusCard.java`, `focusCard.ts`): an ongoing
-  notification, on Android 16+ a Live Update with a status bar chip. Started
-  from the Focus screen only; ends when all are done, on Stop or a swipe, or
-  at midnight. Done is kept in private storage until `focusCard.ts` writes it
+  notification, on Android 16+ a Live Update with a status bar chip. Off by
+  default (Settings, Notifications); on, it comes up with the day's picks. Ends
+  when all are done, at midnight, or for the day on Stop or a swipe. Done is kept in private storage until `focusCard.ts` writes it
   to the database: at once while the app is alive, else on the next open.
   With App Lock on it carries no titles and no Done.
 - Breakpoints 900/768/600/440px.

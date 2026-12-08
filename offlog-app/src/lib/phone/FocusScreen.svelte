@@ -8,8 +8,7 @@
   import { PRIORITY_LABEL } from '../constants';
   import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, FOCUS_CHANGED, type FocusLock } from '../focusLock';
   import { onNewDay } from '../today';
-  import { focusCardOn, hideFocusCard, showFocusCard } from '../focusCard';
-  import { isNativePlatform } from '../../config';
+  import { focusCardEnabled, focusCardOn, showFocusCard, stopFocusCard } from '../focusCard';
   import { actions, showToast, memo, sealUndo } from './nav';
   import { rankPicker, type Reason } from '../shared/focusRank';
   import { I } from './icons';
@@ -133,8 +132,8 @@
 
   async function toggleCard() {
     try {
-      if ($focusCardOn) await hideFocusCard();
-      else if (!await showFocusCard()) showError('Allow notifications for Offlog to show Focus on the lock screen.');
+      if ($focusCardOn) await stopFocusCard();
+      else await showFocusCard();
     } catch { showError('Could not change the lock screen. Please try again.'); }
   }
 
@@ -198,7 +197,7 @@
     {:else if room > 0 && (suggested.length || rest.length)}
       <p class="mhint">Add {room === MAX ? 'up to three' : room === 1 ? 'one more' : `up to ${room} more`} from below.</p>
     {/if}
-    {#if active && !allDone && !picks.length && isNativePlatform()}
+    {#if active && !allDone && !picks.length && $focusCardEnabled}
       <button class="p-tbtn more" aria-pressed={$focusCardOn} onclick={toggleCard}>{$focusCardOn ? 'Remove from lock screen' : 'Show on lock screen'}</button>
     {/if}
   </div>

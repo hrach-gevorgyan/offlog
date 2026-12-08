@@ -32,11 +32,10 @@ public class FocusCardPlugin extends Plugin {
 
     @PluginMethod
     public void state(PluginCall call) {
-        call.resolve(new JSObject().put("on", FocusCard.isOn(getContext())).put("done", FocusCard.done(getContext())));
+        call.resolve(new JSObject().put("on", FocusCard.isOn(getContext())).put("stopped", FocusCard.isStopped(getContext())).put("done", FocusCard.done(getContext())));
     }
 
-    // Without start, only a card that is still up is redrawn: one stopped a
-    // moment ago stays gone.
+    // Without force, a card stopped today stays gone.
     @PluginMethod
     public void show(PluginCall call) {
         JSONObject data;
@@ -50,13 +49,19 @@ public class FocusCardPlugin extends Plugin {
             call.reject("data is not readable");
             return;
         }
-        if (call.getBoolean("start", false) || FocusCard.isOn(getContext())) FocusCard.show(getContext(), data);
+        if (call.getBoolean("force", false) || !FocusCard.isStopped(getContext())) FocusCard.show(getContext(), data);
         call.resolve();
     }
 
     @PluginMethod
     public void hide(PluginCall call) {
         FocusCard.hide(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        FocusCard.stop(getContext(), null);
         call.resolve();
     }
 

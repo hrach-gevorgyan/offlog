@@ -17,7 +17,7 @@ const setSyncEnabled = vi.fn((v: boolean) => { m.enabled = v; });
 const setDeviceName = vi.fn((n: string) => { m.name = n.trim() || 'Default'; });
 vi.mock('../src/config', async () => {
   const { writable: w } = await import('svelte/store');
-  return {
+  return { isFocusCardEnabled: () => false,
     getSyncUrl: () => m.url,
     getCalendarDots: () => 'priority', setCalendarDots: () => {}, CALENDAR_DOTS_CHANGED: 'offlog:calendar-dots-changed',
     isSyncEnabled: () => m.enabled,

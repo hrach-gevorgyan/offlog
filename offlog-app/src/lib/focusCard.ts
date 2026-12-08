@@ -1,21 +1,25 @@
-// Today's Focus on Android's lock screen (FocusCard.java). Off until the user
-// asks for it on the Focus screen; over when all are done, stopped, or at midnight.
+// Today's Focus on Android's lock screen (FocusCard.java). A setting, off
+// by default: the card comes up with the day's picks, and goes when all are
+// done, at midnight, or for the day when stopped.
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { writable } from 'svelte/store';
 import { getProjects, getTaskById, subscribe } from './db';
-import { APP_LOCK_CHANGED, isAppLockEnabled, isNativePlatform } from '../config';
+import { APP_LOCK_CHANGED, isAppLockEnabled, isFocusCardEnabled, isNativePlatform, setFocusCardEnabled } from '../config';
 import { FOCUS_CHANGED, focusDone, loadFocusLock } from './focusLock';
 import { completeTaskFromNotification, notificationActionError, requestPermission } from './notifications';
 import type { TaskDoc } from './types';
 
 const Card = registerPlugin<{
-  state(): Promise<{ on: boolean; done: { id: string; date: string }[] }>;
-  show(o: { data: string; start: boolean }): Promise<void>;
+  state(): Promise<{ on: boolean; stopped: boolean; done: { id: string; date: string }[] }>;
+  show(o: { data: string; force: boolean }): Promise<void>;
   hide(): Promise<void>;
+  stop(): Promise<void>;
   saved(o: { id: string }): Promise<void>;
   addListener(name: 'changed', fn: () => void): Promise<PluginListenerHandle>;
 }>('FocusCard');
 
+// The setting, and whether the card is up right now.
+export const focusCardEnabled = writable(isFocusCardEnabled());
 export const focusCardOn = writable(false);
 
 const alive = (t: TaskDoc | null): t is TaskDoc => !!t && !t.deleted && !t.archived;
@@ -51,12 +55,18 @@ async function pass() {
     try { await finish(s.done); }
     catch { notificationActionError.set('Could not mark that task done. Please try again.'); }
   }
-  if (!s.on) { sent = ''; return; }
-  const data = await cardData();
-  if (data === sent) return;
-  if (data) await Card.show({ data, start: false });
-  else { await Card.hide(); focusCardOn.set(false); }
-  sent = data ?? '';
+  if (!s.on) sent = '';
+  if (s.stopped && !s.on) return;
+  const data = isFocusCardEnabled() ? await cardData() : null;
+  if (data && data !== sent) {
+    await Card.show({ data, force: false });
+    sent = data;
+    focusCardOn.set((await Card.state()).on);
+  } else if (!data && s.on) {
+    await Card.hide();
+    sent = '';
+    focusCardOn.set(false);
+  }
 }
 
 // One pass at a time, or two would finish the same task twice.
@@ -71,21 +81,30 @@ export function refreshFocusCard(): Promise<void> {
   return running;
 }
 
-// False: notifications are not allowed.
-export async function showFocusCard(): Promise<boolean> {
-  if (await requestPermission() !== 'granted') return false;
+// After Stop, or on turning the setting on.
+export async function showFocusCard(): Promise<void> {
   const data = await cardData();
-  if (!data) return true;
-  await Card.show({ data, start: true });
+  if (!data) return;
+  await Card.show({ data, force: true });
   sent = data;
   focusCardOn.set(true);
-  return true;
 }
 
-export async function hideFocusCard(): Promise<void> {
-  await Card.hide();
+// For the rest of the day.
+export async function stopFocusCard(): Promise<void> {
+  await Card.stop();
   sent = '';
   focusCardOn.set(false);
+}
+
+// False: notifications are not allowed, so it stays off.
+export async function switchFocusCard(on: boolean): Promise<boolean> {
+  if (on && await requestPermission() !== 'granted') return false;
+  setFocusCardEnabled(on);
+  focusCardEnabled.set(on);
+  if (on) await showFocusCard();
+  else await refreshFocusCard();
+  return true;
 }
 
 export async function startFocusCard(): Promise<void> {

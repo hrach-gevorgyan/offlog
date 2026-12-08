@@ -593,6 +593,11 @@ export function setHapticsEnabled(enabled: boolean): void {
   localStorage.setItem(HAPTICS_KEY, String(enabled));
 }
 
+// Today's Focus on Android's lock screen. Off by default: it shows task names there.
+const FOCUS_CARD_KEY = 'offlog_focus_card';
+export function isFocusCardEnabled(): boolean { return localStorage.getItem(FOCUS_CARD_KEY) === 'true'; }
+export function setFocusCardEnabled(enabled: boolean): void { localStorage.setItem(FOCUS_CARD_KEY, String(enabled)); }
+
 // App lock: a PIN gate on the UI, not data encryption. Per-device, like
 // every other setting in this file — the PIN never syncs, so a phone and a
 // PC can have different PINs, or one locked and the other not. Stores a
