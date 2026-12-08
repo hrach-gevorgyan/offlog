@@ -161,7 +161,7 @@
 
   {#if qa}
     {#key qaSession}
-      <QuickAddSheet projectId={qa.projectId} columnId={qa.columnId} dueDate={qa.dueDate} shared={qa.shared} onclose={() => (qa = null)} />
+      <QuickAddSheet projectId={qa?.projectId ?? null} columnId={qa?.columnId ?? null} dueDate={qa?.dueDate ?? null} shared={qa?.shared ?? null} onclose={() => (qa = null)} />
     {/key}
   {/if}
 
