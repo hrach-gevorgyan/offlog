@@ -418,7 +418,8 @@ async function scheduleNative(tasks: TaskDoc[]) {
       id: numericId(t._id!),
       title: t.title,
       body: reminderBody(t),
-      schedule: { at: ringsAt(t, i) },
+      // Without allowWhileIdle the plugin uses an alarm that never wakes a sleeping phone.
+      schedule: { at: ringsAt(t, i), allowWhileIdle: true },
       extra: { taskId: t._id, at: ringsAt(t, i).getTime() },
       actionTypeId: REMINDER_ACTION_TYPE,
       channelId: REMINDER_CHANNEL_ID,

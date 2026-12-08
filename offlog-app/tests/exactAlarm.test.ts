@@ -52,6 +52,7 @@ describe('native reminders and exact alarms', () => {
     const sent = ln.schedule.mock.calls[0][0].notifications;
     expect(sent).toHaveLength(1);
     expect(sent[0].isExactNotification).toBe(false);
+    expect((sent[0] as { schedule?: { allowWhileIdle?: boolean } }).schedule?.allowWhileIdle).toBe(true); // else a sleeping phone stays silent
   });
 
   it('granting from Make exact re-arms the reminders already set as exact', async () => {
