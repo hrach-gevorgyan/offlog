@@ -64,7 +64,7 @@ tauri-winrt-notification = "0.8"
 # current Windows user account, transparent, no prompt. Official
 # Microsoft-maintained crate; narrower than pulling in a whole
 # cross-platform keyring abstraction for a single OS-specific need.
-windows = { version = "0.62", features = ["Win32_Security_Cryptography", "Win32_Foundation", "UI_Notifications", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_System_Com", "Win32_Graphics_Dwm"] }
+windows = { version = "0.101", features = ["Win32_Security_Cryptography", "Win32_Foundation", "UI_Notifications", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_System_Com", "Win32_Graphics_Dwm"] }
 # Used only by debug_capture.rs (debug builds), though compiled into every
 # build; must stay the version wry already uses.
 webview2-com = "0.39"
