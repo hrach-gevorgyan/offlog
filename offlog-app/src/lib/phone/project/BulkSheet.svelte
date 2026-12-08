@@ -1,7 +1,7 @@
 <script lang="ts">
   // Change status, priority or a tag on every selected task, or archive or
   // delete them all. Mount behind a {#key} bumped per open (Sheet rule).
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { ProjectDoc, TaskDoc } from '../../types';
   import { updateTask, getAllTags, archiveTask, unarchiveTask, undoDelete } from '../../db';
   import { reloadTasks, showError } from '../../store';
@@ -10,16 +10,21 @@
   import { restore } from './actions';
   import Sheet from '../Sheet.svelte';
 
-  export let kind: 'status' | 'prio' | 'tag' | 'more';
-  export let project: ProjectDoc;
-  export let tasks: TaskDoc[];
+  interface Props {
+    kind: 'status' | 'prio' | 'tag' | 'more';
+    project: ProjectDoc;
+    tasks: TaskDoc[];
+    onclose?: () => void;
+    ondone?: (detail: { clear: boolean }) => void;
+  }
+
+  let { kind, project, tasks, onclose, ondone }: Props = $props();
 
   // `done.clear`: status and priority end the selection, as on the desktop;
   // adding a tag keeps it for another change.
-  const dispatch = createEventDispatcher<{ close: void; done: { clear: boolean } }>();
-  let sheet: Sheet;
-  let tags: string[] = [];
-  let newTag = '';
+  let sheet = $state<Sheet>()!;
+  let tags = $state.raw<string[]>([]);
+  let newTag = $state('');
   let busy = false;
   onMount(async () => {
     if (kind !== 'tag') return;
@@ -27,9 +32,9 @@
   });
 
   const PRIOS: (1 | 2 | 3)[] = [3, 2, 1];
-  const n = tasks.length;
+  const n = untrack(() => tasks.length);
   const noun = `${n} ${n === 1 ? 'task' : 'tasks'}`;
-  const title = kind === 'status' ? `Move ${n} to` : kind === 'prio' ? `Priority for ${n}` : kind === 'tag' ? `Add a tag to ${n}` : noun;
+  const title = untrack(() => kind === 'status' ? `Move ${n} to` : kind === 'prio' ? `Priority for ${n}` : kind === 'tag' ? `Add a tag to ${n}` : noun);
 
   async function apply(changes: (t: TaskDoc) => Partial<TaskDoc> | null, undo: (t: TaskDoc) => Partial<TaskDoc>, clear: boolean) {
     if (busy) return;
@@ -51,7 +56,7 @@
       if (done.length) showToast(`Updated ${done.length} ${done.length === 1 ? 'task' : 'tasks'}`, () => restore(done));
       return;
     }
-    dispatch('done', { clear });
+    ondone?.({ clear });
     sheet?.close();
     showToast(`Updated ${done.length} ${done.length === 1 ? 'task' : 'tasks'}`, () => restore(done));
   }
@@ -72,7 +77,7 @@
       if (done.length) offer();
       return;
     }
-    dispatch('done', { clear: true });
+    ondone?.({ clear: true });
     sheet?.close();
     offer();
     function offer() {
@@ -94,20 +99,20 @@
   }
 </script>
 
-<Sheet bind:this={sheet} {title} on:close={() => dispatch('close')}>
+<Sheet bind:this={sheet} {title} onclose={() => onclose?.()}>
   {#if kind === 'status'}
-    <div class="p-group">{#each project.columns as c (c.id)}<button class="p-row" on:click={() => toStatus(c.id)}>{c.name}</button>{/each}</div>
+    <div class="p-group">{#each project.columns as c (c.id)}<button class="p-row" onclick={() => toStatus(c.id)}>{c.name}</button>{/each}</div>
   {:else if kind === 'prio'}
-    <div class="p-group">{#each PRIOS as p}<button class="p-row" on:click={() => toPrio(p)}>{PRIORITY_LABEL[p]}</button>{/each}</div>
+    <div class="p-group">{#each PRIOS as p}<button class="p-row" onclick={() => toPrio(p)}>{PRIORITY_LABEL[p]}</button>{/each}</div>
   {:else if kind === 'more'}
     <div class="p-group">
-      <button class="p-row" on:click={archiveAll}>Archive</button>
-      <button class="p-row danger" on:click={deleteAll}>Delete</button>
+      <button class="p-row" onclick={archiveAll}>Archive</button>
+      <button class="p-row danger" onclick={deleteAll}>Delete</button>
     </div>
   {:else}
-    <input class="p-fld" bind:value={newTag} placeholder="New tag, then Enter" aria-label="New tag" enterkeyhint="done" on:keydown={e => e.key === 'Enter' && addTag(newTag)} />
+    <input class="p-fld" bind:value={newTag} placeholder="New tag, then Enter" aria-label="New tag" enterkeyhint="done" onkeydown={e => e.key === 'Enter' && addTag(newTag)} />
     {#if tags.length}
-      <div class="p-group">{#each tags as g}<button class="p-row" on:click={() => addTag(g)}>#{g}</button>{/each}</div>
+      <div class="p-group">{#each tags as g}<button class="p-row" onclick={() => addTag(g)}>#{g}</button>{/each}</div>
     {/if}
   {/if}
 </Sheet>

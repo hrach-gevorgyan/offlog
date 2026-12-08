@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { panelIn, panelOut, panelScrimIn, panelScrimOut, exitMs } from '../motion';
   import { getCustomFieldDefs, addCustomFieldDef, removeCustomFieldDef, updateCustomFieldDef, getCustomFieldUsageCount } from '../db';
@@ -10,6 +10,12 @@
   import { trapFocus } from '../focusTrap';
   import CustomSelect from './CustomSelect.svelte';
   import type { CustomFieldDef } from '../types';
+
+  interface Props {
+    onclose?: () => void;
+  }
+
+  let { onclose }: Props = $props();
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -17,10 +23,9 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
-  const dispatch = createEventDispatcher<{ close: void }>();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -33,13 +38,13 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.panel(420));
+    setTimeout(() => onclose?.(), exitMs.panel(420));
   });
 
-  let fields: CustomFieldDef[] = [];
-  let newName = '';
-  let newType: CustomFieldDef['type'] = 'text';
-  let newOptions = '';
+  let fields = $state.raw<CustomFieldDef[]>([]);
+  let newName = $state('');
+  let newType = $state<CustomFieldDef['type']>('text');
+  let newOptions = $state('');
   // A Select field with no options offers nothing to pick.
   const hasOptions = (s: string) => s.split(',').some(o => o.trim());
   const typeLabel = (t: CustomFieldDef['type']) => typeOptions.find(o => o.value === t)?.label ?? t;
@@ -84,10 +89,10 @@
   // Renaming a field or changing its type/options edits inline in the same
   // row rather than in a separate modal — the list is small by design (see
   // the panel's own hint text).
-  let editingId: string | null = null;
-  let editName = '';
-  let editType: CustomFieldDef['type'] = 'text';
-  let editOptions = '';
+  let editingId = $state<string | null>(null);
+  let editName = $state('');
+  let editType = $state<CustomFieldDef['type']>('text');
+  let editOptions = $state('');
 
   function startEdit(field: CustomFieldDef) {
     editingId = field.id;
@@ -110,16 +115,16 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
-<!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 {#if __introReady}
-<div class="scrim" on:click|self={() => requestClose()} in:fade={panelScrimIn(420)} out:fade={panelScrimOut(420)}></div>
+<div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) requestClose(); }} in:fade={panelScrimIn(420)} out:fade={panelScrimOut(420)}></div>
 
 <div class="panel" role="dialog" aria-modal="true" aria-label="Fields" use:trapFocus in:fly={panelIn(420)} out:fly={panelOut(420)}>
   <div class="panel-head">
     <span class="panel-title">Fields</span>
-    <button class="close-btn" on:click={() => requestClose()} aria-label="Close">✕</button>
+    <button class="close-btn" onclick={() => requestClose()} aria-label="Close">✕</button>
   </div>
 
   <div class="cf-sub">Fields apply to every task in every project — keep the list short so cards stay readable.</div>
@@ -132,25 +137,25 @@
         {#each fields as field (field.id)}
           {#if editingId === field.id}
             <div class="row row-editing">
-              <input class="name-input" bind:value={editName} placeholder="Field name" enterkeyhint="done" on:keydown={(e) => e.key === 'Enter' && saveEdit(field)} />
+              <input class="name-input" bind:value={editName} placeholder="Field name" enterkeyhint="done" onkeydown={(e) => e.key === 'Enter' && saveEdit(field)} />
               <div class="type-select">
-                <CustomSelect options={typeOptions} value={editType} placement="up" on:change={(e) => editType = e.detail as CustomFieldDef['type']} />
+                <CustomSelect options={typeOptions} value={editType} placement="up" onchange={(v) => editType = v as CustomFieldDef['type']} />
               </div>
               {#if editType === 'select'}
                 <input class="name-input" bind:value={editOptions} placeholder="Options, comma-separated" />
               {/if}
               <div class="row-edit-actions">
-                <button class="edit-cancel-btn" on:click={cancelEdit}>Cancel</button>
-                <button class="edit-save-btn" on:click={() => saveEdit(field)} disabled={!editName.trim() || (editType === 'select' && !hasOptions(editOptions))}>Save</button>
+                <button class="edit-cancel-btn" onclick={cancelEdit}>Cancel</button>
+                <button class="edit-save-btn" onclick={() => saveEdit(field)} disabled={!editName.trim() || (editType === 'select' && !hasOptions(editOptions))}>Save</button>
               </div>
             </div>
           {:else}
             <div class="row">
-              <button class="row-text row-edit-trigger" on:click={() => startEdit(field)} title="Edit field" aria-label="Edit field {field.name}">
+              <button class="row-text row-edit-trigger" onclick={() => startEdit(field)} title="Edit field" aria-label="Edit field {field.name}">
                 <span class="name">{field.name}</span>
                 <span class="type">{typeLabel(field.type)}{#if field.type === 'select' && field.options?.length} · {field.options.join(', ')}{/if}</span>
               </button>
-              <button class="delete-btn" on:click={() => remove(field)} title="Remove field" aria-label="Remove field {field.name}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg></button>
+              <button class="delete-btn" onclick={() => remove(field)} title="Remove field" aria-label="Remove field {field.name}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg></button>
             </div>
           {/if}
         {/each}
@@ -159,14 +164,14 @@
   </div>
 
   <div class="add-form">
-    <input class="name-input" bind:value={newName} placeholder="Field name" enterkeyhint="done" on:keydown={(e) => e.key === 'Enter' && add()} />
+    <input class="name-input" bind:value={newName} placeholder="Field name" enterkeyhint="done" onkeydown={(e) => e.key === 'Enter' && add()} />
     <div class="type-select">
-      <CustomSelect options={typeOptions} value={newType} placement="up" on:change={(e) => newType = e.detail as CustomFieldDef['type']} />
+      <CustomSelect options={typeOptions} value={newType} placement="up" onchange={(v) => newType = v as CustomFieldDef['type']} />
     </div>
     {#if newType === 'select'}
       <input class="name-input" bind:value={newOptions} placeholder="Options, comma-separated" />
     {/if}
-    <button class="add-btn" on:click={add} disabled={!newName.trim() || (newType === 'select' && !hasOptions(newOptions))}>+ Add field</button>
+    <button class="add-btn" onclick={add} disabled={!newName.trim() || (newType === 'select' && !hasOptions(newOptions))}>+ Add field</button>
   </div>
 </div>
 {/if}

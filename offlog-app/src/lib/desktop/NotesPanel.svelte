@@ -1,19 +1,22 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
   import MarkdownEditor from '../shared/MarkdownEditor.svelte';
   import ProjectNote from '../shared/ProjectNote.svelte';
   import { openWebLink } from './openWebLink';
   import type { ProjectDoc } from '../types';
 
-  export let project: ProjectDoc;
+  interface Props {
+    project: ProjectDoc;
+    onclose?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void }>();
+  let { project, onclose }: Props = $props();
+
 </script>
 
 <aside class="notes-panel glass" aria-label="Notes for {project.name}">
   <div class="head">
     <h2>Notes</h2>
-    <button class="close" on:click={() => dispatch('close')} title="Close (Esc)" aria-label="Close notes">✕</button>
+    <button class="close" onclick={() => onclose?.()} title="Close (Esc)" aria-label="Close notes">✕</button>
   </div>
   {#key project._id}
     <ProjectNote projectId={project._id} editor={MarkdownEditor} onLink={openWebLink} />

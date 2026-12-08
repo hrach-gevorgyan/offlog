@@ -27,11 +27,11 @@ async function pick(c: HTMLElement, which: number, label: string) {
 
 function renderPicker(value: string) {
   const change = vi.fn();
-  const utils = render(TimePicker, { props: { value }, events: { change } } as any);
+  const utils = render(TimePicker, { props: { value, onchange: change } } as any);
   return { change, ...utils };
 }
 
-const emitted = (change: ReturnType<typeof vi.fn>) => change.mock.calls.map(c => c[0].detail);
+const emitted = (change: ReturnType<typeof vi.fn>) => change.mock.calls.map(c => c[0]);
 
 beforeEach(() => { vi.clearAllMocks(); getTimeFormat24h.mockReturnValue(true); });
 afterEach(cleanup);

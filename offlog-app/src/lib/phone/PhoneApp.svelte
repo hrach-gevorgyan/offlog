@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { tab, stack, arrival, switchTab, push, actions, TABS, toast, addContext, takeQueuedAdd, reselect, picking, showToast } from './nav';
@@ -30,12 +31,12 @@
   import NotesScreen from './NotesScreen.svelte';
   import SettingsPage from './settings/SettingsPage.svelte';
 
-  $: top = $stack[$stack.length - 1];
-  $: key = `${$tab}:${$stack.length}:${top.k}:${'id' in top ? top.id : 'page' in top ? top.page : ''}`;
+  let top = $derived($stack[$stack.length - 1]);
+  let key = $derived(`${$tab}:${$stack.length}:${top.k}:${'id' in top ? top.id : 'page' in top ? top.page : ''}`);
   // Quick add opens here as a sheet; it adds where the user is looking: the
   // project and status on screen, or the day picked in Agenda's month.
-  let qa: { projectId: string | null; columnId: string | null; dueDate: string | null; shared: SharedDraft | null } | null = null;
-  let qaSession = 0;
+  let qa = $state.raw<{ projectId: string | null; columnId: string | null; dueDate: string | null; shared: SharedDraft | null } | null>(null);
+  let qaSession = $state(0);
   function openAdd(due: string | null = null, shared: SharedDraft | null = null) {
     const ctx = get(addContext), cur = get(stack).at(-1);
     const inProject = cur?.k === 'project' ? ctx : null;
@@ -45,7 +46,7 @@
   // With the soft keyboard up, the nav bar and + button would eat the little
   // height left; hide them. The WebView resizes (adjustResize), so a large
   // drop from the tallest height seen at this width means the keyboard.
-  let kb = false;
+  let kb = $state(false);
   onMount(() => {
     const vv = window.visualViewport;
     let tallest = 0, width = 0, lastH = 0;
@@ -87,17 +88,17 @@
 
   // A toast replacing one still on screen crossfades in place instead of
   // rising again; read by both snackbars' transitions when they start.
-  let lastToast: number | null = null, swap = false;
-  $: { const id = $toast?.id ?? null; swap = lastToast !== null && id !== null; lastToast = id; }
+  let lastToast = $state<number | null>(null), swap = $state(false);
+  watch(() => $toast, () => { const id = $toast?.id ?? null; swap = lastToast !== null && id !== null; lastToast = id; });
 
   const LABEL: Record<Tab, string> = { home: 'Home', today: 'Today', agenda: 'Agenda', search: 'Search' };
 
   // Scroll events do not bubble, so one capturing listener on the screens
   // sees every scroller inside them (Home's own list included).
-  let screensEl: HTMLElement;
-  let fabAway = false;
+  let screensEl = $state<HTMLElement>()!;
+  let fabAway = $state(false);
   const fabScroll = fabScrollTracker(v => (fabAway = v));
-  $: if (key) fabScroll.reset(); // a new screen starts with the + shown
+  watch(() => key, () => { if (key) fabScroll.reset(); }); // a new screen starts with the + shown
   onMount(() => {
     const on = (e: Event) => { if (e.target instanceof Element) fabScroll.onScroll(e.target); };
     screensEl.addEventListener('scroll', on, true);
@@ -156,11 +157,11 @@
     {/key}
   </div>
 
-  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses' && top.k !== 'notes'}<button class="fab glass pop p-float" in:scale={keyboardFabIn} class:lift={!!$toast && !$sideways} class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} on:click={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
+  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses' && top.k !== 'notes'}<button class="fab glass pop p-float" in:scale={keyboardFabIn} class:lift={!!$toast && !$sideways} class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} onclick={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
 
   {#if qa}
     {#key qaSession}
-      <QuickAddSheet projectId={qa.projectId} columnId={qa.columnId} dueDate={qa.dueDate} shared={qa.shared} on:close={() => (qa = null)} />
+      <QuickAddSheet projectId={qa.projectId} columnId={qa.columnId} dueDate={qa.dueDate} shared={qa.shared} onclose={() => (qa = null)} />
     {/key}
   {/if}
 
@@ -175,8 +176,8 @@
     <div class="snack glass pop p-float" in:fly={swap ? snackSwapIn : snackIn} out:fly={swap ? snackSwapOut : snackOut}>
       <span class="msg">{t.text}</span>
       <!-- A leaving snackbar keeps its buttons through the outro: only the live one may act, so a fast double tap runs once. -->
-      {#if t.undo}<button on:click={() => { if ($toast?.id !== t.id) return; const u = t.undo; toast.set(null); u?.(); }}>Undo</button>
-      {:else if t.action}<button on:click={() => { if ($toast?.id !== t.id) return; const a = t.action; toast.set(null); a?.run(); }}>{t.action.label}</button>{/if}
+      {#if t.undo}<button onclick={() => { if ($toast?.id !== t.id) return; const u = t.undo; toast.set(null); u?.(); }}>Undo</button>
+      {:else if t.action}<button onclick={() => { if ($toast?.id !== t.id) return; const a = t.action; toast.set(null); a?.run(); }}>{t.action.label}</button>{/if}
     </div>
   {/each}
 
@@ -190,7 +191,7 @@
   <nav class="tabbar glass pop p-float" class:under={!!qa} aria-label="Main" in:fly={keyboardBarIn}>
     <span class="sel" style:--i={TABS.indexOf($tab)}></span>
     {#each TABS as t}
-      <button class="tb" class:on={$tab === t} aria-current={$tab === t ? 'page' : undefined} on:click={() => switchTab(t)}>
+      <button class="tb" class:on={$tab === t} aria-current={$tab === t ? 'page' : undefined} onclick={() => switchTab(t)}>
         <span class="pill">{@html $tab === t ? ON[t] : I[t]}</span>
         {LABEL[t]}
       </button>

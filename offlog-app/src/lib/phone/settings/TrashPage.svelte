@@ -12,9 +12,9 @@
   import { I } from '../icons';
 
   type TrashedTask = TaskDoc & { project_name?: string };
-  let items: TrashedTask[] = [];
-  let loaded = false;
-  let busy = false;
+  let items = $state.raw<TrashedTask[]>([]);
+  let loaded = $state(false);
+  let busy = $state(false);
 
   async function load() {
     try {
@@ -101,8 +101,8 @@
 <!-- Both actions sit in the bar, reachable however long the list is. -->
 <TopBar title="Recycle bin" sub={items.length ? `${items.length} item${items.length === 1 ? '' : 's'} · kept for 3 months` : ''}>
   {#if items.length}
-    <button class="p-tbtn" on:click={restoreAll} disabled={busy}>Restore all</button>
-    <button class="p-tbtn danger" on:click={emptyAll} disabled={busy}>Empty</button>
+    <button class="p-tbtn" onclick={restoreAll} disabled={busy}>Restore all</button>
+    <button class="p-tbtn danger" onclick={emptyAll} disabled={busy}>Empty</button>
   {/if}
 </TopBar>
 
@@ -117,8 +117,8 @@
           <span class="title">{t.title}</span>
           <span class="p-sub">{t.project_name ? `${t.project_name} · ` : ''}{timeAgo(t.updated_at)}</span>
         </span>
-        <button class="p-tbtn" on:click={() => restore(t)} disabled={busy} aria-label="Restore {t.title}">Restore</button>
-        <button class="p-ib del" on:click={() => removeForever(t)} disabled={busy} aria-label="Delete “{t.title}” for good">{@html I.trash}</button>
+        <button class="p-tbtn" onclick={() => restore(t)} disabled={busy} aria-label="Restore {t.title}">Restore</button>
+        <button class="p-ib del" onclick={() => removeForever(t)} disabled={busy} aria-label="Delete “{t.title}” for good">{@html I.trash}</button>
       </div>
     {/each}
   </div>

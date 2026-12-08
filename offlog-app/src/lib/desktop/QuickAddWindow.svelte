@@ -12,11 +12,11 @@
   import { installNativeFeel } from './nativeFeel';
   import QuickAddForm from './QuickAddForm.svelte';
 
-  let data: { projects: ProjectDoc[]; spaces: SpaceDoc[]; activeProjectId: string } | null = null;
+  let data = $state.raw<{ projects: ProjectDoc[]; spaces: SpaceDoc[]; activeProjectId: string } | null>(null);
   // Bumped for an empty form. Put away by a click elsewhere, the form stays as
   // it was; Escape and a finished add clear it.
-  let session = 0, saving = false, error = '';
-  let form: QuickAddForm | undefined;
+  let session = $state(0), saving = $state(false), error = $state('');
+  let form = $state<QuickAddForm>();
 
   const hide = () => invokeTauri('hide_quick_add').catch(() => {});
   function done() { session++; error = ''; saving = false; hide(); }
@@ -65,13 +65,13 @@
   }
 </script>
 
-<svelte:window on:keydown={onKey} on:blur={hide} />
+<svelte:window onkeydown={onKey} onblur={hide} />
 
 {#if data}
   <div class="box" role="dialog" aria-label="Quick add task" use:fit>
     {#key session}
       <QuickAddForm bind:this={form} projects={data.projects} spaces={data.spaces} activeProjectId={data.activeProjectId} {saving} {error}
-        on:add={(e) => add(e.detail)} />
+        onadd={(v) => add(v)} />
     {/key}
   </div>
 {/if}

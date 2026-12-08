@@ -61,11 +61,11 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown} />
+<svelte:window onkeydown={onWindowKeydown} />
 
 {#if $showUpdateModal}
-  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-  <div class="update-scrim" on:click|self={close} in:fade={scrimIn} out:fade={scrimOut}></div>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="update-scrim" onclick={(e) => { if (e.target === e.currentTarget) close(); }} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div class="update-panel" role="dialog" aria-modal="true" use:trapFocus in:dialogIn out:dialogOut>
     {#if $updateState.phase === 'available'}
       <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Offlog {$updateState.version} is available</p></div>
@@ -73,8 +73,8 @@
         <div class="update-notes">{@html renderNotes($updateState.body)}</div>
       {/if}
       <div class="update-actions">
-        <button class="later-btn" on:click={close}>Later</button>
-        <button class="primary-btn" on:click={downloadUpdate}>Update</button>
+        <button class="later-btn" onclick={close}>Later</button>
+        <button class="primary-btn" onclick={downloadUpdate}>Update</button>
       </div>
     {:else if $updateState.phase === 'downloading'}
       <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Downloading {$updateState.version}…</p></div>
@@ -88,14 +88,14 @@
       <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Offlog {$updateState.version} is downloaded</p></div>
       <p class="update-hint">Restart now to install it, or keep working — it'll still be ready to install next time you check.</p>
       <div class="update-actions">
-        <button class="later-btn" on:click={close}>Later</button>
-        <button class="primary-btn" on:click={installUpdate}>Restart to install</button>
+        <button class="later-btn" onclick={close}>Later</button>
+        <button class="primary-btn" onclick={installUpdate}>Restart to install</button>
       </div>
     {:else if $updateState.phase === 'error'}
       <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Update failed</p></div>
       <p class="update-hint">{$updateState.error}</p>
       <div class="update-actions">
-        <button class="primary-btn" on:click={close}>Close</button>
+        <button class="primary-btn" onclick={close}>Close</button>
       </div>
     {/if}
   </div>

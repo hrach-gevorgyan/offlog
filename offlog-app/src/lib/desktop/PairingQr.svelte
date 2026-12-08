@@ -1,9 +1,15 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   // The pairing QR. Dark on white in both themes: some scanners miss an
-  // inverted code. If it can't be drawn, the typed code beside it still works.
-  export let text: string;
 
-  let size = 0, path = '';
+  interface Props {
+    // inverted code. If it can't be drawn, the typed code beside it still works.
+    text: string;
+  }
+
+  let { text }: Props = $props();
+
+  let size = $state(0), path = $state('');
   async function draw(t: string) {
     path = '';
     try {
@@ -14,7 +20,7 @@
       path = rows.map((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
     } catch { /* the typed code is on screen */ }
   }
-  $: draw(text);
+  watch(() => text, () => draw(text));
 </script>
 
 {#if path}

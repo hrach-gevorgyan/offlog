@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
   import CustomSelect from './CustomSelect.svelte';
   import { getTimeFormat24h } from '../../config';
 
@@ -9,18 +8,30 @@
   // dropdowns. Value and emitted format are always 'HH:MM' (24h,
   // zero-padded); only the *displayed* hour dropdown and the AM/PM
   // toggle follow getTimeFormat24h(). Keep it that way — a nicer-looking
-  // scroll wheel or a picker library costs either fidelity or ~100KB.
-  export let value = '09:00';
-  export let disabled = false;
+
   // What the time is for ("Quiet hours start"), so each part is announced
-  // as "…, hour" rather than a bare "10".
-  export let label = '';
+
   const part = (p: string) => (label ? `${label}, ${p}` : undefined);
   // Forwarded to each CustomSelect: a picker near the bottom of a
-  // scrollable panel must open upward or its dropdown renders clipped.
-  export let placement: 'up' | 'down' = 'down';
 
-  const dispatch = createEventDispatcher<{ change: string }>();
+  interface Props {
+    // scroll wheel or a picker library costs either fidelity or ~100KB.
+    value?: string;
+    disabled?: boolean;
+    // as "…, hour" rather than a bare "10".
+    label?: string;
+    // scrollable panel must open upward or its dropdown renders clipped.
+    placement?: 'up' | 'down';
+    onchange?: (detail: string) => void;
+  }
+
+  let {
+    value = '09:00',
+    disabled = false,
+    label = '',
+    placement = 'down',
+    onchange
+  }: Props = $props();
 
   const pad = (n: number) => String(n).padStart(2, '0');
   const HOURS_24 = Array.from({ length: 24 }, (_, h) => ({ value: pad(h), label: pad(h) }));
@@ -32,37 +43,37 @@
   // exact minute.
   const MINUTES = Array.from({ length: 60 }, (_, m) => ({ value: pad(m), label: pad(m) }));
 
-  $: is24h = getTimeFormat24h();
-  $: [h, m] = value.split(':');
-  $: hour24 = +(h ?? '09');
-  $: period = hour24 < 12 ? 'AM' : 'PM';
-  $: hour12 = pad(hour24 % 12 === 0 ? 12 : hour24 % 12);
+  let is24h = $derived(getTimeFormat24h());
+  let [h, m] = $derived(value.split(':'));
+  let hour24 = $derived(+(h ?? '09'));
+  let period = $derived(hour24 < 12 ? 'AM' : 'PM');
+  let hour12 = $derived(pad(hour24 % 12 === 0 ? 12 : hour24 % 12));
 
-  function onHour24(e: CustomEvent<string>) { dispatch('change', `${e.detail}:${m ?? '00'}`); }
-  function onMinute(e: CustomEvent<string>) { dispatch('change', `${pad(hour24)}:${e.detail}`); }
+  function onHour24(v: string) { onchange?.(`${v}:${m ?? '00'}`); }
+  function onMinute(v: string) { onchange?.(`${pad(hour24)}:${v}`); }
 
   function to24(hour12Val: number, p: string): number {
     const base = hour12Val % 12; // 12 -> 0
     return p === 'PM' ? base + 12 : base;
   }
-  function onHour12(e: CustomEvent<string>) {
-    dispatch('change', `${pad(to24(+e.detail, period))}:${m ?? '00'}`);
+  function onHour12(v: string) {
+    onchange?.(`${pad(to24(+v, period))}:${m ?? '00'}`);
   }
-  function onPeriod(e: CustomEvent<string>) {
-    dispatch('change', `${pad(to24(+hour12, e.detail))}:${m ?? '00'}`);
+  function onPeriod(v: string) {
+    onchange?.(`${pad(to24(+hour12, v))}:${m ?? '00'}`);
   }
 </script>
 
 <div class="time-picker">
   {#if is24h}
-    <CustomSelect options={HOURS_24} value={pad(hour24)} {disabled} {placement} ariaLabel={part('hour')} on:change={onHour24} />
+    <CustomSelect options={HOURS_24} value={pad(hour24)} {disabled} {placement} ariaLabel={part('hour')} onchange={onHour24} />
     <span class="time-sep">:</span>
-    <CustomSelect options={MINUTES} value={m ?? '00'} {disabled} {placement} ariaLabel={part('minute')} on:change={onMinute} />
+    <CustomSelect options={MINUTES} value={m ?? '00'} {disabled} {placement} ariaLabel={part('minute')} onchange={onMinute} />
   {:else}
-    <CustomSelect options={HOURS_12} value={hour12} {disabled} {placement} ariaLabel={part('hour')} on:change={onHour12} />
+    <CustomSelect options={HOURS_12} value={hour12} {disabled} {placement} ariaLabel={part('hour')} onchange={onHour12} />
     <span class="time-sep">:</span>
-    <CustomSelect options={MINUTES} value={m ?? '00'} {disabled} {placement} ariaLabel={part('minute')} on:change={onMinute} />
-    <CustomSelect options={PERIODS} value={period} {disabled} {placement} ariaLabel={part('AM or PM')} on:change={onPeriod} />
+    <CustomSelect options={MINUTES} value={m ?? '00'} {disabled} {placement} ariaLabel={part('minute')} onchange={onMinute} />
+    <CustomSelect options={PERIODS} value={period} {disabled} {placement} ariaLabel={part('AM or PM')} onchange={onPeriod} />
   {/if}
 </div>
 

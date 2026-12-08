@@ -1,37 +1,42 @@
 <script lang="ts">
+  import { nonpassive } from '../../touch';
   // A task's checklist, flat. The circle ticks a step; its text opens it for
   // editing; holding the text and dragging moves it (Alt+↑/↓ from a keyboard).
-  import { createEventDispatcher, tick } from 'svelte';
+  import { tick } from 'svelte';
   import { findDuplicateChecklistItems } from '../../utils';
   import { dropIndex, moveItem } from '../../shared/stepOrder';
   import { hapticToggle, hapticDragStart, hapticDragDrop } from '../../haptics';
   import { I } from '../icons';
 
   type Step = { text: string; done: boolean };
-  export let items: Step[];
+  interface Props {
+    items: Step[];
+    onchange?: (detail: Step[]) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ change: Step[] }>();
-  let draft = '';
+  let { items, onchange }: Props = $props();
 
-  $: doneCount = items.filter(s => s.done).length;
-  $: dupes = findDuplicateChecklistItems(items);
+  let draft = $state('');
+
+  let doneCount = $derived(items.filter(s => s.done).length);
+  let dupes = $derived(findDuplicateChecklistItems(items));
 
   function toggle(i: number) {
     hapticToggle();
-    dispatch('change', items.map((s, j) => (j === i ? { ...s, done: !s.done } : s)));
+    onchange?.(items.map((s, j) => (j === i ? { ...s, done: !s.done } : s)));
   }
-  function remove(i: number) { dispatch('change', items.filter((_, j) => j !== i)); }
+  function remove(i: number) { onchange?.(items.filter((_, j) => j !== i)); }
   function add() {
     const text = draft.trim();
     draft = '';
-    if (text) dispatch('change', [...items, { text, done: false }]);
+    if (text) onchange?.([...items, { text, done: false }]);
   }
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Enter') { e.preventDefault(); add(); }
   }
 
   // ── Edit in place ──
-  let editing: number | null = null, editText = '', editInput: HTMLInputElement | undefined;
+  let editing = $state<number | null>(null), editText = $state(''), editInput = $state<HTMLInputElement>();
   async function startEdit(i: number) {
     editing = i; editText = items[i].text;
     await tick();
@@ -42,7 +47,7 @@
     if (editing === null) return;
     const i = editing, text = editText.trim();
     editing = null;
-    if (text && text !== items[i]?.text) dispatch('change', items.map((s, j) => (j === i ? { ...s, text } : s)));
+    if (text && text !== items[i]?.text) onchange?.(items.map((s, j) => (j === i ? { ...s, text } : s)));
   }
   function onEditKey(e: KeyboardEvent) {
     if (e.key === 'Enter') { e.preventDefault(); commitEdit(); }
@@ -52,7 +57,7 @@
   // ── Reorder ──
   function move(from: number, to: number) {
     const next = moveItem(items, from, to);
-    if (next) dispatch('change', next);
+    if (next) onchange?.(next);
   }
   function onLabelKey(e: KeyboardEvent, i: number) {
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -63,9 +68,9 @@
   // A hold starts a drag only if the finger stayed put; moving first is a
   // scroll. While dragging, the page must not scroll (touchmove below).
   const HOLD_MS = 400, SLOP = 8;
-  let rows: HTMLElement[] = [];
+  let rows = $state<HTMLElement[]>([]);
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
-  let start = { x: 0, y: 0 }, dragging: number | null = null, target: number | null = null, dragged = false;
+  let start = { x: 0, y: 0 }, dragging = $state<number | null>(null), target = $state<number | null>(null), dragged = false;
   function onDown(e: PointerEvent, i: number) {
     dragged = false;
     start = { x: e.clientX, y: e.clientY };
@@ -103,24 +108,24 @@
 <div class="p-group">
   {#each items as s, i}
     <div class="step" class:done={s.done} class:lifted={dragging === i} class:gap-above={target === i && dragging !== null && dragging > i} class:gap-below={target === i && dragging !== null && dragging < i} bind:this={rows[i]}>
-      <button class="tog" on:click={() => toggle(i)} aria-pressed={s.done} aria-label="{s.done ? 'Mark not done' : 'Mark done'}: {s.text}">
+      <button class="tog" onclick={() => toggle(i)} aria-pressed={s.done} aria-label="{s.done ? 'Mark not done' : 'Mark done'}: {s.text}">
         <span class="chk" class:on={s.done}></span>
       </button>
       {#if editing === i}
-        <input class="edit" bind:this={editInput} bind:value={editText} on:keydown={onEditKey} on:blur={commitEdit} enterkeyhint="done" aria-label="Edit step" />
+        <input class="edit" bind:this={editInput} bind:value={editText} onkeydown={onEditKey} onblur={commitEdit} enterkeyhint="done" aria-label="Edit step" />
       {:else}
         <button class="lbl" aria-label="Edit step: {s.text}" title="Tap to edit, hold to move"
-          on:click={() => onLabelClick(i)} on:keydown={e => onLabelKey(e, i)}
-          on:pointerdown={e => onDown(e, i)} on:pointermove={onMove} on:pointerup={onUp} on:pointercancel={onUp}
-          on:touchmove|nonpassive={e => { if (dragging !== null) e.preventDefault(); }}
-          on:contextmenu|preventDefault>{s.text}</button>
+          onclick={() => onLabelClick(i)} onkeydown={e => onLabelKey(e, i)}
+          onpointerdown={e => onDown(e, i)} onpointermove={onMove} onpointerup={onUp} onpointercancel={onUp}
+          {@attach nonpassive('touchmove', (e) => { if (dragging !== null) e.preventDefault(); })}
+          oncontextmenu={(e) => e.preventDefault()}>{s.text}</button>
       {/if}
-      <button class="x" on:click={() => remove(i)} aria-label="Remove step: {s.text}">{@html I.x}</button>
+      <button class="x" onclick={() => remove(i)} aria-label="Remove step: {s.text}">{@html I.x}</button>
     </div>
   {/each}
   <div class="addrow" class:first={!items.length}>
     <span class="plus" aria-hidden="true">{@html I.plus}</span>
-    <input class="add" bind:value={draft} on:keydown={onKey} on:blur={add} placeholder="Add a step" enterkeyhint="done" aria-label="Add a step" />
+    <input class="add" bind:value={draft} onkeydown={onKey} onblur={add} placeholder="Add a step" enterkeyhint="done" aria-label="Add a step" />
   </div>
 </div>
 {#if dupes.length}<p class="p-say warn">Repeated step{dupes.length > 1 ? 's' : ''}: {dupes.join(', ')}</p>{/if}

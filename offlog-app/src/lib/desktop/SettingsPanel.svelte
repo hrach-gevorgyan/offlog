@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { keepVersionPrompt } from '../shared/conflictPrompt';
   import { ICON } from '../shared/iconPaths';
-  import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import AppearanceSettings from '../shared/AppearanceSettings.svelte';
   import NotificationSettings from './settings/NotificationSettings.svelte';
   import SyncSettings from './settings/SyncSettings.svelte';
@@ -45,10 +46,9 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
-  const dispatch = createEventDispatcher<{ close: void }>();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -61,7 +61,7 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.medium);
+    setTimeout(() => onclose?.(), exitMs.medium);
   });
 
   // Every tab follows one visual language: a plain-language intro line
@@ -85,9 +85,9 @@
   ];
 
   // Multi-step flows open as a modal instead of living inline in a tab.
-  let showConnectModal = false;
-  let showConflictsModal = false;
-  let showMaintenanceModal = false;
+  let showConnectModal = $state(false);
+  let showConflictsModal = $state(false);
+  let showMaintenanceModal = $state(false);
 
   // Mobile (narrow viewport): show the category list first, then a
   // full-width detail view on selection, with an on-screen Back button —
@@ -101,12 +101,18 @@
   // Escape both step from the topic back to the tiles first, and
   // only close Settings entirely on a second press. See modalStack.ts.
   // Lets a caller (e.g. the post-first-run sync invite) open Settings
-  // straight into a specific tab instead of on the tiles.
-  export let initialCategory: Category | null = null;
 
-  let activeCategory: Category | null = null;
+  interface Props {
+    // straight into a specific tab instead of on the tiles.
+    initialCategory?: Category | null;
+    onclose?: () => void;
+  }
+
+  let { initialCategory = null, onclose }: Props = $props();
+
+  let activeCategory = $state.raw<Category | null>(null);
   let popDetailLayer: (() => void) | null = null;
-  let panelEl: HTMLDivElement;
+  let panelEl = $state<HTMLDivElement>()!;
 
   onMount(() => { activeCategory = initialCategory; });
 
@@ -137,23 +143,8 @@
     };
     panelEl.addEventListener('transitionend', onEnd);
   }
-  // One line per tile on the Settings home: how that topic stands right now.
-  $: tileStatus = {
-    appearance: `${themeMode === 'system' ? 'System' : themeMode === 'dark' ? 'Dark' : 'Light'} · ${weekStartsMonday ? 'Monday' : 'Sunday'} · ${timeFormat24h ? '24h' : '12h'}`,
-    notifications: !notificationsEnabled ? 'Off' : quietHours.enabled ? `On · quiet ${quietHours.start}–${quietHours.end}` : 'On',
-    sync: !syncEnabled ? 'Paused' : !syncUrl ? 'Not connected' : syncStatus === 'syncing' ? 'Syncing…' : syncStatus === 'offline' ? 'Offline' : syncStatus === 'error' ? 'Needs attention' : 'Up to date',
-    organize: `${$spacesStore.length} space${$spacesStore.length === 1 ? '' : 's'} · ${$projectsStore.length} project${$projectsStore.length === 1 ? '' : 's'}`,
-    data: !autoBackupEnabled ? 'Automatic backup off' : lastAutoBackupAt ? `Last backup ${fmtLastSynced(lastAutoBackupAt)}` : 'Automatic backup on',
-    security: appLockEnabled ? 'On' : 'Off',
-    privacy: 'What stays on this device',
-    advanced: appVersion ? `Version ${appVersion}` : 'Updates and maintenance',
-  } as Record<Category, string>;
   // A tile glows only when that topic needs the user; everything else stays plain.
   const BACKUP_STALE_MS = 7 * 24 * 60 * 60 * 1000;
-  $: needsAttention = {
-    sync: syncEnabled && !!syncUrl && (syncStatus === 'error' || conflictCount > 0),
-    data: autoBackupEnabled && !!lastAutoBackupAt && Date.now() - Date.parse(lastAutoBackupAt) > BACKUP_STALE_MS,
-  } as Partial<Record<Category, boolean>>;
   const CATEGORY_SUB: Record<Category, string> = {
     appearance: 'How Offlog looks on this PC.',
     notifications: 'When and how Offlog reminds you.',
@@ -198,12 +189,12 @@
   // default for anyone who's never touched this setting (see theme.ts's
   // migration). High contrast is a separate toggle, layered on top of
   // whichever of Light/Dark is currently effective.
-  let themeMode: ThemeMode = getThemeMode();
+  let themeMode = $state.raw<ThemeMode>(getThemeMode());
   function selectThemeMode(mode: ThemeMode) {
     themeMode = mode;
     setThemeMode(mode);
   }
-  let highContrast = getHighContrast();
+  let highContrast = $state.raw(getHighContrast());
   function toggleHighContrast() {
     highContrast = !highContrast;
     setHighContrast(highContrast);
@@ -213,12 +204,12 @@
   // theme.ts's prefersReducedMotion(), read live by motion.ts) — for
   // anyone who finds motion distracting but hasn't touched that system
   // setting. Takes effect on the next transition trigger, no reload needed.
-  let reduceTransparency = getReduceTransparency();
+  let reduceTransparency = $state.raw(getReduceTransparency());
   function toggleReduceTransparency() {
     reduceTransparency = !reduceTransparency;
     setReduceTransparency(reduceTransparency);
   }
-  let reduceMotion = getReduceMotion();
+  let reduceMotion = $state.raw(getReduceMotion());
   function toggleReduceMotion() {
     reduceMotion = !reduceMotion;
     setReduceMotion(reduceMotion);
@@ -227,7 +218,7 @@
   // Android only (haptics.ts also checks isNativePlatform(); this toggle
   // just decides whether to show the control at all). Defaults on — see
   // config.ts.
-  let hapticsEnabled = isHapticsEnabled();
+  let hapticsEnabled = $state.raw(isHapticsEnabled());
   function toggleHaptics() {
     hapticsEnabled = !hapticsEnabled;
     setHapticsEnabled(hapticsEnabled);
@@ -241,7 +232,7 @@
   // *granted* from in-app (no platform lets you revoke it programmatically,
   // hence no "Disable" button next to "Enable" there) — this is the real
   // on/off switch, config.ts's getNotificationsEnabled().
-  let notificationsEnabled = getNotificationsEnabled();
+  let notificationsEnabled = $state.raw(getNotificationsEnabled());
   function toggleNotificationsEnabled() {
     notificationsEnabled = !notificationsEnabled;
     setNotificationsEnabled(notificationsEnabled);
@@ -250,9 +241,9 @@
   // Default time-of-day used when a task's "remind me on the due date"
   // toggle derives reminder_at — per-device, like the app's other
   // localStorage preferences (see config.ts's getDefaultReminderTime()).
-  let defaultReminderTime = getDefaultReminderTime();
-  function saveDefaultReminderTime(e: CustomEvent<string>) {
-    defaultReminderTime = e.detail;
+  let defaultReminderTime = $state.raw(getDefaultReminderTime());
+  function saveDefaultReminderTime(time: string) {
+    defaultReminderTime = time;
     setDefaultReminderTime(defaultReminderTime);
   }
 
@@ -262,14 +253,14 @@
   // cancel-then-reschedule-from-scratch pattern used after every task
   // write — cheap at this scale, avoids a separate "does this change
   // affect already-scheduled timers" special case.
-  let quietHours = getQuietHours();
+  let quietHours = $state.raw(getQuietHours());
   function saveQuietHours(patch: Partial<typeof quietHours>) {
     quietHours = { ...quietHours, ...patch };
     setQuietHours(quietHours);
     rescheduleAll().catch(() => {});
   }
 
-  let weekStartsMonday = getWeekStartsMonday();
+  let weekStartsMonday = $state.raw(getWeekStartsMonday());
   function setWeekStart(monday: boolean) {
     weekStartsMonday = monday;
     setWeekStartsMonday(monday);
@@ -277,7 +268,7 @@
 
   // Every clock-time display reads getTimeFormat24h() fresh via utils.ts's
   // fmtTime(), so views already open pick it up on their next render.
-  let timeFormat24h = getTimeFormat24h();
+  let timeFormat24h = $state.raw(getTimeFormat24h());
   function setTimeFormat(is24h: boolean) {
     timeFormat24h = is24h;
     setTimeFormat24h(is24h);
@@ -289,7 +280,7 @@
   // own inline validation/error state that doesn't fit the generic
   // "collect every field, write them all on Save" flow the rest of this
   // panel uses.
-  let appLockEnabled = isAppLockEnabled();
+  let appLockEnabled = $state.raw(isAppLockEnabled());
   // The lock screen's "Forgot PIN?" clears the PIN while this page may be open.
   function onAppLockChanged() {
     appLockEnabled = isAppLockEnabled();
@@ -300,20 +291,20 @@
     return () => window.removeEventListener(APP_LOCK_CHANGED, onAppLockChanged);
   });
   let appLockTimeout = getAppLockTimeoutMinutes();
-  let lockTimeoutStr = String(appLockTimeout);
-  let showPinForm = false;
-  let newPin = '';
-  let confirmPin = '';
-  let pinHint = '';
-  let pinError = '';
-  let pinSaving = false;
+  let lockTimeoutStr = $state.raw(String(appLockTimeout));
+  let showPinForm = $state(false);
+  let newPin = $state('');
+  let confirmPin = $state('');
+  let pinHint = $state('');
+  let pinError = $state('');
+  let pinSaving = $state(false);
   // Shown once, right after setAppLockPin() actually generates a new one
   // (only the very first time a PIN is set — see config.ts) — the
   // plaintext code is never persisted anywhere, so this is the only
   // chance the user gets to see and save it.
-  let newRecoveryCode: string | null = null;
-  let recoveryCodeSavedAck = false;
-  let recoveryCopied = false;
+  let newRecoveryCode = $state<string | null>(null);
+  let recoveryCodeSavedAck = $state(false);
+  let recoveryCopied = $state(false);
 
   // The code is dense and easy to mistype when re-copied by hand, so it
   // is copied via Clipboard. Falls back to
@@ -330,21 +321,21 @@
   // blocks ALL screenshots while the app is foregrounded, not just the
   // recents-switcher preview it's meant to hide — too big a side effect
   // to bundle into turning on a PIN.
-  let privacyScreenEnabled = isPrivacyScreenEnabled();
+  let privacyScreenEnabled = $state.raw(isPrivacyScreenEnabled());
   function togglePrivacyScreen() {
     privacyScreenEnabled = !privacyScreenEnabled;
     setPrivacyScreenEnabled(privacyScreenEnabled);
     syncPrivacyScreen();
   }
 
-  let biometricEnabled = isAppLockBiometricEnabled();
-  let biometricError = '';
-  let biometricBusy = false;
+  let biometricEnabled = $state.raw(isAppLockBiometricEnabled());
+  let biometricError = $state('');
+  let biometricBusy = $state(false);
   // Distinguishes "nothing enrolled" from any other failure so the
   // "Open Settings" deep-link only shows when it'd
   // actually help — a wrong-fingerprint or cancelled prompt isn't fixed
   // by visiting enrollment settings.
-  let biometricNoneEnrolled = false;
+  let biometricNoneEnrolled = $state(false);
 
   // Enabling requires a live device check + a real successful prompt —
   // not just flipping a flag — so a device with no fingerprint/face
@@ -424,7 +415,7 @@
   // knowledge of the *current* PIN like any password change. Entering the
   // PIN IS the confirmation — don't add an "are you sure" on top. Initial
   // setup (no PIN exists yet) never gates.
-  let pinGateMode: 'change' | 'remove' | null = null;
+  let pinGateMode = $state.raw<'change' | 'remove' | null>(null);
 
   function onPinGateVerified() {
     const mode = pinGateMode;
@@ -445,12 +436,12 @@
   }
 
   // ── Sync ────────────────────────────────────────────────────────────────
-  let syncUrl = getSyncUrl();
+  let syncUrl = $state.raw(getSyncUrl());
   // getSyncCredentials() is async (platform-appropriate secure storage,
   // not a synchronous localStorage read) -- seeded empty here, populated
   // in the onMount below rather than blocking component init.
-  let credentialUser = '';
-  let credentialPass = '';
+  let credentialUser = $state('');
+  let credentialPass = $state('');
   onMount(async () => {
     // A secure-storage read can fail on a platform quirk; leave the fields
     // empty rather than letting the rejection escape unhandled.
@@ -458,27 +449,8 @@
       ({ user: credentialUser, pass: credentialPass } = await getSyncCredentials());
     } catch { /* seeded empty above */ }
   });
-  let deviceName = getDeviceName();
-  let syncEnabled = isSyncEnabled();
-
-  // Plain-language connection status for the main pane — everything below
-  // already exists as syncState.status/lastSynced/error, just not
-  // surfaced as one human sentence before this.
-  //
-  // Android is pointed at the "Find my computer" pairing section above,
-  // not at "Developer options" — a scary label for a first-time
-  // non-technical user. Plain desktop web has no pairing flow, so there
-  // the Advanced tab genuinely is the only path and is named as such.
-  $: connectionStatus =
-    !syncEnabled ? { text: 'Sync is paused.', tone: 'muted' } :
-    !syncUrl ? (isAndroid
-      ? { text: 'Not connected to another device yet — click "Find my computer" below to connect.', tone: 'muted' }
-      : { text: 'Not connected to another device yet — open the Advanced tab to connect one.', tone: 'muted' }) :
-    syncStatus === 'syncing' ? { text: 'Syncing…', tone: 'muted' } :
-    syncStatus === 'offline' ? { text: 'Offline — will resume automatically when back on your network.', tone: 'muted' } :
-    syncStatus === 'error' ? { text: syncError || 'Sync error.', tone: 'warn' } :
-    lastSynced ? { text: `Connected — last synced ${fmtLastSynced(lastSynced)}`, tone: 'ok' } :
-    { text: 'Connected — waiting for first sync…', tone: 'muted' };
+  let deviceName = $state.raw(getDeviceName());
+  let syncEnabled = $state.raw(isSyncEnabled());
 
   function toggleSyncEnabled() {
     syncEnabled = !syncEnabled;
@@ -491,14 +463,14 @@
   // own screen for real credentials (discovery.ts's pairWithHost()).
   // Desktop/Tauri: generate that code in the first place.
   const isTauri = isTauriCheck();
-  let isTauriDebug = false;
+  let isTauriDebug = $state(false);
   if (isTauri) {
     invokeTauri<boolean>('is_debug_build').then((v) => { isTauriDebug = v; }).catch(() => {});
   }
 
   // Ctrl+Alt+O and Ctrl+Alt+N from anywhere. The off state lives on the Rust side, which
   // registers the shortcuts before this panel (or any frontend) loads.
-  let globalShortcutEnabled = true, quickShortcutEnabled = true;
+  let globalShortcutEnabled = $state(true), quickShortcutEnabled = $state(true);
   if (isTauri) {
     invokeTauri<boolean>('get_global_shortcut_enabled', { quick: false }).then((v) => { globalShortcutEnabled = v; }).catch(() => {});
     invokeTauri<boolean>('get_global_shortcut_enabled', { quick: true }).then((v) => { quickShortcutEnabled = v; }).catch(() => {});
@@ -515,21 +487,21 @@
   async function toggleGlobalShortcut() { if (await setShortcut(false, !globalShortcutEnabled)) globalShortcutEnabled = !globalShortcutEnabled; }
   async function toggleQuickShortcut() { if (await setShortcut(true, !quickShortcutEnabled)) quickShortcutEnabled = !quickShortcutEnabled; }
 
-  let selectedHost: DiscoveredHost | null = null;
-  let pairingCode = '';
-  let pairingBusy = false;
-  let pairingError = '';
+  let selectedHost = $state.raw<DiscoveredHost | null>(null);
+  let pairingCode = $state('');
+  let pairingBusy = $state(false);
+  let pairingError = $state('');
   // "Incorrect or expired code." deliberately never distinguishes a typo
   // from a dead/locked-out code (see discovery.ts's own comment on why),
   // so a repeated failure has to nudge toward the fix generically rather
   // than naming the cause.
-  let pairingFailCount = 0;
+  let pairingFailCount = $state(0);
   // A distinct success state, rather than resetting to the initial "Find
   // my computer" screen: with nothing acknowledging that pairing worked,
   // the modal reads as stuck.
-  let pairSuccessName: string | null = null;
+  let pairSuccessName = $state<string | null>(null);
 
-  let scanAttempted = false;
+  let scanAttempted = $state(false);
   function startDeviceScan() {
     selectedHost = null;
     pairingError = '';
@@ -537,12 +509,6 @@
     scanAttempted = true;
     scanForHosts();
   }
-  // scanForHosts() runs for a fixed 10s then flips isScanning back to
-  // false on its own -- with nothing found, the button reverting to
-  // "Find my computer" would be the only signal, indistinguishable from "still
-  // running" or "silently failed." True only once a scan has actually
-  // completed with zero hosts, so it's not shown before any scan ran.
-  $: scanFoundNothing = scanAttempted && !$isScanning && $discoveredHosts.length === 0;
 
   async function submitPairingCode() {
     if (!selectedHost) return;
@@ -570,24 +536,24 @@
     }
   }
 
-  let pcOffer: PairingOffer | null = null;
-  let pcPairingBusy = false;
+  let pcOffer = $state.raw<PairingOffer | null>(null);
+  let pcPairingBusy = $state(false);
   // Same confirmation need as the phone side above, but the PC has no
   // direct signal that pairing finished — the phone drives that
   // handshake entirely. Polling
   // getDeviceLastSeen() for a name that wasn't there when the code was
   // generated is the only way this side can tell; 3s is frequent enough
   // to feel live without hammering the local DB read.
-  let pcPairedDeviceName: string | null = null;
+  let pcPairedDeviceName = $state<string | null>(null);
   // Set the instant the "pairing-succeeded" Tauri event arrives (see
   // pairing.rs's own comment) -- true well before pcPairedDeviceName can
   // resolve a real name, since that still depends on the phone's first
   // sync write reaching getDeviceLastSeen(). Success is shown off this
   // flag; the name upgrades in place once the poll below finds it.
-  let pcJustPaired = false;
+  let pcJustPaired = $state(false);
   // An Offlog too old for encrypted sync tried this code (pairing.rs turns
   // it away; that phone can only say "Incorrect or expired code").
-  let pcOldAppRefused = false;
+  let pcOldAppRefused = $state(false);
   let pcPollTimer: ReturnType<typeof setInterval> | null = null;
   function stopPcPairPoll() {
     if (pcPollTimer) { clearInterval(pcPollTimer); pcPollTimer = null; }
@@ -597,7 +563,7 @@
   // the same digits indefinitely with no cue they'd stopped working, so a
   // user re-reading the (unchanged) code and retyping it correctly on the
   // phone just got "Incorrect or expired code." with no way to tell why.
-  let pcPairingExpired = false;
+  let pcPairingExpired = $state(false);
   let pcPairingExpiryTimer: ReturnType<typeof setTimeout> | null = null;
   function clearPcPairingExpiryTimer() {
     if (pcPairingExpiryTimer) { clearTimeout(pcPairingExpiryTimer); pcPairingExpiryTimer = null; }
@@ -660,12 +626,7 @@
   onDestroy(() => { settingsGone = true; unlistenPairing?.(); unlistenOldApp?.(); });
   // Opening the dialog makes the code; one fails or expires, a button makes another.
   const connectTitle = isTauri ? 'Connect a phone' : 'Connect to my computer';
-  let pcConnectOpen = false;
-  $: if (isTauri && showConnectModal !== pcConnectOpen) { pcConnectOpen = showConnectModal; if (showConnectModal) generatePcPairingCode(); }
-  // Stop polling (and clear any stale success message on either side)
-  // once the modal closes, so it doesn't keep running in the background
-  // or show last time's result if it's reopened.
-  $: if (!showConnectModal) { pcOffer = null; stopPcPairPoll(); clearPcPairingExpiryTimer(); pcPairedDeviceName = null; pcJustPaired = false; pcOldAppRefused = false; pairSuccessName = null; scanAttempted = false; }
+  let pcConnectOpen = $state(false);
   onDestroy(() => { stopPcPairPoll(); clearPcPairingExpiryTimer(); });
 
   // Dev-only: wipes this PC's NyxDB data and restarts, so testing "what
@@ -673,7 +634,7 @@
   // doesn't immediately sync down leftover dev/test tasks. The Rust
   // command itself refuses outside a debug build (belt-and-suspenders —
   // this button is also never rendered in a release build, see below).
-  let resetBusy = false;
+  let resetBusy = $state(false);
   async function resetPcTestData() {
     const ok = await confirmAction('Delete all tasks/projects on this PC and restart the app?', { confirmLabel: 'Delete everything', danger: true });
     if (!ok) return;
@@ -700,8 +661,8 @@
   // next write on — no reload needed the way changing the sync URL needs one.
   function saveDeviceName() { setDeviceName(deviceName); deviceName = getDeviceName(); announceSyncHost(); }
 
-  let deviceLastSeen: { device: string; lastSeen: string }[] = [];
-  let deviceLastSeenLoaded = false;
+  let deviceLastSeen = $state.raw<{ device: string; lastSeen: string }[]>([]);
+  let deviceLastSeenLoaded = $state(false);
   async function loadDeviceLastSeen() {
     deviceLastSeenLoaded = true; // set before the await — a genuinely-empty result must not retrigger this every reactive tick
     try {
@@ -715,12 +676,12 @@
     }
   }
 
-  let syncStatus = syncState.status;
-  let lastSynced = syncState.lastSynced;
-  let syncError = syncState.error;
-  let lastErrorAt = syncState.lastErrorAt;
-  let conflictCount = syncState.conflictCount;
-  let syncRejected = syncState.rejected;
+  let syncStatus = $state.raw(syncState.status);
+  let lastSynced = $state.raw(syncState.lastSynced);
+  let syncError = $state.raw(syncState.error);
+  let lastErrorAt = $state.raw(syncState.lastErrorAt);
+  let conflictCount = $state.raw(syncState.conflictCount);
+  let syncRejected = $state.raw(syncState.rejected);
 
   function onSyncChange() {
     syncStatus = syncState.status;
@@ -734,15 +695,15 @@
   onDestroy(() => syncState.listeners.delete(onSyncChange));
   onDestroy(() => stopScan());
 
-  let conflictList: ConflictInfo[] = [];
-  let loadingConflicts = false;
+  let conflictList = $state.raw<ConflictInfo[]>([]);
+  let loadingConflicts = $state(false);
   // Tracks which conflictCount the last load attempt was for -- not just
   // whether one is in flight. Without this, a failed getConflicts() left
   // conflictList empty and loadingConflicts false, and the reactive
   // trigger below re-fired on every tick forever: a real query failure
   // here span an infinite retry loop that pegs the main thread solid
   // (reproduced: a single rejection OOM'd the whole process under test).
-  let conflictsAttemptedFor = -1;
+  let conflictsAttemptedFor = $state(-1);
   async function loadConflicts() {
     loadingConflicts = true;
     try {
@@ -774,13 +735,7 @@
 
   // Custom values are keyed by field id, so the ids have to be resolved to
   // names or the diff reads as gibberish. Loaded alongside the conflicts.
-  let conflictFieldNames: Record<string, string> = {};
-
-  $: if (activeCategory === 'sync' && conflictCount > 0 && conflictCount !== conflictsAttemptedFor && !loadingConflicts) {
-    conflictsAttemptedFor = conflictCount;
-    loadConflicts();
-  }
-  $: if (activeCategory === 'sync' && !deviceLastSeenLoaded) loadDeviceLastSeen();
+  let conflictFieldNames = $state.raw<Record<string, string>>({});
 
   // ── Organize (Manage Spaces / Manage Tags) ─────────────────────────────
   // All four managers below need the same two things: an error-handled,
@@ -789,10 +744,10 @@
   // folded into their {#key} in the template below — all four call
   // closeOnBack(), so a fast reopen would otherwise revive an instance
   // whose requestClose is already spent and can never close again.
-  let SpaceManagerComp: typeof import('./SpaceManager.svelte').default | null = null;
-  let showSpaceManager = false;
+  let SpaceManagerComp = $state.raw<typeof import('./SpaceManager.svelte').default | null>(null);
+  let showSpaceManager = $state(false);
   let spaceManagerActive = false;
-  let spaceManagerSession = 0;
+  let spaceManagerSession = $state(0);
   async function openSpaceManager() {
     if (spaceManagerActive) return;
     spaceManagerActive = true;
@@ -807,10 +762,10 @@
   }
   function onSpaceManagerClosed() { showSpaceManager = false; spaceManagerActive = false; }
 
-  let TagManagerComp: typeof import('./TagManager.svelte').default | null = null;
-  let showTagManager = false;
+  let TagManagerComp = $state.raw<typeof import('./TagManager.svelte').default | null>(null);
+  let showTagManager = $state(false);
   let tagManagerActive = false;
-  let tagManagerSession = 0;
+  let tagManagerSession = $state(0);
   async function openTagManager() {
     if (tagManagerActive) return;
     tagManagerActive = true;
@@ -825,10 +780,10 @@
   }
   function onTagManagerClosed() { showTagManager = false; tagManagerActive = false; }
 
-  let CustomFieldManagerComp: typeof import('./CustomFieldManager.svelte').default | null = null;
-  let showCustomFieldManager = false;
+  let CustomFieldManagerComp = $state.raw<typeof import('./CustomFieldManager.svelte').default | null>(null);
+  let showCustomFieldManager = $state(false);
   let customFieldManagerActive = false;
-  let customFieldManagerSession = 0;
+  let customFieldManagerSession = $state(0);
   async function openCustomFieldManager() {
     if (customFieldManagerActive) return;
     customFieldManagerActive = true;
@@ -844,10 +799,10 @@
   function onCustomFieldManagerClosed() { showCustomFieldManager = false; customFieldManagerActive = false; }
 
   // Same lazy-modal pattern as Spaces/Tags/Fields above
-  let ArchivedProjectsManagerComp: typeof import('./ArchivedProjectsManager.svelte').default | null = null;
-  let showArchivedProjectsManager = false;
+  let ArchivedProjectsManagerComp = $state.raw<typeof import('./ArchivedProjectsManager.svelte').default | null>(null);
+  let showArchivedProjectsManager = $state(false);
   let archivedProjectsManagerActive = false;
-  let archivedProjectsManagerSession = 0;
+  let archivedProjectsManagerSession = $state(0);
   async function openArchivedProjectsManager() {
     if (archivedProjectsManagerActive) return;
     archivedProjectsManagerActive = true;
@@ -863,11 +818,11 @@
   function onArchivedProjectsManagerClosed() { showArchivedProjectsManager = false; archivedProjectsManagerActive = false; }
 
   // ── Data ────────────────────────────────────────────────────────────────
-  let breakdown: StorageBreakdown | null = null;
+  let breakdown = $state.raw<StorageBreakdown | null>(null);
   // Kept backups are not in navigator.storage's estimate -- they live outside
   // IndexedDB -- so without this the storage section can call the data "tiny"
   // while several times that sits in the backup folder.
-  let backupUsage: { count: number; bytes: number } | null = null;
+  let backupUsage = $state.raw<{ count: number; bytes: number } | null>(null);
   async function loadBreakdown() {
     // Fires unawaited from onMount and on every single subscribeDb()
     // change event below -- during active sync that can be rapid-fire, so
@@ -892,9 +847,9 @@
   // never fires — PouchDB/IndexedDB storage for one person's tasks is tiny
   // relative to typical quotas — so the default state stays a plain, quiet
   // fact rather than a constant nag.
-  let storageInfo = '';
-  let storagePercent = 0;
-  let storageAvailable = true;
+  let storageInfo = $state('');
+  let storagePercent = $state(0);
+  let storageAvailable = $state(true);
   async function loadStorage() {
     // Fires unawaited from onMount below -- a rejecting estimate() (some
     // WebView/sandboxed contexts refuse it) must not become an unhandled
@@ -923,17 +878,17 @@
   // Guided import: parse + preview counts before writing anything,
   // instead of importing the instant a file is picked. `pendingImportDocs`
   // holds the parsed array between "file chosen" and "user confirms."
-  let importStatus = '';
+  let importStatus = $state('');
   let pendingImportDocs: ImportedDoc[] | null = null;
-  let importPreview: { toCreate: number; toSkip: number; byType: Record<string, number> } | null = null;
+  let importPreview = $state.raw<{ toCreate: number; toSkip: number; byType: Record<string, number> } | null>(null);
   // Backup filenames already carry the scope/date by convention (doBackup()
   // below writes `offlog-<name>-<date>.json`) -- showing the picked file's
   // own name and last-modified time is the only way this preview screen
   // can confirm "yes, this is the file you meant," given the app happily
   // produces several similarly-named backups on the same device (today's
   // auto-backup vs. last week's manual export).
-  let importFileName = '';
-  let importFileModified = '';
+  let importFileName = $state('');
+  let importFileModified = $state('');
 
   function handleImport() {
     if (importBusy) return;
@@ -942,7 +897,6 @@
       setTimeout(() => { importStatus = ''; }, 4000);
     });
   }
-
 
   function previewBackup(docs: ImportedDoc[], name: string, modifiedIso: string) {
     pendingImportDocs = docs;
@@ -953,7 +907,7 @@
 
   // The daily safety copies kept on this device, newest first; one opens in
   // the same preview as a picked file.
-  let autoBackups: AutoBackupFile[] = [];
+  let autoBackups = $state.raw<AutoBackupFile[]>([]);
   listAutoBackups().then(l => (autoBackups = l), () => {});
   async function openAutoBackup(b: AutoBackupFile) {
     if (importBusy) return;
@@ -971,7 +925,7 @@
   // and-forget from here so the UI doesn't hang on a big restore. Without
   // this flag, "Choose backup file" stayed clickable underneath while that
   // import was still running, letting a second one start concurrently.
-  let importBusy = false;
+  let importBusy = $state(false);
   async function confirmImport() {
     if (!pendingImportDocs) return;
     const docs = pendingImportDocs;
@@ -993,15 +947,14 @@
   // single control, not implied by which button you tap) and "Restore".
   // CSV stays a separate, clearly-labeled one-way export: it isn't
   // round-trippable, so it doesn't belong in the Back up / Restore pair.
-  let autoBackupEnabled = isAutoBackupEnabled();
+  let autoBackupEnabled = $state.raw(isAutoBackupEnabled());
   let lastAutoBackupAt = getLastAutoBackupAt();
   function toggleAutoBackup() {
     autoBackupEnabled = !autoBackupEnabled;
     setAutoBackupEnabled(autoBackupEnabled);
   }
 
-  let backupScope = ''; // '' = everything
-  $: backupScopeOptions = [{ value: '', label: 'Everything' }, ...$projectsStore.map(p => ({ value: p._id!, label: p.name }))];
+  let backupScope = $state(''); // '' = everything
   async function doBackup() {
     try {
       const docs = backupScope
@@ -1028,9 +981,9 @@
   // ── Maintenance: lives in Advanced as a "Run maintenance" modal rather
   // than its own tab — the step list/progress bar is the clearest case
   // for this file's multi-step-flows-open-as-a-modal rule ──
-  let maintRunning = false;
-  let maintSteps: MaintStep[] = [];
-  let maintRemainingIssues: IntegrityIssue[] = [];
+  let maintRunning = $state(false);
+  let maintSteps = $state.raw<MaintStep[]>([]);
+  let maintRemainingIssues = $state.raw<IntegrityIssue[]>([]);
 
   // tauri.conf.json's plugins.updater block points at a signed endpoint
   // (GitHub Releases' "latest" download URL) with a pubkey from
@@ -1040,9 +993,9 @@
   // own status line for the "you're on the latest version" / error cases
   // the shared UpdateModal doesn't cover (it only appears once an update
   // exists).
-  let updateChecking = false;
-  let updateStatus = '';
-  let appVersion = '';
+  let updateChecking = $state(false);
+  let updateStatus = $state('');
+  let appVersion = $state('');
   if (isTauri) {
     import('@tauri-apps/api/app').then(({ getVersion }) => getVersion()).then(v => { appVersion = v; }).catch(() => {});
   } else if (isNativePlatform()) {
@@ -1058,7 +1011,7 @@
     else if ($updateState.phase === 'idle') { updateStatus = "You're on the latest version."; }
     else if ($updateState.phase === 'error') { updateStatus = $updateState.error ?? 'Could not check for updates right now.'; }
   }
-  let autoUpdateCheckEnabled = getAutoUpdateCheckEnabled();
+  let autoUpdateCheckEnabled = $state.raw(getAutoUpdateCheckEnabled());
   function toggleAutoUpdateCheck() {
     autoUpdateCheckEnabled = !autoUpdateCheckEnabled;
     setAutoUpdateCheckEnabled(autoUpdateCheckEnabled);
@@ -1078,10 +1031,10 @@
   // whichever step was running when something threw).
   // Cancellation is cooperative: runMaintenanceSteps polls this between
   // steps, so whichever step is already in flight still finishes.
-  let maintCancelled = false;
+  let maintCancelled = $state(false);
   // What the check step found, kept so the modal can show it after the run
   // rather than only inside the confirm dialog the user already dismissed.
-  let maintFoundIssues: IntegrityIssue[] = [];
+  let maintFoundIssues = $state.raw<IntegrityIssue[]>([]);
 
   async function runMaintenance() {
     maintRunning = true;
@@ -1122,8 +1075,6 @@
     }
   }
 
-  $: maintProgress = Math.round((maintSteps.filter(s => s.status === 'done' || s.status === 'skipped' || s.status === 'error').length / (maintSteps.length || 1)) * 100);
-
   // Reload only when the sync URL/credentials actually changed. Every
   // tab's settings apply live on interaction (theme, reminders, App Lock
   // all call their setters directly); only syncUrl/credentialUser/
@@ -1157,13 +1108,66 @@
     }
     requestClose();
   }
+  // One line per tile on the Settings home: how that topic stands right now.
+  let tileStatus = $derived({
+    appearance: `${themeMode === 'system' ? 'System' : themeMode === 'dark' ? 'Dark' : 'Light'} · ${weekStartsMonday ? 'Monday' : 'Sunday'} · ${timeFormat24h ? '24h' : '12h'}`,
+    notifications: !notificationsEnabled ? 'Off' : quietHours.enabled ? `On · quiet ${quietHours.start}–${quietHours.end}` : 'On',
+    sync: !syncEnabled ? 'Paused' : !syncUrl ? 'Not connected' : syncStatus === 'syncing' ? 'Syncing…' : syncStatus === 'offline' ? 'Offline' : syncStatus === 'error' ? 'Needs attention' : 'Up to date',
+    organize: `${$spacesStore.length} space${$spacesStore.length === 1 ? '' : 's'} · ${$projectsStore.length} project${$projectsStore.length === 1 ? '' : 's'}`,
+    data: !autoBackupEnabled ? 'Automatic backup off' : lastAutoBackupAt ? `Last backup ${fmtLastSynced(lastAutoBackupAt)}` : 'Automatic backup on',
+    security: appLockEnabled ? 'On' : 'Off',
+    privacy: 'What stays on this device',
+    advanced: appVersion ? `Version ${appVersion}` : 'Updates and maintenance',
+  } as Record<Category, string>);
+  let needsAttention = $derived({
+    sync: syncEnabled && !!syncUrl && (syncStatus === 'error' || conflictCount > 0),
+    data: autoBackupEnabled && !!lastAutoBackupAt && Date.now() - Date.parse(lastAutoBackupAt) > BACKUP_STALE_MS,
+  } as Partial<Record<Category, boolean>>);
+  // Plain-language connection status for the main pane — everything below
+  // already exists as syncState.status/lastSynced/error, just not
+  // surfaced as one human sentence before this.
+  //
+  // Android is pointed at the "Find my computer" pairing section above,
+  // not at "Developer options" — a scary label for a first-time
+  // non-technical user. Plain desktop web has no pairing flow, so there
+  // the Advanced tab genuinely is the only path and is named as such.
+  let connectionStatus =
+    $derived(!syncEnabled ? { text: 'Sync is paused.', tone: 'muted' } :
+    !syncUrl ? (isAndroid
+      ? { text: 'Not connected to another device yet — click "Find my computer" below to connect.', tone: 'muted' }
+      : { text: 'Not connected to another device yet — open the Advanced tab to connect one.', tone: 'muted' }) :
+    syncStatus === 'syncing' ? { text: 'Syncing…', tone: 'muted' } :
+    syncStatus === 'offline' ? { text: 'Offline — will resume automatically when back on your network.', tone: 'muted' } :
+    syncStatus === 'error' ? { text: syncError || 'Sync error.', tone: 'warn' } :
+    lastSynced ? { text: `Connected — last synced ${fmtLastSynced(lastSynced)}`, tone: 'ok' } :
+    { text: 'Connected — waiting for first sync…', tone: 'muted' });
+  // Stop polling (and clear any stale success message on either side)
+  // once the modal closes, so it doesn't keep running in the background
+  // or show last time's result if it's reopened.
+  watch(() => showConnectModal, () => { if (!showConnectModal) { pcOffer = null; stopPcPairPoll(); clearPcPairingExpiryTimer(); pcPairedDeviceName = null; pcJustPaired = false; pcOldAppRefused = false; pairSuccessName = null; scanAttempted = false; } });
+  // scanForHosts() runs for a fixed 10s then flips isScanning back to
+  // false on its own -- with nothing found, the button reverting to
+  // "Find my computer" would be the only signal, indistinguishable from "still
+  // running" or "silently failed." True only once a scan has actually
+  // completed with zero hosts, so it's not shown before any scan ran.
+  let scanFoundNothing = $derived(scanAttempted && !$isScanning && $discoveredHosts.length === 0);
+  watch(() => showConnectModal, () => { if (isTauri && showConnectModal !== pcConnectOpen) { pcConnectOpen = showConnectModal; if (showConnectModal) generatePcPairingCode(); } });
+  watch(() => [activeCategory, conflictCount, conflictsAttemptedFor, loadingConflicts], () => {
+    if (activeCategory === 'sync' && conflictCount > 0 && conflictCount !== conflictsAttemptedFor && !loadingConflicts) {
+      conflictsAttemptedFor = conflictCount;
+      loadConflicts();
+    }
+  });
+  watch(() => [activeCategory, deviceLastSeenLoaded], () => { if (activeCategory === 'sync' && !deviceLastSeenLoaded) loadDeviceLastSeen(); });
+  let backupScopeOptions = $derived([{ value: '', label: 'Everything' }, ...$projectsStore.map(p => ({ value: p._id!, label: p.name }))]);
+  let maintProgress = $derived(Math.round((maintSteps.filter(s => s.status === 'done' || s.status === 'skipped' || s.status === 'error').length / (maintSteps.length || 1)) * 100));
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
-<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if __introReady}
-<div class="settings-overlay" on:click|self={() => requestClose()} in:fade={scrimIn} out:fade={scrimOut}>
+<div class="settings-overlay" onclick={(e) => { if (e.target === e.currentTarget) requestClose(); }} in:fade={scrimIn} out:fade={scrimOut}>
   <div class="settings-panel" class:home={activeCategory === null} role="dialog" aria-modal="true" aria-label="Settings" bind:this={panelEl} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
     <div class="settings-body" class:detail-open={activeCategory !== null}>
       <nav class="settings-nav" aria-label="Settings sections">
@@ -1172,7 +1176,7 @@
           <p class="nav-sub">Everything here is saved on this PC.</p>
         </div>
         {#each CATEGORIES as cat (cat.key)}
-          <button class="nav-item" class:active={activeCategory === cat.key} class:needs={needsAttention[cat.key]} aria-current={activeCategory === cat.key ? 'page' : undefined} on:click={() => selectCategory(cat.key)}>
+          <button class="nav-item" class:active={activeCategory === cat.key} class:needs={needsAttention[cat.key]} aria-current={activeCategory === cat.key ? 'page' : undefined} onclick={() => selectCategory(cat.key)}>
             <svg viewBox={cat.vb ?? '0 0 18 18'} width="16" height="16" fill="none" stroke="currentColor" stroke-width={cat.vb ? 1.8 : 1.5} stroke-linecap="round" stroke-linejoin="round">{@html cat.icon}</svg>
             <span class="tile-text"><span class="tile-label">{cat.label}</span><span class="tile-status">{tileStatus[cat.key]}</span></span>
             {#if cat.key === 'sync' && conflictCount > 0}<span class="nav-badge">{conflictCount}</span>{/if}
@@ -1184,7 +1188,7 @@
       <div class="settings-detail">
         {#if activeCategory}
           <div class="detail-head">
-            <button class="back-btn" on:click={backToList} aria-label="Back to categories">
+            <button class="back-btn" onclick={backToList} aria-label="Back to categories">
               <svg viewBox="0 0 8 14" width="9" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="7,1 1,7 7,13"/></svg>
               <span class="back-word">Back</span>
             </button>
@@ -1265,39 +1269,39 @@
       {#if activeCategory === 'advanced' && syncEnabled}
         <!-- The only tab with anything actually buffered -- see
              saveSettings()'s comment below. -->
-        <button on:click={() => requestClose()}>Cancel</button>
-        <button class="save-btn" on:click={saveSettings}>Save &amp; restart sync</button>
+        <button onclick={() => requestClose()}>Cancel</button>
+        <button class="save-btn" onclick={saveSettings}>Save &amp; restart sync</button>
       {:else}
         <!-- Every other tab applies and persists on click, so this says
              "Done", not "Save": a Save here reads as "changes don't count
              until pressed". saveSettings() stays the handler (not a bare
              requestClose()): it's a no-op when nothing's buffered, so this
              stays correct if that ever changes. -->
-        <button class="save-btn" on:click={saveSettings}>Done</button>
+        <button class="save-btn" onclick={saveSettings}>Done</button>
       {/if}
     </div>
   </div>
 </div>
 
 {#if showConnectModal}
-  <div class="mini-modal-scrim" on:click|self={() => showConnectModal = false} in:fade={scrimIn} out:fade={scrimOut}>
+  <div class="mini-modal-scrim" onclick={(e) => { if (e.target === e.currentTarget) showConnectModal = false; }} in:fade={scrimIn} out:fade={scrimOut}>
     <div class="mini-modal" use:trapFocus role="dialog" aria-modal="true" aria-label={connectTitle} in:dialogIn out:dialogOut>
       <div class="mini-modal-head">
         <span class="mini-modal-title">{connectTitle}</span>
-        <button class="mini-modal-close" on:click={() => showConnectModal = false} aria-label="Close">✕</button>
+        <button class="mini-modal-close" onclick={() => showConnectModal = false} aria-label="Close">✕</button>
       </div>
       <div class="mini-modal-body">
         {#if isAndroid}
           {#if pairSuccessName}
             <p class="setting-hint success-hint">✓ Connected to "{pairSuccessName}" — syncing now.</p>
           {:else if !selectedHost}
-            <button class="export-btn" on:click={startDeviceScan} disabled={$isScanning}>
+            <button class="export-btn" onclick={startDeviceScan} disabled={$isScanning}>
               {$isScanning ? 'Looking for your computer…' : 'Find my computer'}
             </button>
             {#each $discoveredHosts as host (host.uuid)}
               <div class="setting-row">
                 <span class="storage-info">Found "{host.name}"</span>
-                <button class="export-btn" on:click={() => { selectedHost = host; stopScan(); }}>Connect</button>
+                <button class="export-btn" onclick={() => { selectedHost = host; stopScan(); }}>Connect</button>
               </div>
             {/each}
             {#if scanFoundNothing}
@@ -1351,12 +1355,12 @@
            and per-item "Keep this" inline too. -->
       {#if isAndroid && pairSuccessName}
         <div class="mini-modal-actions">
-          <button class="btn-primary" on:click={() => showConnectModal = false}>Done</button>
+          <button class="btn-primary" onclick={() => showConnectModal = false}>Done</button>
         </div>
       {:else if isAndroid && selectedHost}
         <div class="mini-modal-actions">
-          <button class="export-btn" on:click={() => { selectedHost = null; pairingCode = ''; pairingError = ''; pairingFailCount = 0; }} disabled={pairingBusy}>Cancel</button>
-          <button class="btn-primary" on:click={submitPairingCode} disabled={pairingBusy || !isPairingCodeComplete(pairingCode)}>
+          <button class="export-btn" onclick={() => { selectedHost = null; pairingCode = ''; pairingError = ''; pairingFailCount = 0; }} disabled={pairingBusy}>Cancel</button>
+          <button class="btn-primary" onclick={submitPairingCode} disabled={pairingBusy || !isPairingCodeComplete(pairingCode)}>
             {pairingBusy ? 'Connecting…' : 'Connect'}
           </button>
         </div>
@@ -1366,11 +1370,11 @@
              a new code" as the only visible control and making someone
              reach for the modal's own ✕ to confirm they're done. -->
         <div class="mini-modal-actions">
-          <button class="btn-primary" on:click={() => showConnectModal = false}>Done</button>
+          <button class="btn-primary" onclick={() => showConnectModal = false}>Done</button>
         </div>
       {:else if isTauri && (!pcOffer || pcPairingExpired) && !pcPairingBusy}
         <div class="mini-modal-actions">
-          <button class="btn-primary" on:click={generatePcPairingCode}>
+          <button class="btn-primary" onclick={generatePcPairingCode}>
             {pcOffer ? 'New code' : 'Try again'}
           </button>
         </div>
@@ -1380,11 +1384,11 @@
 {/if}
 
 {#if showConflictsModal}
-  <div class="mini-modal-scrim" on:click|self={() => showConflictsModal = false} in:fade={scrimIn} out:fade={scrimOut}>
+  <div class="mini-modal-scrim" onclick={(e) => { if (e.target === e.currentTarget) showConflictsModal = false; }} in:fade={scrimIn} out:fade={scrimOut}>
     <div class="mini-modal" use:trapFocus role="dialog" aria-modal="true" aria-label="Resolve conflicts" in:dialogIn out:dialogOut>
       <div class="mini-modal-head">
         <span class="mini-modal-title">Resolve conflicts</span>
-        <button class="mini-modal-close" on:click={() => showConflictsModal = false} aria-label="Close">✕</button>
+        <button class="mini-modal-close" onclick={() => showConflictsModal = false} aria-label="Close">✕</button>
       </div>
       <div class="mini-modal-body">
         <div class="setting-row">
@@ -1394,7 +1398,7 @@
             {:else if conflictCount}{conflictCount} conflict{conflictCount === 1 ? '' : 's'}
             {:else}No conflicts left{/if}
           </span>
-          <button class="export-btn" on:click={loadConflicts} disabled={loadingConflicts}>Refresh</button>
+          <button class="export-btn" onclick={loadConflicts} disabled={loadingConflicts}>Refresh</button>
         </div>
         {#each conflictList as c (c.docId)}
           <div class="conflict-item">
@@ -1414,7 +1418,7 @@
                     {v.doc.source ?? 'Unknown device'}{v.doc.source === deviceName ? ' (this device)' : ''}{v.isCurrent ? ' · shown now' : ''}{v.isNewest ? ' · newest' : ''}
                     — updated {fmtLastSynced(String(v.doc.updated_at ?? v.doc.created_at ?? ''))}
                   </span>
-                  <button class="export-btn" on:click={() => resolve(c, v)}>Keep this</button>
+                  <button class="export-btn" onclick={() => resolve(c, v)}>Keep this</button>
                 </div>
                 {#each c.differing as f}
                   <div class="conflict-field">
@@ -1432,11 +1436,11 @@
 {/if}
 
 {#if showMaintenanceModal}
-  <div class="mini-modal-scrim" on:click|self={() => showMaintenanceModal = false} in:fade={scrimIn} out:fade={scrimOut}>
+  <div class="mini-modal-scrim" onclick={(e) => { if (e.target === e.currentTarget) showMaintenanceModal = false; }} in:fade={scrimIn} out:fade={scrimOut}>
     <div class="mini-modal" use:trapFocus role="dialog" aria-modal="true" aria-label="Maintenance" in:dialogIn out:dialogOut>
       <div class="mini-modal-head">
         <span class="mini-modal-title">Maintenance</span>
-        <button class="mini-modal-close" on:click={() => showMaintenanceModal = false} aria-label="Close">✕</button>
+        <button class="mini-modal-close" onclick={() => showMaintenanceModal = false} aria-label="Close">✕</button>
       </div>
       <div class="mini-modal-body">
         <p class="setting-hint">
@@ -1483,12 +1487,12 @@
       </div>
       <div class="mini-modal-actions">
         {#if maintRunning}
-          <button class="export-btn" on:click={() => maintCancelled = true} disabled={maintCancelled}
+          <button class="export-btn" onclick={() => maintCancelled = true} disabled={maintCancelled}
                   title={maintCancelled ? 'The step already running has to finish first' : 'Stop after the current step'}>
             {maintCancelled ? 'Stopping after this step…' : 'Cancel'}
           </button>
         {/if}
-        <button class="btn-primary" on:click={runMaintenance} disabled={maintRunning}>
+        <button class="btn-primary" onclick={runMaintenance} disabled={maintRunning}>
           {maintRunning ? 'Running…' : maintSteps.some(s => s.status === 'done') ? 'Run Again' : 'Run Maintenance'}
         </button>
       </div>
@@ -1497,11 +1501,11 @@
 {/if}
 
 {#if importPreview}
-  <div class="mini-modal-scrim" on:click|self={cancelImport} in:fade={scrimIn} out:fade={scrimOut}>
+  <div class="mini-modal-scrim" onclick={(e) => { if (e.target === e.currentTarget) cancelImport(); }} in:fade={scrimIn} out:fade={scrimOut}>
     <div class="mini-modal" use:trapFocus role="dialog" aria-modal="true" aria-label="Restore from backup" in:dialogIn out:dialogOut>
       <div class="mini-modal-head">
         <span class="mini-modal-title">Restore from backup</span>
-        <button class="mini-modal-close" on:click={cancelImport} aria-label="Close">✕</button>
+        <button class="mini-modal-close" onclick={cancelImport} aria-label="Close">✕</button>
       </div>
       <div class="mini-modal-body">
         {#if importFileName}
@@ -1518,15 +1522,15 @@
         </p>
       </div>
       <div class="mini-modal-actions">
-        <button class="export-btn" on:click={cancelImport}>Cancel</button>
-        <button class="btn-primary" on:click={confirmImport}>Import {importPreview.toCreate} item{importPreview.toCreate === 1 ? '' : 's'}</button>
+        <button class="export-btn" onclick={cancelImport}>Cancel</button>
+        <button class="btn-primary" onclick={confirmImport}>Import {importPreview.toCreate} item{importPreview.toCreate === 1 ? '' : 's'}</button>
       </div>
     </div>
   </div>
 {/if}
 
 {#if newRecoveryCode}
-  <!-- No click-outside-to-close (no on:click|self here) and Escape is
+  <!-- No click-outside-to-close (no click on the scrim) and Escape is
        blocked in onWindowKeydown above — this can ONLY be dismissed via
        the explicit checkbox + button below. The code is shown exactly
        once; there's no "view it again later" since only its hash is
@@ -1543,14 +1547,14 @@
           written down). It will not be shown again.
         </p>
         <div class="recovery-code">{newRecoveryCode}</div>
-        <button class="export-btn recovery-copy-btn" on:click={copyRecoveryCode}>{recoveryCopied ? 'Copied' : 'Copy'}</button>
+        <button class="export-btn recovery-copy-btn" onclick={copyRecoveryCode}>{recoveryCopied ? 'Copied' : 'Copy'}</button>
         <label class="recovery-ack-row">
           <input type="checkbox" bind:checked={recoveryCodeSavedAck} />
           I've saved this code somewhere safe
         </label>
       </div>
       <div class="mini-modal-actions">
-        <button class="btn-primary" on:click={() => newRecoveryCode = null} disabled={!recoveryCodeSavedAck}>Continue</button>
+        <button class="btn-primary" onclick={() => newRecoveryCode = null} disabled={!recoveryCodeSavedAck}>Continue</button>
       </div>
     </div>
   </div>
@@ -1558,23 +1562,23 @@
 
 {#if showSpaceManager && SpaceManagerComp}
   {#key spaceManagerSession}
-    <svelte:component this={SpaceManagerComp} on:close={onSpaceManagerClosed} />
+    <SpaceManagerComp onclose={onSpaceManagerClosed} />
   {/key}
 {/if}
 
 {#if showTagManager && TagManagerComp}
   {#key tagManagerSession}
-    <svelte:component this={TagManagerComp} on:close={onTagManagerClosed} />
+    <TagManagerComp onclose={onTagManagerClosed} />
   {/key}
 {/if}
 {#if showCustomFieldManager && CustomFieldManagerComp}
   {#key customFieldManagerSession}
-    <svelte:component this={CustomFieldManagerComp} on:close={onCustomFieldManagerClosed} />
+    <CustomFieldManagerComp onclose={onCustomFieldManagerClosed} />
   {/key}
 {/if}
 {#if showArchivedProjectsManager && ArchivedProjectsManagerComp}
   {#key archivedProjectsManagerSession}
-    <svelte:component this={ArchivedProjectsManagerComp} on:close={onArchivedProjectsManagerClosed} />
+    <ArchivedProjectsManagerComp onclose={onArchivedProjectsManagerClosed} />
   {/key}
 {/if}
 {/if}
@@ -1707,7 +1711,7 @@
     .nav-item { position: relative; }
     .nav-item .nav-badge { position: absolute; top: 12px; right: 12px; }
     /* The conflict count already marks the corner; the dot would sit under it. */
-    .nav-item.needs:has(.nav-badge)::after { content: none; }
+    .nav-item.needs:has(:global(.nav-badge))::after { content: none; }
     .detail-head { display: flex; gap: .85rem; padding: 1.3rem 1.6rem .5rem; }
     .detail-title { font-size: var(--fs-xl); line-height: 1.2; }
     .back-btn {

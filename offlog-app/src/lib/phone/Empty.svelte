@@ -1,9 +1,15 @@
 <script lang="ts">
   // A whole screen with nothing to show: the logo's two loops drawn as a
   // line, a short title, one sentence. Sheets and error notes keep the plain
-  // .p-empty line; this is for screens only, so it stays rare.
-  export let title: string;
-  export let text = '';
+
+  interface Props {
+    // .p-empty line; this is for screens only, so it stays rare.
+    title: string;
+    text?: string;
+    children?: import('svelte').Snippet;
+  }
+
+  let { title, text = '', children }: Props = $props();
 </script>
 
 <div class="empty">
@@ -13,7 +19,7 @@
   </svg>
   <p class="t">{title}</p>
   {#if text}<p class="s">{text}</p>{/if}
-  <slot />
+  {@render children?.()}
 </div>
 
 <style>

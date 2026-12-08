@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { ICON } from '../shared/iconPaths';
   import { soften } from '../tagColors';
-  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { panelIn, panelOut, panelScrimIn, panelScrimOut, popIn, popOut, exitMs } from '../motion';
   import { createSpace, updateSpace, reorderSpaces, deleteSpace, getSpaces, subscribe, findSpacesByName } from '../db';
@@ -11,6 +12,12 @@
   import { trapFocus } from '../focusTrap';
   import type { SpaceDoc } from '../types';
   import { SPACE_ICONS, DEFAULT_SPACE_ICON_KEY, getSpaceIconSvg } from '../spaceIcons';
+
+  interface Props {
+    onclose?: () => void;
+  }
+
+  let { onclose }: Props = $props();
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -18,10 +25,9 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
-  const dispatch = createEventDispatcher<{ close: void }>();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -34,19 +40,19 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.panel(420));
+    setTimeout(() => onclose?.(), exitMs.panel(420));
   });
 
-  let items: SpaceDoc[] = [];
-  let editingId: string | null = null;
-  let editingName = '';
-  let newName = '';
-  let newColor = '#6366f1';
-  let newIcon = DEFAULT_SPACE_ICON_KEY;
-  let adding = false;
+  let items = $state.raw<SpaceDoc[]>([]);
+  let editingId = $state<string | null>(null);
+  let editingName = $state('');
+  let newName = $state('');
+  let newColor = $state('#6366f1');
+  let newIcon = $state.raw(DEFAULT_SPACE_ICON_KEY);
+  let adding = $state(false);
   // Duplicate-name nudge: a hint only, never blocking. See
   // findSpacesByName() in db.ts.
-  let duplicateSpaceHint = '';
+  let duplicateSpaceHint = $state('');
   async function checkSpaceNameDuplicate(name: string) {
     const trimmed = name.trim();
     if (!trimmed) { duplicateSpaceHint = ''; return; }
@@ -56,7 +62,7 @@
 
   // 'new' for the not-yet-created row, or a space's own _id — only one
   // icon picker open at a time, closed on any outside click.
-  let iconPickerFor: string | null = null;
+  let iconPickerFor = $state<string | null>(null);
   function toggleIconPicker(id: string) { iconPickerFor = iconPickerFor === id ? null : id; }
   function onDocClick(e: MouseEvent) {
     if (iconPickerFor && !(e.target as HTMLElement).closest('.icon-picker-wrap')) iconPickerFor = null;
@@ -88,7 +94,7 @@
 
   function startEdit(s: SpaceDoc) { editingId = s._id; editingName = s.name; }
   // Same nudge as adding: a rename can make a duplicate just as easily.
-  let editDupHint = '', editDupSeq = 0;
+  let editDupHint = $state(''), editDupSeq = 0;
   async function checkEditDuplicate(id: string, name: string, current: string) {
     const n = name.trim(), mine = ++editDupSeq;
     if (!n || n === current) { editDupHint = ''; return; }
@@ -97,8 +103,8 @@
       if (mine === editDupSeq) editDupHint = matches.length ? `A space named "${n}" already exists.` : '';
     } catch { editDupHint = ''; }
   }
-  $: editingSpace = items.find(s => s._id === editingId);
-  $: if (editingSpace) checkEditDuplicate(editingSpace._id, editingName, editingSpace.name); else editDupHint = '';
+  let editingSpace = $derived(items.find(s => s._id === editingId));
+  watch(() => [editingSpace, editingName], () => { if (editingSpace) checkEditDuplicate(editingSpace._id, editingName, editingSpace.name); else editDupHint = ''; });
 
   async function saveEdit(s: SpaceDoc) {
     if (editingId !== s._id) return; // Escape: the blur that follows must not save
@@ -145,7 +151,7 @@
   // of the Escape keydown handler's cancel — whichever runs first, the other
   // still runs after. Set before cancelling so a real cancel beats the
   // same-tick blur-submit. Same race as Sidebar.svelte's project-add flow.
-  let cancellingAddSpace = false;
+  let cancellingAddSpace = $state(false);
 
   async function addSpace() {
     if (cancellingAddSpace) return;
@@ -164,16 +170,16 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
-<!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 {#if __introReady}
-<div class="scrim" on:click|self={() => requestClose()} in:fade={panelScrimIn(420)} out:fade={panelScrimOut(420)}></div>
+<div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) requestClose(); }} in:fade={panelScrimIn(420)} out:fade={panelScrimOut(420)}></div>
 
 <div class="panel" role="dialog" aria-modal="true" aria-label="Spaces" use:trapFocus in:fly={panelIn(420)} out:fly={panelOut(420)}>
   <div class="panel-head">
     <span class="panel-title">Spaces</span>
-    <button class="close-btn" on:click={() => requestClose()} aria-label="Close">✕</button>
+    <button class="close-btn" onclick={() => requestClose()} aria-label="Close">✕</button>
   </div>
 
   <div class="item-list">
@@ -181,50 +187,50 @@
       {#each items as s, i (s._id)}
         <div class="row">
           <label class="swatch-wrap" title="Change color">
-            <input type="color" aria-label="Color of {s.name}" value={s.color} on:change={(e) => setColor(s, (e.target as HTMLInputElement).value)} />
+            <input type="color" aria-label="Color of {s.name}" value={s.color} onchange={(e) => setColor(s, (e.target as HTMLInputElement).value)} />
             <span class="swatch" style="background:{soften(s.color)}"></span>
           </label>
-  
+
           <div class="icon-picker-wrap">
-            <button type="button" class="icon-btn" title="Change icon" aria-label="Change icon" on:click={() => toggleIconPicker(s._id)}>
+            <button type="button" class="icon-btn" title="Change icon" aria-label="Change icon" onclick={() => toggleIconPicker(s._id)}>
               {@html getSpaceIconSvg(s)}
             </button>
             {#if iconPickerFor === s._id}
               <div class="icon-picker" in:fly={popIn} out:fly={popOut}>
                 {#each SPACE_ICONS as opt (opt.key)}
-                  <button type="button" class="icon-opt" class:selected={(s.icon ?? DEFAULT_SPACE_ICON_KEY) === opt.key} title={opt.key} on:click={() => setIcon(s, opt.key)}>
+                  <button type="button" class="icon-opt" class:selected={(s.icon ?? DEFAULT_SPACE_ICON_KEY) === opt.key} title={opt.key} onclick={() => setIcon(s, opt.key)}>
                     {@html `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${opt.svg}</svg>`}
                   </button>
                 {/each}
               </div>
             {/if}
           </div>
-  
+
           {#if editingId === s._id}
-            <!-- svelte-ignore a11y-autofocus -->
+            <!-- svelte-ignore a11y_autofocus -->
             <input
               class="name-input"
               autofocus
               bind:value={editingName}
-              on:keydown={(e) => { if (e.key === 'Enter') saveEdit(s); if (e.key === 'Escape') { e.stopPropagation(); editingId = null; } }}
-              on:blur={() => saveEdit(s)}
+              onkeydown={(e) => { if (e.key === 'Enter') saveEdit(s); if (e.key === 'Escape') { e.stopPropagation(); editingId = null; } }}
+              onblur={() => saveEdit(s)}
             />
           {:else}
-            <button class="name-btn" on:click={() => startEdit(s)}>{s.name}</button>
+            <button class="name-btn" onclick={() => startEdit(s)}>{s.name}</button>
           {/if}
-  
+
           <div class="reorder-btns">
-            <button on:click={() => move(i, -1)} disabled={i === 0} aria-label="Move {s.name} up" title="Move up">↑</button>
-            <button on:click={() => move(i, 1)} disabled={i === items.length - 1} aria-label="Move {s.name} down" title="Move down">↓</button>
+            <button onclick={() => move(i, -1)} disabled={i === 0} aria-label="Move {s.name} up" title="Move up">↑</button>
+            <button onclick={() => move(i, 1)} disabled={i === items.length - 1} aria-label="Move {s.name} down" title="Move down">↓</button>
           </div>
-  
+
           {#if s._id !== 'space:unsorted'}
-            <button class="delete-btn" on:click={() => remove(s)} title="Delete space" aria-label="Delete space"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg></button>
+            <button class="delete-btn" onclick={() => remove(s)} title="Delete space" aria-label="Delete space"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg></button>
           {/if}
         </div>
         {#if editingId === s._id && editDupHint}<p class="dup-name-hint">{editDupHint}</p>{/if}
       {/each}
-  
+
       {#if adding}
         <div class="row new-row">
           <label class="swatch-wrap" title="Pick a color">
@@ -232,33 +238,33 @@
             <span class="swatch" style="background:{soften(newColor)}"></span>
           </label>
           <div class="icon-picker-wrap">
-            <button type="button" class="icon-btn" title="Change icon" aria-label="Change icon" on:click={() => toggleIconPicker('new')}>
+            <button type="button" class="icon-btn" title="Change icon" aria-label="Change icon" onclick={() => toggleIconPicker('new')}>
               {@html `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${SPACE_ICONS.find(i => i.key === newIcon)!.svg}</svg>`}
             </button>
             {#if iconPickerFor === 'new'}
               <div class="icon-picker" in:fly={popIn} out:fly={popOut}>
                 {#each SPACE_ICONS as opt (opt.key)}
-                  <button type="button" class="icon-opt" class:selected={newIcon === opt.key} title={opt.key} on:click={() => { newIcon = opt.key; iconPickerFor = null; }}>
+                  <button type="button" class="icon-opt" class:selected={newIcon === opt.key} title={opt.key} onclick={() => { newIcon = opt.key; iconPickerFor = null; }}>
                     {@html `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${opt.svg}</svg>`}
                   </button>
                 {/each}
               </div>
             {/if}
           </div>
-          <!-- svelte-ignore a11y-autofocus -->
+          <!-- svelte-ignore a11y_autofocus -->
           <input
             class="name-input"
             autofocus
             placeholder="Space name…"
             bind:value={newName}
-            on:input={() => checkSpaceNameDuplicate(newName)}
-            on:keydown={(e) => { if (e.key === 'Enter') addSpace(); if (e.key === 'Escape') { e.stopPropagation(); cancellingAddSpace = true; adding = false; duplicateSpaceHint = ''; } }}
-            on:blur={addSpace}
+            oninput={() => checkSpaceNameDuplicate(newName)}
+            onkeydown={(e) => { if (e.key === 'Enter') addSpace(); if (e.key === 'Escape') { e.stopPropagation(); cancellingAddSpace = true; adding = false; duplicateSpaceHint = ''; } }}
+            onblur={addSpace}
           />
         </div>
         {#if duplicateSpaceHint}<p class="dup-name-hint">{duplicateSpaceHint}</p>{/if}
       {:else}
-        <button class="add-btn" on:click={() => { adding = true; newName = ''; newColor = '#6366f1'; cancellingAddSpace = false; }}>+ New space</button>
+        <button class="add-btn" onclick={() => { adding = true; newName = ''; newColor = '#6366f1'; cancellingAddSpace = false; }}>+ New space</button>
       {/if}
     </div>
   </div>

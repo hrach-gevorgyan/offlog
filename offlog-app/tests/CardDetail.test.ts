@@ -32,7 +32,7 @@ vi.mock('../src/lib/db', () => ({
   getAllTags: (...args: unknown[]) => getAllTags(...args),
   getTagColorOverrides: vi.fn().mockResolvedValue({}),
   ensureFreshTagColor: vi.fn().mockResolvedValue(undefined),
-  getCustomFieldDefs: vi.fn().mockResolvedValue([]),
+  getCustomFieldDefs: () => getCustomFieldDefs(),
   findTasksByTitleInProject: vi.fn().mockResolvedValue([]),
   findSimilarNotes: vi.fn().mockResolvedValue([]),
   getRelatedTasks: (...args: unknown[]) => getRelatedTasks(...args),
@@ -65,6 +65,7 @@ const fileSpies = vi.hoisted(() => ({ open: vi.fn(), save: vi.fn(), ask: vi.fn()
 vi.mock('../src/lib/desktop/openNotice', () => ({ askOpenFile: (...a: unknown[]) => fileSpies.ask(...a) }));
 vi.mock('../src/config', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/config')>()), isTauri: () => fileSpies.tauri.on }));
 
+const getCustomFieldDefs = vi.fn().mockResolvedValue([]);
 const addAttachment = vi.fn().mockResolvedValue({ attachments: [{ key: 'att:1', filename: 'notes.txt', size: 12, content_type: 'text/plain', added_at: '2026-08-26T00:00:00.000Z' }] });
 const reloadTasks = vi.fn().mockResolvedValue(undefined);
 const showError = vi.fn();
@@ -886,5 +887,24 @@ describe('nothing typed is lost', () => {
     await fireEvent.click(u.getByLabelText('Close'));
     await waitFor(() => expect(reloadTasks).toHaveBeenCalled());
     expect(updateTask).not.toHaveBeenCalled();
+  });
+});
+
+describe('CardDetail custom fields', () => {
+  it('a typed value counts at once and is saved', async () => {
+    getCustomFieldDefs.mockResolvedValueOnce([{ id: 'field:a', name: 'Client', type: 'text' }]);
+    const { container, getByLabelText, findByText } = render(CardDetail, { props: { task: mkTask({ custom_values: { 'field:a': 'x' } }), project: mkProject() } });
+    await fireEvent.click(container.querySelector('.extras-toggle')!);
+    const block = (await findByText('Fields')).closest('.extra-block')!;
+    const count = () => block.querySelector('.checklist-progress')?.textContent;
+    await waitFor(() => expect(count()).toBe('1'));
+    await fireEvent.click(block.querySelector('.extra-block-toggle')!);
+    await fireEvent.input(getByLabelText('Client'), { target: { value: '' } });
+    await waitFor(() => expect(count()).toBeUndefined());
+    await fireEvent.input(getByLabelText('Client'), { target: { value: 'Acme' } });
+    await waitFor(() => expect(count()).toBe('1'));
+    await fireEvent.click(getByLabelText('Close'));
+    await waitFor(() => expect(updateTask).toHaveBeenCalled());
+    expect(updateTask.mock.calls[0][1].custom_values).toEqual({ 'field:a': 'Acme' });
   });
 });

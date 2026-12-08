@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { ICON } from '../shared/iconPaths';
-  import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { fade, fly, scale, slide } from 'svelte/transition';
   import { scrimIn, scrimOut, centredIn, centredOut, popIn, popOut, revealIn, revealOut, exitMs } from '../motion';
   import type { TaskDoc, ProjectDoc, CustomFieldDef, TaskAttachment } from '../types';
@@ -38,22 +39,28 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
   // The same per-tag color used everywhere else (Board cards, filters) --
   // one-time fetch, not a live subscribe, since an override changing while
   // this exact card is open is not worth the extra machinery.
-  let tagColorOverrides: Record<string, string> = {};
+  let tagColorOverrides = $state.raw<Record<string, string>>({});
   onMount(() => { getTagColorOverrides().then(o => tagColorOverrides = o).catch(() => {}); });
 
   // Kept as opened: while this instance still saves on its way out, the parent's
   // value may already be the next task, or none.
-  let taskProp: TaskDoc, projectProp: ProjectDoc;
-  export { taskProp as task, projectProp as project };
-  const task = taskProp, project = projectProp;
+  interface Props {
+    task: TaskDoc;
+    project: ProjectDoc;
+    onclose?: () => void;
+    onopenRelated?: (detail: string) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void; openRelated: string }>();
+  let { task: taskProp, project: projectProp, onclose, onopenRelated }: Props = $props();
+
+  const task = untrack(() => taskProp), project = untrack(() => projectProp);
+
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -75,7 +82,7 @@
   const layer = closeOnBack(() => {
     saveOnTheWay();
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.medium);
+    setTimeout(() => onclose?.(), exitMs.medium);
   });
   // A save that outlives the window must not navigate back from what replaced it.
   function requestClose() { if (!destroyed) layer(); }
@@ -94,7 +101,7 @@
   // The status pills scroll sideways when they don't fit: each edge fades
   // while more pills sit past it, a mouse wheel scrolls the row, and the
   // current status is brought into view when the editor opens.
-  let stFadeStart = false, stFadeEnd = false;
+  let stFadeStart = $state(false), stFadeEnd = $state(false);
   function statusScroll(bar: HTMLElement) {
     const set = () => {
       stFadeStart = bar.scrollLeft > 1;
@@ -123,8 +130,8 @@
     { label: '1 month', days: 0, months: 1 },
   ];
 
-  let title = task.title;
-  let body = task.body;
+  let title = $state.raw(task.title);
+  let body = $state.raw(task.body);
 
   // Duplicate nudges never block saving — see utils.ts's header comment.
   // Debounced because both re-fire on every keystroke via the two-way
@@ -136,9 +143,8 @@
   // otherwise overwrite the answer for what is typed now. A plain const
   // object, so bumping it never re-triggers a reactive block.
   const latestQuery = { title: 0, notes: 0, links: 0 };
-  let duplicateTitleHint = '';
+  let duplicateTitleHint = $state('');
   let titleCheckTimer: ReturnType<typeof setTimeout> | undefined;
-  $: { clearTimeout(titleCheckTimer); titleCheckTimer = setTimeout(() => checkTitleDuplicate(title, project._id, task._id), 350); }
   async function checkTitleDuplicate(t: string, projectId: string, excludeId?: string) {
     const seq = ++latestQuery.title;
     if (!t.trim()) { duplicateTitleHint = ''; return; }
@@ -149,9 +155,8 @@
     } catch { /* a nudge only; a failed lookup just shows none */ }
   }
 
-  let similarNotesHint = '';
+  let similarNotesHint = $state('');
   let notesCheckTimer: ReturnType<typeof setTimeout> | undefined;
-  $: { clearTimeout(notesCheckTimer); notesCheckTimer = setTimeout(() => checkNotesSimilarity(body, task._id), 350); }
   async function checkNotesSimilarity(text: string, excludeId?: string) {
     const seq = ++latestQuery.notes;
     try {
@@ -168,27 +173,20 @@
     clearTimeout(titleCheckTimer); clearTimeout(notesCheckTimer);
     for (const url of Object.values(thumbnailUrls)) URL.revokeObjectURL(url);
   });
-  $: if (showAttachmentsBlock) ensureThumbnails();
-  let priority = task.priority;
+  let priority = $state.raw(task.priority);
   // The picker works in strings; priority stays 1|2|3 for persist().
-  let priorityStr = String(priority);
-  $: priority = (Number(priorityStr) || 1) as 1 | 2 | 3;
+  let priorityStr = $state.raw(untrack(() => String(priority)));
   const statusOptions = project.columns.map(col => ({ value: col.id, label: col.name }));
   const priorityOptions = [
     { value: '1', label: 'Low', dotColor: PRIORITY_COLOR[1] },
     { value: '2', label: 'Medium', dotColor: PRIORITY_COLOR[2] },
     { value: '3', label: 'High', dotColor: PRIORITY_COLOR[3] },
   ];
-  let due_date = task.due_date ?? '';
+  let due_date = $state.raw(task.due_date ?? '');
   const reminderAtOpen = task.reminder_at ? isoToLocalInput(task.reminder_at) : '';
-  let reminder_at = reminderAtOpen;
-  let remindOnDue = task.remindOnDue ?? false;
+  let reminder_at = $state.raw(reminderAtOpen);
+  let remindOnDue = $state.raw(task.remindOnDue ?? false);
 
-  // Only a changed date moves it: recomputing on open would replace a snoozed
-  // or already shown reminder, and ring it again.
-  $: if (remindOnDue && due_date) reminder_at = task.remindOnDue && due_date === task.due_date ? reminderAtOpen : dueDateToReminderInput(due_date);
-  // With no date left the reminder has nothing to follow, and its controls are off.
-  $: if (remindOnDue && !due_date) { remindOnDue = false; if (task.due_date) reminder_at = ''; }
   // Recurrence needs a due_date to advance from — see db.ts's
   // spawnNextRecurrence() comment. Clearing the due date while a repeat
   // rule is set would leave a rule nothing can act on, so clear it too
@@ -206,42 +204,38 @@
     { value: 'weekly', label: 'Week' },
     { value: 'monthly', label: 'Month' },
   ];
-  let recurrenceStr = task.recurrence ?? '';
-  $: if (!due_date && recurrenceStr) recurrenceStr = '';
-  $: recurrence = (recurrenceStr || null) as 'daily' | 'weekly' | 'monthly' | null;
+  let recurrenceStr = $state.raw(task.recurrence ?? '');
   // Custom recurrence intervals: every N days/weeks/months, plus a
   // "weekdays only" toggle for daily. Kept as a plain string bound to the
   // number input (not a number directly) so an in-progress empty/partial
   // edit doesn't collapse to NaN -- recurrenceInterval below is the
   // derived, clamped value actually sent on save.
-  let recurrenceIntervalStr = String(task.recurrenceInterval ?? 1);
-  $: recurrenceInterval = Math.max(1, Math.min(365, parseInt(recurrenceIntervalStr, 10) || 1));
-  let recurrenceWeekdaysOnly = task.recurrenceWeekdaysOnly ?? false;
-  let column_id = task.column_id;
-  let tags: string[] = [...(task.tags ?? [])];
-  let pinned = task.pinned ?? false;
+  let recurrenceIntervalStr = $state.raw(String(task.recurrenceInterval ?? 1));
+  let recurrenceWeekdaysOnly = $state.raw(task.recurrenceWeekdaysOnly ?? false);
+  let column_id = $state.raw(task.column_id);
+  let tags = $state.raw<string[]>([...(task.tags ?? [])]);
+  let pinned = $state.raw(task.pinned ?? false);
   // Flat, not nested/reorderable. Batched into persist() like tags/custom
   // fields, not an immediate write per toggle — consistent with every
   // other field in this form.
-  let checklist: { text: string; done: boolean }[] = (task.checklist ?? []).map(i => ({ ...i }));
-  let checklistInput = '';
-  $: duplicateChecklistItems = findDuplicateChecklistItems(checklist);
-  let tagInput = '';
-  let tagSuggestions: string[] = [];
-  let otherTagSuggestions: string[] = [];
-  let allTags: string[] = [];
-  let projectTags: string[] = [];
+  let checklist = $state.raw<{ text: string; done: boolean }[]>((task.checklist ?? []).map(i => ({ ...i })));
+  let checklistInput = $state('');
+  let tagInput = $state('');
+  let tagSuggestions = $state.raw<string[]>([]);
+  let otherTagSuggestions = $state.raw<string[]>([]);
+  let allTags = $state.raw<string[]>([]);
+  let projectTags = $state.raw<string[]>([]);
   let saving = false;
-  let showHistory = false;
+  let showHistory = $state(false);
 
   // Task linking, non-directional "related to" only. Batched into persist()
   // like every other field on this card -- add/remove just edit this local
   // list; the diff against originalRelatedIds is replayed as real
   // linkRelatedTask()/unlinkRelatedTask() calls when Save is actually
   // clicked, so closing the card any other way discards it same as a tag.
-  let relatedTasks: TaskDoc[] = [];
-  let linkInput = '';
-  let linkSuggestions: TaskDoc[] = [];
+  let relatedTasks = $state.raw<TaskDoc[]>([]);
+  let linkInput = $state('');
+  let linkSuggestions = $state.raw<TaskDoc[]>([]);
   let originalRelatedIds = new Set<string>();
 
   async function loadRelatedTasks() {
@@ -251,7 +245,7 @@
 
   // "Blocked by" — same batched pattern, its own list and field: Related stays
   // non-directional and dependency-free. Both show in LinkedBlock.
-  let blockingTasks: TaskDoc[] = [];
+  let blockingTasks = $state.raw<TaskDoc[]>([]);
   let originalBlockedByIds = new Set<string>();
 
   async function loadBlockingTasks() {
@@ -259,15 +253,12 @@
     originalBlockedByIds = new Set(blockingTasks.map(t => t._id!));
   }
 
-  $: lastColByProject = Object.fromEntries($projects.map(p => [p._id, p.columns.at(-1)?.id]));
-  $: unresolvedBlockers = blockingTasks.filter(b => !isBlockerResolved(b, lastColByProject));
-
   // Field definitions are global (Settings → Organize → Manage Custom
   // Fields), not managed from here — CardDetail only reads and fills in
   // values. custom_values stays keyed by field id, not name (see
   // types.ts), so a field rename in Settings doesn't orphan values.
-  let customFields: CustomFieldDef[] = [];
-  let customValues: Record<string, string | number | null> = { ...(task.custom_values ?? {}) };
+  let customFields = $state.raw<CustomFieldDef[]>([]);
+  let customValues = $state.raw<Record<string, string | number | null>>({ ...(task.custom_values ?? {}) });
 
   // Only the due date *value* is mandatory (joining Status/Priority/
   // Tags); Repeat and Reminder live in Extras along with Checklist/Custom
@@ -275,31 +266,28 @@
   // title, always open: they are what the person wrote, not an extra. Extras always
   // starts collapsed, regardless of what is already filled in underneath
   // -- never auto-open it just because it has content.
-  let showExtras = false;
+  let showExtras = $state(false);
   // Each of the blocks inside Extras has its own collapse, under the
   // same never-auto-open rule as the outer Extras toggle: each stays
   // collapsed until clicked, regardless of whether it has content.
-  let showRepeatReminder = false;
-  let showChecklistBlock = false;
-  let showCustomFieldsBlock = false;
-  let showLinkedBlock = false;
-  let showAttachmentsBlock = false;
+  let showRepeatReminder = $state(false);
+  let showChecklistBlock = $state(false);
+  let showCustomFieldsBlock = $state(false);
+  let showLinkedBlock = $state(false);
+  let showAttachmentsBlock = $state(false);
   // Cap how many custom fields show by default — a project with a dozen
   // fields defined shouldn't turn every card into a long form. Anything
   // past the cap is one click away, not hidden entirely.
   const VISIBLE_FIELD_CAP = 3;
-  let showAllFields = false;
-  $: visibleFields = showAllFields ? customFields : customFields.slice(0, VISIBLE_FIELD_CAP);
-
-  $: extrasSummaryLines = formatExtrasSummary(reminder_at, recurrence, recurrenceInterval, recurrenceWeekdaysOnly, checklist, relatedTasks, blockingTasks, unresolvedBlockers.length, attachments, '');
+  let showAllFields = $state(false);
 
   // Delete/Archive/Duplicate/history all live in one "⋯" menu — same
   // click-outside-closes pattern CustomSelect.svelte uses, not a new
   // mechanism. Created/Updated timestamps deliberately aren't repeated
   // here: the History panel already shows them once opened.
-  let showActionsMenu = false;
-  let menuTriggerEl: HTMLButtonElement;
-  let menuPanelEl: HTMLDivElement;
+  let showActionsMenu = $state(false);
+  let menuTriggerEl = $state<HTMLButtonElement>()!;
+  let menuPanelEl = $state<HTMLDivElement>()!;
   function onWindowClick(e: MouseEvent) {
     if (!showActionsMenu) return;
     const t = e.target as Node;
@@ -310,11 +298,9 @@
   // "Move to project" opens its list beside the menu. The panel scrolls and
   // would clip it, so it is fixed to the window, kept inside it, and closes
   // when the panel scrolls or the window resizes.
-  let moveItemEl: HTMLButtonElement;
-  let moveListEl: HTMLDivElement;
-  let movePlace: { left: number; top: number } | null = null;
-  $: if (!showActionsMenu) movePlace = null;
-  $: projectGroups = groupProjects($spaces, $projects);
+  let moveItemEl = $state<HTMLButtonElement>()!;
+  let moveListEl = $state<HTMLDivElement>()!;
+  let movePlace = $state.raw<{ left: number; top: number } | null>(null);
   const MOVE_GAP = 6, MOVE_EDGE = 12;
   async function toggleMoveList() {
     if (movePlace) { movePlace = null; return; }
@@ -335,7 +321,7 @@
   // TaskHistoryPanel is only ever needed if the user clicks "Show history" —
   // loading it as a dynamic import keeps its query/formatting logic out of
   // the main bundle for the common case where nobody opens it.
-  let TaskHistoryPanelComp: typeof import('../shared/TaskHistoryPanel.svelte').default | null = null;
+  let TaskHistoryPanelComp = $state.raw<typeof import('../shared/TaskHistoryPanel.svelte').default | null>(null);
   let loadingHistory = false;
 
   onDestroy(holdModal());
@@ -361,20 +347,6 @@
       showError('Could not load task history. Please try again.');
     } finally {
       loadingHistory = false;
-    }
-  }
-
-  // Tags already used in *this* project are the most likely match, so
-  // they're suggested first; tags from elsewhere are still offered, as a
-  // clearly separate secondary group rather than one flat list.
-  $: {
-    const q = tagInput.trim().toLowerCase();
-    if (q) {
-      tagSuggestions = projectTags.filter(t => t.startsWith(q) && !tags.includes(t));
-      otherTagSuggestions = allTags.filter(t => t.startsWith(q) && !tags.includes(t) && !projectTags.includes(t));
-    } else {
-      tagSuggestions = [];
-      otherTagSuggestions = [];
     }
   }
 
@@ -421,7 +393,6 @@
     if (e.key === 'Backspace' && !tagInput && tags.length) { tags = tags.slice(0, -1); }
   }
 
-  $: searchLinks(linkInput.trim(), relatedTasks, blockingTasks);
   function searchLinks(q: string, related: TaskDoc[], blocking: TaskDoc[]) {
     const seq = ++latestQuery.links;
     if (!q) { linkSuggestions = []; return; }
@@ -504,18 +475,13 @@
   // it, keyed by a temporary "pending:N" id that doubles as the #each key
   // AttachmentsBlock uses and what removeAttachment() matches on.
   interface PendingAttachment { key: string; filename: string; content_type: string; size: number; base64Data: string }
-  let savedAttachments: TaskAttachment[] = [...(task.attachments ?? [])];
-  let removedAttachmentKeys = new Set<string>();
-  let pendingAttachments: PendingAttachment[] = [];
+  let savedAttachments = $state.raw<TaskAttachment[]>([...(task.attachments ?? [])]);
+  let removedAttachmentKeys = $state.raw(new Set<string>());
+  let pendingAttachments = $state.raw<PendingAttachment[]>([]);
   let pendingAttachmentSeq = 0;
-  let attachmentBusy = false;
-  let attachmentError = '';
-  let thumbnailUrls: Record<string, string> = {};
-
-  $: attachments = [
-    ...savedAttachments.filter(a => !removedAttachmentKeys.has(a.key)),
-    ...pendingAttachments.map(p => ({ key: p.key, filename: p.filename, content_type: p.content_type, size: p.size, added_at: '' } as TaskAttachment)),
-  ];
+  let attachmentBusy = $state(false);
+  let attachmentError = $state('');
+  let thumbnailUrls = $state<Record<string, string>>({});
 
   // Returns why the file could not be attached, or null on success. It must
   // NOT write attachmentError itself: picking several files at once runs this
@@ -544,7 +510,6 @@
       pendingAttachments = [...pendingAttachments, { key, filename: out.filename, content_type, size: out.size, base64Data: out.base64Data }];
       if (isAttachmentImage(out.filename)) {
         thumbnailUrls[key] = URL.createObjectURL(base64ToBlob(out.base64Data, content_type));
-        thumbnailUrls = thumbnailUrls;
       }
       return null;
     } catch {
@@ -577,7 +542,7 @@
     document.querySelector('.attachments-field')?.scrollIntoView?.({ block: 'nearest' });
   }
 
-  let dropping = false;
+  let dropping = $state(false);
   const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
   function onFileDragOver(e: DragEvent) {
     if (!hasFiles(e)) return;
@@ -650,7 +615,7 @@
     } else {
       removedAttachmentKeys = new Set([...removedAttachmentKeys, key]);
     }
-    if (thumbnailUrls[key]) { URL.revokeObjectURL(thumbnailUrls[key]); delete thumbnailUrls[key]; thumbnailUrls = thumbnailUrls; }
+    if (thumbnailUrls[key]) { URL.revokeObjectURL(thumbnailUrls[key]); delete thumbnailUrls[key]; }
   }
 
   // Only ever needed for already-saved attachments -- a pending one gets its
@@ -664,7 +629,6 @@
         // A second pass or a closed window got here first: no URL to leak.
         if (destroyed || thumbnailUrls[a.key]) continue;
         thumbnailUrls[a.key] = URL.createObjectURL(blob as Blob);
-        thumbnailUrls = thumbnailUrls;
       } catch { /* thumbnail is a nice-to-have, not worth surfacing an error for */ }
     }
   }
@@ -820,7 +784,7 @@
   }
 
   // An archived task reached from search: it can be put back where it was.
-  let archived = !!task.archived;
+  let archived = $state.raw(!!task.archived);
   async function restoreFromArchive() {
     try {
       await unarchiveTask(task._id!);
@@ -886,47 +850,84 @@
       showError('Could not skip to the next occurrence. Please try again.');
     }
   }
+  watch(() => [title, project, task], () => { clearTimeout(titleCheckTimer); titleCheckTimer = setTimeout(() => checkTitleDuplicate(title, project._id, task._id), 350); });
+  watch(() => [body, task], () => { clearTimeout(notesCheckTimer); notesCheckTimer = setTimeout(() => checkNotesSimilarity(body, task._id), 350); });
+  watch(() => showAttachmentsBlock, () => { if (showAttachmentsBlock) ensureThumbnails(); });
+  watch(() => priorityStr, () => { priority = (Number(priorityStr) || 1) as 1 | 2 | 3; });
+  // With no date left the reminder has nothing to follow, and its controls are off.
+  watch(() => [remindOnDue, due_date, task], () => { if (remindOnDue && !due_date) { remindOnDue = false; if (task.due_date) reminder_at = ''; } });
+  // Only a changed date moves it: recomputing on open would replace a snoozed
+  // or already shown reminder, and ring it again.
+  watch(() => [remindOnDue, due_date, task, reminderAtOpen], () => { if (remindOnDue && due_date) reminder_at = task.remindOnDue && due_date === task.due_date ? reminderAtOpen : dueDateToReminderInput(due_date); });
+  watch(() => [due_date, recurrenceStr], () => { if (!due_date && recurrenceStr) recurrenceStr = ''; });
+  let recurrence = $derived((recurrenceStr || null) as 'daily' | 'weekly' | 'monthly' | null);
+  let recurrenceInterval = $derived(Math.max(1, Math.min(365, parseInt(recurrenceIntervalStr, 10) || 1)));
+  let duplicateChecklistItems = $derived(findDuplicateChecklistItems(checklist));
+  let lastColByProject = $derived(Object.fromEntries($projects.map(p => [p._id, p.columns.at(-1)?.id])));
+  let unresolvedBlockers = $derived(blockingTasks.filter(b => !isBlockerResolved(b, lastColByProject)));
+  let visibleFields = $derived(showAllFields ? customFields : customFields.slice(0, VISIBLE_FIELD_CAP));
+  let attachments = $derived([
+    ...savedAttachments.filter(a => !removedAttachmentKeys.has(a.key)),
+    ...pendingAttachments.map(p => ({ key: p.key, filename: p.filename, content_type: p.content_type, size: p.size, added_at: '' } as TaskAttachment)),
+  ]);
+  let extrasSummaryLines = $derived(formatExtrasSummary(reminder_at, recurrence, recurrenceInterval, recurrenceWeekdaysOnly, checklist, relatedTasks, blockingTasks, unresolvedBlockers.length, attachments, ''));
+  watch(() => showActionsMenu, () => { if (!showActionsMenu) movePlace = null; });
+  let projectGroups = $derived(groupProjects($spaces, $projects));
+  // Tags already used in *this* project are the most likely match, so
+  // they're suggested first; tags from elsewhere are still offered, as a
+  // clearly separate secondary group rather than one flat list.
+  watch(() => [tagInput, projectTags, tags, allTags], () => {
+    const q = tagInput.trim().toLowerCase();
+    if (q) {
+      tagSuggestions = projectTags.filter(t => t.startsWith(q) && !tags.includes(t));
+      otherTagSuggestions = allTags.filter(t => t.startsWith(q) && !tags.includes(t) && !projectTags.includes(t));
+    } else {
+      tagSuggestions = [];
+      otherTagSuggestions = [];
+    }
+  });
+  watch(() => [linkInput, relatedTasks, blockingTasks], () => searchLinks(linkInput.trim(), relatedTasks, blockingTasks));
 </script>
 
-<svelte:window on:paste|capture={onFilePaste} on:keydown={onWindowKeydown} on:click={onWindowClick} on:resize={closeMoveList} />
+<svelte:window onpastecapture={onFilePaste} onkeydown={onWindowKeydown} onclick={onWindowClick} onresize={closeMoveList} />
 
-<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if __introReady}
-<div class="overlay" on:dragover|capture={onFileDragOver} on:dragleave={onFileDragLeave} on:drop|capture={onFileDrop} on:click|self={finish} in:fade={scrimIn} out:fade={scrimOut}>
-  <div class="panel" class:dropping role="dialog" aria-modal="true" aria-label="Edit task" on:scroll={closeMoveList} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
+<div class="overlay" ondragovercapture={onFileDragOver} ondragleave={onFileDragLeave} ondropcapture={onFileDrop} onclick={(e) => { if (e.target === e.currentTarget) finish(); }} in:fade={scrimIn} out:fade={scrimOut}>
+  <div class="panel" class:dropping role="dialog" aria-modal="true" aria-label="Edit task" onscroll={closeMoveList} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
     <div class="panel-header">
-      <textarea class="title-input" bind:value={title} aria-label="Task title" placeholder="Task title" rows="1" on:input={(e) => { const t = e.currentTarget; t.style.height='auto'; t.style.height=t.scrollHeight+'px'; }}></textarea>
+      <textarea class="title-input" bind:value={title} aria-label="Task title" placeholder="Task title" rows="1" oninput={(e) => { const t = e.currentTarget; t.style.height='auto'; t.style.height=t.scrollHeight+'px'; }}></textarea>
       <div class="menu-wrap">
-        <button type="button" class="menu-trigger" bind:this={menuTriggerEl} on:click={() => showActionsMenu = !showActionsMenu} aria-label="More actions" aria-expanded={showActionsMenu}>
+        <button type="button" class="menu-trigger" bind:this={menuTriggerEl} onclick={() => showActionsMenu = !showActionsMenu} aria-label="More actions" aria-expanded={showActionsMenu}>
           <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="3" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="13" cy="8" r=".9"/></svg>
         </button>
         {#if showActionsMenu}
           <div class="actions-menu glass pop" bind:this={menuPanelEl} in:fly={popIn} out:fly={popOut}>
-            <button type="button" class="menu-item" on:click={() => { showActionsMenu = false; pinned = !pinned; }}>
+            <button type="button" class="menu-item" onclick={() => { showActionsMenu = false; pinned = !pinned; }}>
               <PinStar size={14} filled={pinned} stroked />
               {pinned ? 'Unpin' : 'Pin to top'}
             </button>
-            <button type="button" class="menu-item" on:click={() => { showActionsMenu = false; loadHistory(); }}>
+            <button type="button" class="menu-item" onclick={() => { showActionsMenu = false; loadHistory(); }}>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.history}</svg>
               {showHistory ? 'Hide history' : 'Show history'}
             </button>
-            <button type="button" class="menu-item" on:click={() => { showActionsMenu = false; if (archived) restoreFromArchive(); else archive(); }}>
+            <button type="button" class="menu-item" onclick={() => { showActionsMenu = false; if (archived) restoreFromArchive(); else archive(); }}>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.archive}</svg>
               {archived ? 'Restore from archive' : 'Archive'}
             </button>
             {#if $projects.length > 1}
-              <button type="button" class="menu-item" class:open={movePlace} bind:this={moveItemEl} aria-expanded={!!movePlace} on:click={toggleMoveList}>
+              <button type="button" class="menu-item" class:open={movePlace} bind:this={moveItemEl} aria-expanded={!!movePlace} onclick={toggleMoveList}>
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.moveTo}</svg>
                 Move to project
                 <svg class="menu-more" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
               </button>
             {/if}
-            <button type="button" class="menu-item" on:click={() => { showActionsMenu = false; duplicate(); }}>
+            <button type="button" class="menu-item" onclick={() => { showActionsMenu = false; duplicate(); }}>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.copy}</svg>
               Duplicate
             </button>
             <div class="menu-divider"></div>
-            <button type="button" class="menu-item menu-item-danger" on:click={() => { showActionsMenu = false; softDelete(); }}>
+            <button type="button" class="menu-item menu-item-danger" onclick={() => { showActionsMenu = false; softDelete(); }}>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
               Delete
             </button>
@@ -937,7 +938,7 @@
             {#each projectGroups as g (g.id)}
               {#if g.name}<div class="move-space"><i style:background={g.dot}></i><span>{g.name}</span></div>{/if}
               {#each g.items as p (p._id)}
-                <button type="button" class="menu-item" aria-pressed={p._id === project._id} on:click={() => moveToProject(p)}>
+                <button type="button" class="menu-item" aria-pressed={p._id === project._id} onclick={() => moveToProject(p)}>
                   <span class="move-name">{p.name}</span>
                   {#if p._id === project._id}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>{/if}
                 </button>
@@ -946,7 +947,7 @@
           </div>
         {/if}
       </div>
-      <button class="close-btn" on:click={finish} aria-label="Close">
+      <button class="close-btn" onclick={finish} aria-label="Close">
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
       </button>
     </div>
@@ -955,7 +956,7 @@
     <!-- Every status as a pill, the current one lifted; the last one is done. -->
     <div class="status-bar" class:fade-start={stFadeStart} class:fade-end={stFadeEnd} use:statusScroll role="group" aria-label="Status">
       {#each statusOptions as o (o.value)}
-        <button type="button" class="st" class:on={column_id === o.value} aria-pressed={column_id === o.value} on:click={() => column_id = o.value}>{o.label}</button>
+        <button type="button" class="st" class:on={column_id === o.value} aria-pressed={column_id === o.value} onclick={() => column_id = o.value}>{o.label}</button>
       {/each}
     </div>
 
@@ -966,14 +967,14 @@
         <!-- Picker and shortcut pills share one row; the picker keeps a
              fixed-ish width so the pills have real room next to it. -->
         <div class="due-date-row">
-          <CalendarPicker value={due_date} shortcuts={false} on:change={(e) => due_date = e.detail} />
+          <CalendarPicker value={due_date} shortcuts={false} onchange={(v) => due_date = v} />
           <div class="due-shortcuts">
             {#each DUE_SHORTCUTS as s}
               <button
                 type="button"
                 class="due-shortcut"
                 class:active={due_date === dateFromToday(s.days, s.months, $today)}
-                on:click={() => due_date = dateFromToday(s.days, s.months)}
+                onclick={() => due_date = dateFromToday(s.days, s.months)}
               >{s.label}</button>
             {/each}
           </div>
@@ -983,7 +984,7 @@
         <span class="row-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.flag}</svg></span>
         <div class="prio-seg" role="group" aria-label="Priority">
           {#each priorityOptions as o (o.value)}
-            <button type="button" class="prio-opt" class:on={priorityStr === o.value} aria-pressed={priorityStr === o.value} on:click={() => priorityStr = o.value}><i style:background={o.dotColor}></i>{o.label}</button>
+            <button type="button" class="prio-opt" class:on={priorityStr === o.value} aria-pressed={priorityStr === o.value} onclick={() => priorityStr = o.value}><i style:background={o.dotColor}></i>{o.label}</button>
           {/each}
         </div>
       </div>
@@ -995,7 +996,7 @@
             {#each tags as tag}
               <span class="tag-chip" style="background:color-mix(in srgb, {soften(resolveTagColor(tag, tagColorOverrides))} 45%, transparent)">
                 {tag}
-                <button class="tag-remove" on:click={() => removeTag(tag)} aria-label="Remove tag {tag}">×</button>
+                <button class="tag-remove" onclick={() => removeTag(tag)} aria-label="Remove tag {tag}">×</button>
               </span>
             {/each}
             <input
@@ -1004,21 +1005,21 @@
               bind:value={tagInput}
               placeholder={tags.length ? '' : 'Add tag…'}
               enterkeyhint="done"
-              on:keydown={onTagKey}
-              on:blur={() => setTimeout(addTag, 150)}
+              onkeydown={onTagKey}
+              onblur={() => setTimeout(addTag, 150)}
             />
           </div>
           {#if tagSuggestions.length || otherTagSuggestions.length}
             <div class="tag-suggestions">
               {#each tagSuggestions as s}
-                <!-- mousedown (not click) so it fires before the tag input's on:blur -->
-                <button class="tag-suggestion" on:mousedown|preventDefault={() => { tags = [...tags, s]; tagInput = ''; }}>{s}</button>
+                <!-- mousedown (not click) so it fires before the tag input's blur -->
+                <button class="tag-suggestion" onmousedown={(e) => { e.preventDefault(); tags = [...tags, s]; tagInput = ''; }}>{s}</button>
               {/each}
               {#if tagSuggestions.length && otherTagSuggestions.length}
                 <div class="tag-suggestions-divider">Other tags</div>
               {/if}
               {#each otherTagSuggestions as s}
-                <button class="tag-suggestion tag-suggestion-other" on:mousedown|preventDefault={() => { tags = [...tags, s]; tagInput = ''; }}>{s}</button>
+                <button class="tag-suggestion tag-suggestion-other" onmousedown={(e) => { e.preventDefault(); tags = [...tags, s]; tagInput = ''; }}>{s}</button>
               {/each}
             </div>
           {/if}
@@ -1033,7 +1034,7 @@
     </div>
 
     <div class="collapsible-section">
-      <button type="button" class="section-toggle extras-toggle" on:click={() => showExtras = !showExtras} aria-expanded={showExtras}>
+      <button type="button" class="section-toggle extras-toggle" onclick={() => showExtras = !showExtras} aria-expanded={showExtras}>
         <span class="extras-title">More details</span>
         {#if !showExtras}
           <span class="details-summary">
@@ -1067,7 +1068,7 @@
           <LinkedBlock
             bind:showLinkedBlock {relatedTasks} {blockingTasks} {unresolvedBlockers} {lastColByProject}
             bind:linkInput {linkSuggestions} {projectNameFor} {addLink} {removeLink}
-            on:openRelated={(e) => dispatch('openRelated', e.detail)}
+            onopenRelated={(v) => onopenRelated?.(v)}
           />
 
           <AttachmentsBlock
@@ -1080,7 +1081,7 @@
     </div>
 
     {#if showHistory && TaskHistoryPanelComp}
-      <svelte:component this={TaskHistoryPanelComp} taskId={task._id} />
+      <TaskHistoryPanelComp taskId={task._id} />
     {/if}
 
   </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import type { SharedDraft } from '../share';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, quickAddIn, quickAddOut, exitMs } from '../motion';
@@ -16,13 +16,19 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
-  export let initialDueDate: string | null = null;
-  export let shared: SharedDraft | null = null;
+  interface Props {
+    initialDueDate?: string | null;
+    shared?: SharedDraft | null;
+    onclose?: () => void;
+    onclosing?: () => void;
+    oncreated?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void; closing: void; created: void }>();
+  let { initialDueDate = null, shared = null, onclose, onclosing, oncreated }: Props = $props();
+
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -35,12 +41,12 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    dispatch('closing');
-    setTimeout(() => dispatch('close'), exitMs.large);
+    onclosing?.();
+    setTimeout(() => onclose?.(), exitMs.large);
   });
 
-  let saving = false;
-  let form: QuickAddForm;
+  let saving = $state(false);
+  let form = $state<QuickAddForm>()!;
 
   // Scoped to the target project — see findTasksByTitleInProject() in db.ts.
   const isDuplicate = async (pid: string, t: string) => (await findTasksByTitleInProject(pid, t)).length > 0;
@@ -57,7 +63,7 @@
     try {
       await createQuickTask(t);
       await reloadTasks();
-      dispatch('created');
+      oncreated?.();
       requestClose();
     } catch (e) {
       showError(e instanceof QuickAddError ? e.message : 'Could not create task. Please try again.');
@@ -67,15 +73,15 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown} />
+<svelte:window onkeydown={onWindowKeydown} />
 
-<!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 {#if __introReady}
-<div class="scrim soft" on:click={() => requestClose()} in:fade={scrimIn} out:fade={scrimOut}></div>
+<div class="scrim soft" onclick={() => requestClose()} in:fade={scrimIn} out:fade={scrimOut}></div>
 
 <div class="panel glass" role="dialog" aria-modal="true" aria-label="Quick add task" use:trapFocus in:quickAddIn out:quickAddOut>
   <QuickAddForm bind:this={form} projects={$projects} spaces={$spaces} activeProjectId={$activeProjectId} {initialDueDate} {shared} {saving} {isDuplicate}
-    on:add={(e) => add(e.detail)} />
+    onadd={(v) => add(v)} />
 </div>
 {/if}
 

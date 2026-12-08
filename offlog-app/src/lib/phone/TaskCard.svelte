@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { PRIORITY_COLOR, PRIORITY_LABEL } from '../constants';
   // A task row in a cross-project list. Tap opens the task; hold (or
   // right-click) asks the parent for the card menu when `menu` is set.
   import { soften } from '../tagColors';
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { onDestroy } from 'svelte';
   import type { TaskDoc } from '../types';
   import { projects, spaces } from '../store';
   import { holdTipOnTap, holdUsed } from './holdTip';
@@ -13,40 +14,50 @@
   import { I } from './icons';
   import { toggleDone, canFinish } from './project/actions';
 
-  export let task: TaskDoc & { project_name?: string };
-  // The date the surrounding section stands for; a date repeating it is hidden.
-  export let sectionDate: string | null = null;
-  export let menu = false;
-  // A long list of tasks: less padding, more on one screen.
-  export let slim = false;
-  // A row inside someone else's card.
-  export let flat = false;
-  // A repeating task already finished today (Focus): shown done, not finished again.
-  export let finished = false;
-  // Search text to mark in the title.
-  export let highlight = '';
   // A line under the title saying where a search matched: the matched text
-  // with its hit marked, or just the place ("Matched in steps").
-  export let note: { pre: string; hit?: string; post?: string } | null = null;
 
-  const dispatch = createEventDispatcher<{ open: TaskDoc; changed: void; menu: TaskDoc }>();
+  interface Props {
+    task: TaskDoc & { project_name?: string };
+    // The date the surrounding section stands for; a date repeating it is hidden.
+    sectionDate?: string | null;
+    menu?: boolean;
+    // A long list of tasks: less padding, more on one screen.
+    slim?: boolean;
+    // A row inside someone else's card.
+    flat?: boolean;
+    // A repeating task already finished today (Focus): shown done, not finished again.
+    finished?: boolean;
+    // Search text to mark in the title.
+    highlight?: string;
+    // with its hit marked, or just the place ("Matched in steps").
+    note?: { pre: string; hit?: string; post?: string } | null;
+    onopen?: (detail: TaskDoc) => void;
+    onchanged?: () => void;
+    onmenu?: (detail: TaskDoc) => void;
+  }
 
-  $: project = $projects.find(p => p._id === task.project_id);
-  $: space = $spaces.find(s => s._id === task.space_id);
-  $: done = finished || !!project && task.column_id === project.columns.at(-1)?.id;
-  $: pill = task.due_date === sectionDate ? null : duePill(task.due_date, done, $today);
-  $: steps = task.checklist ?? [];
-  $: hit = split(task.title, highlight.trim());
+  let {
+    task,
+    sectionDate = null,
+    menu = false,
+    slim = false,
+    flat = false,
+    finished = false,
+    highlight = '',
+    note = null,
+    onopen,
+    onchanged,
+    onmenu
+  }: Props = $props();
+
   function split(t: string, q: string): [string, string, string] | null {
     const i = q ? t.toLowerCase().indexOf(q.toLowerCase()) : -1;
     return i < 0 ? null : [t.slice(0, i), t.slice(i, i + q.length), t.slice(i + q.length)];
   }
-  let busy = false;
+  let busy = $state(false);
   // The check fills on the tap, before the write lands; a fresh task from
   // the list (or a failed write) puts it back to the real state.
-  let pending: boolean | null = null;
-  $: shown = pending ?? done;
-  $: settle(task);
+  let pending = $state<boolean | null>(null);
   function settle(_t: TaskDoc) { pending = null; }
 
   // The project list's path, so haptic, toast, Undo and errors match it.
@@ -55,7 +66,7 @@
     busy = true;
     pending = !done;
     try {
-      if (await toggleDone(task, project)) dispatch('changed');
+      if (await toggleDone(task, project)) onchanged?.();
       else pending = null;
     } finally {
       busy = false;
@@ -71,25 +82,33 @@
     if (!menu) return;
     held = false; sx = e.clientX; sy = e.clientY;
     clearTimeout(timer);
-    timer = setTimeout(() => { held = true; hapticDragStart(); holdUsed(); dispatch('menu', task); }, HOLD_MS);
+    timer = setTimeout(() => { held = true; hapticDragStart(); holdUsed(); onmenu?.(task); }, HOLD_MS);
   }
   function move(e: PointerEvent) { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) clearTimeout(timer); }
   function cancel() { clearTimeout(timer); }
-  function click() { if (held) { held = false; return; } if (menu) holdTipOnTap(); dispatch('open', task); }
+  function click() { if (held) { held = false; return; } if (menu) holdTipOnTap(); onopen?.(task); }
   function context(e: MouseEvent) {
     if (!menu) return;
     e.preventDefault();
     if (held) return; // the hold already opened it
     clearTimeout(timer);
     holdUsed();
-    dispatch('menu', task);
+    onmenu?.(task);
   }
   onDestroy(() => clearTimeout(timer));
+  let project = $derived($projects.find(p => p._id === task.project_id));
+  let space = $derived($spaces.find(s => s._id === task.space_id));
+  let done = $derived(finished || !!project && task.column_id === project.columns.at(-1)?.id);
+  let pill = $derived(task.due_date === sectionDate ? null : duePill(task.due_date, done, $today));
+  let steps = $derived(task.checklist ?? []);
+  let hit = $derived(split(task.title, highlight.trim()));
+  let shown = $derived(pending ?? done);
+  watch(() => task, () => settle(task));
 </script>
 
 <div class="card" class:slim class:flat class:done>
-  {#if project && canFinish(project)}<button class="chk" class:prio={task.priority >= 2 && !!PRIORITY_COLOR[task.priority]} style:--prio={task.priority >= 2 ? PRIORITY_COLOR[task.priority] ?? null : null} class:on={shown} on:click={finish} aria-label="{done ? 'Mark not done' : 'Finish'}: {task.title}" disabled={busy}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
-  <button class="g" on:click={click} on:pointerdown={down} on:pointermove={move} on:pointerup={cancel} on:pointercancel={cancel} on:pointerleave={cancel} on:contextmenu={context}>
+  {#if project && canFinish(project)}<button class="chk" class:prio={task.priority >= 2 && !!PRIORITY_COLOR[task.priority]} style:--prio={task.priority >= 2 ? PRIORITY_COLOR[task.priority] ?? null : null} class:on={shown} onclick={finish} aria-label="{done ? 'Mark not done' : 'Finish'}: {task.title}" disabled={busy}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
+  <button class="g" onclick={click} onpointerdown={down} onpointermove={move} onpointerup={cancel} onpointercancel={cancel} onpointerleave={cancel} oncontextmenu={context}>
     <span class="t">{#if hit}{hit[0]}<mark>{hit[1]}</mark>{hit[2]}{:else}{task.title}{/if}{#if task.priority >= 2 && PRIORITY_LABEL[task.priority]}<span class="p-sr">, {PRIORITY_LABEL[task.priority].toLowerCase()} priority</span>{/if}</span>
     <span class="s">
       {#if space}<span class="dot" style="background:{soften(space.color)}"></span>{/if}

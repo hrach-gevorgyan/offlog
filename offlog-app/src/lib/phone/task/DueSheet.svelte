@@ -1,26 +1,29 @@
 <script lang="ts">
   // Picks a due date: one-tap shortcuts, then any day on the month. Used by
   // the task screen's Due sheet and quick add's Date panel.
-  import { createEventDispatcher } from 'svelte';
   import { dueShortcuts } from '../presets';
   import Month from '../Month.svelte';
 
-  export let value: string | null;
+  interface Props {
+    value: string | null;
+    onpick?: (detail: string) => void;
+  }
+
+  let { value, onpick }: Props = $props();
 
   // '' means "no date".
-  const dispatch = createEventDispatcher<{ pick: string }>();
   const SHORTCUTS = dueShortcuts();
 </script>
 
 <div class="due">
 <div class="p-chips sc" role="group" aria-label="Shortcuts">
   {#each SHORTCUTS as s (s.date)}
-    <button class="p-chip" class:on={value === s.date} aria-pressed={value === s.date} on:click={() => dispatch('pick', s.date)}>{s.label}</button>
+    <button class="p-chip" class:on={value === s.date} aria-pressed={value === s.date} onclick={() => onpick?.(s.date)}>{s.label}</button>
   {/each}
 </div>
-<div class="m"><Month value={value ?? ''} on:pick /></div>
+<div class="m"><Month value={value ?? ''} {onpick} /></div>
 {#if value}
-  <button class="clear" on:click={() => dispatch('pick', '')}>No date</button>
+  <button class="clear" onclick={() => onpick?.('')}>No date</button>
 {/if}
 </div>
 

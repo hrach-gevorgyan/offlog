@@ -70,7 +70,7 @@ describe('phone Quick add', () => {
 
   it('parses date, priority, tags and @project, and creates in that project\'s first status', async () => {
     const created = vi.fn();
-    const { getByLabelText, queryByText } = render(QuickAddSheet, { events: { created } } as any);
+    const { getByLabelText, queryByText } = render(QuickAddSheet, { props: { oncreated: created } } as any);
     const input = await type(getByLabelText, 'Log workout tomorrow !high #gym #legs @fitness');
     expect(getByLabelText('Project: Fitness Tracker').classList.contains('on')).toBe(true);
     expect(getByLabelText('Due: Tomorrow').classList.contains('on')).toBe(true);
@@ -83,14 +83,14 @@ describe('phone Quick add', () => {
       priority: 3, due_date: tomorrow(), reminder_at: null, tags: ['gym', 'legs'],
     });
     await waitFor(() => expect(created).toHaveBeenCalled());
-    expect(created.mock.calls[0][0].detail).toEqual({ _id: 'task:new', title: 'x' });
+    expect(created.mock.calls[0][0]).toEqual({ _id: 'task:new', title: 'x' });
     expect(reloadTasks).toHaveBeenCalled();
   });
 
   it('a created task is not reported as failed when only the reload fails', async () => {
     vi.mocked(reloadTasks).mockRejectedValue(new Error('reload'));
     const created = vi.fn();
-    const { getByLabelText } = render(QuickAddSheet, { events: { created } } as any);
+    const { getByLabelText } = render(QuickAddSheet, { props: { oncreated: created } } as any);
     await type(getByLabelText, 'Only once');
     await fireEvent.click(getByLabelText('Add'));
     await waitFor(() => expect(created).toHaveBeenCalled());
@@ -566,7 +566,7 @@ describe('phone Quick add', () => {
   it('a failed create surfaces an error and keeps the text', async () => {
     createTask.mockRejectedValue(new Error('boom'));
     const created = vi.fn();
-    const { getByLabelText } = render(QuickAddSheet, { events: { created } } as any);
+    const { getByLabelText } = render(QuickAddSheet, { props: { oncreated: created } } as any);
     const input = await type(getByLabelText, 'Will fail');
     await fireEvent.click(getByLabelText('Add'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not create task. Please try again.'));

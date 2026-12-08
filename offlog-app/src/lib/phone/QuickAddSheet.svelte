@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { createEventDispatcher, onMount, onDestroy, afterUpdate, tick } from 'svelte';
+  import { watch } from '../watch.svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import type { TaskDoc } from '../types';
   import { projects, spaces, reloadTasks, showError } from '../store';
@@ -26,76 +27,66 @@
   import ProjectPanel from './quickadd/ProjectPanel.svelte';
   import TagsPanel from './quickadd/TagsPanel.svelte';
 
-  // Opened from a project (and its status) or from an Agenda day.
-  export let projectId: string | null = null;
-  export let columnId: string | null = null;
-  export let dueDate: string | null = null;
-  // Shared from another app: fills in the title and becomes the note.
-  export let shared: SharedDraft | null = null;
+  interface Props {
+    // Opened from a project (and its status) or from an Agenda day.
+    projectId?: string | null;
+    columnId?: string | null;
+    dueDate?: string | null;
+    // Shared from another app: fills in the title and becomes the note.
+    shared?: SharedDraft | null;
+    oncreated?: (detail: TaskDoc) => void;
+    onclose?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ created: TaskDoc; close: void }>();
+  let {
+    projectId = null,
+    columnId = null,
+    dueDate = null,
+    shared = null,
+    oncreated,
+    onclose
+  }: Props = $props();
 
-  let sheet: Sheet;
-  let input: HTMLTextAreaElement;
-  let text = shared ? literalTitle(shared.title, get(projects)) : '';
-  let body = shared?.body ?? '';
-  let saving = false;
-  let showHelp = false;
+  let sheet = $state<Sheet>()!;
+  let input = $state<HTMLTextAreaElement>()!;
+  let text = $state(untrack(() => shared ? literalTitle(shared.title, get(projects)) : ''));
+  let body = $state(untrack(() => shared?.body ?? ''));
+  let saving = $state(false);
+  let showHelp = $state(false);
 
   type PanelKind = 'due' | 'project' | 'priority' | 'tags' | 'reminder';
   const PANEL_TITLE: Record<PanelKind, string> = { due: 'Date', project: 'Project', priority: 'Priority', tags: 'Tags', reminder: 'Reminder' };
-  let panel: PanelKind | null = null;
-  let panelSession = 0;
-  let panelRef: Panel | undefined;
-  let panelEl: HTMLDivElement;
+  let panel = $state.raw<PanelKind | null>(null);
+  let panelSession = $state(0);
+  let panelRef = $state<Panel>();
+  let panelEl = $state<HTMLDivElement>()!;
   let afterPanel: (() => void) | null = null;
 
   // A value picked in a panel beats the same thing typed in the text;
   // undefined = never picked. The typed token still leaves the title.
-  let pickedProject: string | undefined;
-  let pickedDue: string | null | undefined;
-  let pickedPriority: 1 | 2 | 3 | null | undefined;
-  let pickedReminder: string | null | undefined;
-  let addedTags: string[] = [];
-  let removedTags: string[] = [];
+  let pickedProject = $state<string>();
+  let pickedDue = $state<string | null>();
+  let pickedPriority = $state<1 | 2 | 3 | null>();
+  let pickedReminder = $state<string | null>();
+  let addedTags = $state<string[]>([]);
+  let removedTags = $state<string[]>([]);
 
-  $: parsed = parseQuickAdd(text, $projects, new Date(), dueDate ? new Date(dueDate + 'T12:00:00') : undefined);
   const exists = (id: string | null | undefined) => !!id && $projects.some(p => p._id === id);
   const remembered = lastProject();
-  $: targetId = (exists(pickedProject) && pickedProject)
-    || parsed.projectId
-    || (exists(projectId) && projectId)
-    || (exists(remembered) && remembered)
-    || $projects[0]?._id || null;
-  $: project = $projects.find(p => p._id === targetId);
-  $: space = $spaces.find(s => s._id === project?.space_id);
-  // A typed date also beats the prefilled one.
-  $: due = pickedDue !== undefined ? pickedDue : parsed.due_date ?? dueDate;
-  $: priority = pickedPriority !== undefined ? pickedPriority : parsed.priority;
-  // A typed time goes with a date picked in the panel.
-  $: typedReminder = parsed.reminder_at && pickedDue ? onDay(parsed.reminder_at, pickedDue) : parsed.reminder_at;
-  $: reminder = pickedReminder !== undefined ? pickedReminder : typedReminder;
-  $: tags = [...parsed.tags.filter(t => !removedTags.includes(t)), ...addedTags.filter(t => !parsed.tags.includes(t))];
-  // Highlighted only once the project was chosen, by hand or by @mention.
-  $: projectSet = exists(pickedProject) || !!parsed.projectId;
 
   function dueText(d: string | null): string {
     if (!d) return 'No date';
     return d < localDateStr(new Date()) ? shortDate(d) : duePill(d)!.text;
   }
   const reminderText = (iso: string) => reminderWhen(iso);
-  $: tagText = tags.length ? `#${tags[0]}${tags.length > 1 ? ` +${tags.length - 1}` : ''}` : 'Tag';
 
   // Set chips lead, so a value just parsed is on screen rather than past the
   // row's edge; otherwise Reminder sits next to Date. A newly set chip
   // scrolls the row back to its start.
   const CHIP_ORDER: PanelKind[] = ['due', 'reminder', 'priority', 'tags'];
-  let chipOn: Record<PanelKind, boolean>;
-  $: chipOn = { due: !!due, reminder: !!reminder, project: projectSet, priority: !!priority, tags: tags.length > 0 };
-  $: chipList = [...CHIP_ORDER.filter(k => chipOn[k]), ...CHIP_ORDER.filter(k => !chipOn[k])];
-  let chipsEl: HTMLDivElement;
-  let setCount = 0, fadeEnd = false;
-  $: revealSet(CHIP_ORDER.filter(k => chipOn[k]).length);
+  let chipOn = $state<Record<PanelKind, boolean>>()!;
+  let chipsEl = $state<HTMLDivElement>()!;
+  let setCount = 0, fadeEnd = $state(false);
   function revealSet(n: number) {
     if (n > setCount && chipsEl) chipsEl.scrollLeft = 0;
     setCount = n;
@@ -108,16 +99,17 @@
   // text with recognised tokens tinted. Both must share every metric that
   // affects glyph placement (font, size, line-height, padding); the mirror
   // also makes the field as tall as the text wraps to.
-  let field: HTMLDivElement;
-  $: segments = toSegments(text, parsed.spans);
-  // A title is one line, however it wraps: pasted line breaks become spaces.
-  $: if (text.includes('\n')) text = text.replace(/\s*\n\s*/g, ' ');
-  afterUpdate(updateFade);
+  let field = $state<HTMLDivElement>()!;
+  // The chips changed, so may whether the row runs past its edge.
+  $effect(() => {
+    void [chipList, due, reminder, project, priority, tagText];
+    updateFade();
+  });
 
   // Tapping a highlighted token offers to keep it as text: a backslash goes
   // in front of it (the parser's own escape), so the choice survives any
   // later edit and stays visible and undoable in the text itself.
-  let keep: { span: ParsedSpan; word: string } | null = null;
+  let keep = $state.raw<{ span: ParsedSpan; word: string } | null>(null);
   function onTitleTap() {
     const c = input.selectionStart;
     const s = c !== null && c === input.selectionEnd ? parsed.spans.find(x => c >= x.start && c <= x.end) : undefined;
@@ -138,8 +130,7 @@
   // title and chips do not move when one swaps for the other. 10px is the
   // panel's top margin.
   const PICK_FALLBACK = 280, PICK_MIN = 220;
-  let kbHeight = keyboardHeight();
-  $: pickHeight = Math.max(PICK_MIN, kbHeight ?? PICK_FALLBACK) - 10;
+  let kbHeight = $state(keyboardHeight());
 
   const PRIORITIES = [
     ...([3, 2, 1] as const).map(p => ({ value: String(p), label: PRIORITY_LABEL[p], dot: soften(PRIORITY_COLOR[p]) })),
@@ -147,9 +138,8 @@
   ];
 
   // Hint only, never blocking: a same-titled task in the target project.
-  let dupHint = '';
+  let dupHint = $state('');
   let dupTimer: ReturnType<typeof setTimeout> | undefined;
-  $: { clearTimeout(dupTimer); dupTimer = setTimeout(() => checkDup(parsed.title, targetId), 350); }
   // A slow lookup must not overwrite the answer for a newer title.
   let dupSeq = 0;
   async function checkDup(t: string, pid: string | null) {
@@ -279,7 +269,7 @@
       // must not invite a retry that would create it twice.
       try { await reloadTasks(); } catch { /* lists catch up on the next change */ }
       text = ''; body = '';
-      dispatch('created', doc);
+      oncreated?.(doc);
       closeSheet();
       // No Undo here: deleteTask would raise its own undo toast and leave
       // the task in the Recycle bin.
@@ -293,17 +283,43 @@
       saving = false;
     }
   }
+  // A title is one line, however it wraps: pasted line breaks become spaces.
+  watch(() => text, () => { if (text.includes('\n')) text = text.replace(/\s*\n\s*/g, ' '); });
+  let parsed = $derived(parseQuickAdd(text, $projects, new Date(), dueDate ? new Date(dueDate + 'T12:00:00') : undefined));
+  let targetId = $derived((exists(pickedProject) && pickedProject)
+    || parsed.projectId
+    || (exists(projectId) && projectId)
+    || (exists(remembered) && remembered)
+    || $projects[0]?._id || null);
+  let project = $derived($projects.find(p => p._id === targetId));
+  let space = $derived($spaces.find(s => s._id === project?.space_id));
+  // A typed date also beats the prefilled one.
+  let due = $derived(pickedDue !== undefined ? pickedDue : parsed.due_date ?? dueDate);
+  let priority = $derived(pickedPriority !== undefined ? pickedPriority : parsed.priority);
+  // A typed time goes with a date picked in the panel.
+  let typedReminder = $derived(parsed.reminder_at && pickedDue ? onDay(parsed.reminder_at, pickedDue) : parsed.reminder_at);
+  let reminder = $derived(pickedReminder !== undefined ? pickedReminder : typedReminder);
+  let tags = $derived([...parsed.tags.filter(t => !removedTags.includes(t)), ...addedTags.filter(t => !parsed.tags.includes(t))]);
+  // Highlighted only once the project was chosen, by hand or by @mention.
+  let projectSet = $derived(exists(pickedProject) || !!parsed.projectId);
+  let tagText = $derived(tags.length ? `#${tags[0]}${tags.length > 1 ? ` +${tags.length - 1}` : ''}` : 'Tag');
+  watch(() => [due, reminder, projectSet, priority, tags], () => { chipOn = { due: !!due, reminder: !!reminder, project: projectSet, priority: !!priority, tags: tags.length > 0 }; });
+  let chipList = $derived([...CHIP_ORDER.filter(k => chipOn[k]), ...CHIP_ORDER.filter(k => !chipOn[k])]);
+  watch(() => chipOn, () => revealSet(CHIP_ORDER.filter(k => chipOn[k]).length));
+  let segments = $derived(toSegments(text, parsed.spans));
+  let pickHeight = $derived(Math.max(PICK_MIN, kbHeight ?? PICK_FALLBACK) - 10);
+  watch(() => [parsed, targetId], () => { clearTimeout(dupTimer); dupTimer = setTimeout(() => checkDup(parsed.title, targetId), 350); });
 </script>
 
-<Sheet bind:this={sheet} label="Add task" float on:close>
+<Sheet bind:this={sheet} label="Add task" float {onclose}>
   <!-- One column capped at the sheet's own room: the compose row and chips
        stay put; only the help or the panel below them scrolls. -->
   <div class="qa-root">
     <div class="top">
-      <button class="proj" class:on={projectSet} aria-expanded={panel === 'project'} on:click={() => onChip('project')} aria-label="Project: {project?.name ?? 'none'}">
+      <button class="proj" class:on={projectSet} aria-expanded={panel === 'project'} onclick={() => onChip('project')} aria-label="Project: {project?.name ?? 'none'}">
         {#if space}<span class="p-dot" style="background:{soften(space.color)}"></span>{/if}<span class="pname">{project?.name ?? 'No project'}</span>{@html I.chev}
       </button>
-      <button class="help" class:on={showHelp} on:mousedown={holdFocus} on:click={() => (showHelp = !showHelp)} aria-label="Quick add syntax help" aria-expanded={showHelp}>?</button>
+      <button class="help" class:on={showHelp} onmousedown={holdFocus} onclick={() => (showHelp = !showHelp)} aria-label="Quick add syntax help" aria-expanded={showHelp}>?</button>
     </div>
 
     <div class="field" bind:this={field}>
@@ -311,36 +327,36 @@
         <div class="mirror" aria-hidden="true">{#each segments as s}{#if s.kind}<mark class="tok">{s.text}</mark>{:else}{s.text}{/if}{/each}</div>
         <textarea
           rows="1" bind:this={input} bind:value={text} class="qa" placeholder="What needs doing?"
-          autocomplete="off" enterkeyhint="done" aria-label="Task title" on:keydown={onKey} on:beforeinput={onBeforeInput} on:focus={onTitleFocus}
-          on:click={onTitleTap} on:input={() => (keep = null)}
+          autocomplete="off" enterkeyhint="done" aria-label="Task title" onkeydown={onKey} onbeforeinput={onBeforeInput} onfocus={onTitleFocus}
+          onclick={onTitleTap} oninput={() => (keep = null)}
         ></textarea>
       </div>
     </div>
 
     <div class="bar">
-      <div class="p-chips chips" class:fade-end={fadeEnd} bind:this={chipsEl} on:scroll={updateFade}>
+      <div class="p-chips chips" class:fade-end={fadeEnd} bind:this={chipsEl} onscroll={updateFade}>
         {#if keep}
-          <button class="p-chip keep" on:mousedown={holdFocus} on:click={keepAsText} aria-label="Keep “{keep.word}” as text">{@html I.x}<span class="p-name">Keep “{keep.word}” as text</span></button>
+          <button class="p-chip keep" onmousedown={holdFocus} onclick={keepAsText} aria-label="Keep “{keep.word}” as text">{@html I.x}<span class="p-name">Keep “{keep.word}” as text</span></button>
         {/if}
         {#each chipList as k (k)}
           {#if k === 'due'}
-            <button class="p-chip" class:on={!!due} aria-expanded={panel === 'due'} on:click={() => onChip('due')} aria-label="Due: {dueText(due)}">{@html I.date}{due ? dueText(due) : 'Date'}</button>
+            <button class="p-chip" class:on={!!due} aria-expanded={panel === 'due'} onclick={() => onChip('due')} aria-label="Due: {dueText(due)}">{@html I.date}{due ? dueText(due) : 'Date'}</button>
           {:else if k === 'reminder'}
-            <button class="p-chip" class:on={!!reminder} aria-expanded={panel === 'reminder'} on:click={() => onChip('reminder')} aria-label="Reminder: {reminder ? reminderText(reminder) : 'none'}">{@html I.bell}{#if reminder}{reminderText(reminder)}{/if}</button>
+            <button class="p-chip" class:on={!!reminder} aria-expanded={panel === 'reminder'} onclick={() => onChip('reminder')} aria-label="Reminder: {reminder ? reminderText(reminder) : 'none'}">{@html I.bell}{#if reminder}{reminderText(reminder)}{/if}</button>
           {:else if k === 'priority'}
-            <button class="p-chip" class:on={!!priority} aria-expanded={panel === 'priority'} on:click={() => onChip('priority')} aria-label="Priority: {priority ? PRIORITY_LABEL[priority] : 'not set'}">{@html I.flag}{priority ? PRIORITY_LABEL[priority] : 'Priority'}</button>
+            <button class="p-chip" class:on={!!priority} aria-expanded={panel === 'priority'} onclick={() => onChip('priority')} aria-label="Priority: {priority ? PRIORITY_LABEL[priority] : 'not set'}">{@html I.flag}{priority ? PRIORITY_LABEL[priority] : 'Priority'}</button>
           {:else}
-            <button class="p-chip" class:on={tags.length > 0} aria-expanded={panel === 'tags'} on:click={() => onChip('tags')} aria-label="Tags: {tags.length ? tags.join(', ') : 'none'}">{@html I.tag}{tagText}</button>
+            <button class="p-chip" class:on={tags.length > 0} aria-expanded={panel === 'tags'} onclick={() => onChip('tags')} aria-label="Tags: {tags.length ? tags.join(', ') : 'none'}">{@html I.tag}{tagText}</button>
           {/if}
         {/each}
       </div>
-      <button class="send" on:mousedown={holdFocus} on:click={add} disabled={!parsed.title || !project || saving} aria-label="Add">{@html I.up}</button>
+      <button class="send" onmousedown={holdFocus} onclick={add} disabled={!parsed.title || !project || saving} aria-label="Add">{@html I.up}</button>
     </div>
 
     {#if body}
       <div class="snote">
         <span class="snote-ic">{@html I.pen}</span><span class="snote-t">{body}</span>
-        <button class="p-ib" on:mousedown={holdFocus} on:click={() => (body = '')} aria-label="Remove note">{@html I.x}</button>
+        <button class="p-ib" onmousedown={holdFocus} onclick={() => (body = '')} aria-label="Remove note">{@html I.x}</button>
       </div>
     {/if}
     {#if parsed.raw || !project}
@@ -367,17 +383,17 @@
     {#if panel}
       <div class="pick" bind:this={panelEl} style:height="{pickHeight}px" in:fade={revealIn}>
         {#key panelSession}
-          <Panel bind:this={panelRef} title={PANEL_TITLE[panel]} on:close={onPanelClosed} on:done={toTitle}>
+          <Panel bind:this={panelRef} title={PANEL_TITLE[panel]} onclose={onPanelClosed} ondone={toTitle}>
             {#if panel === 'due'}
-              <DueSheet value={due} on:pick={e => pickDue(e.detail)} />
+              <DueSheet value={due} onpick={(v) => pickDue(v)} />
             {:else if panel === 'priority'}
-              <Pick options={PRIORITIES} current={priority ? String(priority) : ''} on:pick={e => pickPriority(e.detail)} />
+              <Pick options={PRIORITIES} current={priority ? String(priority) : ''} onpick={(v) => pickPriority(v)} />
             {:else if panel === 'project'}
-              <ProjectPanel current={targetId} on:pick={e => pickProject(e.detail)} />
+              <ProjectPanel current={targetId} onpick={(v) => pickProject(v)} />
             {:else if panel === 'tags'}
-              <TagsPanel selected={tags} on:toggle={e => toggleTag(e.detail)} on:add={e => toggleTag(e.detail)} />
+              <TagsPanel selected={tags} ontoggle={(v) => toggleTag(v)} onadd={(v) => toggleTag(v)} />
             {:else}
-              <ReminderPanel value={reminder} dueDate={due ?? null} on:pick={e => pickReminder(e.detail)} />
+              <ReminderPanel value={reminder} dueDate={due ?? null} onpick={(v) => pickReminder(v)} />
             {/if}
           </Panel>
         {/key}

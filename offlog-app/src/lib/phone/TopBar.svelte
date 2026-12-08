@@ -1,20 +1,27 @@
 <script lang="ts">
   import { back, actions } from './nav';
   import { I } from './icons';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, type Snippet } from 'svelte';
   import { claimStatusBar } from '../theme';
 
-  export let title: string;
-  export let sub = '';
-  // A tab's first screen has no back arrow and carries the Settings gear.
-  export let root = false;
-  // Opt-in: a long title wraps to two lines instead of truncating at one.
-  export let wrap = false;
-  // A main screen's header: a glass panel, the desktop views' look.
-  // Every bar sticks to the top and expects the screen's 16px gutter.
-  export let panel = false;
-  // The task screen sticks its bar itself.
-  export let bare = false;
+  interface Props {
+    title: string;
+    sub?: string;
+    /** A tab's first screen has no back arrow and carries the Settings gear. */
+    root?: boolean;
+    /** Opt-in: a long title wraps to two lines instead of truncating at one. */
+    wrap?: boolean;
+    /** A main screen's header: a glass panel, the desktop views' look.
+        Every bar sticks to the top and expects the screen's 16px gutter. */
+    panel?: boolean;
+    /** The task screen sticks its bar itself. */
+    bare?: boolean;
+    /** Ends the line under the title. */
+    subEnd?: Snippet;
+    /** Buttons at the right end. */
+    children?: Snippet;
+  }
+  let { title, sub = '', root = false, wrap = false, panel = false, bare = false, subEnd, children }: Props = $props();
   // Every screen has one TopBar: it carries the background on under the clock.
   const strip = claimStatusBar({ lightIcons: false, glow: true });
   onDestroy(() => strip.release());
@@ -22,12 +29,12 @@
 
 <div class="wrap-stage" class:stick={!bare} class:stage={panel}>
 <div class:head={panel} class:glass={panel} class:fluid-panel={panel}>
-<header class="bar" class:split={panel && !!$$slots['sub-end']}>
-  {#if !root}<button class="ib back" on:click={back} aria-label="Back">{@html I.back}</button>{/if}
-  <div class="ttl"><h1 class:root class:wrap>{title}</h1>{#if sub && panel}<p class="sub"><span class="tx">{sub}</span><slot name="sub-end" /></p>{/if}</div>
+<header class="bar" class:split={panel && !!subEnd}>
+  {#if !root}<button class="ib back" onclick={back} aria-label="Back">{@html I.back}</button>{/if}
+  <div class="ttl"><h1 class:root class:wrap>{title}</h1>{#if sub && panel}<p class="sub"><span class="tx">{sub}</span>{@render subEnd?.()}</p>{/if}</div>
   <span class="acts">
-    <slot />
-    {#if root}<button class="ib" on:click={() => actions.openSettings()} aria-label="Settings">{@html I.gear}</button>{/if}
+    {@render children?.()}
+    {#if root}<button class="ib" onclick={() => actions.openSettings()} aria-label="Settings">{@html I.gear}</button>{/if}
   </span>
 </header>
 {#if sub && !panel}<p class="sub" class:root>{sub}</p>{/if}

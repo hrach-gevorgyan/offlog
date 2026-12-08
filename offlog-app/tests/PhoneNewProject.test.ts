@@ -47,7 +47,7 @@ afterEach(cleanup);
 
 function setup() {
   const created = vi.fn(), close = vi.fn();
-  const r = render(NewProjectSheet, { props: { spaceId: 'space:w' }, events: { created, close } } as any);
+  const r = render(NewProjectSheet, { props: { spaceId: 'space:w', oncreated: created, onclose: close } } as any);
   return { ...r, created, close };
 }
 
@@ -60,7 +60,7 @@ describe('phone NewProjectSheet', () => {
     await fireEvent.click(r.getByText('Create'));
     expect(createProject).toHaveBeenCalledWith('space:h', 'Garden');
     await waitFor(() => expect(r.created).toHaveBeenCalled());
-    expect(r.created.mock.calls[0][0].detail._id).toBe('project:new');
+    expect(r.created.mock.calls[0][0]._id).toBe('project:new');
     expect(r.close).toHaveBeenCalled();
     expect(get(projects).map(p => p._id)).toEqual(['project:house', 'project:new']);
   });

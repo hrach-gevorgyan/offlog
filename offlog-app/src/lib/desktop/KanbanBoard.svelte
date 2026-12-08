@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { nonpassive } from '../touch';
   import { ICON } from '../shared/iconPaths';
-  import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { fade, fly, scale } from 'svelte/transition';
   import { popIn, popOut, itemIn, itemOut, reflow, formIn, formOut } from '../motion';
   import { flip } from 'svelte/animate';
@@ -17,19 +18,9 @@
   import { hapticToggle, hapticDragStart, hapticDragDrop } from '../haptics';
   import { resolveTagColor, soften } from '../tagColors';
 
-  export let project: ProjectDoc;
-  export let tasks: TaskDoc[];
   // The Filters button/popover lives in App.svelte's shared board-header;
   // these four are owned there and passed down. They only filter which
   // cards render per column — `tasks` itself is untouched, so drag/drop,
-  // quick-add etc. below still operate on the full set.
-  export let search = '';
-  export let filterCol = '';
-  export let filterPrio = 0;
-  export let filterTag = '';
-  export let customFieldFilters: CustomFieldFilter[] = [];
-
-  const dispatch = createEventDispatcher();
 
   function sortTasks(ts: TaskDoc[]) {
     return [...ts].sort((a, b) => {
@@ -38,21 +29,12 @@
     });
   }
 
-  $: visibleTasks = filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters);
-
-  $: tasksByCol = Object.fromEntries(
-    project.columns.map(col => [
-      col.id,
-      sortTasks(visibleTasks.filter(t => shownColumnId(t, project.columns) === col.id)),
-    ])
-  );
-
   // What a status really holds, filters aside.
   const heldBy = (colId: string) => tasks.filter(t => shownColumnId(t, project.columns) === colId).length;
 
   // ── Quick add ──────────────────────────────────────────────────────────────
-  let quickAddCol: string | null = null;
-  let quickAddTitle = '';
+  let quickAddCol = $state<string | null>(null);
+  let quickAddTitle = $state('');
   let quickAdding = false;
 
   async function quickAdd(colId: string) {
@@ -90,8 +72,8 @@
 
   // ── Card drag ──────────────────────────────────────────────────────────────
   let dragTask: TaskDoc | null = null;
-  let dragOverColId: string | null = null;
-  let dragOverIndex: number | null = null;   // insert-before index within column
+  let dragOverColId = $state<string | null>(null);
+  let dragOverIndex = $state<number | null>(null);   // insert-before index within column
 
   function onCardDragStart(e: DragEvent, task: TaskDoc) {
     dragTask = task;
@@ -143,7 +125,7 @@
   }
 
   // ── Card detail ────────────────────────────────────────────────────────────
-  let detailTask: TaskDoc | null = null;
+  let detailTask = $state.raw<TaskDoc | null>(null);
   // Bumped every time a card is opened, including reopening the *same*
   // card — {#key detailTask._id} alone doesn't change value on a
   // close-then-reopen of the same task, so a fast reopen can land while
@@ -153,11 +135,11 @@
   // instance's closeOnBack() never re-runs, so its requestClose is a
   // stale, already-spent closure and the panel can never close again.
   // Any closeOnBack() consumer needs a key that changes on every open.
-  let detailOpenSession = 0;
+  let detailOpenSession = $state(0);
   // null = "use this board's own `project` prop" (the normal case, a task
   // from this board). Only set to a real ProjectDoc when a related-task
   // link opens a task belonging to a *different* project than this board.
-  let detailProjectOverride: ProjectDoc | null = null;
+  let detailProjectOverride = $state.raw<ProjectDoc | null>(null);
   function openDetail(task: TaskDoc) { detailOpenSession++; detailTask = task; detailProjectOverride = null; }
 
   async function openRelatedTask(id: string) {
@@ -174,9 +156,9 @@
   // batching into a form save the way CardDetail's fields do — a Board
   // card action takes effect the moment it's clicked. Same click-outside
   // pattern as CustomSelect.svelte and CardDetail's own menu.
-  let openCardMenu: string | null = null;
-  let cardMenuTriggerEl: HTMLButtonElement | null = null;
-  let cardMenuPanelEl: HTMLDivElement | null = null;
+  let openCardMenu = $state<string | null>(null);
+  let cardMenuTriggerEl = $state.raw<HTMLButtonElement | null>(null);
+  let cardMenuPanelEl = $state.raw<HTMLDivElement | null>(null);
   function onWindowClick(e: MouseEvent) {
     if (!openCardMenu) return;
     const t = e.target as Node;
@@ -259,8 +241,8 @@
   }
 
   // ── Column drag (reorder) ──────────────────────────────────────────────────
-  let dragCol: string | null = null;
-  let dragOverCol: string | null = null;
+  let dragCol = $state<string | null>(null);
+  let dragOverCol = $state<string | null>(null);
 
   function onColHeaderDragStart(e: DragEvent, colId: string) {
     dragCol = colId;
@@ -303,7 +285,7 @@
     try {
       const updated = await reorderColumns(project._id, cols);
       project = updated;
-      dispatch('projectUpdated', updated);
+      onprojectUpdated?.(updated);
     } catch {
       showError('Could not reorder statuses. Please try again.');
     }
@@ -312,11 +294,11 @@
   }
 
   // ── Column editor ──────────────────────────────────────────────────────────
-  let editingColId: string | null = null;
-  let editingColName = '';
-  let newColName = '';
-  let addingCol = false;
-  let addColBefore: string | null = null;
+  let editingColId = $state<string | null>(null);
+  let editingColName = $state('');
+  let newColName = $state('');
+  let addingCol = $state(false);
+  let addColBefore = $state<string | null>(null);
 
   async function saveColRename(colId: string) {
     if (editingColId !== colId) return; // Escape: the blur that follows must not save
@@ -325,7 +307,7 @@
       try {
         const updated = await renameColumn(project._id, colId, name);
         project = updated;
-        dispatch('projectUpdated', updated);
+        onprojectUpdated?.(updated);
       } catch {
         showError('Could not rename status. Please try again.');
       }
@@ -340,7 +322,7 @@
     try {
       const updated = await addColumn(project._id, name, addColBefore ?? undefined);
       project = updated;
-      dispatch('projectUpdated', updated);
+      onprojectUpdated?.(updated);
       newColName = '';
       addingCol = false;
       addColBefore = null;
@@ -368,7 +350,7 @@
     try {
       const updated = await removeColumn(project._id, colId);
       project = updated;
-      dispatch('projectUpdated', updated);
+      onprojectUpdated?.(updated);
       await reloadTasks();
     } catch (e) {
       showError('Could not remove status. Please try again.');
@@ -376,12 +358,34 @@
   }
 
   import { PRIORITY_COLOR, PRIORITY_LABEL } from '../constants';
+  interface Props {
+    project: ProjectDoc;
+    tasks: TaskDoc[];
+    // quick-add etc. below still operate on the full set.
+    search?: string;
+    filterCol?: string;
+    filterPrio?: number;
+    filterTag?: string;
+    customFieldFilters?: CustomFieldFilter[];
+    onprojectUpdated?: (detail: ProjectDoc) => void;
+  }
+
+  let {
+    project = $bindable(),
+    tasks,
+    search = '',
+    filterCol = '',
+    filterPrio = 0,
+    filterTag = '',
+    customFieldFilters = [],
+    onprojectUpdated
+  }: Props = $props();
 
   // ── Touch drag ─────────────────────────────────────────────────────────────
   let touchTask: TaskDoc | null = null;
-  let touchGhost: HTMLElement | null = null;
+  let touchGhost = $state<HTMLElement | null>(null);
   let touchOffX = 0, touchOffY = 0;
-  let boardEl: HTMLElement | null = null;
+  let boardEl = $state<HTMLElement | null>(null);
 
   // Edge auto-scroll for touch drags. `.board`'s overflow-x:auto only
   // responds to a real scroll gesture, which a single-finger drag
@@ -430,9 +434,7 @@
   // Settings -> Organize -> Tags. Reloaded on any db change
   // (below) since an override can be set from that panel while this board
   // stays mounted.
-  let tagColorOverrides: Record<string, string> = {};
-  // Reactive, so the template repaints when the overrides arrive or change.
-  $: tagColor = (tag: string): string => soften(resolveTagColor(tag, tagColorOverrides));
+  let tagColorOverrides = $state.raw<Record<string, string>>({});
 
   function onTouchStart(e: TouchEvent, task: TaskDoc, el: HTMLElement) {
     touchTask = task;
@@ -565,11 +567,11 @@
   }
 
   // Card-level "has related links" indicator.
-  let relatedIds = new Set<string>();
+  let relatedIds = $state.raw(new Set<string>());
   onMount(() => loadIndicator(getTaskIdsWithRelatedLinks, ids => relatedIds = ids));
 
   // An unresolved "blocked by" dependency shows a lock badge.
-  let blockedIds = new Set<string>();
+  let blockedIds = $state.raw(new Set<string>());
   onMount(() => loadIndicator(getTaskIdsBlocked, ids => blockedIds = ids));
 
   onMount(() => loadIndicator(getTagColorOverrides, o => tagColorOverrides = o));
@@ -578,22 +580,31 @@
     if (touchGhost) { touchGhost.remove(); touchGhost = null; }
     if (touchDragWatchdog) clearTimeout(touchDragWatchdog);
   });
+  let visibleTasks = $derived(filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters));
+  let tasksByCol = $derived(Object.fromEntries(
+    project.columns.map(col => [
+      col.id,
+      sortTasks(visibleTasks.filter(t => shownColumnId(t, project.columns) === col.id)),
+    ])
+  ));
+  // Reactive, so the template repaints when the overrides arrive or change.
+  let tagColor = $derived((tag: string): string => soften(resolveTagColor(tag, tagColorOverrides)));
 </script>
 
-<svelte:window on:click={onWindowClick} on:keydown={onCardMenuKey} />
+<svelte:window onclick={onWindowClick} onkeydown={onCardMenuKey} />
 
 {#if tasks.length === 0}
   <div class="board-empty-hint">No tasks yet — click "+ Add task" under any status to add one.</div>
 {/if}
-<!-- svelte-ignore a11y-no-static-element-interactions -->
-<div class="board" bind:this={boardEl} on:touchmove|nonpassive={onTouchMove} on:touchend={onTouchEnd} on:touchcancel={onTouchCancel}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="board" bind:this={boardEl} {@attach nonpassive('touchmove', onTouchMove)} ontouchend={onTouchEnd} ontouchcancel={onTouchCancel}>
   {#each project.columns as col, colIdx (col.id)}
     <div
       class="column glass flat"
       class:col-drag-over={dragOverCol === col.id}
-      on:dragover={(e) => onColDragOver(e, col.id)}
-      on:drop={(e) => onColDrop(e, col.id)}
-      on:dragend={() => { dragCol = null; dragOverCol = null; }}
+      ondragover={(e) => onColDragOver(e, col.id)}
+      ondrop={(e) => onColDrop(e, col.id)}
+      ondragend={() => { dragCol = null; dragOverCol = null; }}
       in:scale={itemIn}
       out:fade={itemOut}
       animate:flip={reflow}
@@ -604,21 +615,21 @@
         <div class="col-gap">
           {#if addColBefore === col.id}
             <div class="gap-form glass pop" in:scale={formIn} out:scale={formOut}>
-              <!-- svelte-ignore a11y-autofocus -->
+              <!-- svelte-ignore a11y_autofocus -->
               <input
                 autofocus
                 class="col-name-input"
                 bind:value={newColName}
                 placeholder="Status name…"
-                on:keydown={(e) => { if (e.key === 'Enter') doAddCol(); if (e.key === 'Escape') addColBefore = null; }}
+                onkeydown={(e) => { if (e.key === 'Enter') doAddCol(); if (e.key === 'Escape') addColBefore = null; }}
               />
               <div class="quick-add-actions">
-                <button class="add-btn" on:click={doAddCol}>Add</button>
-                <button on:click={() => addColBefore = null}>Cancel</button>
+                <button class="add-btn" onclick={doAddCol}>Add</button>
+                <button onclick={() => addColBefore = null}>Cancel</button>
               </div>
             </div>
           {:else}
-            <button class="gap-add" title="Add status here" aria-label="Add status before {col.name}" on:click={() => { addColBefore = col.id; addingCol = false; newColName = ''; }}>
+            <button class="gap-add" title="Add status here" aria-label="Add status before {col.name}" onclick={() => { addColBefore = col.id; addingCol = false; newColName = ''; }}>
               <svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg>
             </button>
           {/if}
@@ -628,28 +639,28 @@
       <div
         class="col-header"
         draggable="true"
-        on:dragstart={(e) => onColHeaderDragStart(e, col.id)}
+        ondragstart={(e) => onColHeaderDragStart(e, col.id)}
       >
         {#if editingColId === col.id}
-          <!-- svelte-ignore a11y-autofocus -->
+          <!-- svelte-ignore a11y_autofocus -->
           <input
             class="col-name-input"
             autofocus
             bind:value={editingColName}
-            on:blur={() => saveColRename(col.id)}
-            on:keydown={(e) => { if (e.key === 'Enter') saveColRename(col.id); if (e.key === 'Escape') editingColId = null; }}
+            onblur={() => saveColRename(col.id)}
+            onkeydown={(e) => { if (e.key === 'Enter') saveColRename(col.id); if (e.key === 'Escape') editingColId = null; }}
           />
         {:else}
           <span class="col-name">{col.name}</span>
-          <button class="col-rename" title="Rename status" aria-label="Rename status" on:click|stopPropagation={() => { editingColId = col.id; editingColName = col.name; }}>
+          <button class="col-rename" title="Rename status" aria-label="Rename status" onclick={(e) => { e.stopPropagation(); editingColId = col.id; editingColName = col.name; }}>
             <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.pen}</svg>
           </button>
           {#if (tasksByCol[col.id]?.length ?? 0) > 0}
-            <button class="col-archive" title="Archive all tasks in this status" aria-label="Archive all tasks in {col.name}" on:click={() => archiveAll(col)}>
+            <button class="col-archive" title="Archive all tasks in this status" aria-label="Archive all tasks in {col.name}" onclick={() => archiveAll(col)}>
               <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.archive}</svg>
             </button>
           {/if}
-          <button class="col-remove" on:click={() => doRemoveCol(col.id)} title="Remove status" aria-label="Remove {col.name} status">
+          <button class="col-remove" onclick={() => doRemoveCol(col.id)} title="Remove status" aria-label="Remove {col.name} status">
             <svg viewBox="0 0 14 14" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M2 2l10 10M12 2L2 12"/>
             </svg>
@@ -664,8 +675,8 @@
         class="card-list"
         data-col-id={col.id}
         class:cards-drag-over={dragOverColId === col.id && dragOverIndex === null}
-        on:dragover={(e) => onCardListDragOver(e, col.id)}
-        on:drop={(e) => onCardListDrop(e, col.id)}
+        ondragover={(e) => onCardListDragOver(e, col.id)}
+        ondrop={(e) => onCardListDrop(e, col.id)}
       >
         {#each tasksByCol[col.id] ?? [] as task, idx (task._id)}
           <!-- The menu sits beside the card, not inside it: a button inside
@@ -680,13 +691,13 @@
             draggable="true"
             role="button"
             tabindex="0"
-            on:dragstart={(e) => onCardDragStart(e, task)}
-            on:dragover={(e) => onCardDragOver(e, col.id, idx)}
-            on:drop={(e) => onCardListDrop(e, col.id)}
-            on:dragend={onCardDragEnd}
-            on:touchstart|nonpassive={(e) => onTouchStart(e, task, e.currentTarget)}
-            on:click={() => { if (!touchGhost) openDetail(task); }}
-            on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(task); } }}
+            ondragstart={(e) => onCardDragStart(e, task)}
+            ondragover={(e) => onCardDragOver(e, col.id, idx)}
+            ondrop={(e) => onCardListDrop(e, col.id)}
+            ondragend={onCardDragEnd}
+            {@attach nonpassive('touchstart', (e) => onTouchStart(e, task, e.currentTarget))}
+            onclick={() => { if (!touchGhost) openDetail(task); }}
+            onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(task); } }}
           >
             <div class="card-top">
               <span class="card-title">{task.title}</span>
@@ -740,23 +751,23 @@
                   type="button"
                   class="card-menu-trigger"
                   bind:this={cardMenuTriggerEl}
-                  on:click|stopPropagation={() => openCardMenu = openCardMenu === task._id ? null : task._id!}
+                  onclick={(e) => { e.stopPropagation(); openCardMenu = openCardMenu === task._id ? null : task._id!; }}
                   aria-label="Task actions"
                   aria-expanded={openCardMenu === task._id}
                 >
                   <svg viewBox="0 0 14 14" width="13" height="13" fill="currentColor"><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="11" cy="7" r="1.2"/></svg>
                 </button>
                 {#if openCardMenu === task._id}
-                  <div class="card-menu glass pop" bind:this={cardMenuPanelEl} on:click|stopPropagation on:keydown={(e) => { onCardMenuKey(e); e.stopPropagation(); }} in:fly={popIn} out:fly={popOut}>
-                    <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; togglePin(task); }}>
+                  <div class="card-menu glass pop" bind:this={cardMenuPanelEl} onclick={(e) => e.stopPropagation()} onkeydown={(e) => { onCardMenuKey(e); e.stopPropagation(); }} in:fly={popIn} out:fly={popOut}>
+                    <button type="button" class="card-menu-item" onclick={() => { openCardMenu = null; togglePin(task); }}>
                       <PinStar size={12} filled={task.pinned} stroked />
                       {task.pinned ? 'Unpin' : 'Pin to top'}
                     </button>
-                    <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; cardArchive(task); }}>
+                    <button type="button" class="card-menu-item" onclick={() => { openCardMenu = null; cardArchive(task); }}>
                       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.archive}</svg>
                       Archive
                     </button>
-                    <button type="button" class="card-menu-item" on:click={() => { openCardMenu = null; cardDuplicate(task); }}>
+                    <button type="button" class="card-menu-item" onclick={() => { openCardMenu = null; cardDuplicate(task); }}>
                       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.copy}</svg>
                       Duplicate
                     </button>
@@ -764,13 +775,13 @@
                       <div class="card-menu-divider"></div>
                       <div class="card-menu-label">Move to</div>
                       {#each project.columns.filter(c => c.id !== task.column_id) as col (col.id)}
-                        <button type="button" class="card-menu-item card-menu-move" on:click={() => { openCardMenu = null; cardMove(task, col.id); }}>
+                        <button type="button" class="card-menu-item card-menu-move" onclick={() => { openCardMenu = null; cardMove(task, col.id); }}>
                           {col.name}
                         </button>
                       {/each}
                     {/if}
                     <div class="card-menu-divider"></div>
-                    <button type="button" class="card-menu-item card-menu-item-danger" on:click={() => { openCardMenu = null; cardDelete(task); }}>
+                    <button type="button" class="card-menu-item card-menu-item-danger" onclick={() => { openCardMenu = null; cardDelete(task); }}>
                       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
                       Delete
                     </button>
@@ -781,7 +792,7 @@
         {/each}
 
         {#if quickAddCol === col.id}
-          <!-- svelte-ignore a11y-autofocus -->
+          <!-- svelte-ignore a11y_autofocus -->
           <div class="quick-add-form" in:scale={formIn} out:scale={formOut}>
             <input
               autofocus
@@ -789,16 +800,16 @@
               bind:value={quickAddTitle}
               placeholder="Task title…"
               enterkeyhint="done"
-              on:keydown={(e) => { if (e.key === 'Enter') quickAdd(col.id); if (e.key === 'Escape') quickAddCol = null; }}
+              onkeydown={(e) => { if (e.key === 'Enter') quickAdd(col.id); if (e.key === 'Escape') quickAddCol = null; }}
             />
             <div class="quick-add-actions">
-              <button class="add-btn" on:click={() => quickAdd(col.id)}>Add</button>
-              <button on:click={() => quickAddCol = null}>Cancel</button>
+              <button class="add-btn" onclick={() => quickAdd(col.id)}>Add</button>
+              <button onclick={() => quickAddCol = null}>Cancel</button>
             </div>
           </div>
         {:else if col.id !== project.columns.at(-1)?.id || project.columns.length === 1}
           <!-- Not on the done status: a task added there would be born finished. -->
-          <button class="add-card-btn" on:click={() => quickAddCol = col.id}>+ Add task</button>
+          <button class="add-card-btn" onclick={() => quickAddCol = col.id}>+ Add task</button>
         {:else if (tasksByCol[col.id]?.length ?? 0) === 0}
           <p class="col-empty-hint">Finished tasks land here.</p>
         {/if}
@@ -812,21 +823,21 @@
   <div class="add-col-area">
     {#if addingCol}
       <div class="add-col-form" in:scale={formIn} out:scale={formOut}>
-        <!-- svelte-ignore a11y-autofocus -->
+        <!-- svelte-ignore a11y_autofocus -->
         <input
           autofocus
           class="col-name-input"
           bind:value={newColName}
           placeholder="Status name…"
-          on:keydown={(e) => { if (e.key === 'Enter') doAddCol(); if (e.key === 'Escape') addingCol = false; }}
+          onkeydown={(e) => { if (e.key === 'Enter') doAddCol(); if (e.key === 'Escape') addingCol = false; }}
         />
         <div class="quick-add-actions">
-          <button class="add-btn" on:click={doAddCol}>Add</button>
-          <button on:click={() => addingCol = false}>Cancel</button>
+          <button class="add-btn" onclick={doAddCol}>Add</button>
+          <button onclick={() => addingCol = false}>Cancel</button>
         </div>
       </div>
     {:else}
-      <button class="add-col-btn" on:click={() => { addingCol = true; newColName = ''; }}>+ Status</button>
+      <button class="add-col-btn" onclick={() => { addingCol = true; newColName = ''; }}>+ Status</button>
     {/if}
   </div>
   {/if}
@@ -844,8 +855,8 @@
     <CardDetail
       task={detailTask}
       project={detailProjectOverride ?? project}
-      on:close={async () => { detailTask = null; detailProjectOverride = null; await reloadTasks(); }}
-      on:openRelated={(e) => openRelatedTask(e.detail)}
+      onclose={async () => { detailTask = null; detailProjectOverride = null; await reloadTasks(); }}
+      onopenRelated={(v) => openRelatedTask(v)}
     />
   {/key}
 {/if}
@@ -976,8 +987,8 @@
   .card-slot:hover .card-menu-wrap { transform: translateY(-2px); }
   /* An open menu covers the cards after it: the hover lift above makes the
      wrap its own layer, under them without this. */
-  .card-slot:has(.card-menu) { z-index: 10; }
-  .card-slot:has(.card.dragging) .card-menu-wrap { transform: none; }
+  .card-slot:has(:global(.card-menu)) { z-index: 10; }
+  .card-slot:has(:global(.card.dragging)) .card-menu-wrap { transform: none; }
   .card-menu-trigger {
     display: flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; padding: 0;

@@ -45,11 +45,11 @@ const footerBtn = (c: HTMLElement, label: string) => {
 
 function renderPicker(props: Record<string, unknown>) {
   const change = vi.fn();
-  const utils = render(CalendarPicker, { props, events: { change } } as any);
+  const utils = render(CalendarPicker, { props: { ...props, onchange: change } } as any);
   return { change, ...utils };
 }
 
-const emitted = (change: ReturnType<typeof vi.fn>) => change.mock.calls.map(c => c[0].detail);
+const emitted = (change: ReturnType<typeof vi.fn>) => change.mock.calls.map(c => c[0]);
 
 async function open(c: HTMLElement) {
   await fireEvent.click(trigger(c));

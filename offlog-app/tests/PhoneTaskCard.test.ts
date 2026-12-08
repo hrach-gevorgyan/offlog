@@ -41,7 +41,7 @@ describe('phone TaskCard', () => {
 
   it('finishing moves the task to the last status and reports the change', async () => {
     const changed = vi.fn();
-    const { getByLabelText } = render(TaskCard, { props: { task: task() }, events: { changed } } as any);
+    const { getByLabelText } = render(TaskCard, { props: { task: task(), onchanged: changed } } as any);
     await fireEvent.click(getByLabelText('Finish: Order tiles'));
     expect(updateTask).toHaveBeenCalledWith('task:t', { column_id: 'col:done' });
     await waitFor(() => expect(changed).toHaveBeenCalled());
@@ -71,7 +71,7 @@ describe('phone TaskCard', () => {
 
   it('tapping the body opens the task', async () => {
     const open = vi.fn();
-    const { getByText } = render(TaskCard, { props: { task: task() }, events: { open } } as any);
+    const { getByText } = render(TaskCard, { props: { task: task(), onopen: open } } as any);
     await fireEvent.click(getByText('Order tiles'));
     expect(open).toHaveBeenCalled();
   });
@@ -123,7 +123,7 @@ describe('phone TaskCard', () => {
     vi.useFakeTimers();
     try {
       const open = vi.fn(), menu = vi.fn();
-      const { getByText } = render(TaskCard, { props: { task: task(), menu: true }, events: { open, menu } } as any);
+      const { getByText } = render(TaskCard, { props: { task: task(), menu: true, onopen: open, onmenu: menu } } as any);
       const body = getByText('Order tiles').closest('button')!;
       await fireEvent.pointerDown(body, { clientX: 5, clientY: 5 });
       vi.advanceTimersByTime(500);
@@ -139,7 +139,7 @@ describe('phone TaskCard', () => {
     vi.useFakeTimers();
     try {
       const open = vi.fn(), menu = vi.fn();
-      const { getByText } = render(TaskCard, { props: { task: task() }, events: { open, menu } } as any);
+      const { getByText } = render(TaskCard, { props: { task: task(), onopen: open, onmenu: menu } } as any);
       const body = getByText('Order tiles').closest('button')!;
       await fireEvent.pointerDown(body);
       vi.advanceTimersByTime(500);

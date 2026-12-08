@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { watch } from '../watch.svelte';
   // New project: name, space, and either the default statuses or a copy of
   // another project's (optionally with its open tasks). A matching name is
   // a hint, never a block. Mount behind a {#key} bumped per open (Sheet rule).
-  import { createEventDispatcher } from 'svelte';
   import type { ProjectDoc } from '../types';
   import { createProject, createProjectFromTemplate, findProjectsByName } from '../db';
   import { projects, spaces, showError } from '../store';
@@ -12,26 +13,31 @@
   import { revealIn, revealOut } from '../motion';
   import { I } from './icons';
 
-  export let spaceId: string;
+  interface Props {
+    spaceId: string;
+    oncreated?: (detail: ProjectDoc) => void;
+    onclose?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ created: ProjectDoc; close: void }>();
-  let sheet: Sheet;
-  let name = '';
-  let space = spaceId;
-  let template = '';
-  let copyTasks = false;
-  let busy = false;
-  let dupHint = '';
+  let { spaceId, oncreated, onclose }: Props = $props();
+
+  let sheet = $state<Sheet>()!;
+  let name = $state('');
+  let space = $state.raw(untrack(() => spaceId));
+  let template = $state('');
+  let copyTasks = $state(false);
+  let busy = $state(false);
+  let dupHint = $state('');
   let created: ProjectDoc | null = null;
 
-  $: sortedSpaces = [...$spaces].sort((a, b) => a.position - b.position);
+  let sortedSpaces = $derived([...$spaces].sort((a, b) => a.position - b.position));
 
   // Statuses: one row that opens a short list — the default set, or the same
   // statuses as an existing project (named by what they contain).
   const DEFAULT_NAMES = 'Idea · Task · In Process · Completed';
-  let picking = false;
-  $: source = $projects.find(p => p._id === template) ?? null;
-  $: sources = [...$projects].sort((a, b) => a.name.localeCompare(b.name));
+  let picking = $state(false);
+  let source = $derived($projects.find(p => p._id === template) ?? null);
+  let sources = $derived([...$projects].sort((a, b) => a.name.localeCompare(b.name)));
   const colorOf = (spaceId: string) => { const c = $spaces.find(x => x._id === spaceId)?.color; return c ? soften(c) : 'var(--faint)'; };
   function choose(id: string) { template = id; if (!id) copyTasks = false; picking = false; }
 
@@ -46,7 +52,7 @@
       dupHint = matches.length ? `“${n}” already exists in ${where.join(', ')}.` : '';
     } catch { dupHint = ''; }
   }
-  $: checkDup(name);
+  watch(() => name, () => checkDup(name));
 
   async function create() {
     const n = name.trim();
@@ -65,19 +71,19 @@
   }
   // `created` fires after the sheet has gone, so the parent can push a screen.
   function closed() {
-    if (created) dispatch('created', created);
-    dispatch('close');
+    if (created) oncreated?.(created);
+    onclose?.();
   }
 </script>
 
-<Sheet bind:this={sheet} title="New project" on:close={closed}>
-  <input class="p-fld" bind:value={name} placeholder="Project name" aria-label="Project name" autocomplete="off" enterkeyhint="done" on:keydown={e => e.key === 'Enter' && create()} />
+<Sheet bind:this={sheet} title="New project" onclose={closed}>
+  <input class="p-fld" bind:value={name} placeholder="Project name" aria-label="Project name" autocomplete="off" enterkeyhint="done" onkeydown={e => e.key === 'Enter' && create()} />
   {#if dupHint}<p class="hint">{dupHint}</p>{/if}
 
   <div class="p-lab">Space</div>
   <div class="p-cpick">
     {#each sortedSpaces as s (s._id)}
-      <button class="p-chip" class:on={space === s._id} aria-pressed={space === s._id} on:click={() => (space = s._id)}>
+      <button class="p-chip" class:on={space === s._id} aria-pressed={space === s._id} onclick={() => (space = s._id)}>
         <span class="p-dot" style="background:{soften(s.color)}"></span>{s.name}
       </button>
     {/each}
@@ -85,7 +91,7 @@
 
   <div class="p-lab">Statuses</div>
   <div class="p-group">
-    <button class="p-row" aria-expanded={picking} on:click={() => (picking = !picking)}>
+    <button class="p-row" aria-expanded={picking} onclick={() => (picking = !picking)}>
       <span class="p-k">
         <span>{source ? `Same as ${source.name}` : 'Default'}</span>
         <span class="p-sub">{source ? source.columns.map(c => c.name).join(' · ') : DEFAULT_NAMES}</span>
@@ -94,12 +100,12 @@
     </button>
     {#if picking}
       <div class="list" in:slide={revealIn} out:slide={revealOut}>
-        <button class="p-row" aria-pressed={!template} on:click={() => choose('')}>
+        <button class="p-row" aria-pressed={!template} onclick={() => choose('')}>
           <span class="p-k"><span>Default</span><span class="p-sub">{DEFAULT_NAMES}</span></span>
           {#if !template}<span class="p-tick">{@html I.check}</span>{/if}
         </button>
         {#each sources as p (p._id)}
-          <button class="p-row" aria-pressed={template === p._id} on:click={() => choose(p._id)}>
+          <button class="p-row" aria-pressed={template === p._id} onclick={() => choose(p._id)}>
             <span class="p-dot" style="background:{colorOf(p.space_id)}"></span>
             <span class="p-k"><span>Same as {p.name}</span><span class="p-sub">{p.columns.map(c => c.name).join(' · ')}</span></span>
             {#if template === p._id}<span class="p-tick">{@html I.check}</span>{/if}
@@ -108,13 +114,13 @@
       </div>
     {/if}
     {#if template && !picking}
-      <button class="p-row" role="switch" aria-checked={copyTasks} on:click={() => (copyTasks = !copyTasks)}>
+      <button class="p-row" role="switch" aria-checked={copyTasks} onclick={() => (copyTasks = !copyTasks)}>
         <span class="p-k"><span>Also copy its open tasks</span></span><span class="p-sw" class:on={copyTasks}></span>
       </button>
     {/if}
   </div>
 
-  <button class="p-go" disabled={!name.trim() || busy} on:click={create}>Create</button>
+  <button class="p-go" disabled={!name.trim() || busy} onclick={create}>Create</button>
 </Sheet>
 
 <style>

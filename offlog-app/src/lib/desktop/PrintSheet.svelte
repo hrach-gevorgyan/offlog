@@ -2,26 +2,30 @@
   // The paper version of a project. Mounting it opens the system's print
   // window (which also saves a PDF); `close` fires once that is gone. It shows
   // only on paper, where it replaces the whole app.
-  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import type { ProjectDoc, TaskDoc } from '../types';
   import { PRIORITY_LABEL } from '../constants';
   import { dayOf, fmtDay } from '../utils';
   import { portal } from './portal';
   import { printGroups } from './printGroups';
 
-  export let project: ProjectDoc;
-  export let spaceName = '';
-  export let tasks: TaskDoc[];
+  interface Props {
+    project: ProjectDoc;
+    spaceName?: string;
+    tasks: TaskDoc[];
+    onclose?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void }>();
-  const groups = printGroups(project, tasks);
+  let { project, spaceName = '', tasks, onclose }: Props = $props();
+
+  const groups = untrack(() => printGroups(project, tasks));
 
   onMount(() => {
     // The PDF's suggested file name.
     const title = document.title;
     document.title = project.name;
     document.body.classList.add('printing');
-    const done = () => dispatch('close');
+    const done = () => onclose?.();
     window.addEventListener('afterprint', done, { once: true });
     tick().then(() => window.print());
     return () => {

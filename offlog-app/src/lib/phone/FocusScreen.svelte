@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import Empty from './Empty.svelte';
   import { onMount } from 'svelte';
   import type { TaskDoc } from '../types';
@@ -19,17 +20,17 @@
   const MAX = 3;
   type Row = TaskDoc & { project_name?: string };
 
-  let lock: FocusLock | null = null;
-  let locked: TaskDoc[] = [];
-  let suggested: { task: Row; reason: Reason }[] = [];
-  let rest: Row[] = [];
+  let lock = $state.raw<FocusLock | null>(null);
+  let locked = $state.raw<TaskDoc[]>([]);
+  let suggested = $state.raw<{ task: Row; reason: Reason }[]>([]);
+  let rest = $state.raw<Row[]>([]);
   // Picks not yet committed live on the stack entry, so opening a task
   // and coming back keeps them.
   const mem = memo({ selected: [] as string[] });
-  let selected: string[] = mem.selected;
-  $: mem.selected = selected;
-  let showAll = false;
-  let loaded = false;
+  let selected = $state.raw<string[]>(mem.selected);
+  watch(() => selected, () => { mem.selected = selected; });
+  let showAll = $state(false);
+  let loaded = $state(false);
 
   // One tie-break per task for the life of the screen, so the suggestions
   // hold still while the user is picking from them.
@@ -71,14 +72,14 @@
   }
 
   // A lock whose tasks were all deleted or archived is no lock at all.
-  $: active = !!lock && locked.length > 0;
-  $: isDone = (t: TaskDoc) => {
+  let active = $derived(!!lock && locked.length > 0);
+  let isDone = $derived((t: TaskDoc) => {
     const p = $projects.find(x => x._id === t.project_id);
     return !!p && focusDone(t, p.columns.at(-1)?.id);
-  };
-  $: doneN = locked.filter(isDone).length;
-  $: allDone = active && doneN === locked.length;
-  $: room = MAX - (active ? locked.length : 0);
+  });
+  let doneN = $derived(locked.filter(isDone).length);
+  let allDone = $derived(active && doneN === locked.length);
+  let room = $derived(MAX - (active ? locked.length : 0));
 
   function save(ids: string[]) {
     return write(ids.length ? { date: today(), taskIds: ids } : null);
@@ -152,15 +153,15 @@
   });
 
   // The day's three places: committed tasks, then this pick, then empty ones.
-  $: lockedN = active ? locked.length : 0;
-  $: pool = [...suggested.map(x => x.task), ...rest];
-  $: picks = selected.map(id => pool.find(t => t._id === id)).filter((t): t is Row => !!t);
+  let lockedN = $derived(active ? locked.length : 0);
+  let pool = $derived([...suggested.map(x => x.task), ...rest]);
+  let picks = $derived(selected.map(id => pool.find(t => t._id === id)).filter((t): t is Row => !!t));
 
-  $: sub = active ? `${doneN} of ${locked.length} done` : 'Pick up to three for today';
+  let sub = $derived(active ? `${doneN} of ${locked.length} done` : 'Pick up to three for today');
 </script>
 
 <TopBar panel title="Focus" {sub}>
-  {#if active}<button class="p-tbtn" on:click={reset}>Reset</button>{/if}
+  {#if active}<button class="p-tbtn" onclick={reset}>Reset</button>{/if}
 </TopBar>
 
 {#if loaded && (active || suggested.length || rest.length)}
@@ -173,16 +174,16 @@
     {#if active}
       {#each locked as t (t._id)}
         <div class="lk">
-          <div class="c"><TaskCard flat task={t} finished={repeatDoneToday(t)} on:open={() => actions.openTask(t)} on:changed={refresh} /></div>
-          <button class="p-ib" on:click={() => drop(t)} aria-label="Remove from focus: {t.title}">{@html I.x}</button>
+          <div class="c"><TaskCard flat task={t} finished={repeatDoneToday(t)} onopen={() => actions.openTask(t)} onchanged={refresh} /></div>
+          <button class="p-ib" onclick={() => drop(t)} aria-label="Remove from focus: {t.title}">{@html I.x}</button>
         </div>
       {/each}
     {/if}
     {#each picks as t (t._id)}
-      <button class="chip" on:click={() => toggle(t._id ?? '')} aria-label="Take {t.title} out of this pick"><span>{t.title}</span>{@html I.x}</button>
+      <button class="chip" onclick={() => toggle(t._id ?? '')} aria-label="Take {t.title} out of this pick"><span>{t.title}</span>{@html I.x}</button>
     {/each}
     {#if picks.length}
-      <button class="p-go go" on:click={commit}>
+      <button class="p-go go" onclick={commit}>
         {active ? `Add ${selected.length} to focus` : `Let's focus on ${selected.length} task${selected.length > 1 ? 's' : ''}`}
       </button>
     {:else if room > 0 && (suggested.length || rest.length)}
@@ -197,7 +198,7 @@
     <div class="rows">
       {#each suggested as s (s.task._id)}
         {@const on = selected.includes(s.task._id ?? '')}
-        <button class="lrow" class:picked={on} aria-pressed={on} on:click={() => toggle(s.task._id ?? '')}>
+        <button class="lrow" class:picked={on} aria-pressed={on} onclick={() => toggle(s.task._id ?? '')}>
           <span class="t">{s.task.title}<span class="pj">{s.task.project_name ?? ''} · <span class="why {s.reason}">{why(s)}</span></span></span>
           <span class="add">{on ? 'Added' : 'Add'}{#if !on}{@html I.plus}{/if}</span>
         </button>
@@ -209,14 +210,14 @@
         <div class="rows">
           {#each rest as t (t._id)}
             {@const on = selected.includes(t._id ?? '')}
-            <button class="lrow" class:picked={on} aria-pressed={on} on:click={() => toggle(t._id ?? '')}>
+            <button class="lrow" class:picked={on} aria-pressed={on} onclick={() => toggle(t._id ?? '')}>
               <span class="t">{t.title}<span class="pj">{t.project_name ?? ''}</span></span>
               <span class="add">{on ? 'Added' : 'Add'}{#if !on}{@html I.plus}{/if}</span>
             </button>
           {/each}
         </div>
       {:else}
-        <button class="p-tbtn more" on:click={() => (showAll = true)}>Show all {rest.length + suggested.length} open tasks</button>
+        <button class="p-tbtn more" onclick={() => (showAll = true)}>Show all {rest.length + suggested.length} open tasks</button>
       {/if}
     {/if}
   {:else if !active}

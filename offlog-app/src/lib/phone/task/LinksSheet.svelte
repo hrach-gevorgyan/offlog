@@ -1,26 +1,29 @@
 <script lang="ts">
+  import { watch } from '../../watch.svelte';
   // Related tasks (no direction, no dependency) and Blocked by (a real
   // dependency) share one sheet; `mode` picks which db calls it makes.
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { onDestroy } from 'svelte';
   import type { TaskDoc } from '../../types';
   import { searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, linkBlockedBy, unlinkBlockedBy, isBlockerResolved } from '../../db';
   import { projects, showError } from '../../store';
   import { I } from '../icons';
 
-  export let task: TaskDoc;
-  export let mode: 'related' | 'blocked';
-  export let linked: TaskDoc[];
+  interface Props {
+    task: TaskDoc;
+    mode: 'related' | 'blocked';
+    linked: TaskDoc[];
+    onchanged?: () => void;
+    onopen?: (detail: string) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ changed: void; open: string }>();
+  let { task, mode, linked, onchanged, onopen }: Props = $props();
 
-  $: lastColByProject = Object.fromEntries($projects.map(p => [p._id, p.columns.at(-1)?.id]));
   const projectName = (t: TaskDoc) => $projects.find(p => p._id === t.project_id)?.name ?? '—';
 
-  let query = '';
-  let found: TaskDoc[] = [];
+  let query = $state('');
+  let found = $state.raw<TaskDoc[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let seq = 0;
-  $: search(query, linked);
   function search(q: string, already: TaskDoc[]) {
     clearTimeout(timer);
     if (!q.trim()) { found = []; return; }
@@ -34,7 +37,7 @@
   }
   onDestroy(() => clearTimeout(timer));
 
-  let busy = false;
+  let busy = $state(false);
   async function link(other: TaskDoc) {
     if (busy) return;
     busy = true;
@@ -42,7 +45,7 @@
       if (mode === 'related') await linkRelatedTask(task._id, other._id);
       else await linkBlockedBy(task._id, other._id);
       query = '';
-      dispatch('changed');
+      onchanged?.();
     } catch (e) {
       showError(mode === 'blocked' && e instanceof Error && e.message === 'circular dependency'
         ? `Can't be blocked by "${other.title}" — these two tasks already block each other.`
@@ -56,11 +59,13 @@
     try {
       if (mode === 'related') await unlinkRelatedTask(task._id, other._id);
       else await unlinkBlockedBy(task._id, other._id);
-      dispatch('changed');
+      onchanged?.();
     } catch {
       showError(mode === 'related' ? 'Could not remove a related-task link. Please try again.' : 'Could not remove a dependency. Please try again.');
     } finally { busy = false; }
   }
+  let lastColByProject = $derived(Object.fromEntries($projects.map(p => [p._id, p.columns.at(-1)?.id])));
+  watch(() => [query, linked], () => search(query, linked));
 </script>
 
 {#if mode === 'blocked'}<p class="p-say">This task waits until these are done.</p>{/if}
@@ -73,12 +78,12 @@
         {#if t.deleted}
           <span class="p-k gone"><span>{t.title} (deleted)</span><span class="p-sub">{projectName(t)}</span></span>
         {:else}
-          <button class="open" on:click={() => dispatch('open', t._id)}>
+          <button class="open" onclick={() => onopen?.(t._id)}>
             <span class="p-k"><span class:struck={resolved}>{t.title}</span><span class="p-sub">{projectName(t)}</span></span>
           </button>
         {/if}
         {#if mode === 'blocked'}<span class="state" class:done={resolved}>{resolved ? 'Done' : 'Not done'}</span>{/if}
-        <button class="p-ib" disabled={busy} on:click={() => unlink(t)} aria-label={mode === 'blocked' ? `Remove dependency on ${t.title}` : `Unlink ${t.title}`}>{@html I.x}</button>
+        <button class="p-ib" disabled={busy} onclick={() => unlink(t)} aria-label={mode === 'blocked' ? `Remove dependency on ${t.title}` : `Unlink ${t.title}`}>{@html I.x}</button>
       </div>
     {/each}
   </div>
@@ -89,7 +94,7 @@
 {#if found.length}
   <div class="p-group">
     {#each found as t (t._id)}
-      <button class="p-row" disabled={busy} on:click={() => link(t)}>
+      <button class="p-row" disabled={busy} onclick={() => link(t)}>
         <span class="p-k"><span>{t.title}</span></span>
         <span class="p-v">{projectName(t)}</span>
       </button>

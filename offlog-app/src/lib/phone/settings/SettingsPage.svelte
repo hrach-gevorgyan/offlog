@@ -9,7 +9,11 @@
   import ServerPage from './ServerPage.svelte';
   import PrivacyPage from './PrivacyPage.svelte';
 
-  export let page: string;
+  interface Props {
+    page: string;
+  }
+
+  let { page }: Props = $props();
 </script>
 
 {#if page === 'sync'}

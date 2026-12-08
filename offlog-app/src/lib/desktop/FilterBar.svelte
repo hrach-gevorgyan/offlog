@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   // Shared by List and Board. Saved filters belong to the project, not the
   // view, so a filter saved from List also appears in the Board's popover.
   import type { ProjectDoc, TaskDoc, CustomFieldDef, SavedFilterDoc } from '../types';
@@ -17,22 +18,10 @@
   import { popIn, popOut } from '../motion';
   import CustomSelect from './CustomSelect.svelte';
 
-  export let project: ProjectDoc;
-  export let allTags: string[] = [];
-  export let search = '';
-  export let filterCol = '';
-  export let filterPrio = 0;
-  export let filterTag = '';
   // `tasks` is used only to compute the distinct values a chosen custom
   // field actually has (same "dropdown of what's really in use" pattern as
   // allTags above). customFieldFilters is a list: every row must match
-  // (AND), stacking with Status/Tag/Priority.
-  export let customFields: CustomFieldDef[] = [];
-  export let tasks: TaskDoc[] = [];
-  export let customFieldFilters: CustomFieldFilter[] = [];
 
-  $: statusOptions = [{ value: '', label: 'All statuses' }, ...project.columns.map(col => ({ value: col.id, label: col.name }))];
-  $: tagOptions = [{ value: '', label: 'All tags' }, ...allTags.map(t => ({ value: t, label: t }))];
   // Each row's field dropdown excludes fields already chosen in another
   // row (plus itself, so its own current value stays selectable) --
   // filtering the same field twice at once is never meaningful.
@@ -53,18 +42,43 @@
   function onFieldFilterFieldChange(i: number, fieldId: string) {
     customFieldFilters = customFieldFilters.map((f, idx) => idx === i ? { fieldId, value: '' } : f);
   }
-  $: canAddFieldFilter = customFieldFilters.length < customFields.length;
   // Icon-only, no "Filters" text label — for tight icon-button pills
-  // (App.svelte's board header) rather than List's roomier toolbar row.
-  export let compact = false;
 
-  let showFilterMenu = false;
-  let newFilterName = '';
+  interface Props {
+    project: ProjectDoc;
+    allTags?: string[];
+    search?: string;
+    filterCol?: string;
+    filterPrio?: number;
+    filterTag?: string;
+    // (AND), stacking with Status/Tag/Priority.
+    customFields?: CustomFieldDef[];
+    tasks?: TaskDoc[];
+    customFieldFilters?: CustomFieldFilter[];
+    // (App.svelte's board header) rather than List's roomier toolbar row.
+    compact?: boolean;
+  }
+
+  let {
+    project,
+    allTags = [],
+    search = $bindable(''),
+    filterCol = $bindable(''),
+    filterPrio = $bindable(0),
+    filterTag = $bindable(''),
+    customFields = [],
+    tasks = [],
+    customFieldFilters = $bindable([]),
+    compact = false
+  }: Props = $props();
+
+  let showFilterMenu = $state(false);
+  let newFilterName = $state('');
   // Fixed-position, computed from the button's rect on open — not
   // absolute-anchored to an ancestor. ListView's .list-panel and a short
   // Board can both be shorter than the popover, and their
   // `overflow: hidden`/auto would clip its bottom half.
-  let menuPos = { top: 0, left: 0 };
+  let menuPos = $state.raw({ top: 0, left: 0 });
   const MENU_WIDTH = 280;
   function toggleFilterMenu(e: MouseEvent) {
     if (!showFilterMenu) {
@@ -78,13 +92,11 @@
   // Absent means "no custom-field filters".
   // Loaded per project, and again whenever a change arrives (another
   // device's filter, a restore). A slow load for a project already left is dropped.
-  let savedFilters: SavedFilterDoc[] = [];
+  let savedFilters = $state.raw<SavedFilterDoc[]>([]);
   async function loadSaved(id: string) {
     try { const list = await getSavedFilters(id); if (id === project._id) savedFilters = list; }
     catch { /* the list stays as it was; the next change reloads it */ }
   }
-  $: projectId = project._id;
-  $: void moveLocalSavedFilters(projectId).then(() => loadSaved(projectId));
   onMount(() => subscribe(() => loadSaved(project._id)));
 
   async function saveCurrentFilter() {
@@ -109,8 +121,6 @@
     catch { showError('Could not delete the filter. Please try again.'); }
   }
 
-  $: activeFilters = (search ? 1 : 0) + (filterCol ? 1 : 0) + (filterPrio ? 1 : 0) + (filterTag ? 1 : 0)
-    + customFieldFilters.filter(f => f.fieldId && f.value).length;
   function clearFilters() { search = ''; filterCol = ''; filterPrio = 0; filterTag = ''; customFieldFilters = []; }
 
   function onWindowClick(e: MouseEvent) {
@@ -127,12 +137,19 @@
     showFilterMenu = false;
     document.querySelector<HTMLElement>('.filter-menu-wrap > button')?.focus();
   }
+  let statusOptions = $derived([{ value: '', label: 'All statuses' }, ...project.columns.map(col => ({ value: col.id, label: col.name }))]);
+  let tagOptions = $derived([{ value: '', label: 'All tags' }, ...allTags.map(t => ({ value: t, label: t }))]);
+  let canAddFieldFilter = $derived(customFieldFilters.length < customFields.length);
+  let projectId = $derived(project._id);
+  watch(() => projectId, () => void moveLocalSavedFilters(projectId).then(() => loadSaved(projectId)));
+  let activeFilters = $derived((search ? 1 : 0) + (filterCol ? 1 : 0) + (filterPrio ? 1 : 0) + (filterTag ? 1 : 0)
+    + customFieldFilters.filter(f => f.fieldId && f.value).length);
 </script>
 
-<svelte:window on:click={onWindowClick} on:keydown={onMenuKey} />
+<svelte:window onclick={onWindowClick} onkeydown={onMenuKey} />
 
 <div class="filter-menu-wrap">
-  <button class="action-btn" class:compact class:active={activeFilters > 0 || showFilterMenu} on:click|stopPropagation={toggleFilterMenu} aria-expanded={showFilterMenu} aria-label="Filters" title="Filters">
+  <button class="action-btn" class:compact class:active={activeFilters > 0 || showFilterMenu} onclick={(e) => { e.stopPropagation(); toggleFilterMenu(e); }} aria-expanded={showFilterMenu} aria-label="Filters" title="Filters">
     <svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M1 2h12L8.5 7.5v4L5.5 13v-5.5z"/>
     </svg>
@@ -146,7 +163,7 @@
         <div class="menu-label">Search</div>
         <div class="filter-row">
           <span class="searching">“{search}”</span>
-          <button class="filter-del-btn" on:click={() => search = ''} aria-label="Clear search">×</button>
+          <button class="filter-del-btn" onclick={() => search = ''} aria-label="Clear search">×</button>
         </div>
       {/if}
       <div class="menu-label">Status</div>
@@ -162,23 +179,23 @@
         {#each customFieldFilters as f, i}
           <div class="field-filter-row">
             <div class="field-filter-selects">
-              <CustomSelect options={fieldOptionsFor(i)} value={f.fieldId} on:change={(e) => onFieldFilterFieldChange(i, e.detail)} />
+              <CustomSelect options={fieldOptionsFor(i)} value={f.fieldId} onchange={(v) => onFieldFilterFieldChange(i, v)} />
               {#if f.fieldId}
-                <CustomSelect options={fieldValueOptionsFor(f.fieldId)} bind:value={f.value} />
+                <CustomSelect options={fieldValueOptionsFor(f.fieldId)} value={f.value} onchange={(v) => customFieldFilters = customFieldFilters.map((x, j) => j === i ? { ...x, value: v } : x)} />
               {/if}
             </div>
-            <button class="field-filter-remove" on:click={() => removeFieldFilter(i)} aria-label="Remove this field filter">×</button>
+            <button class="field-filter-remove" onclick={() => removeFieldFilter(i)} aria-label="Remove this field filter">×</button>
           </div>
         {/each}
         {#if canAddFieldFilter}
-          <button class="add-field-filter-btn" on:click={addFieldFilter}>+ Add field filter</button>
+          <button class="add-field-filter-btn" onclick={addFieldFilter}>+ Add field filter</button>
         {/if}
       {/if}
 
       <div class="menu-label">Priority</div>
       <div class="prio-chips" role="group" aria-label="Priority">
         {#each PRIO_CHIPS as [v, label]}
-          <button class="prio-chip" class:active={filterPrio === v} aria-pressed={filterPrio === v} on:click={() => filterPrio = filterPrio === v ? 0 : v}>
+          <button class="prio-chip" class:active={filterPrio === v} aria-pressed={filterPrio === v} onclick={() => filterPrio = filterPrio === v ? 0 : v}>
             {#if v !== 0}<span class="chip-dot" style="background:{PRIO_COLOR[v]}"></span>{/if}
             {label}
           </button>
@@ -186,7 +203,7 @@
       </div>
 
       {#if activeFilters > 0}
-        <button class="clear-all" on:click={clearFilters}>Clear filters ({activeFilters})</button>
+        <button class="clear-all" onclick={clearFilters}>Clear filters ({activeFilters})</button>
       {/if}
 
       {#if activeFilters > 0 || savedFilters.length}<div class="menu-divider"></div>{/if}
@@ -195,8 +212,8 @@
         <div class="filter-list">
           {#each savedFilters as f (f.name)}
             <div class="filter-row">
-              <button class="filter-apply-btn" on:click={() => applySavedFilter(f)}>{f.name}</button>
-              <button class="filter-del-btn" on:click={() => deleteSavedFilter(f.name)} aria-label="Delete filter {f.name}">×</button>
+              <button class="filter-apply-btn" onclick={() => applySavedFilter(f)}>{f.name}</button>
+              <button class="filter-del-btn" onclick={() => deleteSavedFilter(f.name)} aria-label="Delete filter {f.name}">×</button>
             </div>
           {/each}
         </div>
@@ -204,8 +221,8 @@
       {#if activeFilters > 0}
         <div class="menu-label">Save this filter</div>
         <div class="filter-save-row">
-          <input class="filter-name-input" bind:value={newFilterName} placeholder="Name this filter…" on:keydown={(e) => { if (e.key === 'Enter') saveCurrentFilter(); }} />
-          <button class="filter-save-btn" on:click={saveCurrentFilter} disabled={!newFilterName.trim()}>Save</button>
+          <input class="filter-name-input" bind:value={newFilterName} placeholder="Name this filter…" onkeydown={(e) => { if (e.key === 'Enter') saveCurrentFilter(); }} />
+          <button class="filter-save-btn" onclick={saveCurrentFilter} disabled={!newFilterName.trim()}>Save</button>
         </div>
       {/if}
     </div>

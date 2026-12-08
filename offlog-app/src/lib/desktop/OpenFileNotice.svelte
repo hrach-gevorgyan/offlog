@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, dialogIn, dialogOut } from '../motion';
   import { openNoticeRequest } from './openNotice';
@@ -10,19 +11,21 @@
   // Same shape as ConfirmDialog: mounted once, toggled by the store, with the
   // back-button layer pushed per request and the answer carried through the
   // history.back() round-trip.
-  let popLayer: (() => void) | null = null;
-  let pending = { open: false, dontAsk: false };
-  let dontAsk = false;
+  let popLayer = $state<(() => void) | null>(null);
+  let pending = $state.raw({ open: false, dontAsk: false });
+  let dontAsk = $state(false);
 
-  $: if ($openNoticeRequest && !popLayer) {
-    pending = { open: false, dontAsk: false };
-    dontAsk = false;
-    popLayer = closeOnBack(() => {
-      $openNoticeRequest?.resolve(pending);
-      openNoticeRequest.set(null);
-      popLayer = null;
-    });
-  }
+  watch(() => [$openNoticeRequest, popLayer], () => {
+    if ($openNoticeRequest && !popLayer) {
+      pending = { open: false, dontAsk: false };
+      dontAsk = false;
+      popLayer = closeOnBack(() => {
+        $openNoticeRequest?.resolve(pending);
+        openNoticeRequest.set(null);
+        popLayer = null;
+      });
+    }
+  });
 
   function respond(open: boolean) {
     pending = { open, dontAsk: open && dontAsk };
@@ -37,14 +40,14 @@
     if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement)) { e.preventDefault(); respond(true); }
   }
 
-  $: ext = $openNoticeRequest ? attachmentExtension($openNoticeRequest.filename).slice(0, 4).toUpperCase() : '';
+  let ext = $derived($openNoticeRequest ? attachmentExtension($openNoticeRequest.filename).slice(0, 4).toUpperCase() : '');
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
 {#if $openNoticeRequest}
-  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-  <div class="notice-scrim" on:click|self={() => respond(false)} in:fade={scrimIn} out:fade={scrimOut}></div>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="notice-scrim" onclick={(e) => { if (e.target === e.currentTarget) respond(false); }} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div class="notice-panel" role="alertdialog" aria-modal="true" aria-labelledby="open-notice-title" aria-describedby="open-notice-text" use:trapFocus in:dialogIn out:dialogOut>
     <div class="notice-head">
       <span class="notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.fileCaution}</svg></span>
@@ -61,9 +64,9 @@
     </div>
     <div class="notice-foot">
       <label class="notice-check"><input type="checkbox" bind:checked={dontAsk} /> Don't ask again</label>
-      <button class="cancel-btn" on:click={() => respond(false)}>Cancel</button>
-      <!-- svelte-ignore a11y-autofocus -->
-      <button class="ok-btn" on:click={() => respond(true)} autofocus>Open</button>
+      <button class="cancel-btn" onclick={() => respond(false)}>Cancel</button>
+      <!-- svelte-ignore a11y_autofocus -->
+      <button class="ok-btn" onclick={() => respond(true)} autofocus>Open</button>
     </div>
   </div>
 {/if}

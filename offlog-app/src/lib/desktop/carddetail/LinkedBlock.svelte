@@ -2,31 +2,46 @@
   // Both kinds of link in one place: one search, and each result says how to
   // link it. The data stays two separate fields (related, blocked_by).
   import { ICON } from '../../shared/iconPaths';
-  import { createEventDispatcher } from 'svelte';
   import { slide } from 'svelte/transition';
   import { revealIn, revealOut } from '../../motion';
   import type { TaskDoc } from '../../types';
   import { isBlockerResolved } from '../../db';
 
-  export let showLinkedBlock: boolean;
-  export let relatedTasks: TaskDoc[];
-  export let blockingTasks: TaskDoc[];
-  export let unresolvedBlockers: TaskDoc[];
-  export let lastColByProject: Record<string, string | undefined>;
-  export let linkInput: string;
-  export let linkSuggestions: TaskDoc[];
-  export let projectNameFor: (t: TaskDoc) => string;
-  export let addLink: (kind: 'related' | 'blocked', otherId: string) => void;
-  export let removeLink: (kind: 'related' | 'blocked', otherId: string) => void;
+  interface Props {
+    showLinkedBlock: boolean;
+    relatedTasks: TaskDoc[];
+    blockingTasks: TaskDoc[];
+    unresolvedBlockers: TaskDoc[];
+    lastColByProject: Record<string, string | undefined>;
+    linkInput: string;
+    linkSuggestions: TaskDoc[];
+    projectNameFor: (t: TaskDoc) => string;
+    addLink: (kind: 'related' | 'blocked', otherId: string) => void;
+    removeLink: (kind: 'related' | 'blocked', otherId: string) => void;
+    onopenRelated?: (detail: string) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ openRelated: string }>();
-  $: groups = ([['blocked', 'Blocked by', blockingTasks], ['related', 'Related', relatedTasks]] as const).filter(g => g[2].length);
-  $: total = relatedTasks.length + blockingTasks.length;
+  let {
+    showLinkedBlock = $bindable(),
+    relatedTasks,
+    blockingTasks,
+    unresolvedBlockers,
+    lastColByProject,
+    linkInput = $bindable(),
+    linkSuggestions,
+    projectNameFor,
+    addLink,
+    removeLink,
+    onopenRelated
+  }: Props = $props();
+
+  let groups = $derived(([['blocked', 'Blocked by', blockingTasks], ['related', 'Related', relatedTasks]] as const).filter(g => g[2].length));
+  let total = $derived(relatedTasks.length + blockingTasks.length);
   const has = (list: TaskDoc[], t: TaskDoc) => list.some(x => x._id === t._id);
 </script>
 
           <div class="extra-block">
-            <button type="button" class="extra-block-toggle" on:click={() => showLinkedBlock = !showLinkedBlock} aria-expanded={showLinkedBlock}>
+            <button type="button" class="extra-block-toggle" onclick={() => showLinkedBlock = !showLinkedBlock} aria-expanded={showLinkedBlock}>
               <span class="xb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.related}</svg></span><span class="field-label">
                 Linked tasks{#if total} <span class="checklist-progress" class:blocked-badge-active={unresolvedBlockers.length}>{total}</span>{/if}
               </span>
@@ -41,14 +56,14 @@
                       {#if t.deleted}
                         <span class="related-title">{t.title} (deleted)</span>
                       {:else}
-                        <button type="button" class="related-title related-title-link" on:click={() => dispatch('openRelated', t._id!)}>{t.title}</button>
+                        <button type="button" class="related-title related-title-link" onclick={() => onopenRelated?.(t._id!)}>{t.title}</button>
                       {/if}
                       {#if kind === 'blocked'}
                         {@const resolved = isBlockerResolved(t, lastColByProject)}
                         <span class="blocked-status" class:blocked-status-done={resolved}>{resolved ? 'Done' : 'Not done'}</span>
                       {/if}
                       <span class="related-proj">{projectNameFor(t)}</span>
-                      <button type="button" class="checklist-remove" on:click={() => removeLink(kind, t._id!)} aria-label="Remove link to {t.title}, {label.toLowerCase()}">×</button>
+                      <button type="button" class="checklist-remove" onclick={() => removeLink(kind, t._id!)} aria-label="Remove link to {t.title}, {label.toLowerCase()}">×</button>
                     </div>
                   {/each}
                 {/each}
@@ -62,8 +77,8 @@
                   <div class="related-row link-result">
                     <span class="related-title">{s.title}</span>
                     <span class="related-proj">{projectNameFor(s)}</span>
-                    {#if !has(relatedTasks, s)}<button type="button" class="repeat-pill" on:click={() => addLink('related', s._id!)} aria-label="Link {s.title} as related">+ Related</button>{/if}
-                    {#if !has(blockingTasks, s)}<button type="button" class="repeat-pill" on:click={() => addLink('blocked', s._id!)} aria-label="Link {s.title} as blocked by">+ Blocked by</button>{/if}
+                    {#if !has(relatedTasks, s)}<button type="button" class="repeat-pill" onclick={() => addLink('related', s._id!)} aria-label="Link {s.title} as related">+ Related</button>{/if}
+                    {#if !has(blockingTasks, s)}<button type="button" class="repeat-pill" onclick={() => addLink('blocked', s._id!)} aria-label="Link {s.title} as blocked by">+ Blocked by</button>{/if}
                   </div>
                 {/each}
               </div>

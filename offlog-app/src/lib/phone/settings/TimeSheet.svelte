@@ -1,21 +1,28 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   // Picks a time of day as "HH:MM" on scroll wheels.
-  import { createEventDispatcher } from 'svelte';
   import Sheet from '../Sheet.svelte';
   import TimeWheels from '../TimeWheels.svelte';
 
-  export let title: string;
-  export let value: string;
+  interface Props {
+    title: string;
+    value: string;
+    onpick?: (detail: string) => void;
+    onclose?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ pick: string; close: void }>();
-  let picked = value;
+  let { title, value, onpick, onclose }: Props = $props();
+
+  let picked = $state.raw(untrack(() => value));
 </script>
 
-<Sheet {title} on:close={() => dispatch('close')} let:close>
-  <div class="ts">
-    <TimeWheels {value} on:change={(e) => (picked = e.detail)} />
-    <button class="p-go" on:click={() => { dispatch('pick', picked); close(); }}>Done</button>
-  </div>
+<Sheet {title} onclose={() => onclose?.()}>
+  {#snippet children({ close })}
+    <div class="ts">
+      <TimeWheels {value} onchange={(v) => (picked = v)} />
+      <button class="p-go" onclick={() => { onpick?.(picked); close(); }}>Done</button>
+    </div>
+  {/snippet}
 </Sheet>
 
 <style>

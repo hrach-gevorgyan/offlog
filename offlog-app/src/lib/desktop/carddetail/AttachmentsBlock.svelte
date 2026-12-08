@@ -6,21 +6,35 @@
   import { ATTACHMENT_MAX_PER_TASK } from '../../db';
   import { formatAttachmentSize } from '../../attachments';
 
-  export let showAttachmentsBlock: boolean;
-  export let attachments: TaskAttachment[];
-  export let thumbnailUrls: Record<string, string>;
-  export let attachmentBusy: boolean;
-  export let attachmentError: string;
-  export let openAttachment: (key: string, filename: string) => void;
-  export let saveAttachment: (key: string, filename: string) => void;
-  export let removeAttachment: (key: string) => void;
-  export let onFilesPicked: (e: Event) => void;
+  interface Props {
+    showAttachmentsBlock: boolean;
+    attachments: TaskAttachment[];
+    thumbnailUrls: Record<string, string>;
+    attachmentBusy: boolean;
+    attachmentError: string;
+    openAttachment: (key: string, filename: string) => void;
+    saveAttachment: (key: string, filename: string) => void;
+    removeAttachment: (key: string) => void;
+    onFilesPicked: (e: Event) => void;
+  }
 
-  let attachFileInputEl: HTMLInputElement;
+  let {
+    showAttachmentsBlock = $bindable(),
+    attachments,
+    thumbnailUrls,
+    attachmentBusy,
+    attachmentError,
+    openAttachment,
+    saveAttachment,
+    removeAttachment,
+    onFilesPicked
+  }: Props = $props();
+
+  let attachFileInputEl = $state<HTMLInputElement>()!;
 </script>
 
           <div class="extra-block">
-            <button type="button" class="extra-block-toggle" on:click={() => showAttachmentsBlock = !showAttachmentsBlock} aria-expanded={showAttachmentsBlock}>
+            <button type="button" class="extra-block-toggle" onclick={() => showAttachmentsBlock = !showAttachmentsBlock} aria-expanded={showAttachmentsBlock}>
               <span class="xb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.attach}</svg></span><span class="field-label">
                 Attachments{#if attachments.length} <span class="checklist-progress">{attachments.length}</span>{/if}
               </span>
@@ -30,7 +44,7 @@
               <div class="extra-block-body attachments-field" in:slide={revealIn} out:slide={revealOut}>
                 {#each attachments as a (a.key)}
                   <div class="attachment-row">
-                    <button type="button" class="attachment-open" on:click={() => openAttachment(a.key, a.filename)} title="Open {a.filename}" aria-label="Open {a.filename}">
+                    <button type="button" class="attachment-open" onclick={() => openAttachment(a.key, a.filename)} title="Open {a.filename}" aria-label="Open {a.filename}">
                       {#if thumbnailUrls[a.key]}
                         <img class="attachment-thumb" src={thumbnailUrls[a.key]} alt="" />
                       {:else}
@@ -41,11 +55,11 @@
                       <span class="attachment-name">{a.filename}</span>
                       <span class="attachment-size">{formatAttachmentSize(a.size)}</span>
                     </button>
-                    <button type="button" class="attachment-act" on:click={() => saveAttachment(a.key, a.filename)} title="Save a copy" aria-label="Save a copy of {a.filename}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.saveFile}</svg></button>
-                    <button type="button" class="checklist-remove" on:click={() => removeAttachment(a.key)} disabled={attachmentBusy} title="Remove" aria-label="Remove attachment {a.filename}">×</button>
+                    <button type="button" class="attachment-act" onclick={() => saveAttachment(a.key, a.filename)} title="Save a copy" aria-label="Save a copy of {a.filename}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.saveFile}</svg></button>
+                    <button type="button" class="checklist-remove" onclick={() => removeAttachment(a.key)} disabled={attachmentBusy} title="Remove" aria-label="Remove attachment {a.filename}">×</button>
                   </div>
                 {/each}
-                <button type="button" class="attach-file-btn" disabled={attachmentBusy || attachments.length >= ATTACHMENT_MAX_PER_TASK} on:click={() => attachFileInputEl.click()}>
+                <button type="button" class="attach-file-btn" disabled={attachmentBusy || attachments.length >= ATTACHMENT_MAX_PER_TASK} onclick={() => attachFileInputEl.click()}>
                   {attachmentBusy ? 'Attaching…' : attachments.length >= ATTACHMENT_MAX_PER_TASK ? `Max ${ATTACHMENT_MAX_PER_TASK} attachments reached` : '+ Attach a file, or drop or paste one'}
                 </button>
                 <!-- No `accept` restriction -- any file type is attachable except
@@ -55,7 +69,7 @@
                 <input
                   bind:this={attachFileInputEl}
                   type="file" multiple class="file-pick"
-                  on:change={onFilesPicked}
+                  onchange={onFilesPicked}
                 />
                 {#if attachmentError}<p class="dup-name-hint">{attachmentError}</p>{/if}
               </div>

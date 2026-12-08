@@ -1,28 +1,33 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { watch } from '../watch.svelte';
   // A full-width month to pick a day from: today ringed, the picked day
   // filled. Weeks start on the user's chosen day.
-  import { createEventDispatcher } from 'svelte';
   import { getWeekStartsMonday } from '../../config';
   import { localDateStr } from '../utils';
   import { today } from '../today';
   import { shortDate } from './format';
   import { I } from './icons';
 
-  // 'YYYY-MM-DD', or '' for none.
-  export let value = '';
+  interface Props {
+    // 'YYYY-MM-DD', or '' for none.
+    value?: string;
+    onpick?: (detail: string) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ pick: string }>();
+  let { value = '', onpick }: Props = $props();
+
   const monday = getWeekStartsMonday();
   const DAYS = monday ? ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
   // The month on show; it follows the value when the value moves to another month.
-  let shown = (value || $today).slice(0, 7);
-  let lastValue = value;
-  $: if (value !== lastValue) { lastValue = value; if (value) shown = value.slice(0, 7); }
+  let shown = $state.raw(untrack(() => (value || $today).slice(0, 7)));
+  let lastValue = $state.raw(untrack(() => value));
+  watch(() => value, () => { if (value !== lastValue) { lastValue = value; if (value) shown = value.slice(0, 7); } });
 
-  $: first = new Date(`${shown}-01T12:00:00`);
-  $: title = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  $: cells = ((): { ymd: string; out: boolean }[] => {
+  let first = $derived(new Date(`${shown}-01T12:00:00`));
+  let title = $derived(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
+  let cells = $derived(((): { ymd: string; out: boolean }[] => {
     const lead = (first.getDay() + 7 - (monday ? 1 : 0)) % 7;
     const start = new Date(first); start.setDate(1 - lead);
     const n = Math.ceil((lead + new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()) / 7) * 7;
@@ -30,7 +35,7 @@
       const d = new Date(start); d.setDate(start.getDate() + i);
       return { ymd: localDateStr(d), out: d.getMonth() !== first.getMonth() };
     });
-  })();
+  })());
 
   function step(by: number) {
     const d = new Date(first); d.setMonth(d.getMonth() + by);
@@ -40,16 +45,16 @@
 
 <div class="month">
   <div class="mh">
-    <button class="nav" aria-label="Previous month" on:click={() => step(-1)}>{@html I.back}</button>
+    <button class="nav" aria-label="Previous month" onclick={() => step(-1)}>{@html I.back}</button>
     <span aria-live="polite">{title}</span>
-    <button class="nav" aria-label="Next month" on:click={() => step(1)}>{@html I.chev}</button>
+    <button class="nav" aria-label="Next month" onclick={() => step(1)}>{@html I.chev}</button>
   </div>
   <div class="grid" role="group" aria-label={title}>
     {#each DAYS as d}<span class="wd" aria-hidden="true">{d}</span>{/each}
     {#each cells as c (c.ymd)}
       <button class="day" class:out={c.out} class:today={c.ymd === $today} class:on={c.ymd === value}
         aria-pressed={c.ymd === value} aria-label={shortDate(c.ymd)}
-        on:click={() => dispatch('pick', c.ymd)}><span>{Number(c.ymd.slice(8))}</span></button>
+        onclick={() => onpick?.(c.ymd)}><span>{Number(c.ymd.slice(8))}</span></button>
     {/each}
   </div>
 </div>

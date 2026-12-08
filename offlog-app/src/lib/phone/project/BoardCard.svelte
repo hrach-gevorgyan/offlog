@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { watch } from '../../watch.svelte';
   import { PRIORITY_COLOR, PRIORITY_LABEL } from '../../constants';
   // A card inside a project: date, steps, tags and markers under the title.
   // Tap opens the task; hold (or right-click) asks the parent for the card menu.
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { onDestroy } from 'svelte';
   import type { ProjectDoc, TaskDoc } from '../../types';
   import { resolveTagColor, soften } from '../../tagColors';
   import { holdTipOnTap, holdUsed } from '../holdTip';
@@ -12,25 +13,30 @@
   import { today } from '../../today';
   import { I } from '../icons';
 
-  export let task: TaskDoc;
-  export let project: ProjectDoc;
-  export let blocked = false;
-  export let related = false;
-  export let tagColors: Record<string, string> = {};
+  interface Props {
+    task: TaskDoc;
+    project: ProjectDoc;
+    blocked?: boolean;
+    related?: boolean;
+    tagColors?: Record<string, string>;
+    onopen?: (detail: TaskDoc) => void;
+    onmenu?: (detail: TaskDoc) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ open: TaskDoc; menu: TaskDoc }>();
+  let {
+    task,
+    project,
+    blocked = false,
+    related = false,
+    tagColors = {},
+    onopen,
+    onmenu
+  }: Props = $props();
 
-  $: done = task.column_id === project.columns.at(-1)?.id;
-  $: pill = duePill(task.due_date, done, $today);
-  $: steps = task.checklist ?? [];
-  $: stepsDone = steps.filter(s => s.done).length;
-  $: files = task.attachments?.length ?? 0;
-  let busy = false;
+  let busy = $state(false);
   // The check fills on the tap, before the write lands; the task coming
   // back from the store puts it to the real state.
-  let pending: boolean | null = null;
-  $: shown = pending ?? done;
-  $: settle(task);
+  let pending = $state<boolean | null>(null);
   function settle(_t: TaskDoc) { pending = null; }
 
   async function finish() {
@@ -48,24 +54,31 @@
   function down(e: PointerEvent) {
     held = false; sx = e.clientX; sy = e.clientY;
     clearTimeout(timer);
-    timer = setTimeout(() => { held = true; hapticDragStart(); holdUsed(); dispatch('menu', task); }, HOLD_MS);
+    timer = setTimeout(() => { held = true; hapticDragStart(); holdUsed(); onmenu?.(task); }, HOLD_MS);
   }
   function move(e: PointerEvent) { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) clearTimeout(timer); }
   function cancel() { clearTimeout(timer); }
-  function click() { if (held) { held = false; return; } holdTipOnTap(); dispatch('open', task); }
+  function click() { if (held) { held = false; return; } holdTipOnTap(); onopen?.(task); }
   function context(e: MouseEvent) {
     e.preventDefault();
     if (held) return; // the hold already opened it
     clearTimeout(timer);
     holdUsed();
-    dispatch('menu', task);
+    onmenu?.(task);
   }
   onDestroy(() => clearTimeout(timer));
+  let done = $derived(task.column_id === project.columns.at(-1)?.id);
+  let pill = $derived(duePill(task.due_date, done, $today));
+  let steps = $derived(task.checklist ?? []);
+  let stepsDone = $derived(steps.filter(s => s.done).length);
+  let files = $derived(task.attachments?.length ?? 0);
+  let shown = $derived(pending ?? done);
+  watch(() => task, () => settle(task));
 </script>
 
 <div class="card" class:done>
-  {#if canFinish(project)}<button class="chk" class:prio={task.priority >= 2 && !!PRIORITY_COLOR[task.priority]} style:--prio={task.priority >= 2 ? PRIORITY_COLOR[task.priority] ?? null : null} class:on={shown} on:click={finish} aria-label="{done ? 'Mark not done' : 'Finish'}: {task.title}" disabled={busy}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
-  <button class="g" on:click={click} on:pointerdown={down} on:pointermove={move} on:pointerup={cancel} on:pointercancel={cancel} on:pointerleave={cancel} on:contextmenu={context}>
+  {#if canFinish(project)}<button class="chk" class:prio={task.priority >= 2 && !!PRIORITY_COLOR[task.priority]} style:--prio={task.priority >= 2 ? PRIORITY_COLOR[task.priority] ?? null : null} class:on={shown} onclick={finish} aria-label="{done ? 'Mark not done' : 'Finish'}: {task.title}" disabled={busy}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
+  <button class="g" onclick={click} onpointerdown={down} onpointermove={move} onpointerup={cancel} onpointercancel={cancel} onpointerleave={cancel} oncontextmenu={context}>
     <span class="t">{task.title}{#if task.priority >= 2 && PRIORITY_LABEL[task.priority]}<span class="p-sr">, {PRIORITY_LABEL[task.priority].toLowerCase()} priority</span>{/if}</span>
     <!-- One line, fixed order on every card: pin, date, tags, then steps,
          repeat, links, files, blocked. -->

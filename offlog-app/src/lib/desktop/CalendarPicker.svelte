@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { ICON } from '../shared/iconPaths';
   import { fly } from 'svelte/transition';
   import { popIn, popOut } from '../motion';
-  import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import TimePicker from './TimePicker.svelte';
   import { fmtTime, fmtDay, localDateStr } from '../utils';
   import { getWeekStartsMonday, getDefaultReminderTime } from '../../config';
@@ -12,27 +13,39 @@
   //   withTime=false: 'YYYY-MM-DD'       (as <input type=date>)
   //   withTime=true:  'YYYY-MM-DDTHH:mm' (as <input type=datetime-local>)
   // Emits 'change' with the new string in that same format; the parent
-  // owns the actual field (due_date/reminder_at).
-  export let value: string = '';
-  export let withTime = false;
-  export let disabled = false;
-  export let placeholder = 'Select date…';
-  // Off where the parent already offers its own date shortcuts.
-  export let shortcuts = true;
-  // Only the calendar, in the parent's own place: no trigger, nothing floating.
-  export let inline = false;
 
-  const dispatch = createEventDispatcher<{ change: string }>();
+  interface Props {
+    // owns the actual field (due_date/reminder_at).
+    value?: string;
+    withTime?: boolean;
+    disabled?: boolean;
+    placeholder?: string;
+    // Off where the parent already offers its own date shortcuts.
+    shortcuts?: boolean;
+    // Only the calendar, in the parent's own place: no trigger, nothing floating.
+    inline?: boolean;
+    onchange?: (detail: string) => void;
+  }
 
-  let open = false;
-  let wrapEl: HTMLDivElement;
-  let triggerEl: HTMLButtonElement;
-  let popoverEl: HTMLDivElement;
+  let {
+    value = '',
+    withTime = false,
+    disabled = false,
+    placeholder = 'Select date…',
+    shortcuts = true,
+    inline = false,
+    onchange
+  }: Props = $props();
+
+  let open = $state(false);
+  let wrapEl = $state<HTMLDivElement>()!;
+  let triggerEl = $state<HTMLButtonElement>()!;
+  let popoverEl = $state<HTMLDivElement>()!;
   // .cal-popover is position:fixed with JS-measured coordinates: an
   // absolutely-positioned popover is clipped by any ancestor with
   // overflow:hidden/auto (e.g. a scrollable modal panel). Flips to open
   // upward when there's no room below.
-  let popoverStyle = '';
+  let popoverStyle = $state('');
   async function positionPopover() {
     await tick();
     if (!triggerEl || !popoverEl) return;
@@ -60,23 +73,23 @@
   }
   function fromToday(days: number): Date { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + days); return d; }
 
-  $: selected = parseDate(value);
-  let viewYear = new Date().getFullYear();
-  let viewMonth = new Date().getMonth();
+  let selected = $derived(parseDate(value));
+  let viewYear = $state.raw(new Date().getFullYear());
+  let viewMonth = $state.raw(new Date().getMonth());
   // Re-sync the visible month to the selected date only while opening —
   // otherwise navigating to another month while picking a time (withTime)
   // keeps snapping back to the selected date's month.
-  $: if (open || inline) { const d = selected ?? new Date(); viewYear = d.getFullYear(); viewMonth = d.getMonth(); }
+  watch(() => [open, inline, selected], () => { if (open || inline) { const d = selected ?? new Date(); viewYear = d.getFullYear(); viewMonth = d.getMonth(); } });
 
   // A new reminder starts at the default reminder time.
   const defTime = getDefaultReminderTime();
-  let timeVal = defTime;
-  $: timeVal = withTime && value.length >= 16 ? value.slice(11, 16) : timeVal;
+  let timeVal = $state.raw(defTime);
+  watch(() => [withTime, value], () => { timeVal = withTime && value.length >= 16 ? value.slice(11, 16) : timeVal; });
   const TIMES = [...new Set(['09:00', defTime, '13:00', '18:00'])].sort();
   // Any other time is typed in the time box, which shows on its own when
   // the value already holds one.
-  let typing = false;
-  $: showTimeBox = typing || !TIMES.includes(timeVal);
+  let typing = $state(false);
+  let showTimeBox = $derived(typing || !TIMES.includes(timeVal));
 
   function toggle() {
     if (disabled) return;
@@ -101,11 +114,11 @@
     while (cells.length % 7 !== 0) cells.push(null);
     return cells;
   }
-  $: cells = buildCells(viewYear, viewMonth);
+  let cells = $derived(buildCells(viewYear, viewMonth));
 
   function pick(d: Date) {
     const dateStr = fmtDate(d);
-    dispatch('change', withTime ? `${dateStr}T${timeVal}` : dateStr);
+    onchange?.(withTime ? `${dateStr}T${timeVal}` : dateStr);
     if (!withTime) open = false;
     else positionPopover();
   }
@@ -113,10 +126,10 @@
   function setTime(t: string) {
     timeVal = t;
     const base = selected ?? new Date();
-    dispatch('change', `${fmtDate(base)}T${timeVal}`);
+    onchange?.(`${fmtDate(base)}T${timeVal}`);
   }
 
-  function clear() { dispatch('change', ''); open = false; }
+  function clear() { onchange?.(''); open = false; }
 
   // Shortcuts that land on the same day keep only the first.
   const SHORTCUTS = ((): { label: string; date: Date }[] => {
@@ -149,17 +162,17 @@
   const DOW = monday ? ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
   const timeLabel = (t: string) => fmtTime(new Date(`1970-01-01T${t}`));
 
-  $: dateText = !selected ? '' : fmtDay(selected, { weekday: true });
-  $: displayLabel = !selected ? placeholder
+  let dateText = $derived(!selected ? '' : fmtDay(selected, { weekday: true }));
+  let displayLabel = $derived(!selected ? placeholder
     : withTime ? `${dateText}, ${timeLabel(timeVal)}`
-    : dateText;
+    : dateText);
 </script>
 
-<svelte:window on:keydown={onWindowKeydown} on:keydown|capture={onWindowKeydownCapture} />
+<svelte:window onkeydown={onWindowKeydown} onkeydowncapture={onWindowKeydownCapture} />
 
 <div class="cal-field" bind:this={wrapEl}>
   {#if !inline}
-  <button type="button" class="cal-trigger" class:has-value={!!value} class:open bind:this={triggerEl} on:click={toggle} {disabled} aria-haspopup="dialog" aria-expanded={open}>
+  <button type="button" class="cal-trigger" class:has-value={!!value} class:open bind:this={triggerEl} onclick={toggle} {disabled} aria-haspopup="dialog" aria-expanded={open}>
     <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <rect x="2" y="3" width="12" height="11" rx="1.5"/><line x1="2" y1="6.5" x2="14" y2="6.5"/><line x1="5.5" y1="1.5" x2="5.5" y2="4.5"/><line x1="10.5" y1="1.5" x2="10.5" y2="4.5"/>
     </svg>
@@ -172,14 +185,14 @@
       {#if shortcuts}
       <div class="cal-chips" role="group" aria-label="Shortcuts">
         {#each SHORTCUTS as s (s.label)}
-          <button type="button" class="cal-chip" class:on={!!selected && isSameDay(s.date, selected)} on:click={() => pick(s.date)}>{s.label}</button>
+          <button type="button" class="cal-chip" class:on={!!selected && isSameDay(s.date, selected)} onclick={() => pick(s.date)}>{s.label}</button>
         {/each}
       </div>
       {/if}
       <div class="cal-header">
-        <button type="button" class="cal-nav" on:click={prevMonth} aria-label="Previous month">‹</button>
+        <button type="button" class="cal-nav" onclick={prevMonth} aria-label="Previous month">‹</button>
         <span class="cal-month-label">{MONTH_NAMES[viewMonth]} {viewYear}</span>
-        <button type="button" class="cal-nav" on:click={nextMonth} aria-label="Next month">›</button>
+        <button type="button" class="cal-nav" onclick={nextMonth} aria-label="Next month">›</button>
       </div>
       <div class="cal-dow">{#each DOW as d}<span>{d}</span>{/each}</div>
       <div class="cal-grid">
@@ -190,7 +203,7 @@
               class="cal-day"
               class:today={isSameDay(cell, new Date())}
               class:selected={selected && isSameDay(cell, selected)}
-              on:click={() => pick(cell)}
+              onclick={() => pick(cell)}
             ><span>{cell.getDate()}</span></button>
           {:else}
             <span class="cal-day-empty"></span>
@@ -202,21 +215,21 @@
           <span class="cal-time-label">Time</span>
           <div class="cal-times" role="group" aria-label="Time">
             {#each TIMES as t (t)}
-              <button type="button" class="cal-time" class:on={!showTimeBox && timeVal === t} on:click={() => { typing = false; setTime(t); }}>{timeLabel(t)}</button>
+              <button type="button" class="cal-time" class:on={!showTimeBox && timeVal === t} onclick={() => { typing = false; setTime(t); }}>{timeLabel(t)}</button>
             {/each}
-            <button type="button" class="cal-time" class:on={showTimeBox} aria-label="Another time" aria-pressed={showTimeBox} on:click={() => { typing = !typing; positionPopover(); }}>
+            <button type="button" class="cal-time" class:on={showTimeBox} aria-label="Another time" aria-pressed={showTimeBox} onclick={() => { typing = !typing; positionPopover(); }}>
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.clock}</svg>
             </button>
           </div>
         </div>
         {#if showTimeBox}
-          <div class="cal-time-box"><TimePicker value={timeVal} on:change={(e) => setTime(e.detail)} /></div>
+          <div class="cal-time-box"><TimePicker value={timeVal} onchange={(v) => setTime(v)} /></div>
         {/if}
       {/if}
       {#if value || withTime}
         <div class="cal-footer">
-          {#if value}<button type="button" class="cal-footer-btn cal-footer-btn-clear" on:click={clear}>Clear</button>{/if}
-          {#if withTime}<button type="button" class="cal-footer-btn cal-footer-btn-done" on:click={close}>Done</button>{/if}
+          {#if value}<button type="button" class="cal-footer-btn cal-footer-btn-clear" onclick={clear}>Clear</button>{/if}
+          {#if withTime}<button type="button" class="cal-footer-btn cal-footer-btn-done" onclick={close}>Done</button>{/if}
         </div>
       {/if}
     </div>

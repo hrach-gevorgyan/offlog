@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../../watch.svelte';
   import { keepVersionPrompt } from '../../shared/conflictPrompt';
   // Settings → Sync on the phone: SyncSettings' behaviour (toggle, status,
   // pairing from Android, device name, devices seen, conflicts) with
@@ -27,19 +28,19 @@
 
   const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
 
-  let syncUrl = getSyncUrl();
-  let syncEnabled = isSyncEnabled();
-  let deviceName = getDeviceName();
+  let syncUrl = $state.raw(getSyncUrl());
+  let syncEnabled = $state.raw(isSyncEnabled());
+  let deviceName = $state.raw(getDeviceName());
 
-  let syncStatus = syncState.status;
-  let lastSynced = syncState.lastSynced;
-  let syncError = syncState.error;
-  let conflictCount = syncState.conflictCount;
-  let rejected = syncState.rejected;
+  let syncStatus = $state.raw(syncState.status);
+  let lastSynced = $state.raw(syncState.lastSynced);
+  let syncError = $state.raw(syncState.error);
+  let conflictCount = $state.raw(syncState.conflictCount);
+  let rejected = $state.raw(syncState.rejected);
   // The page stays open across a pairing or a switch to Own server, so the
   // server and the paired computer are re-read with every sync change too.
-  let pairedName = getPairedHostName();
-  let pairedUuid = getPairedHostUuid();
+  let pairedName = $state.raw(getPairedHostName());
+  let pairedUuid = $state.raw(getPairedHostUuid());
   function onSyncChange() {
     // A finished sync may have brought the computer's name (meta:sync-host).
     if (syncState.lastSynced !== lastSynced) loadHost();
@@ -57,31 +58,8 @@
   onDestroy(() => stopScan());
   checkLan();
 
-  // Every device syncs through the paired computer, so the card shows this
-  // device's one link: here ↔ that computer.
-  // A server typed in under Own server has no paired computer behind it.
-  $: ownServer = !!syncUrl && !pairedUuid;
-  $: hubName = ownServer ? 'Your server' : host?.name || pairedName || 'Your computer';
-  $: hubInText = ownServer ? 'your server' : pairedName || 'your computer';
   const here = isAndroid ? 'phone' : 'device';
   type Card = { tone: 'ok' | 'idle' | 'bad' | 'attn'; title: string; text: string; act?: 'sync' | 'retry' | 'on' | 'connect' | 'conflicts' | 'lan' };
-  $: card = ((): Card => {
-    if (!syncUrl) return { tone: 'idle', title: 'Sync with your computer', text: `Keep this ${here} and your computer in step over your own Wi-Fi. Nothing goes to the cloud.`, act: isAndroid ? 'connect' : undefined };
-    if (!syncEnabled) return { tone: 'idle', title: 'Sync is off', text: `Everything stays on this ${here}.`, act: 'on' };
-    if (!$lanAllowed && syncsOverLan()) return { tone: 'bad', title: 'Sync needs your OK', text: `${LAN_WHY} Your changes are safe here until then.`, act: 'lan' };
-    if ($staleHostAlert) return { tone: 'bad', title: `Can't find ${hubInText}`, text: `“${$staleHostAlert.name}” is on this network. Connect to it again.`, act: isAndroid ? 'connect' : undefined };
-    if (syncStatus === 'syncing') return { tone: 'ok', title: 'Syncing…', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'First sync', act: 'sync' };
-    if (syncStatus === 'offline') return { tone: 'idle', title: 'Offline', text: `Sync picks up again when this ${here} is back on your network.`, act: 'sync' };
-    if (syncStatus === 'error' && !ownServer && /pair it again/i.test(syncError ?? '')) return { tone: 'bad', title: `Pair this ${here} again`, text: `${hubInText[0].toUpperCase() + hubInText.slice(1)} no longer accepts this ${here}, usually after an update. Pair once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
-    if (syncStatus === 'error') return /cannot reach/i.test(syncError ?? '')
-      ? { tone: 'bad', title: `Can't reach ${hubInText}`, text: ownServer ? 'Check that the server is on and its address is right. Your changes are safe here until then.' : 'Open Offlog on the computer and make sure both are on the same Wi-Fi. If they are, Windows Firewall on the computer may be blocking Offlog. Your changes are safe here until then.', act: 'retry' }
-      : { tone: 'bad', title: 'Sync stopped', text: `${syncError || 'Something went wrong.'} Your changes are safe here.`, act: 'retry' };
-    // Sync itself is fine, but a choice is waiting: the card says so, rather
-    // than "Up to date" with a row further down that is easy to miss.
-    if (conflictsShown > 0) return { tone: 'attn', title: `${conflictsShown} conflict${conflictsShown === 1 ? '' : 's'} to resolve`, text: 'Edited on two devices. Pick which version to keep. Everything else is synced.', act: 'conflicts' };
-    if (lastSynced) return { tone: 'ok', title: 'Up to date', text: `Synced ${fmtLastSynced(lastSynced)}`, act: 'sync' };
-    return { tone: 'ok', title: 'Waiting for the first sync', text: 'This can take a minute.', act: 'sync' };
-  })();
 
   // The first time Sync goes on, the device name is asked for: it labels
   // this device's edits on the others.
@@ -93,7 +71,7 @@
   }
 
   // ── Devices ──
-  let deviceLastSeen: { device: string; lastSeen: string; id: string }[] = [];
+  let deviceLastSeen = $state.raw<{ device: string; lastSeen: string; id: string }[]>([]);
   async function loadDeviceLastSeen() {
     try {
       deviceLastSeen = await getDeviceLastSeen();
@@ -105,14 +83,13 @@
   // The card already shows this device and the computer. Both are matched by
   // id too: after a rename a device's newest log still carries the old name.
   const myId = getDeviceId();
-  let host: SyncHostRecord | null = null;
+  let host = $state.raw<SyncHostRecord | null>(null);
   function loadHost() { getSyncHostRecord().then(h => (host = h), () => {}); }
   loadHost();
-  $: others = deviceLastSeen.filter(d => d.id !== myId && !(host && d.id === host.device_id) && d.device !== deviceName && d.device !== hubName);
   const DAY = 24 * 3600e3;
   const recent = (iso: string) => Date.now() - new Date(iso).getTime() < DAY;
 
-  let showRename = false, renameSession = 0, nameDraft = '';
+  let showRename = $state(false), renameSession = $state(0), nameDraft = $state('');
   function openRename() { nameDraft = deviceName; renameSession++; showRename = true; }
   // Sync that is already on (paired from another device) asks here, once.
   onMount(() => { if (syncEnabled && shouldAskDeviceNameForSync()) { markDeviceNameAskedForSync(); openRename(); } });
@@ -124,11 +101,11 @@
 
   // ── Connect to my computer ──
   // Sheet calls closeOnBack() at setup, so each real open needs a fresh {#key}.
-  let showConnect = false, connectSession = 0;
+  let showConnect = $state(false), connectSession = $state(0);
   function openConnect() { connectSession++; showConnect = true; typing = false; pairingError = ''; }
 
   // Scan first; typing is the way round a phone without a camera to spare.
-  let typing = false, showScan = false, scanSession = 0, scanBusy = false;
+  let typing = $state(false), showScan = $state(false), scanSession = $state(0), scanBusy = $state(false);
   function openScan() { pairingError = ''; scanSession++; showScan = true; }
   function typeInstead() { typing = true; startDeviceScan(); }
   function onScanDone(r: { offer?: PairingOffer; type?: boolean }) {
@@ -158,15 +135,15 @@
     pairSuccessName = name;
   }
 
-  let selectedHost: DiscoveredHost | null = null;
-  let pairingCode = '';
-  let pairingBusy = false;
-  let pairingError = '';
+  let selectedHost = $state.raw<DiscoveredHost | null>(null);
+  let pairingCode = $state('');
+  let pairingBusy = $state(false);
+  let pairingError = $state('');
   // "Incorrect or expired code" never says which, so repeated failures nudge
   // toward the fix generically.
-  let pairingFailCount = 0;
-  let pairSuccessName: string | null = null;
-  let scanAttempted = false;
+  let pairingFailCount = $state(0);
+  let pairSuccessName = $state<string | null>(null);
+  let scanAttempted = $state(false);
   function startDeviceScan() {
     selectedHost = null;
     pairingError = '';
@@ -174,7 +151,6 @@
     scanAttempted = true;
     scanForHosts();
   }
-  $: scanFoundNothing = scanAttempted && !$isScanning && $discoveredHosts.length === 0;
 
   async function submitPairingCode() {
     if (!selectedHost) return;
@@ -206,14 +182,14 @@
   }
 
   // ── Conflicts ──
-  let showConflicts = false, conflictsSession = 0, conflictSheet: Sheet;
+  let showConflicts = $state(false), conflictsSession = $state(0), conflictSheet = $state<Sheet>()!;
   function openConflicts() { conflictsSession++; showConflicts = true; }
-  let conflictList: ConflictInfo[] = [];
-  let loadingConflicts = false;
+  let conflictList = $state.raw<ConflictInfo[]>([]);
+  let loadingConflicts = $state(false);
   // Remembers which count was last attempted: without it a failing
   // getConflicts() re-fires the reactive load forever.
-  let conflictsAttemptedFor = -1;
-  let conflictFieldNames: Record<string, string> = {};
+  let conflictsAttemptedFor = $state(-1);
+  let conflictFieldNames = $state.raw<Record<string, string>>({});
   async function loadConflicts() {
     loadingConflicts = true;
     try {
@@ -224,11 +200,6 @@
       showError('Could not load sync conflicts. Please try again.');
     } finally { loadingConflicts = false; }
   }
-  $: if (conflictCount > 0 && conflictCount !== conflictsAttemptedFor && !loadingConflicts) {
-    conflictsAttemptedFor = conflictCount;
-    loadConflicts();
-  }
-  $: conflictsShown = conflictList.length || conflictCount;
 
   async function resolve(c: ConflictInfo, v: ConflictVersion) {
     const ok = await confirmAction(
@@ -247,11 +218,41 @@
     }
   }
 
+  // Every device syncs through the paired computer, so the card shows this
+  // device's one link: here ↔ that computer.
+  // A server typed in under Own server has no paired computer behind it.
+  let ownServer = $derived(!!syncUrl && !pairedUuid);
+  let hubName = $derived(ownServer ? 'Your server' : host?.name || pairedName || 'Your computer');
+  let hubInText = $derived(ownServer ? 'your server' : pairedName || 'your computer');
+  let conflictsShown = $derived(conflictList.length || conflictCount);
+  let card = $derived(((): Card => {
+    if (!syncUrl) return { tone: 'idle', title: 'Sync with your computer', text: `Keep this ${here} and your computer in step over your own Wi-Fi. Nothing goes to the cloud.`, act: isAndroid ? 'connect' : undefined };
+    if (!syncEnabled) return { tone: 'idle', title: 'Sync is off', text: `Everything stays on this ${here}.`, act: 'on' };
+    if (!$lanAllowed && syncsOverLan()) return { tone: 'bad', title: 'Sync needs your OK', text: `${LAN_WHY} Your changes are safe here until then.`, act: 'lan' };
+    if ($staleHostAlert) return { tone: 'bad', title: `Can't find ${hubInText}`, text: `“${$staleHostAlert.name}” is on this network. Connect to it again.`, act: isAndroid ? 'connect' : undefined };
+    if (syncStatus === 'syncing') return { tone: 'ok', title: 'Syncing…', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'First sync', act: 'sync' };
+    if (syncStatus === 'offline') return { tone: 'idle', title: 'Offline', text: `Sync picks up again when this ${here} is back on your network.`, act: 'sync' };
+    if (syncStatus === 'error' && !ownServer && /pair it again/i.test(syncError ?? '')) return { tone: 'bad', title: `Pair this ${here} again`, text: `${hubInText[0].toUpperCase() + hubInText.slice(1)} no longer accepts this ${here}, usually after an update. Pair once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
+    if (syncStatus === 'error') return /cannot reach/i.test(syncError ?? '')
+      ? { tone: 'bad', title: `Can't reach ${hubInText}`, text: ownServer ? 'Check that the server is on and its address is right. Your changes are safe here until then.' : 'Open Offlog on the computer and make sure both are on the same Wi-Fi. If they are, Windows Firewall on the computer may be blocking Offlog. Your changes are safe here until then.', act: 'retry' }
+      : { tone: 'bad', title: 'Sync stopped', text: `${syncError || 'Something went wrong.'} Your changes are safe here.`, act: 'retry' };
+    // Sync itself is fine, but a choice is waiting: the card says so, rather
+    // than "Up to date" with a row further down that is easy to miss.
+    if (conflictsShown > 0) return { tone: 'attn', title: `${conflictsShown} conflict${conflictsShown === 1 ? '' : 's'} to resolve`, text: 'Edited on two devices. Pick which version to keep. Everything else is synced.', act: 'conflicts' };
+    if (lastSynced) return { tone: 'ok', title: 'Up to date', text: `Synced ${fmtLastSynced(lastSynced)}`, act: 'sync' };
+    return { tone: 'ok', title: 'Waiting for the first sync', text: 'This can take a minute.', act: 'sync' };
+  })());
+  let others = $derived(deviceLastSeen.filter(d => d.id !== myId && !(host && d.id === host.device_id) && d.device !== deviceName && d.device !== hubName));
+  let scanFoundNothing = $derived(scanAttempted && !$isScanning && $discoveredHosts.length === 0);
+  watch(() => [conflictCount, conflictsAttemptedFor, loadingConflicts], () => {
+    if (conflictCount > 0 && conflictCount !== conflictsAttemptedFor && !loadingConflicts) {
+      conflictsAttemptedFor = conflictCount;
+      loadConflicts();
+    }
+  });
 </script>
 
 <TopBar title="Sync" />
-
-
 
 <section class="card {card.tone}" aria-labelledby="sync-title">
   <div class="pair" aria-hidden="true">
@@ -263,17 +264,17 @@
   <p role="status">{card.text}</p>
   {#if rejected > 0}<p class="refused">Refused {rejected} item{rejected === 1 ? '' : 's'} from the sync server that none of your devices wrote. Nothing was changed.</p>{/if}
   {#if card.act === 'sync'}
-    <button class="cbtn" on:click={runSyncNow} disabled={$syncing || syncStatus === 'syncing'}>{@html I.sync}Sync now</button>
+    <button class="cbtn" onclick={runSyncNow} disabled={$syncing || syncStatus === 'syncing'}>{@html I.sync}Sync now</button>
   {:else if card.act === 'retry'}
-    <button class="cbtn solid" on:click={runSyncNow} disabled={$syncing || syncStatus === 'syncing'}>{@html I.sync}Try again</button>
+    <button class="cbtn solid" onclick={runSyncNow} disabled={$syncing || syncStatus === 'syncing'}>{@html I.sync}Try again</button>
   {:else if card.act === 'on'}
-    <button class="cbtn solid" on:click={toggleSyncEnabled}>Turn on sync</button>
+    <button class="cbtn solid" onclick={toggleSyncEnabled}>Turn on sync</button>
   {:else if card.act === 'connect'}
-    <button class="cbtn solid" on:click={openConnect}>Connect to my computer</button>
+    <button class="cbtn solid" onclick={openConnect}>Connect to my computer</button>
   {:else if card.act === 'lan'}
-    <button class="cbtn solid" on:click={allowLanAndSync}>Allow</button>
+    <button class="cbtn solid" onclick={allowLanAndSync}>Allow</button>
   {:else if card.act === 'conflicts'}
-    <button class="cbtn solid" on:click={openConflicts}>Review conflicts</button>
+    <button class="cbtn solid" onclick={openConflicts}>Review conflicts</button>
   {/if}
 </section>
 {#if !isAndroid && !syncUrl}
@@ -282,7 +283,7 @@
 
 {#if syncEnabled && conflictsShown > 0 && card.act !== 'conflicts'}
   <div class="p-group">
-    <button class="p-row" on:click={openConflicts}>
+    <button class="p-row" onclick={openConflicts}>
       <span class="p-k"><span>Conflicts</span><span class="p-sub">Edited on two devices. Pick which to keep.</span></span>
       <span class="p-v"><span class="badge">{conflictsShown}</span></span>
       <span class="chev">{@html I.chev}</span>
@@ -303,7 +304,7 @@
       </div>
     {/each}
     {#if isAndroid}
-      <button class="p-row acc" on:click={openConnect}>
+      <button class="p-row acc" onclick={openConnect}>
         <span class="ri">{@html I.plus}</span>
         <span class="p-k"><span>Connect to my computer</span></span>
       </button>
@@ -313,14 +314,14 @@
 
 <div class="p-sec" role="heading" aria-level="2">This {here}</div>
 <div class="p-group">
-  <button class="p-row" aria-label="Name, {deviceName}" on:click={openRename}>
+  <button class="p-row" aria-label="Name, {deviceName}" onclick={openRename}>
     <span class="ri">{@html I.pen}</span>
     <span class="p-k"><span>Name</span></span>
     <span class="p-v set name">{deviceName}</span>
     <span class="chev">{@html I.chev}</span>
   </button>
   {#if syncUrl}
-  <button class="p-row" role="switch" aria-checked={syncEnabled} on:click={toggleSyncEnabled}>
+  <button class="p-row" role="switch" aria-checked={syncEnabled} onclick={toggleSyncEnabled}>
     <span class="ri">{@html I.sync}</span>
     <span class="p-k"><span>Sync this {here}</span><span class="p-sub">Off keeps everything here only</span></span>
     <span class="p-sw" class:on={syncEnabled}></span>
@@ -330,7 +331,7 @@
 
 <div class="p-sec" role="heading" aria-level="2">Advanced</div>
 <div class="p-group">
-  <button class="p-row" on:click={() => push({ k: 'set', page: 'server' })}>
+  <button class="p-row" onclick={() => push({ k: 'set', page: 'server' })}>
     <span class="ri">{@html I.server}</span>
     <span class="p-k"><span>Use my own server</span><span class="p-sub">{ownServer ? 'In use' : 'Instead of the computer'}</span></span>
     <span class="chev">{@html I.chev}</span>
@@ -339,13 +340,15 @@
 
 {#if showRename}
   {#key renameSession}
-    <Sheet title="Device name" on:close={() => showRename = false} let:close>
-      <!-- svelte-ignore a11y-autofocus -->
-      <input class="p-fld" bind:value={nameDraft} aria-label="Device name" autofocus enterkeyhint="done"
-        on:keydown={(e) => { if (e.key === 'Enter') saveName(close); }} />
-      <p class="p-say">Shown on this device's edits.</p>
-      <button class="p-go" on:click={() => saveName(close)}>Save</button>
-    </Sheet>
+    <Sheet title="Device name" onclose={() => showRename = false}>
+      {#snippet children({ close })}
+            <!-- svelte-ignore a11y_autofocus -->
+        <input class="p-fld" bind:value={nameDraft} aria-label="Device name" autofocus enterkeyhint="done"
+          onkeydown={(e) => { if (e.key === 'Enter') saveName(close); }} />
+        <p class="p-say">Shown on this device's edits.</p>
+        <button class="p-go" onclick={() => saveName(close)}>Save</button>
+                {/snippet}
+        </Sheet>
   {/key}
 {/if}
 
@@ -353,66 +356,68 @@
 <div class="under">
   {#if showConnect}
     {#key connectSession}
-      <Sheet title={pairSuccessName ? '' : 'Connect to my computer'} label="Connect to my computer" on:close={onConnectClosed} let:close>
-        <div class="sh">
-          {#if isAndroid}
-            {#if pairSuccessName}
-              <div class="joined">
-                <span class="tick">{@html I.check}</span>
-                <h2>Connected to {pairSuccessName}</h2>
-                <p class="p-say">Your tasks are syncing now.</p>
-              </div>
-              <button class="p-go" on:click={close}>Done</button>
-            {:else if !typing}
-              <ol class="steps">
-                <li><span>Open Offlog on your computer</span></li>
-                <li><span>Go to <b>Settings</b>, then <b>Sync</b></span></li>
-                <li><span>Click <b>Connect a phone</b> to see the code</span></li>
-              </ol>
-              {#if pairingError}<p class="warn">{pairingError}</p>{/if}
-              <button class="p-go" on:click={openScan} disabled={scanBusy}>{scanBusy ? 'Connecting…' : 'Scan the code'}</button>
-              <button class="p-tbtn wide" on:click={typeInstead} disabled={scanBusy}>Type it instead</button>
-            {:else if !selectedHost}
-              <p class="p-say">Choose your computer, then type the code it shows.</p>
-              <button class="p-go" on:click={startDeviceScan} disabled={$isScanning}>
-                {$isScanning ? 'Looking for your computer…' : 'Look again'}
-              </button>
-              {#if $discoveredHosts.length}
-                <div class="p-group">
-                  {#each $discoveredHosts as host (host.uuid)}
-                    <button class="p-row" on:click={() => { selectedHost = host; stopScan(); }}>
-                      <span class="p-k"><span>{host.name}</span></span><span class="p-v set">Connect</span>
-                    </button>
-                  {/each}
+      <Sheet title={pairSuccessName ? '' : 'Connect to my computer'} label="Connect to my computer" onclose={onConnectClosed}>
+        {#snippet children({ close })}
+                <div class="sh">
+            {#if isAndroid}
+              {#if pairSuccessName}
+                <div class="joined">
+                  <span class="tick">{@html I.check}</span>
+                  <h2>Connected to {pairSuccessName}</h2>
+                  <p class="p-say">Your tasks are syncing now.</p>
                 </div>
+                <button class="p-go" onclick={close}>Done</button>
+              {:else if !typing}
+                <ol class="steps">
+                  <li><span>Open Offlog on your computer</span></li>
+                  <li><span>Go to <b>Settings</b>, then <b>Sync</b></span></li>
+                  <li><span>Click <b>Connect a phone</b> to see the code</span></li>
+                </ol>
+                {#if pairingError}<p class="warn">{pairingError}</p>{/if}
+                <button class="p-go" onclick={openScan} disabled={scanBusy}>{scanBusy ? 'Connecting…' : 'Scan the code'}</button>
+                <button class="p-tbtn wide" onclick={typeInstead} disabled={scanBusy}>Type it instead</button>
+              {:else if !selectedHost}
+                <p class="p-say">Choose your computer, then type the code it shows.</p>
+                <button class="p-go" onclick={startDeviceScan} disabled={$isScanning}>
+                  {$isScanning ? 'Looking for your computer…' : 'Look again'}
+                </button>
+                {#if $discoveredHosts.length}
+                  <div class="p-group">
+                    {#each $discoveredHosts as host (host.uuid)}
+                      <button class="p-row" onclick={() => { selectedHost = host; stopScan(); }}>
+                        <span class="p-k"><span>{host.name}</span></span><span class="p-v set">Connect</span>
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+                {#if scanFoundNothing}
+                  <p class="warn">No computer found. Open Offlog there, turn on Sync, and use the same Wi-Fi on both. Scanning the code may still work.</p>
+                {/if}
+              {:else}
+                <p class="p-say">Type the code shown on {selectedHost.name}. Capitals and dashes don't matter.</p>
+                <input class="p-fld" bind:value={pairingCode} placeholder="K7P2-9XQM-R4" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="16" disabled={pairingBusy} aria-label="Pairing code" />
+                {#if pairingError}<p class="warn">{pairingError}</p>{/if}
+                <button class="p-go" onclick={submitPairingCode} disabled={pairingBusy || !isPairingCodeComplete(pairingCode)}>
+                  {pairingBusy ? 'Connecting…' : 'Connect'}
+                </button>
+                <button class="p-tbtn wide" onclick={() => { selectedHost = null; pairingCode = ''; pairingError = ''; pairingFailCount = 0; }} disabled={pairingBusy}>Cancel</button>
               {/if}
-              {#if scanFoundNothing}
-                <p class="warn">No computer found. Open Offlog there, turn on Sync, and use the same Wi-Fi on both. Scanning the code may still work.</p>
-              {/if}
-            {:else}
-              <p class="p-say">Type the code shown on {selectedHost.name}. Capitals and dashes don't matter.</p>
-              <input class="p-fld" bind:value={pairingCode} placeholder="K7P2-9XQM-R4" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="16" disabled={pairingBusy} aria-label="Pairing code" />
-              {#if pairingError}<p class="warn">{pairingError}</p>{/if}
-              <button class="p-go" on:click={submitPairingCode} disabled={pairingBusy || !isPairingCodeComplete(pairingCode)}>
-                {pairingBusy ? 'Connecting…' : 'Connect'}
-              </button>
-              <button class="p-tbtn wide" on:click={() => { selectedHost = null; pairingCode = ''; pairingError = ''; pairingFailCount = 0; }} disabled={pairingBusy}>Cancel</button>
             {/if}
-          {/if}
-        </div>
-      </Sheet>
+          </div>
+                      {/snippet}
+            </Sheet>
     {/key}
   {/if}
 
   {#if showScan}
     {#key scanSession}
-      <ScanCode on:done={(e) => onScanDone(e.detail)} />
+      <ScanCode ondone={(v) => onScanDone(v)} />
     {/key}
   {/if}
 
   {#if showConflicts}
     {#key conflictsSession}
-      <Sheet bind:this={conflictSheet} title="Conflicts" on:close={() => showConflicts = false}>
+      <Sheet bind:this={conflictSheet} title="Conflicts" onclose={() => showConflicts = false}>
         <div class="sh">
           <div class="crow">
             <span class="cmeta">
@@ -420,7 +425,7 @@
               {:else if conflictList.length}{conflictList.length} item{conflictList.length === 1 ? '' : 's'} edited on two devices
               {:else}{conflictCount} conflict{conflictCount === 1 ? '' : 's'}{/if}
             </span>
-            <button class="p-tbtn" on:click={loadConflicts} disabled={loadingConflicts}>Refresh</button>
+            <button class="p-tbtn" onclick={loadConflicts} disabled={loadingConflicts}>Refresh</button>
           </div>
           {#each conflictList as c (c.docId)}
             <div class="p-group conflict">
@@ -439,7 +444,7 @@
                       {v.doc.source ?? 'Unknown device'}{v.doc.source === deviceName ? ' (this device)' : ''}{v.isCurrent ? ' · shown now' : ''}{v.isNewest ? ' · newest' : ''}
                       · {fmtLastSynced(String(v.doc.updated_at ?? v.doc.created_at ?? ''))}
                     </span>
-                    <button class="p-tbtn" on:click={() => resolve(c, v)}>Keep this</button>
+                    <button class="p-tbtn" onclick={() => resolve(c, v)}>Keep this</button>
                   </div>
                   {#each c.differing as f}
                     <div class="cfield"><span class="cfname">{conflictFieldLabel(f)}</span><span>{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projects), placeNamesOf([...$projects, ...$spaces]))}</span></div>

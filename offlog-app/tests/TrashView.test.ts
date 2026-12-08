@@ -211,7 +211,7 @@ describe('TrashView permanent delete', () => {
 describe('TrashView Escape', () => {
   it('closes on Escape when it is the top layer', async () => {
     const close = vi.fn();
-    render(TrashView, { events: { close } } as any);
+    render(TrashView, { props: { onclose: close } } as any);
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(close).toHaveBeenCalledTimes(1), { timeout: 2000 });
   });
@@ -219,7 +219,7 @@ describe('TrashView Escape', () => {
   it('ignores Escape while another layer sits on top of it', async () => {
     topLayer = false;
     const close = vi.fn();
-    const { container } = render(TrashView, { events: { close } } as any);
+    const { container } = render(TrashView, { props: { onclose: close } } as any);
     await fireEvent.keyDown(window, { key: 'Escape' });
     await new Promise(r => setTimeout(r, 700));
     topLayer = true;

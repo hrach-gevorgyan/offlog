@@ -2,7 +2,7 @@
   // The phone's first launch: one page, no questions. Week start and 12/24 h
   // follow the phone's locale and the theme follows the system until changed
   // in Settings; Android is asked about notifications at the first reminder.
-  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut } from '../motion';
   import { closeOnBack } from '../modalStack';
@@ -10,10 +10,15 @@
   import { trapFocus } from '../focusTrap';
   import { MARK_PATHS } from '../shared/mark';
 
-  const dispatch = createEventDispatcher<{ start: void; connect: void }>();
+  interface Props {
+    onstart?: () => void;
+    onconnect?: () => void;
+  }
+
+  let { onstart, onconnect }: Props = $props();
 
   // Back is the same as Start.
-  const requestClose = closeOnBack(() => dispatch(choice));
+  const requestClose = closeOnBack(() => { if (choice === 'start') onstart?.(); else onconnect?.(); });
   let choice: 'start' | 'connect' = 'start';
   function leave(c: 'start' | 'connect') { choice = c; requestClose(); }
 
@@ -21,7 +26,7 @@
   const strip = claimStatusBar(null);
   onDestroy(() => strip.release());
 
-  let ready = false;
+  let ready = $state(false);
   onMount(() => { ready = true; });
 </script>
 
@@ -49,8 +54,8 @@
   </ul>
 
   <div class="actions">
-    <button class="go" on:click={() => leave('start')}>Start</button>
-    <button class="link" on:click={() => leave('connect')}>Connect to Offlog on my computer</button>
+    <button class="go" onclick={() => leave('start')}>Start</button>
+    <button class="link" onclick={() => leave('connect')}>Connect to Offlog on my computer</button>
   </div>
 </div>
 {/if}

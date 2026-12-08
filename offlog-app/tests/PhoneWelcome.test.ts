@@ -8,7 +8,7 @@ import Welcome from '../src/lib/phone/Welcome.svelte';
 
 function renderWelcome() {
   const start = vi.fn(), connect = vi.fn();
-  const utils = render(Welcome, { events: { start, connect } } as any);
+  const utils = render(Welcome, { props: { onstart: start, onconnect: connect } } as any);
   return { ...utils, start, connect };
 }
 

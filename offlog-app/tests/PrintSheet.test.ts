@@ -26,7 +26,7 @@ describe('PrintSheet', () => {
     let drawn = '';
     print.mockImplementation(() => { drawn = document.querySelector('.print-sheet')!.textContent!; });
     const { unmount } = render(PrintSheet, { props: { project, spaceName: 'Home', tasks: [
-      task('Buy <b>paint</b>', 'a', { due_date: '2030-10-09', priority: 3, checklist: [{ text: 'White', done: true }, { text: 'Blue', done: false }] }), task('Finished', 'c')] }, events: { close } } as never);
+      task('Buy <b>paint</b>', 'a', { due_date: '2030-10-09', priority: 3, checklist: [{ text: 'White', done: true }, { text: 'Blue', done: false }] }), task('Finished', 'c')], onclose: close } } as never);
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     for (const s of ['House', 'Home', 'To do', 'Buy <b>paint</b>', 'Wed 9 Oct 2030', 'High', 'White', 'Blue']) expect(drawn).toContain(s);
     expect(drawn).not.toContain('Finished');

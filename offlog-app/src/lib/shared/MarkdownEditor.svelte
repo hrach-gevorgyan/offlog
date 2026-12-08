@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { onMount, onDestroy } from 'svelte';
   import { EditorView, keymap, placeholder as placeholderExt } from '@codemirror/view';
   import { EditorState } from '@codemirror/state';
@@ -7,23 +8,33 @@
   import { Strikethrough, Autolink } from '@lezer/markdown';
   import { markdownLiveView, linkUrlAt } from './markdownLiveView';
 
-  export let value: string;
-  export let placeholderText = '';
-  // The typing area's spoken name; a placeholder alone is not a name.
-  export let label = 'Notes';
   // Opens a link's address. A tap on a link opens it while the note isn't
   // being edited; while it is, the tap places the cursor and Ctrl/Cmd+click
-  // opens. Without a handler links are only styled.
-  export let onLink: ((url: string) => void) | null = null;
 
-  let host: HTMLDivElement;
-  let view: EditorView;
+  interface Props {
+    value: string;
+    placeholderText?: string;
+    // The typing area's spoken name; a placeholder alone is not a name.
+    label?: string;
+    // opens. Without a handler links are only styled.
+    onLink?: ((url: string) => void) | null;
+  }
+
+  let {
+    value = $bindable(),
+    placeholderText = '',
+    label = 'Notes',
+    onLink = null
+  }: Props = $props();
+
+  let host = $state<HTMLDivElement>()!;
+  let view = $state<EditorView>()!;
 
   // Only the outside world (switching to a different task, undo/redo at the
   // app level) should push text into the editor -- pushing on every local
   // keystroke as well would fight CodeMirror's own transaction, resetting
   // the cursor/selection on each character typed.
-  let lastEmitted = value;
+  let lastEmitted = $state.raw(value);
 
   onMount(() => {
     view = new EditorView({
@@ -66,10 +77,12 @@
 
   onDestroy(() => view?.destroy());
 
-  $: if (view && value !== lastEmitted) {
-    lastEmitted = value;
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
-  }
+  watch(() => value, () => {
+    if (view && value !== lastEmitted) {
+      lastEmitted = value;
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+    }
+  });
 </script>
 
 <div class="md-editor" bind:this={host}></div>

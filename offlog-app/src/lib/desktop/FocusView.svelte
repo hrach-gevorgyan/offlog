@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount } from 'svelte';
   import { getOpenTasksForFocusPicker, updateTask, getTaskById, subscribe } from '../db';
   import { projects, showError } from '../store';
   import { PRIORITY_COLOR as PRIO_COLOR, PRIORITY_LABEL as PRIO_LABEL } from '../constants';
@@ -13,7 +13,12 @@
   import { rankPicker, type Reason as SuggestReason } from '../shared/focusRank';
   import { offerUndo, shortTitle } from '../undoToast';
 
-  const dispatch = createEventDispatcher<{ menu: void; search: void }>();
+  interface Props {
+    onmenu?: () => void;
+    onsearch?: () => void;
+  }
+
+  let { onmenu, onsearch }: Props = $props();
 
   // A daily commitment lock, not an auto-computed priority list: up to 3
   // tasks, picked once, locked until each is done or the day rolls over.
@@ -21,14 +26,14 @@
   // "Daily Brief" card — see it for why this isn't a PouchDB doc.
   const MAX_COMMIT = 3;
 
-  let lock: FocusLock | null = loadFocusLock();
-  let lockedTasks: TaskDoc[] = [];
-  let pickerTasks: (TaskDoc & { project_name?: string })[] = [];
+  let lock = $state.raw<FocusLock | null>(loadFocusLock());
+  let lockedTasks = $state.raw<TaskDoc[]>([]);
+  let pickerTasks = $state.raw<(TaskDoc & { project_name?: string })[]>([]);
   const SUGGEST_LABEL: Record<SuggestReason, string> = {
     pinned: 'Pinned', overdue: 'Overdue', due_soon: 'Due soon', priority: 'High priority',
   };
-  let suggestedReasons = new Map<string, SuggestReason>();
-  let selected: string[] = [];
+  let suggestedReasons = $state.raw(new Map<string, SuggestReason>());
+  let selected = $state.raw<string[]>([]);
 
   // Scoring and the round-robin spread across reasons are shared with the
   // phone (shared/focusRank.ts). The reason a task made the cut is shown as
@@ -59,12 +64,12 @@
     for (let i = 0; i < windowSize; i++) if (!window[i]) window[i] = rest[ri++];
     return [...(window.filter((t): t is T => !!t)), ...rest.slice(ri)];
   }
-  let detailTask: TaskDoc | null = null;
-  let detailProject: ProjectDoc | null = null;
+  let detailTask = $state.raw<TaskDoc | null>(null);
+  let detailProject = $state.raw<ProjectDoc | null>(null);
   // See KanbanBoard.svelte's identical detailOpenSession for why this
   // exists — {#key detailTask._id} alone doesn't change value on a fast
   // close-then-reopen of the same task.
-  let detailOpenSession = 0;
+  let detailOpenSession = $state(0);
 
   async function loadLockedTasks() {
     if (!lock) { lockedTasks = []; return; }
@@ -77,11 +82,11 @@
 
   // Picking more for a lock already made: the picker shows again, minus
   // what is locked, with room for the rest of MAX_COMMIT.
-  let adding = false;
-  $: lockedIds = new Set(lockedTasks.map(t => t._id!));
-  $: room = lock ? MAX_COMMIT - lockedTasks.length : MAX_COMMIT;
-  $: picking = !lock || adding;
-  $: pickable = lock ? pickerTasks.filter(t => !lockedIds.has(t._id!)) : pickerTasks;
+  let adding = $state(false);
+  let lockedIds = $derived(new Set(lockedTasks.map(t => t._id!)));
+  let room = $derived(lock ? MAX_COMMIT - lockedTasks.length : MAX_COMMIT);
+  let picking = $derived(!lock || adding);
+  let pickable = $derived(lock ? pickerTasks.filter(t => !lockedIds.has(t._id!)) : pickerTasks);
 
   async function loadPicker() { pickerTasks = arrangePicker(await getOpenTasksForFocusPicker()); }
 
@@ -206,7 +211,7 @@
     const proj = $projects.find(p => p._id === t.project_id);
     return !!proj && focusDone(t, proj.columns.at(-1)?.id);
   }
-  $: allDone = lock !== null && lockedTasks.length > 0 && lockedTasks.every(isDone);
+  let allDone = $derived(lock !== null && lockedTasks.length > 0 && lockedTasks.every(isDone));
 
   // The picker uses the full available space as a scattered "brainstorm
   // corkboard" of varying-size note cards rather than a capped-width list.
@@ -251,7 +256,7 @@
 <div class="focus">
   <div class="fluid-stage over-scroll">
   <div class="fc-header fluid-panel view-head">
-    <button class="hamburger" on:click={() => dispatch('menu')} aria-label="Menu">
+    <button class="hamburger" onclick={() => onmenu?.()} aria-label="Menu">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
     </button>
     <div class="title-block">
@@ -265,12 +270,12 @@
       </span>
     </div>
     {#if lock}
-      <button class="reset-btn" on:click={resetCommitment}>Reset</button>
+      <button class="reset-btn" onclick={resetCommitment}>Reset</button>
     {/if}
     <!-- Every full-page view needs a visible Command Palette entry point,
          not just the Ctrl+K shortcut — unreachable on mobile with no
          physical keyboard. -->
-    <button class="palette-btn cmd-entry" on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+    <button class="palette-btn cmd-entry" onclick={() => onsearch?.()} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">{@html ICON.palette}</svg>
     </button>
   </div>
@@ -288,10 +293,10 @@
           title={PRIO_LABEL[t.priority]}
           role="button"
           tabindex="0"
-          on:click={() => openDetail(t)}
-          on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
+          onclick={() => openDetail(t)}
+          onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
         >
-          <button class="circle" class:done on:click|stopPropagation={() => markDone(t)} title={done ? 'Mark not done' : 'Mark done'} aria-label={done ? 'Mark not done' : 'Mark done'}>
+          <button class="circle" class:done onclick={(e) => { e.stopPropagation(); markDone(t); }} title={done ? 'Mark not done' : 'Mark done'} aria-label={done ? 'Mark not done' : 'Mark done'}>
             {#if done}<svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6.5 5,9.5 10,3"/></svg>{/if}
           </button>
           <div class="task-body">
@@ -299,13 +304,13 @@
             <span class="proj-badge">{$projects.find(p => p._id === t.project_id)?.name ?? '—'}</span>
           </div>
           {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
-          <button class="remove-btn" on:click|stopPropagation={() => removeFromFocus(t)} title="Remove from focus" aria-label="Remove {t.title} from focus">
+          <button class="remove-btn" onclick={(e) => { e.stopPropagation(); removeFromFocus(t); }} title="Remove from focus" aria-label="Remove {t.title} from focus">
             <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>
           </button>
         </div>
       {/each}
       {#if !adding && room > 0}
-        <button class="add-more-btn" on:click={startAdding}>+ Add {room === 1 ? 'one more task' : `up to ${room} more`}</button>
+        <button class="add-more-btn" onclick={startAdding}>+ Add {room === 1 ? 'one more task' : `up to ${room} more`}</button>
       {/if}
     {/if}
     {#if picking}
@@ -322,8 +327,8 @@
               title={PRIO_LABEL[t.priority]}
               role="button"
               tabindex="0"
-              on:click={() => toggleSelect(t._id!)}
-              on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleSelect(t._id!); } }}
+              onclick={() => toggleSelect(t._id!)}
+              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleSelect(t._id!); } }}
             >
               <span class="note-title">{t.title}</span>
               <div class="note-foot">
@@ -346,8 +351,8 @@
 
   {#if picking}
     <div class="fc-footer">
-      {#if adding}<button class="reset-btn" on:click={() => { adding = false; selected = []; }}>Cancel</button>{/if}
-      <button class="commit-btn" disabled={!selected.length} on:click={commit}>
+      {#if adding}<button class="reset-btn" onclick={() => { adding = false; selected = []; }}>Cancel</button>{/if}
+      <button class="commit-btn" disabled={!selected.length} onclick={commit}>
         {#if adding}{selected.length ? `Add ${selected.length} to focus` : 'Add to focus'}{:else}{selected.length ? `Let's focus on ${selected.length} task${selected.length > 1 ? 's' : ''}` : `Pick up to ${MAX_COMMIT} tasks`}{/if}
       </button>
     </div>
@@ -359,8 +364,8 @@
     <CardDetail
       task={detailTask}
       project={detailProject}
-      on:close={async () => { detailTask = null; detailProject = null; await refresh(); }}
-      on:openRelated={(e) => openRelatedTask(e.detail)}
+      onclose={async () => { detailTask = null; detailProject = null; await refresh(); }}
+      onopenRelated={(v) => openRelatedTask(v)}
     />
   {/key}
 {/if}

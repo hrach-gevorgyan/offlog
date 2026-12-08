@@ -68,7 +68,7 @@ function mkProject(id: string, name: string): ProjectDoc {
 function renderQuickAdd() {
   const close = vi.fn();
   const created = vi.fn();
-  const utils = render(QuickAdd, { events: { close, created } } as any);
+  const utils = render(QuickAdd, { props: { onclose: close, oncreated: created } } as any);
   return { close, created, ...utils };
 }
 

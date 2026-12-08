@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   // Quick Add's form, for the panel (QuickAdd) and the small window
   // (QuickAddWindow). No store or db in here: the window has neither.
-  import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { literalTitle, type SharedDraft } from '../share';
   import { parseQuickAdd } from '../nlpParse';
   import { fmtTime, fmtDay, dayOf, onDay } from '../utils';
@@ -14,55 +15,50 @@
   import type { QuickTask } from '../quickCreate';
   import CalendarPicker from './CalendarPicker.svelte';
 
-  export let projects: ProjectDoc[];
-  export let spaces: SpaceDoc[];
-  export let activeProjectId = '';
   // Seeds the due date when opened from Month view's "Add task" on a
-  // tapped day. A typed date phrase (parsed.due_date) still wins.
-  export let initialDueDate: string | null = null;
-  // Shared from another app (a tablet shows this layout): the title, plus a note.
-  export let shared: SharedDraft | null = null;
-  export let saving = false;
-  export let error = '';
-  // A hint only, never blocking the create-and-close flow.
-  export let isDuplicate: ((projectId: string, title: string) => Promise<boolean>) | null = null;
 
-  const dispatch = createEventDispatcher<{ add: QuickTask }>();
+  interface Props {
+    projects: ProjectDoc[];
+    spaces: SpaceDoc[];
+    activeProjectId?: string;
+    // tapped day. A typed date phrase (parsed.due_date) still wins.
+    initialDueDate?: string | null;
+    // Shared from another app (a tablet shows this layout): the title, plus a note.
+    shared?: SharedDraft | null;
+    saving?: boolean;
+    error?: string;
+    // A hint only, never blocking the create-and-close flow.
+    isDuplicate?: ((projectId: string, title: string) => Promise<boolean>) | null;
+    onadd?: (detail: QuickTask) => void;
+  }
 
-  let title = shared ? literalTitle(shared.title, projects) : '';
-  let body = shared?.body ?? '';
-  let projectId = '';
-  let projectManuallyChosen = false;
-  let inputEl: HTMLTextAreaElement;
+  let {
+    projects,
+    spaces,
+    activeProjectId = '',
+    initialDueDate = null,
+    shared = null,
+    saving = false,
+    error = '',
+    isDuplicate = null,
+    onadd
+  }: Props = $props();
 
-  // Defaults to the project open (or last open), else the first one.
-  $: if (!projectId && projects.length) projectId = projects.find(p => p._id === activeProjectId)?._id ?? projects[0]._id;
+  let title = $state.raw(untrack(() => shared ? literalTitle(shared.title, projects) : ''));
+  let body = untrack(() => shared?.body ?? '');
+  let projectId = $state('');
+  let projectManuallyChosen = $state(false);
+  let inputEl = $state<HTMLTextAreaElement>()!;
 
-  $: project = projects.find(p => p._id === projectId);
-  $: groups = groupProjects(spaces, projects);
-  $: space = spaces.find(sp => sp._id === project?.space_id);
   const PRIORITIES = [[null, 'None'], [1, 'Low'], [2, 'Medium'], [3, 'High']] as const;
 
-  // Live parse on every keystroke -- pure, cheap regex work, no debounce
-  // needed. It only changes the chosen project, and never overrides a
-  // project the user picked by hand (projectManuallyChosen).
-  // A bare time lands on the day this was opened for (Month view's Add task).
-  $: parsed = parseQuickAdd(title, projects, new Date(), initialDueDate ? new Date(initialDueDate + 'T12:00:00') : undefined);
-  $: if (parsed.projectId && !projectManuallyChosen) projectId = parsed.projectId;
   // A value picked beats the same thing typed; undefined = never picked. A
   // typed time goes with a picked date.
-  let pickedDue: string | null | undefined;
-  let pickedPriority: 1 | 2 | 3 | null | undefined;
-  $: due = pickedDue !== undefined ? pickedDue : parsed.due_date ?? initialDueDate;
-  $: priority = pickedPriority !== undefined ? pickedPriority : parsed.priority;
-  // A reminder on its own day (no date, or a typed one) still names that day.
-  $: dueText = due ? fmtDay(dayOf(due), { weekday: true }) + (reminder ? `, ${fmtTime(new Date(reminder))}` : '')
-    : reminder ? `${fmtDay(new Date(reminder), { weekday: true })}, ${fmtTime(new Date(reminder))}` : 'Date';
-  $: reminder = parsed.reminder_at && pickedDue ? onDay(parsed.reminder_at, pickedDue) : parsed.reminder_at;
+  let pickedDue = $state<string | null>();
+  let pickedPriority = $state<1 | 2 | 3 | null>();
 
-  let duplicateTitleHint = '';
+  let duplicateTitleHint = $state('');
   let titleCheckTimer: ReturnType<typeof setTimeout> | undefined;
-  $: { clearTimeout(titleCheckTimer); titleCheckTimer = setTimeout(() => checkTitleDuplicate(parsed.title, projectId), 350); }
   async function checkTitleDuplicate(t: string, pid: string) {
     if (!t || !pid || !isDuplicate) { duplicateTitleHint = ''; return; }
     duplicateTitleHint = await isDuplicate(pid, t) ? `A task titled "${t}" already exists in this project.` : '';
@@ -71,7 +67,7 @@
 
   // The date, priority or project list, opened inside the form.
   type PanelKind = 'due' | 'priority' | 'project';
-  let panel: PanelKind | null = null;
+  let panel = $state.raw<PanelKind | null>(null);
   const toggle = (k: PanelKind) => { panel = panel === k ? null : k; };
   // Escape closes it first; true when there was one to close.
   export function closePanel(): boolean {
@@ -83,12 +79,6 @@
   function pickDue(v: string) { pickedDue = v || null; closePanel(); }
   function pickPriority(v: 1 | 2 | 3 | null) { pickedPriority = v; closePanel(); }
   function pickProject(id: string) { projectId = id; projectManuallyChosen = true; closePanel(); }
-
-  // The box's own text is transparent; a mirror under it draws the same text
-  // with the understood words lit, and makes the box as tall as it wraps to.
-  $: segments = toSegments(title, parsed.spans);
-  // A title is one line, however it wraps: pasted line breaks become spaces.
-  $: if (title.includes('\n')) title = title.replace(/\s*\n\s*/g, ' ');
 
   export async function focus() { await tick(); inputEl?.focus(); }
   onMount(focus);
@@ -102,12 +92,35 @@
   function submit() {
     // A second Enter (or a held one) while the first add is in flight.
     if (saving || !parsed.title || !projectId) return;
-    dispatch('add', { title: parsed.title, projectId, priority, due_date: due, reminder_at: reminder, tags: parsed.tags, body });
+    onadd?.({ title: parsed.title, projectId, priority, due_date: due, reminder_at: reminder, tags: parsed.tags, body });
   }
+  // Defaults to the project open (or last open), else the first one.
+  watch(() => [projectId, projects, activeProjectId], () => { if (!projectId && projects.length) projectId = projects.find(p => p._id === activeProjectId)?._id ?? projects[0]._id; });
+  // A title is one line, however it wraps: pasted line breaks become spaces.
+  watch(() => title, () => { if (title.includes('\n')) title = title.replace(/\s*\n\s*/g, ' '); });
+  // Live parse on every keystroke -- pure, cheap regex work, no debounce
+  // needed. It only changes the chosen project, and never overrides a
+  // project the user picked by hand (projectManuallyChosen).
+  // A bare time lands on the day this was opened for (Month view's Add task).
+  let parsed = $derived(parseQuickAdd(title, projects, new Date(), initialDueDate ? new Date(initialDueDate + 'T12:00:00') : undefined));
+  watch(() => [parsed, projectManuallyChosen], () => { if (parsed.projectId && !projectManuallyChosen) projectId = parsed.projectId; });
+  let project = $derived(projects.find(p => p._id === projectId));
+  let groups = $derived(groupProjects(spaces, projects));
+  let space = $derived(spaces.find(sp => sp._id === project?.space_id));
+  let due = $derived(pickedDue !== undefined ? pickedDue : parsed.due_date ?? initialDueDate);
+  let priority = $derived(pickedPriority !== undefined ? pickedPriority : parsed.priority);
+  let reminder = $derived(parsed.reminder_at && pickedDue ? onDay(parsed.reminder_at, pickedDue) : parsed.reminder_at);
+  // A reminder on its own day (no date, or a typed one) still names that day.
+  let dueText = $derived(due ? fmtDay(dayOf(due), { weekday: true }) + (reminder ? `, ${fmtTime(new Date(reminder))}` : '')
+    : reminder ? `${fmtDay(new Date(reminder), { weekday: true })}, ${fmtTime(new Date(reminder))}` : 'Date');
+  watch(() => [parsed, projectId], () => { clearTimeout(titleCheckTimer); titleCheckTimer = setTimeout(() => checkTitleDuplicate(parsed.title, projectId), 350); });
+  // The box's own text is transparent; a mirror under it draws the same text
+  // with the understood words lit, and makes the box as tall as it wraps to.
+  let segments = $derived(toSegments(title, parsed.spans));
 </script>
 
 <div class="top">
-  <button type="button" class="proj" aria-expanded={panel === 'project'} aria-label="Project: {project?.name ?? 'none'}" on:click={() => toggle('project')}>
+  <button type="button" class="proj" aria-expanded={panel === 'project'} aria-label="Project: {project?.name ?? 'none'}" onclick={() => toggle('project')}>
     {#if space}<i style:background={soften(space.color)}></i>{/if}<span>{project?.name ?? 'No project'}</span>
     <svg viewBox="0 0 10 6" width="9" height="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
   </button>
@@ -124,7 +137,7 @@
     aria-label="Task title"
     autocomplete="off"
     enterkeyhint="done"
-    on:keydown={onKey}
+    onkeydown={onKey}
   ></textarea>
 </div>
 
@@ -134,14 +147,14 @@
 {#if duplicateTitleHint}<p class="say warn">{duplicateTitleHint}</p>{/if}
 
 <div class="bar">
-  <button type="button" class="chip" class:on={!!due || !!reminder} class:open={panel === 'due'} aria-expanded={panel === 'due'} aria-label="Date: {dueText === 'Date' ? 'none' : dueText}" on:click={() => toggle('due')}>
+  <button type="button" class="chip" class:on={!!due || !!reminder} class:open={panel === 'due'} aria-expanded={panel === 'due'} aria-label="Date: {dueText === 'Date' ? 'none' : dueText}" onclick={() => toggle('due')}>
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.date}</svg>{dueText}
   </button>
-  <button type="button" class="chip" class:on={!!priority} class:open={panel === 'priority'} aria-expanded={panel === 'priority'} aria-label="Priority: {priority ? PRIORITY_LABEL[priority] : 'none'}" on:click={() => toggle('priority')}>
+  <button type="button" class="chip" class:on={!!priority} class:open={panel === 'priority'} aria-expanded={panel === 'priority'} aria-label="Priority: {priority ? PRIORITY_LABEL[priority] : 'none'}" onclick={() => toggle('priority')}>
     {#if priority}<i style:background={PRIORITY_COLOR[priority]}></i>{PRIORITY_LABEL[priority]}
     {:else}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.flag}</svg>Priority{/if}
   </button>
-  <button type="button" class="go" on:click={submit} disabled={!parsed.title || saving} title="Add task (Enter)" aria-label="Add task">
+  <button type="button" class="go" onclick={submit} disabled={!parsed.title || saving} title="Add task (Enter)" aria-label="Add task">
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
   </button>
 </div>
@@ -149,11 +162,11 @@
 {#if panel}
   <div class="drawer">
     {#if panel === 'due'}
-      <CalendarPicker inline value={due ?? ''} on:change={(e) => pickDue(e.detail)} />
+      <CalendarPicker inline value={due ?? ''} onchange={(v) => pickDue(v)} />
     {:else if panel === 'priority'}
       <div class="opts" role="group" aria-label="Priority">
         {#each PRIORITIES as [v, label]}
-          <button type="button" class="chip" class:open={priority === v} aria-pressed={priority === v} on:click={() => pickPriority(v)}>{#if v}<i style:background={PRIORITY_COLOR[v]}></i>{/if}{label}</button>
+          <button type="button" class="chip" class:open={priority === v} aria-pressed={priority === v} onclick={() => pickPriority(v)}>{#if v}<i style:background={PRIORITY_COLOR[v]}></i>{/if}{label}</button>
         {/each}
       </div>
     {:else}
@@ -161,7 +174,7 @@
         {#each groups as g (g.id)}
           {#if g.name}<div class="gname"><i style:background={g.dot}></i>{g.name}</div>{/if}
           {#each g.items as p (p._id)}
-            <button type="button" class="opt" class:sel={p._id === projectId} aria-pressed={p._id === projectId} on:click={() => pickProject(p._id)}>{p.name}</button>
+            <button type="button" class="opt" class:sel={p._id === projectId} aria-pressed={p._id === projectId} onclick={() => pickProject(p._id)}>{p.name}</button>
           {/each}
         {/each}
       </div>

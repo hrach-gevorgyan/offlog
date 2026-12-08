@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { watch } from '../watch.svelte';
+  import { onMount, tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, searchIn, searchOut, exitMs } from '../motion';
   import { searchAllTasks, searchProjectNotes, type TaskSearchMatch } from '../db';
@@ -19,13 +20,20 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   // The input exists only once the gate opens.
   onMount(async () => { __introReady = true; await tick(); inputEl?.focus(); });
 
-  export let commands: Command[] = [];
+  interface Props {
+    commands?: Command[];
+    onopen?: (detail: { task: TaskDoc; project: ProjectDoc }) => void;
+    onnotes?: (detail: string) => void;
+    onclose?: () => void;
+    onclosing?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ open: { task: TaskDoc; project: ProjectDoc }; notes: string; close: void; closing: void }>();
+  let { commands = [], onopen, onnotes, onclose, onclosing }: Props = $props();
+
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -38,28 +46,28 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    dispatch('closing');
-    setTimeout(() => dispatch('close'), exitMs.medium);
+    onclosing?.();
+    setTimeout(() => onclose?.(), exitMs.medium);
   });
 
-  let query = '';
-  let results: (TaskDoc & { project_name: string; matchedIn: TaskSearchMatch })[] = [];
-  let notes: { project: ProjectDoc; body: string }[] = [];
-  let searching = false;
-  let inputEl: HTMLInputElement;
-  let selectedIdx = 0;
+  let query = $state('');
+  let results = $state<(TaskDoc & { project_name: string; matchedIn: TaskSearchMatch })[]>([]);
+  let notes = $state.raw<{ project: ProjectDoc; body: string }[]>([]);
+  let searching = $state(false);
+  let inputEl = $state<HTMLInputElement>()!;
+  let selectedIdx = $state(0);
 
   // Plain substring matching, same as searchAllTasks() in db.ts — no fuzzy
   // library, so command and task matching stay consistent.
-  $: matchingCommands = query.trim()
+  let matchingCommands = $derived(query.trim()
     ? commands.filter(c => (c.label + ' ' + c.keywords).toLowerCase().includes(query.trim().toLowerCase()))
-    : commands.filter(c => !c.onlyWhenSearched);
+    : commands.filter(c => !c.onlyWhenSearched));
   // Commands, task results and project notes share one keyboard-navigable
   // index, in that order.
-  $: combinedLength = matchingCommands.length + results.length + notes.length;
+  let combinedLength = $derived(matchingCommands.length + results.length + notes.length);
 
   let debounce: ReturnType<typeof setTimeout> | undefined;
-  $: {
+  watch(() => query, () => {
     clearTimeout(debounce);
     if (query.trim().length >= 1) {
       searching = true;
@@ -82,7 +90,7 @@
       selectedIdx = 0;
       searching = false;
     }
-  }
+  });
 
   function openResult(r: TaskDoc & { project_name: string }) {
     const proj = $projects.find(p => p._id === r.project_id);
@@ -92,13 +100,13 @@
     // history.back() would race the CardDetail's own pushState — see
     // modalStack.ts's discardTop().
     discardTop();
-    dispatch('open', { task: r, project: proj });
+    onopen?.({ task: r, project: proj });
   }
 
   // The notes panel is not an overlay, so this is a real close.
   function openNotes(projectId: string) {
     requestClose();
-    dispatch('notes', projectId);
+    onnotes?.(projectId);
   }
 
   function runCommand(c: Command) {
@@ -108,11 +116,11 @@
     // toggles, Sync Now) opens nothing and needs a real close.
     //
     // discardTop() alone isn't enough here: it only does the stack/history
-    // bookkeeping. openResult() relies on App.svelte's on:open handler to
+    // bookkeeping. openResult() relies on App.svelte's onopen handler to
     // clear showSearch, but commands carry no such payload, so 'close' must
     // be dispatched explicitly or the palette stays mounted over the
     // overlay it just opened.
-    if (c.opensOverlay) { discardTop(); dispatch('close'); }
+    if (c.opensOverlay) { discardTop(); onclose?.(); }
     else requestClose();
     c.run();
   }
@@ -126,7 +134,7 @@
     }
   }
 
-  let resultsEl: HTMLDivElement;
+  let resultsEl = $state<HTMLDivElement>()!;
   async function moveSelection(next: number) {
     selectedIdx = next;
     await tick();
@@ -147,7 +155,7 @@
   // Referenced by the input's aria-activedescendant so a screen reader
   // announces which row arrow keys have moved to — role="option" rows alone
   // only expose aria-selected, which nothing reads without this pointer.
-  $: activeDescendantId = combinedLength > 0 ? `search-option-${selectedIdx}` : undefined;
+  let activeDescendantId = $derived(combinedLength > 0 ? `search-option-${selectedIdx}` : undefined);
 
   // r.title is sync-derived, untrusted data (can arrive from another
   // device) and this string is rendered via {@html}, so every piece is
@@ -175,11 +183,11 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
-<!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 {#if __introReady}
-<div class="scrim" on:click={() => requestClose()} in:fade={scrimIn} out:fade={scrimOut}></div>
+<div class="scrim" onclick={() => requestClose()} in:fade={scrimIn} out:fade={scrimOut}></div>
 
 <div class="search-panel" role="dialog" aria-modal="true" aria-label="Search" use:trapFocus in:searchIn out:searchOut>
   <div class="search-bar">
@@ -195,10 +203,10 @@
       aria-expanded={combinedLength > 0}
       aria-controls="search-results-listbox"
       aria-activedescendant={activeDescendantId}
-      on:keydown={onKey}
+      onkeydown={onKey}
     />
     {#if query}
-      <button class="clear-btn" on:click={() => { query = ''; inputEl.focus(); }} aria-label="Clear search">✕</button>
+      <button class="clear-btn" onclick={() => { query = ''; inputEl.focus(); }} aria-label="Clear search">✕</button>
     {/if}
   </div>
 
@@ -217,8 +225,8 @@
           aria-selected={i === selectedIdx}
           tabindex="-1"
           class:selected={i === selectedIdx}
-          on:click={() => runCommand(c)}
-          on:mouseenter={() => selectedIdx = i}
+          onclick={() => runCommand(c)}
+          onmouseenter={() => selectedIdx = i}
         >
           <span class="cmd-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON[c.icon]}</svg></span>
           <div class="result-body">
@@ -240,8 +248,8 @@
           aria-selected={i === selectedIdx}
           tabindex="-1"
           class:selected={i === selectedIdx}
-          on:click={() => openResult(r)}
-          on:mouseenter={() => selectedIdx = i}
+          onclick={() => openResult(r)}
+          onmouseenter={() => selectedIdx = i}
         >
           <span class="task-dot" aria-hidden="true"></span>
           <div class="result-body">
@@ -273,8 +281,8 @@
           aria-selected={i === selectedIdx}
           tabindex="-1"
           class:selected={i === selectedIdx}
-          on:click={() => openNotes(n.project._id)}
-          on:mouseenter={() => selectedIdx = i}
+          onclick={() => openNotes(n.project._id)}
+          onmouseenter={() => selectedIdx = i}
         >
           <span class="cmd-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.note}</svg></span>
           <div class="result-body">

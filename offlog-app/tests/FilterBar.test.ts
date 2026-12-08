@@ -195,6 +195,17 @@ describe('FilterBar custom-field filter rows', () => {
     expect(labels).toEqual(['Any value', 'Acme', 'Globex']);
   });
 
+  it('choosing a value turns the filter on', async () => {
+    const { container } = mount({
+      customFields: FIELDS,
+      tasks: [mkTask({ 'field:aaa': 'Acme' })],
+      customFieldFilters: [{ fieldId: 'field:aaa', value: '' }],
+    });
+    await openMenu(container);
+    await chooseOption(container.querySelector('.field-filter-selects .custom-select:nth-child(2)') as HTMLElement, 'Acme');
+    await waitFor(() => expect(countBadge(container)?.textContent).toBe('1'));
+  });
+
   it('a field already used in another row is not offered again', async () => {
     const { container } = mount({
       customFields: FIELDS,

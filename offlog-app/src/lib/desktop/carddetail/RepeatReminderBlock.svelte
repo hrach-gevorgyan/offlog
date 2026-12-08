@@ -9,16 +9,31 @@
   import { getDefaultReminderTime, isTauri } from '../../../config';
   import { fmtTime, advanceDate, fmtDay, dayOf } from '../../utils';
 
-  export let task: TaskDoc;
-  export let showRepeatReminder: boolean;
-  export let recurrenceOptions: { value: string; label: string }[];
-  export let recurrenceStr: string;
-  export let recurrenceIntervalStr: string;
-  export let recurrenceWeekdaysOnly: boolean;
-  export let due_date: string;
-  export let reminder_at: string;
-  export let remindOnDue: boolean;
-  export let skipToNext: () => void;
+  interface Props {
+    task: TaskDoc;
+    showRepeatReminder: boolean;
+    recurrenceOptions: { value: string; label: string }[];
+    recurrenceStr: string;
+    recurrenceIntervalStr: string;
+    recurrenceWeekdaysOnly: boolean;
+    due_date: string;
+    reminder_at: string;
+    remindOnDue: boolean;
+    skipToNext: () => void;
+  }
+
+  let {
+    task,
+    showRepeatReminder = $bindable(),
+    recurrenceOptions,
+    recurrenceStr = $bindable(),
+    recurrenceIntervalStr = $bindable(),
+    recurrenceWeekdaysOnly = $bindable(),
+    due_date,
+    reminder_at = $bindable(),
+    remindOnDue = $bindable(),
+    skipToNext
+  }: Props = $props();
 
   const UNIT_WORD: Record<string, string> = { daily: 'days', weekly: 'weeks', monthly: 'months' };
   const UNIT_WORD_SINGULAR: Record<string, string> = { daily: 'day', weekly: 'week', monthly: 'month' };
@@ -29,22 +44,22 @@
   // sentence, no number to parse. Only an already-customized interval
   // (set once, here or from a previous session) starts expanded; a fresh
   // "Weekly" pick stays collapsed until asked to be more specific.
-  let customizingInterval = Number(recurrenceIntervalStr) > 1;
+  let customizingInterval = $state.raw(Number(recurrenceIntervalStr) > 1);
 
   // What the current controls actually resolve to, computed with the exact
   // same recurrence math a real save uses (advanceDate, shared with
   // db/entities.ts) -- a hand-rolled preview formula would drift from real
   // behaviour the moment either one changed without the other.
-  $: nextOccurrence = due_date && recurrenceStr
+  let nextOccurrence = $derived(due_date && recurrenceStr
     ? advanceDate(due_date, recurrenceStr as 'daily' | 'weekly' | 'monthly', Number(recurrenceIntervalStr) || 1, recurrenceWeekdaysOnly, due_date === task.due_date ? task.repeat_day : undefined)
-    : null;
-  $: nextOccurrenceLabel = nextOccurrence
+    : null);
+  let nextOccurrenceLabel = $derived(nextOccurrence
     ? fmtDay(dayOf(nextOccurrence), { weekday: true, year: true })
-    : '';
+    : '');
 </script>
 
           <div class="extra-block">
-            <button type="button" class="extra-block-toggle" on:click={() => showRepeatReminder = !showRepeatReminder} aria-expanded={showRepeatReminder}>
+            <button type="button" class="extra-block-toggle" onclick={() => showRepeatReminder = !showRepeatReminder} aria-expanded={showRepeatReminder}>
               <span class="xb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.repeat}</svg></span><span class="field-label">Repeat &amp; reminder</span>
               <svg class="section-chevron" class:open={showRepeatReminder} viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,1 7,5 2,9"/></svg>
             </button>
@@ -57,7 +72,7 @@
                     </div>
                     {#if recurrenceStr && !customizingInterval}
                       <span class="repeat-every-text">every {UNIT_WORD_SINGULAR[recurrenceStr]}</span>
-                      <button type="button" class="repeat-pill repeat-pill-accent" on:click={() => customizingInterval = true}>Customize</button>
+                      <button type="button" class="repeat-pill repeat-pill-accent" onclick={() => customizingInterval = true}>Customize</button>
                     {:else if recurrenceStr}
                       <!-- A visible word, not a bare "x" -- "x2" reads as
                            multiplication, not "every 2". -->
@@ -70,12 +85,12 @@
                     {/if}
                     {#if recurrenceStr}
                       {#if recurrenceStr === 'daily'}
-                        <button type="button" class="repeat-pill" class:active={recurrenceWeekdaysOnly} on:click={() => recurrenceWeekdaysOnly = !recurrenceWeekdaysOnly} title="Skip weekends when this repeats">
+                        <button type="button" class="repeat-pill" class:active={recurrenceWeekdaysOnly} onclick={() => recurrenceWeekdaysOnly = !recurrenceWeekdaysOnly} title="Skip weekends when this repeats">
                           Weekdays
                         </button>
                       {/if}
                       {#if task.recurrence}
-                        <button type="button" class="repeat-pill repeat-pill-accent" on:click={skipToNext} title="Advance to the next occurrence without waiting for this one to be completed">
+                        <button type="button" class="repeat-pill repeat-pill-accent" onclick={skipToNext} title="Advance to the next occurrence without waiting for this one to be completed">
                           Skip
                         </button>
                       {/if}
@@ -92,7 +107,7 @@
                   <label>
                     Reminder
                     <div class="reminder-row">
-                      <CalendarPicker value={reminder_at} withTime on:change={(e) => reminder_at = e.detail} disabled={remindOnDue} />
+                      <CalendarPicker value={reminder_at} withTime onchange={(v) => reminder_at = v} disabled={remindOnDue} />
                       <label class="remind-on-due-row">
                         <input type="checkbox" bind:checked={remindOnDue} disabled={!due_date} />
                         Remind me on the due date{#if due_date}&nbsp;at {fmtTime(new Date(`1970-01-01T${getDefaultReminderTime()}`))}{/if}
@@ -107,7 +122,7 @@
                         Notifications are blocked — allow them for Offlog in {isTauri() ? 'Windows Settings → Notifications' : 'your browser settings'} so this reminder can notify you.
                       {:else}
                         Notifications aren't enabled yet —
-                        <button type="button" class="reminder-enable-btn" on:click={() => requestPermission()}>enable them</button>
+                        <button type="button" class="reminder-enable-btn" onclick={() => requestPermission()}>enable them</button>
                         so this reminder can actually notify you.
                       {/if}
                     </div>

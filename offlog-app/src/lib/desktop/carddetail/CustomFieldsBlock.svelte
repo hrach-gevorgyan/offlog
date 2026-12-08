@@ -6,26 +6,40 @@
   import CalendarPicker from '../CalendarPicker.svelte';
   import CustomSelect from '../CustomSelect.svelte';
 
-  export let showCustomFieldsBlock: boolean;
-  export let customFields: CustomFieldDef[];
-  export let visibleFields: CustomFieldDef[];
-  export let customValues: Record<string, string | number | null>;
-  export let showAllFields: boolean;
-  export let VISIBLE_FIELD_CAP: number;
+  interface Props {
+    showCustomFieldsBlock: boolean;
+    customFields: CustomFieldDef[];
+    visibleFields: CustomFieldDef[];
+    customValues: Record<string, string | number | null>;
+    showAllFields: boolean;
+    VISIBLE_FIELD_CAP: number;
+  }
+
+  let {
+    showCustomFieldsBlock = $bindable(),
+    customFields,
+    visibleFields,
+    customValues = $bindable(),
+    showAllFields = $bindable(),
+    VISIBLE_FIELD_CAP
+  }: Props = $props();
+
+  // Replaced, never changed in place: the parent holds it as raw state.
+  function setValue(id: string, v: string | number | null) { customValues = { ...customValues, [id]: v }; }
 
   // Every other extra-block badge counts things actually present (2/4
   // checklist items, 1 related task) -- the equivalent here is fields
   // that actually hold a value, not how many field definitions exist
   // (that count never changes as you fill the card in, so it wouldn't
   // tell you anything the way the others do).
-  $: filledCount = customFields.filter(f => {
+  let filledCount = $derived(customFields.filter(f => {
     const v = customValues[f.id];
     return v !== null && v !== undefined && v !== '';
-  }).length;
+  }).length);
 </script>
 
             <div class="extra-block">
-              <button type="button" class="extra-block-toggle" on:click={() => showCustomFieldsBlock = !showCustomFieldsBlock} aria-expanded={showCustomFieldsBlock}>
+              <button type="button" class="extra-block-toggle" onclick={() => showCustomFieldsBlock = !showCustomFieldsBlock} aria-expanded={showCustomFieldsBlock}>
                 <span class="xb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.field}</svg></span><span class="field-label">
                   Fields{#if filledCount} <span class="checklist-progress">{filledCount}</span>{/if}
                 </span>
@@ -40,20 +54,20 @@
                         <CustomSelect
                           options={[{ value: '', label: '—' }, ...(field.options ?? []).map(o => ({ value: o, label: o }))]}
                           value={(customValues[field.id] as string) ?? ''}
-                          on:change={(e) => customValues[field.id] = e.detail || null}
+                          onchange={(v) => setValue(field.id, v || null)}
                         />
                       {:else if field.type === 'date'}
-                        <CalendarPicker value={(customValues[field.id] as string) ?? ''} on:change={(e) => customValues[field.id] = e.detail || null} />
+                        <CalendarPicker value={(customValues[field.id] as string) ?? ''} onchange={(v) => setValue(field.id, v || null)} />
                       {:else}
                         <input
                           type={field.type === 'number' ? 'number' : 'text'}
-                          bind:value={customValues[field.id]}
+                          bind:value={() => customValues[field.id], (v) => setValue(field.id, v)}
                         />
                       {/if}
                     </label>
                   {/each}
                   {#if customFields.length > VISIBLE_FIELD_CAP}
-                    <button type="button" class="add-field-btn" on:click={() => showAllFields = !showAllFields}>
+                    <button type="button" class="add-field-btn" onclick={() => showAllFields = !showAllFields}>
                       {showAllFields ? 'Show fewer fields' : `Show ${customFields.length - VISIBLE_FIELD_CAP} more field${customFields.length - VISIBLE_FIELD_CAP > 1 ? 's' : ''}`}
                     </button>
                   {/if}

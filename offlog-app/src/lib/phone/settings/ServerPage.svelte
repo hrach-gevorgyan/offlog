@@ -16,8 +16,8 @@
   // A paired computer's address lives in the same place; it is not "own".
   const inUse = !!getSyncUrl() && !getPairedHostUuid();
   const pairedName = getPairedHostName();
-  let url = inUse ? getSyncUrl() : '';
-  let user = '', pass = '';
+  let url = $state.raw(inUse ? getSyncUrl() : '');
+  let user = $state(''), pass = $state('');
   let storedUser = '', storedPass = '';
   onMount(async () => {
     if (!inUse) return;
@@ -25,20 +25,20 @@
     user = storedUser; pass = storedPass;
   });
 
-  let status = syncState.status, lastSynced = syncState.lastSynced, lastErrorAt = syncState.lastErrorAt;
+  let status = $state.raw(syncState.status), lastSynced = $state(syncState.lastSynced), lastErrorAt = $state(syncState.lastErrorAt);
   function onSync() { status = syncState.status; lastSynced = syncState.lastSynced; lastErrorAt = syncState.lastErrorAt; }
   syncState.listeners.add(onSync);
   onDestroy(() => syncState.listeners.delete(onSync));
 
-  $: state = !inUse
+  let card = $derived(!inUse
     ? { tone: 'idle', title: 'Not in use', text: pairedName || getPairedHostUuid() ? `This phone syncs with ${pairedName ?? 'your computer'}. Saving a server here replaces it.` : 'This phone isn’t syncing with anything yet.' }
     : status === 'error'
       ? { tone: 'bad', title: 'Can’t reach it', text: `Check the address and that the server is on.${lastErrorAt ? ` Last tried ${fmtLastSynced(lastErrorAt)}.` : ''}` }
       : status === 'offline'
         ? { tone: 'idle', title: 'Offline', text: 'Sync picks up again when this phone is back online.' }
-        : { tone: 'ok', title: status === 'syncing' ? 'Syncing…' : 'Connected', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'Waiting for the first sync' };
+        : { tone: 'ok', title: status === 'syncing' ? 'Syncing…' : 'Connected', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'Waiting for the first sync' });
 
-  let urlError = '';
+  let urlError = $state('');
   // Pushed screens unwind first, or the first back after the reload lands on
   // a stale history entry and does nothing.
   async function restart() {
@@ -86,14 +86,14 @@
 
 <TopBar title="Own server" />
 
-<div class="state {state.tone}" role="status">
+<div class="state {card.tone}" role="status">
   <span class="ri">{@html I.server}</span>
-  <span class="k"><b><span class="p-dot"></span>{state.title}</b><small>{state.text}</small></span>
+  <span class="k"><b><span class="p-dot"></span>{card.title}</b><small>{card.text}</small></span>
 </div>
 <p class="note">For people who run their own CouchDB-compatible server instead of pairing with a computer. Your tasks reach it readable: end-to-end encryption needs a paired computer.</p>
 
 <label class="fld"><small>Address</small>
-  <input bind:value={url} on:input={() => (urlError = '')} placeholder="http://192.168.1.20:5984/offlog" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" />
+  <input bind:value={url} oninput={() => (urlError = '')} placeholder="http://192.168.1.20:5984/offlog" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" />
 </label>
 {#if urlError}<p class="err" role="alert">{urlError}</p>{/if}
 <label class="fld"><small>Username</small>
@@ -102,8 +102,8 @@
 <label class="fld"><small>Password</small>
   <input type="password" bind:value={pass} autocomplete="off" />
 </label>
-<button class="p-go" on:click={save}>Save and connect</button>
-{#if inUse}<button class="stop" on:click={stop}>Stop using it</button>{/if}
+<button class="p-go" onclick={save}>Save and connect</button>
+{#if inUse}<button class="stop" onclick={stop}>Stop using it</button>{/if}
 
 <style>
   .state { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); padding: 14px 16px; margin-bottom: 8px; }

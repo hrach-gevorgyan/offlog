@@ -15,8 +15,7 @@ function renderGate(props: Record<string, unknown> = {}) {
   const verified = vi.fn();
   const cancel = vi.fn();
   const utils = render(ConfirmPinGate, {
-    props: { message: 'Enter your current PIN to change it.', ...props },
-    events: { verified, cancel },
+    props: { message: 'Enter your current PIN to change it.', onverified: verified, oncancel: cancel, ...props },
   } as any);
   return { verified, cancel, ...utils };
 }

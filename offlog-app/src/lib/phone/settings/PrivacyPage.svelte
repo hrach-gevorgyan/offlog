@@ -21,7 +21,7 @@
   </div>
 {/each}
 <div class="p-group">
-  <button class="p-row" on:click={() => openLink(PRIVACY_URL)}>
+  <button class="p-row" onclick={() => openLink(PRIVACY_URL)}>
     <span class="ri">{@html I.shield}</span>
     <span class="p-k"><span>Full privacy policy</span></span>
     <span class="chev">{@html I.ext}</span>

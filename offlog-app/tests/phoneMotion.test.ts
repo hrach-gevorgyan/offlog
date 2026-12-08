@@ -68,7 +68,7 @@ describe('phone Sheet drag', () => {
 
   it('follows the finger with no transition, then glides back when let go short', async () => {
     const closed = vi.fn();
-    render(Sheet, { props: { title: 'Sort by' }, events: { close: closed } } as any);
+    render(Sheet, { props: { title: 'Sort by', onclose: closed } } as any);
     await fireEvent.pointerDown(grab(), { clientY: 100 });
     await fireEvent.pointerMove(grab(), { clientY: 160 });
     expect(sheet().classList.contains('dragging')).toBe(true);

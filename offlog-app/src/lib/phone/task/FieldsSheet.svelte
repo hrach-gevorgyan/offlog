@@ -7,14 +7,17 @@
   import Month from '../Month.svelte';
   import { I } from '../icons';
 
+  interface Props {
+    task: TaskDoc;
+    fields: CustomFieldDef[];
+    save: (changes: Partial<TaskDoc>, err: string) => Promise<boolean>;
+  }
 
-  export let task: TaskDoc;
-  export let fields: CustomFieldDef[];
-  export let save: (changes: Partial<TaskDoc>, err: string) => Promise<boolean>;
+  let { task, fields, save }: Props = $props();
 
-  $: values = task.custom_values ?? {};
+  let values = $derived(task.custom_values ?? {});
   // The select or date field open under its row.
-  let choosing: string | null = null;
+  let choosing = $state<string | null>(null);
 
   function set(id: string, v: string | number | null) {
     if ((values[id] ?? null) === v) return;
@@ -37,31 +40,31 @@
   {#each fields as f (f.id)}
     {#if f.type === 'date'}
       {@const d = (values[f.id] as string) ?? ''}
-      <button class="p-row" aria-expanded={choosing === f.id} on:click={() => choosing = choosing === f.id ? null : f.id}>
+      <button class="p-row" aria-expanded={choosing === f.id} onclick={() => choosing = choosing === f.id ? null : f.id}>
         <span class="p-k"><span>{f.name}</span></span>
         <span class="p-v" class:set={!!d}>{d ? shortDate(d) : '—'}</span>
       </button>
       {#if choosing === f.id}
-        <div class="mo"><Month value={d} on:pick={e => choose(f.id, e.detail)} /></div>
+        <div class="mo"><Month value={d} onpick={(v) => choose(f.id, v)} /></div>
         {#if d}
-          <button class="p-row opt" on:click={() => choose(f.id, null)}><span class="p-k"><span>Clear</span></span></button>
+          <button class="p-row opt" onclick={() => choose(f.id, null)}><span class="p-k"><span>Clear</span></span></button>
         {/if}
       {/if}
     {:else if f.type === 'select'}
       {@const v = (values[f.id] as string) ?? ''}
-      <button class="p-row" aria-expanded={choosing === f.id} on:click={() => choosing = choosing === f.id ? null : f.id}>
+      <button class="p-row" aria-expanded={choosing === f.id} onclick={() => choosing = choosing === f.id ? null : f.id}>
         <span class="p-k"><span>{f.name}</span></span>
         <span class="p-v" class:set={!!v}>{v || '—'}</span>
       </button>
       {#if choosing === f.id}
         {#each f.options ?? [] as o}
-          <button class="p-row opt" aria-pressed={o === v} on:click={() => choose(f.id, o)}>
+          <button class="p-row opt" aria-pressed={o === v} onclick={() => choose(f.id, o)}>
             <span class="p-k"><span>{o}</span></span>
             {#if o === v}<span class="p-tick">{@html I.check}</span>{/if}
           </button>
         {/each}
         {#if v}
-          <button class="p-row opt" on:click={() => choose(f.id, null)}><span class="p-k"><span>Clear</span></span></button>
+          <button class="p-row opt" onclick={() => choose(f.id, null)}><span class="p-k"><span>Clear</span></span></button>
         {/if}
       {/if}
     {:else}
@@ -69,7 +72,7 @@
         <span class="p-k"><span>{f.name}</span></span>
         <input class="val" type={f.type === 'number' ? 'number' : 'text'} inputmode={f.type === 'number' ? 'decimal' : undefined}
           value={values[f.id] ?? ''} placeholder="—"
-          on:change={e => set(f.id, fromInput(f, e.currentTarget.value))} />
+          onchange={e => set(f.id, fromInput(f, e.currentTarget.value))} />
       </label>
     {/if}
   {/each}

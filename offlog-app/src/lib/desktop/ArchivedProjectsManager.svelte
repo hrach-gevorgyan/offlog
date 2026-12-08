@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { panelIn, panelOut, panelScrimIn, panelScrimOut, exitMs } from '../motion';
   import { getProjects, getArchivedProjects, archiveProject, unarchiveProject, deleteProject, subscribe } from '../db';
@@ -10,6 +10,12 @@
   import { trapFocus } from '../focusTrap';
   import CustomSelect from './CustomSelect.svelte';
   import type { ProjectDoc } from '../types';
+
+  interface Props {
+    onclose?: () => void;
+  }
+
+  let { onclose }: Props = $props();
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -17,10 +23,9 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
-  const dispatch = createEventDispatcher<{ close: void }>();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -33,14 +38,14 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.panel(420));
+    setTimeout(() => onclose?.(), exitMs.panel(420));
   });
 
-  let activeProjects: ProjectDoc[] = [];
-  let archivedProjects: ProjectDoc[] = [];
-  let pickerId = '';
-  $: spaceName = (id: string) => $spaces.find(s => s._id === id)?.name ?? '';
-  $: pickerOptions = [{ value: '', label: 'Choose a project…' }, ...activeProjects.map(p => ({ value: p._id!, label: p.name }))];
+  let activeProjects = $state.raw<ProjectDoc[]>([]);
+  let archivedProjects = $state.raw<ProjectDoc[]>([]);
+  let pickerId = $state('');
+  let spaceName = $derived((id: string) => $spaces.find(s => s._id === id)?.name ?? '');
+  let pickerOptions = $derived([{ value: '', label: 'Choose a project…' }, ...activeProjects.map(p => ({ value: p._id!, label: p.name }))]);
 
   async function load() {
     [activeProjects, archivedProjects] = await Promise.all([getProjects(), getArchivedProjects()]);
@@ -96,16 +101,16 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
-<!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 {#if __introReady}
-<div class="scrim" on:click|self={() => requestClose()} in:fade={panelScrimIn(420)} out:fade={panelScrimOut(420)}></div>
+<div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) requestClose(); }} in:fade={panelScrimIn(420)} out:fade={panelScrimOut(420)}></div>
 
 <div class="panel" role="dialog" aria-modal="true" aria-label="Archived projects" use:trapFocus in:fly={panelIn(420)} out:fly={panelOut(420)}>
   <div class="panel-head">
     <span class="panel-title">Archived projects</span>
-    <button class="close-btn" on:click={() => requestClose()} aria-label="Close">✕</button>
+    <button class="close-btn" onclick={() => requestClose()} aria-label="Close">✕</button>
   </div>
 
   <div class="ap-sub">Archiving hides a project and its open tasks — nothing is deleted.</div>
@@ -116,7 +121,7 @@
       <div class="picker-select">
         <CustomSelect options={pickerOptions} bind:value={pickerId} />
       </div>
-      <button class="archive-btn" on:click={doArchive} disabled={!pickerId}>Archive</button>
+      <button class="archive-btn" onclick={doArchive} disabled={!pickerId}>Archive</button>
     </div>
 
     <div class="section-label">Archived{archivedProjects.length ? ` (${archivedProjects.length})` : ''}</div>
@@ -128,8 +133,8 @@
           <div class="row">
             <span class="name">{p.name}</span>
             {#if spaceName(p.space_id)}<span class="space">{spaceName(p.space_id)}</span>{/if}
-            <button class="restore-btn" on:click={() => doRestore(p._id)}>Restore</button>
-            <button class="delete-btn" title="Delete project" aria-label="Delete project {p.name}" on:click={() => doDelete(p._id, p.name)}>
+            <button class="restore-btn" onclick={() => doRestore(p._id)}>Restore</button>
+            <button class="delete-btn" title="Delete project" aria-label="Delete project {p.name}" onclick={() => doDelete(p._id, p.name)}>
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
             </button>
           </div>

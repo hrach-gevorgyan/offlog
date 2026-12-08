@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { panelIn, panelOut, panelScrimIn, panelScrimOut, exitMs } from '../motion';
   import { getRecentLogs, getTaskById, clearLogs, subscribe } from '../db';
@@ -30,6 +30,12 @@
   import CardDetail from './CardDetail.svelte';
   import type { TaskDoc, ProjectDoc } from '../types';
   import type { LogDoc } from '../db';
+
+  interface Props {
+    onclose?: () => void;
+  }
+
+  let { onclose }: Props = $props();
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -37,13 +43,12 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
   // The single surface over `log:` docs: day-grouped and paginated, with
   // per-row detail (project badge, source pill, Clear all) and
   // click-to-open on task entries.
-  const dispatch = createEventDispatcher();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -56,7 +61,7 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.panel(560));
+    setTimeout(() => onclose?.(), exitMs.panel(560));
   });
 
   function onWindowKeydown(e: KeyboardEvent) {
@@ -67,10 +72,10 @@
   // query — adequate at single-user scale and adds no new query surface.
   const PAGE_SIZE = 150;
   let limit = PAGE_SIZE;
-  let logs: LogDoc[] = [];
-  let loading = true;
-  let hasMore = true;
-  let bodyEl: HTMLDivElement;
+  let logs = $state.raw<LogDoc[]>([]);
+  let loading = $state(true);
+  let hasMore = $state(true);
+  let bodyEl = $state<HTMLDivElement>()!;
 
   // subscribe() is db.ts's single global change feed: it fires on *every*
   // doc write app-wide, not just log: docs, so this reruns constantly while
@@ -123,7 +128,7 @@
 
   interface DayGroup { key: string; label: string; entries: LogDoc[]; counts: Record<string, number> }
 
-  $: groups = (() => {
+  let groups = $derived((() => {
     const map = new Map<string, LogDoc[]>();
     for (const log of logs) {
       const key = dayKey(log.ts);
@@ -136,7 +141,7 @@
       out.push({ key, label: dayLabel(key), entries, counts });
     }
     return out; // insertion order already matches getRecentLogs' descending order
-  })();
+  })());
 
   function summarize(counts: Record<string, number>): string {
     return (['create', 'update', 'move', 'delete'] as const)
@@ -145,13 +150,13 @@
       .join(' · ');
   }
 
-  let detailTask: TaskDoc | null = null;
-  let detailProject: ProjectDoc | null = null;
+  let detailTask = $state.raw<TaskDoc | null>(null);
+  let detailProject = $state.raw<ProjectDoc | null>(null);
   // Folded into CardDetail's {#key} below: {#key detailTask._id} alone
   // doesn't change value on a fast close-then-reopen of the same task, so
   // Svelte reverses the outro instead of remounting and the component's
   // already-spent closeOnBack() handle leaves it stuck open.
-  let detailOpenSession = 0;
+  let detailOpenSession = $state(0);
 
   async function openEntry(log: LogDoc) {
     if (entityLabel(log) !== 'task') return; // only tasks have a card to open
@@ -183,10 +188,10 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
-<!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
-<div class="scrim" on:click|self={() => requestClose()} in:fade={panelScrimIn(560)} out:fade={panelScrimOut(560)}></div>
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+<div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) requestClose(); }} in:fade={panelScrimIn(560)} out:fade={panelScrimOut(560)}></div>
 
 {#if __introReady}<div class="panel" role="dialog" aria-modal="true" aria-label="History" use:trapFocus in:fly={panelIn(560)} out:fly={panelOut(560)}>
   <div class="panel-head">
@@ -195,12 +200,12 @@
       <!-- Confirmed like every other destructive action: this permanently
            erases the entire change history, the only record of what a task
            looked like before an unwanted edit or conflict resolution. -->
-      <button class="clear-btn" on:click={async () => {
+      <button class="clear-btn" onclick={async () => {
         if (!(await confirmAction('Clear the entire history? This erases the record of every change ever made, and cannot be undone.', { danger: true, confirmLabel: 'Clear all' }))) return;
         try { await clearLogs(); logs = []; } catch { showError('Could not clear history. Please try again.'); }
       }}>Clear all</button>
     {/if}
-    <button class="close-btn" on:click={() => requestClose()} aria-label="Close">✕</button>
+    <button class="close-btn" onclick={() => requestClose()} aria-label="Close">✕</button>
   </div>
 
   <div class="tt-body" bind:this={bodyEl}>
@@ -226,8 +231,8 @@
                 class="entry clickable"
                 role="button"
                 tabindex="0"
-                on:click={() => openEntry(log)}
-                on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEntry(log); } }}
+                onclick={() => openEntry(log)}
+                onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEntry(log); } }}
               >
                 <span class="action-ic {log.action}" title={ACTION_LABEL[log.action] ?? log.action} aria-hidden="true">{@html ACTION_ICON[log.action] ?? ACTION_ICON.update}</span>
                 <span class="entry-desc">{#if parts}{parts[0]}<span class="entry-name">{parts[1]}</span>{parts[2]}{:else}{desc}{/if}</span>
@@ -264,7 +269,7 @@
         </div>
       {/each}
       {#if hasMore}
-        <button class="load-more-btn" on:click={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Load more'}</button>
+        <button class="load-more-btn" onclick={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Load more'}</button>
       {/if}
     {/if}
   </div>
@@ -275,8 +280,8 @@
     <CardDetail
       task={detailTask}
       project={detailProject}
-      on:close={async () => { detailTask = null; detailProject = null; await load(); }}
-      on:openRelated={(e) => openRelatedTask(e.detail)}
+      onclose={async () => { detailTask = null; detailProject = null; await load(); }}
+      onopenRelated={(v) => openRelatedTask(v)}
     />
   {/key}
 {/if}

@@ -7,7 +7,7 @@
   // (see modalStack.ts and CLAUDE.md). Close by calling the bound `close`
   // or through the scrim or Back; never by flipping the parent's
   // flag directly, or the history entry is left behind.
-  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { fade } from 'svelte/transition';
   import { closeOnBack } from '../modalStack';
   import { scrimIn, scrimOut, sheetIn, sheetOut } from '../motion';
@@ -18,28 +18,42 @@
   import { prefersReducedMotion } from '../theme';
   import './phone.css';
 
-  export let title = '';
-  export let label = '';
-  // The confirm sheet: drawn above every other sheet, and owns Escape.
-  export let raised = false;
-  // Quick add: a frosted card clear of the edges, over a light dim.
-  export let float = false;
+  interface Props {
+    title?: string;
+    label?: string;
+    // The confirm sheet: drawn above every other sheet, and owns Escape.
+    raised?: boolean;
+    // Quick add: a frosted card clear of the edges, over a light dim.
+    float?: boolean;
+    children?: import('svelte').Snippet<[any]>;
+    onclosing?: () => void;
+    onclose?: () => void;
+  }
+
+  let {
+    title = '',
+    label = '',
+    raised = false,
+    float = false,
+    children,
+    onclosing,
+    onclose
+  }: Props = $props();
 
   // `closing` fires as the exit starts, `close` once it has played.
-  const dispatch = createEventDispatcher<{ closing: void; close: void }>();
-  let open = true;
+  let open = $state(true);
   // The parent unmounts this on `close`; the outro runs first.
-  const requestClose = closeOnBack(() => { open = false; dispatch('closing'); });
+  const requestClose = closeOnBack(() => { open = false; onclosing?.(); });
   // Safe after the sheet already went (Android back during an await): a
   // second history.back() would pop the screen underneath.
   export function close() { if (open) requestClose(); }
 
-  let panel: HTMLDivElement;
+  let panel = $state<HTMLDivElement>()!;
   // While a finger holds the handle the sheet follows it 1:1 (no
   // transition). Let go short of the threshold and it glides back up; past
   // it, the exit carries on from where the finger left it (sheetOut's from).
-  let dragY = 0, startY: number | null = null;
-  $: dragging = startY !== null;
+  let dragY = $state(0), startY = $state<number | null>(null);
+  let dragging = $derived(startY !== null);
   function down(e: PointerEvent) { startY = e.clientY; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }
   function move(e: PointerEvent) { if (startY !== null) dragY = Math.max(0, e.clientY - startY); }
   function up() {
@@ -60,7 +74,7 @@
   // keyboard. Newer WebViews fire a burst of resizes for one keyboard move
   // (a bogus intermediate height, then the real one, within a frame), so the
   // offset is measured from the height before the burst, not the last event.
-  let kbOff = 0, kbJump = false;
+  let kbOff = $state(0), kbJump = $state(false);
   onMount(() => {
     const vv = window.visualViewport;
     let lastH = vv?.height ?? window.innerHeight, baseH = lastH, burst = false;
@@ -89,28 +103,28 @@
   // Focus goes back to whatever opened the sheet, if it is still there.
   onDestroy(() => { release?.(); if (opener?.isConnected) opener.focus(); });
   // The sticky title takes a hairline edge only while rows scroll under it.
-  let scrolled = false;
+  let scrolled = $state(false);
 </script>
 
-<svelte:window on:keydown={onKey} />
+<svelte:window onkeydown={onKey} />
 
 {#if open}
-  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-  <div class="psheet-scrim" class:raised class:soft={float} on:click={requestClose} in:fade={scrimIn} out:fade={scrimOut}></div>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="psheet-scrim" class:raised class:soft={float} onclick={requestClose} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div
     class="psheet glass solid" class:raised class:float class:dragging class:kbjump={kbJump} role="dialog" aria-modal="true" aria-label={label || title || 'Sheet'} tabindex="-1" bind:this={panel}
-    on:scroll={() => (scrolled = panel.scrollTop > 4)}
+    onscroll={() => (scrolled = panel.scrollTop > 4)}
     style:transform={dragY || kbOff ? `translateY(${dragY + kbOff}px)` : null}
     use:trapFocus
     in:sheetIn
     out:sheetOut={{ from: dragY }}
-    on:outroend={() => dispatch('close')}
+    onoutroend={() => onclose?.()}
   >
-    <div class="grab-zone" on:pointerdown={down} on:pointermove={move} on:pointerup={up} on:pointercancel={up} role="presentation">
+    <div class="grab-zone" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} role="presentation">
       <div class="grab"></div>
     </div>
     {#if title}<h2 class:edge={scrolled}>{title}</h2>{/if}
-    <slot {close} />
+    {@render children?.({ close, })}
   </div>
 {/if}
 

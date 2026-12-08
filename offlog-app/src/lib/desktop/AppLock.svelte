@@ -1,11 +1,17 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut } from '../motion';
-  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { verifyAppLockPin, clearAppLockPin, getAppLockHint, verifyAppLockRecoveryCode, hasAppLockRecoveryCode, isAppLockBiometricEnabled, isNativePlatform } from '../../config';
   import { trapFocus } from '../focusTrap';
   import { MARK_PATHS } from '../shared/mark';
   import { pauseLeft, recordMiss, clearMisses } from '../lockThrottle';
+
+  interface Props {
+    onunlocked?: () => void;
+  }
+
+  let { onunlocked }: Props = $props();
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -13,33 +19,32 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
   // Deliberately does NOT use modalStack.ts's closeOnBack(), and has no
   // Escape/scrim dismissal, unlike every other overlay: a lock screen
   // that closes on Escape isn't a lock. The only ways out are a correct
   // PIN or the recovery-code path below.
-  const dispatch = createEventDispatcher<{ unlocked: void }>();
 
-  let pin = '';
-  let error = false;
+  let pin = $state('');
+  let error = $state(false);
   // Stays until the next keystroke; the shake alone is easy to miss.
-  let wrong = false;
-  let cooldown = false;
+  let wrong = $state(false);
+  let cooldown = $state(false);
   let cooldownTimer: ReturnType<typeof setTimeout> | undefined;
-  let inputEl: HTMLInputElement;
-  let showHint = false;
-  let showRecovery = false;
-  let recoveryCode = '';
-  let recoveryError = '';
-  let recoverySaving = false;
+  let inputEl = $state<HTMLInputElement>()!;
+  let showHint = $state(false);
+  let showRecovery = $state(false);
+  let recoveryCode = $state('');
+  let recoveryError = $state('');
+  let recoverySaving = $state(false);
   const hint = getAppLockHint();
   const recoveryExists = hasAppLockRecoveryCode();
   const biometricEnabled = isNativePlatform() && isAppLockBiometricEnabled();
-  let biometricBusy = false;
+  let biometricBusy = $state(false);
 
-  function unlock() { clearMisses(); dispatch('unlocked'); }
+  function unlock() { clearMisses(); onunlocked?.(); }
   function startPause(ms: number) {
     cooldown = true;
     clearTimeout(cooldownTimer);
@@ -147,13 +152,13 @@
           class="lock-input lock-input-code"
           placeholder="XXXXX-XXXXX"
           bind:value={recoveryCode}
-          on:keydown={onRecoveryKey}
+          onkeydown={onRecoveryKey}
           aria-label="Recovery code"
         />
         {#if recoveryError}<div class="lock-hint lock-hint-error">{recoveryError}</div>{/if}
         <div class="lock-confirm-row">
-          <button class="lock-cancel" on:click={() => { showRecovery = false; recoveryError = ''; recoveryCode = ''; }}>Cancel</button>
-          <button class="lock-submit" on:click={submitRecovery} disabled={!recoveryCode.trim() || recoverySaving}>Continue</button>
+          <button class="lock-cancel" onclick={() => { showRecovery = false; recoveryError = ''; recoveryCode = ''; }}>Cancel</button>
+          <button class="lock-submit" onclick={submitRecovery} disabled={!recoveryCode.trim() || recoverySaving}>Continue</button>
         </div>
       {:else}
         <div class="lock-sub lock-sub-wide">
@@ -161,7 +166,7 @@
           lock without it. Double-check the hint above, or ask on another device if this data
           also syncs there.
         </div>
-        <button class="lock-cancel" on:click={() => showRecovery = false}>Back</button>
+        <button class="lock-cancel" onclick={() => showRecovery = false}>Back</button>
       {/if}
     </div>
   {:else}
@@ -178,8 +183,8 @@
         class="lock-input"
         placeholder="PIN"
         value={pin}
-        on:input={onPinInput}
-        on:keydown={onKey}
+        oninput={onPinInput}
+        onkeydown={onKey}
         disabled={cooldown}
         aria-label="PIN"
       />
@@ -190,17 +195,17 @@
         <div class="lock-hint lock-hint-error" role="alert">That isn't your PIN.</div>
       {/if}
 
-      <button class="lock-submit" on:click={submit} disabled={!pin || cooldown}>Unlock</button>
+      <button class="lock-submit" onclick={submit} disabled={!pin || cooldown}>Unlock</button>
 
       {#if hint && showHint}<div class="lock-hint">Hint: {hint}</div>{/if}
       <div class="lock-links">
         {#if biometricEnabled}
-          <button class="lock-forgot" on:click={tryBiometric} disabled={biometricBusy}>Try biometrics again</button>
+          <button class="lock-forgot" onclick={tryBiometric} disabled={biometricBusy}>Try biometrics again</button>
         {/if}
         {#if hint && !showHint}
-          <button class="lock-forgot" on:click={() => showHint = true}>Show hint</button>
+          <button class="lock-forgot" onclick={() => showHint = true}>Show hint</button>
         {/if}
-        <button class="lock-forgot" on:click={() => showRecovery = true}>Forgot PIN?</button>
+        <button class="lock-forgot" onclick={() => showRecovery = true}>Forgot PIN?</button>
       </div>
     </div>
   {/if}

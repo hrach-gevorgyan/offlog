@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../../../watch.svelte';
   // Settings → Spaces, tags & fields. The desktop's SpaceManager, TagManager
   // and CustomFieldManager as one page with three tabs; each item edits in a sheet.
   import { onMount } from 'svelte';
@@ -16,14 +17,14 @@
 
   type TabKey = 'spaces' | 'tags' | 'fields';
   const m = memo<{ tab: TabKey }>({ tab: 'spaces' });
-  let tab = m.tab;
-  $: m.tab = tab;
+  let tab = $state.raw(m.tab);
+  watch(() => tab, () => { m.tab = tab; });
 
-  let spaces: SpaceDoc[] = [];
-  let tags: { tag: string; count: number }[] = [];
-  let overrides: Record<string, string> = {};
-  let fields: CustomFieldDef[] = [];
-  let loaded = false;
+  let spaces = $state.raw<SpaceDoc[]>([]);
+  let tags = $state.raw<{ tag: string; count: number }[]>([]);
+  let overrides = $state.raw<Record<string, string>>({});
+  let fields = $state.raw<CustomFieldDef[]>([]);
+  let loaded = $state(false);
 
   async function load() {
     try {
@@ -39,13 +40,13 @@
     return subscribe(() => load());
   });
 
-  $: projectCount = (id: string) => $projects.filter(p => p.space_id === id).length;
+  let projectCount = $derived((id: string) => $projects.filter(p => p.space_id === id).length);
   const fieldType = (f: CustomFieldDef) => f.type[0].toUpperCase() + f.type.slice(1);
 
   // Every sheet calls closeOnBack(), so each mounts behind a {#key} bumped
   // on every open.
-  let open: { k: 'space'; id: string | null } | { k: 'tag'; tag: string } | { k: 'field'; id: string | null } | null = null;
-  let session = 0;
+  let open = $state.raw<{ k: 'space'; id: string | null } | { k: 'tag'; tag: string } | { k: 'field'; id: string | null } | null>(null);
+  let session = $state(0);
   function show(o: NonNullable<typeof open>) { open = o; session++; }
 </script>
 
@@ -53,20 +54,20 @@
 
 <div class="p-seg" role="group" aria-label="Organize" style="--n:3;--i:{['spaces', 'tags', 'fields'].indexOf(tab)}">
   {#each [['spaces', 'Spaces'], ['tags', 'Tags'], ['fields', 'Fields']] as [k, label] (k)}
-    <button aria-pressed={tab === k} class:on={tab === k} on:click={() => (tab = k as TabKey)}>{label}</button>
+    <button aria-pressed={tab === k} class:on={tab === k} onclick={() => (tab = k as TabKey)}>{label}</button>
   {/each}
 </div>
 
 {#if tab === 'spaces'}
   <div class="p-group">
     {#each spaces as s (s._id)}
-      <button class="p-row" on:click={() => show({ k: 'space', id: s._id })}>
+      <button class="p-row" onclick={() => show({ k: 'space', id: s._id })}>
         <span class="p-ico" style:color={soften(s.color)}>{@html getSpaceIconSvg(s)}</span>
         <span class="p-k"><span>{s.name}</span></span>
         <span class="p-v">{projectCount(s._id)}</span>
       </button>
     {/each}
-    <button class="p-row acc" on:click={() => show({ k: 'space', id: null })}>
+    <button class="p-row acc" onclick={() => show({ k: 'space', id: null })}>
       <span class="p-ico">{@html I.plus}</span>New space
     </button>
   </div>
@@ -74,7 +75,7 @@
   {#if tags.length}
     <div class="p-group">
       {#each tags as { tag, count } (tag)}
-        <button class="p-row" on:click={() => show({ k: 'tag', tag })}>
+        <button class="p-row" onclick={() => show({ k: 'tag', tag })}>
           <span class="p-k"><span><span class="p-tag" style="--tag:{soften(resolveTagColor(tag, overrides))}">#{tag}</span></span></span>
           <span class="p-v">{count}</span>
         </button>
@@ -86,13 +87,13 @@
 {:else}
   <div class="p-group">
     {#each fields as f (f.id)}
-      <button class="p-row" on:click={() => show({ k: 'field', id: f.id })}>
+      <button class="p-row" onclick={() => show({ k: 'field', id: f.id })}>
         <span class="p-ico">{@html I.field}</span>
         <span class="p-k"><span>{f.name}</span></span>
         <span class="p-v">{fieldType(f)}</span>
       </button>
     {/each}
-    <button class="p-row acc" on:click={() => show({ k: 'field', id: null })}>
+    <button class="p-row acc" onclick={() => show({ k: 'field', id: null })}>
       <span class="p-ico">{@html I.plus}</span>Add a field
     </button>
   </div>
@@ -102,12 +103,12 @@
 {#if open}
   {#key session}
     {#if open.k === 'space'}
-      <SpaceSheet id={open.id} items={spaces} count={open.id ? projectCount(open.id) : 0} on:changed={load} on:close={() => (open = null)} />
+      <SpaceSheet id={open.id} items={spaces} count={open.id ? projectCount(open.id) : 0} onchanged={load} onclose={() => (open = null)} />
     {:else if open.k === 'tag'}
-      <TagSheet tag={open.tag} items={tags} {overrides} on:changed={load} on:close={() => (open = null)} />
+      <TagSheet tag={open.tag} items={tags} {overrides} onchanged={load} onclose={() => (open = null)} />
     {:else}
       {@const fid = open.id}
-      <FieldSheet field={fields.find(f => f.id === fid) ?? null} on:changed={load} on:close={() => (open = null)} />
+      <FieldSheet field={fields.find(f => f.id === fid) ?? null} onchanged={load} onclose={() => (open = null)} />
     {/if}
   {/key}
 {/if}

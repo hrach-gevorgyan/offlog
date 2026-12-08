@@ -1,4 +1,4 @@
-<script context="module" lang="ts">
+<script module lang="ts">
   import { applyHeroShift } from './livingHero';
   // The mark's entrance belongs to the app opening, not to every return to
   // Home; a module flag lives exactly as long as the launch does.
@@ -6,9 +6,10 @@
 </script>
 
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { soften } from '../tagColors';
   import NewProjectSheet from './NewProjectSheet.svelte';
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import type { ProjectDoc } from '../types';
   import { getDashboardData, getTaskById, subscribe } from '../db';
   import { spaces, projects, showError } from '../store';
@@ -24,8 +25,8 @@
   import { markIn } from '../motion';
 
   type Data = Awaited<ReturnType<typeof getDashboardData>>;
-  let data: Data | null = null;
-  let focus = { done: 0, total: 0 };
+  let data = $state.raw<Data | null>(null);
+  let focus = $state.raw({ done: 0, total: 0 });
 
   // Loads overlap (every change re-runs one); only the newest may land.
   let loadSeq = 0;
@@ -45,7 +46,7 @@
   }
 
   // New project sheet: {#key} bumped on every open (Sheet.svelte rule).
-  let newIn: string | null = null, newSession = 0;
+  let newIn = $state<string | null>(null), newSession = $state(0);
   function newProject(spaceId: string) { newIn = spaceId; newSession++; }
 
   let unsub: (() => void) | undefined;
@@ -62,42 +63,42 @@
   onMount(() => { window.addEventListener(FOCUS_CHANGED, load); return () => window.removeEventListener(FOCUS_CHANGED, load); });
 
   // A fresh install: the band invites the first task; everything else stays.
-  $: firstRun = !!data && data.totalTasks === 0;
-  $: left = data?.todayOpenCount ?? 0;
-  $: doneToday = data?.todayDoneCount ?? 0;
-  $: total = left + doneToday;
-  $: late = data ? Object.values(data.byProject).reduce((n, p) => n + p.overdue, 0) : 0;
-  $: pinned = data ? Object.values(data.byProject).reduce((n, p) => n + p.pinned, 0) : 0;
+  let firstRun = $derived(!!data && data.totalTasks === 0);
+  let left = $derived(data?.todayOpenCount ?? 0);
+  let doneToday = $derived(data?.todayDoneCount ?? 0);
+  let total = $derived(left + doneToday);
+  let late = $derived(data ? Object.values(data.byProject).reduce((n, p) => n + p.overdue, 0) : 0);
+  let pinned = $derived(data ? Object.values(data.byProject).reduce((n, p) => n + p.pinned, 0) : 0);
   // One dash per task due today, capped so a heavy day still fits one line.
-  $: dashN = Math.max(1, Math.min(total, 12));
-  $: dashOn = Math.round(doneToday * dashN / Math.max(total, 1));
+  let dashN = $derived(Math.max(1, Math.min(total, 12)));
+  let dashOn = $derived(Math.round(doneToday * dashN / Math.max(total, 1)));
   // Unsorted is the catch-all, so it sits last on Home whatever its stored
   // position (the stored order is left alone).
   const UNSORTED = 'space:unsorted';
   // Spaces holding projects come first, so what the user has is on top.
   const hasProjects = (ps: ProjectDoc[], id: string) => ps.some(p => p.space_id === id);
-  $: sortedSpaces = [...$spaces].sort((a, b) =>
+  let sortedSpaces = $derived([...$spaces].sort((a, b) =>
     Number(!hasProjects($projects, a._id)) - Number(!hasProjects($projects, b._id))
     || Number(a._id === UNSORTED) - Number(b._id === UNSORTED)
-    || a.position - b.position);
+    || a.position - b.position));
   // A project arriving by sync can re-sort the list; while a finger is down,
   // and briefly after it lifts, the rows stay where they are so a tap lands
   // on what was under it. The update applies once the touch is over.
-  let held = false, release: ReturnType<typeof setTimeout> | undefined;
-  let shownSpaces = sortedSpaces, shownProjects = $projects;
-  $: if (!held) { shownSpaces = sortedSpaces; shownProjects = $projects; }
+  let held = $state(false), release: ReturnType<typeof setTimeout> | undefined;
+  let shownSpaces = $state.raw(untrack(() => sortedSpaces)), shownProjects = $state.raw($projects);
+  watch(() => [held, sortedSpaces, $projects], () => { if (!held) { shownSpaces = sortedSpaces; shownProjects = $projects; } });
   function hold() { clearTimeout(release); held = true; }
   function letGo() { clearTimeout(release); release = setTimeout(() => (held = false), 400); }
   onDestroy(() => clearTimeout(release));
-  let todayStr = localDateStr(new Date());
+  let todayStr = $state.raw(localDateStr(new Date()));
 
   // The top bar is see-through over the hero, then turns into the regular
   // page-coloured bar across the last 40px before the hero's lowest point
   // passes under it. --t follows the finger; nothing here is timed.
-  let heroH = 0, t = 0, fill = 0, markY = 0, raf = 0;
+  let heroH = $state(0), t = $state(0), fill = $state(0), markY = $state(0), raf = 0;
   // Mounted after Home, so its entrance plays even on the app's first frame
   // (an intro does not run on the initial render).
-  let markShown = false;
+  let markShown = $state(false);
   const markReplay = !markPlayed;
   const markEntrance = (node: Element) => (markReplay ? markIn(node) : { duration: 0 });
   onMount(() => { markShown = true; markPlayed = true; });
@@ -105,7 +106,7 @@
   // under the "Offlog" title. Each line fades out over the 30px before it
   // reaches the title (a large title collapsing); at rest the first line sits
   // 74px down, fully visible.
-  let heroEl: HTMLElement;
+  let heroEl = $state<HTMLElement>()!;
   function fadeHeroLines(y: number) {
     const body = heroEl?.querySelector<HTMLElement>('.hbody');
     if (!body || $sideways) return;
@@ -138,7 +139,7 @@
   }
 </script>
 
-<svelte:window on:pointerdown={hold} on:pointerup={letGo} on:pointercancel={letGo} />
+<svelte:window onpointerdown={hold} onpointerup={letGo} onpointercancel={letGo} />
 
 <div class="home">
   <div class="appbar" style="--t:{$sideways ? 1 : t}">
@@ -146,10 +147,10 @@
       <b>Offlog</b>
       <small>{firstRun ? 'No tasks yet' : total ? `${left} left` : 'Nothing due today'}</small>
     </span>
-    <button class="ibtn" on:click={() => actions.openSettings()} aria-label="Settings">{@html I.gear}</button>
+    <button class="ibtn" onclick={() => actions.openSettings()} aria-label="Settings">{@html I.gear}</button>
   </div>
 
-  <div class="scr" on:scroll={onScroll}>
+  <div class="scr" onscroll={onScroll}>
     <div class="lead">
     <div class="hero" bind:clientHeight={heroH} bind:this={heroEl}>
       {#if markShown}
@@ -161,12 +162,12 @@
       {/if}
       <div class="hpanel glass">
       {#if firstRun}
-        <button class="hbody" on:click={() => actions.quickAdd()}>
+        <button class="hbody" onclick={() => actions.quickAdd()}>
           <span class="hi">{greeting()} <span>· {shortDate(todayStr)}</span></span>
           <span class="none">Add your first task</span>
         </button>
       {:else}
-      <button class="hbody" class:pending={!data} on:click={() => push({ k: 'today' })} aria-label={total ? `Open Today: ${left} left, ${doneToday} of ${total} done${late ? `, ${late} overdue` : ''}` : `Open Today: nothing due${late ? `, ${late} overdue` : ''}`}>
+      <button class="hbody" class:pending={!data} onclick={() => push({ k: 'today' })} aria-label={total ? `Open Today: ${left} left, ${doneToday} of ${total} done${late ? `, ${late} overdue` : ''}` : `Open Today: nothing due${late ? `, ${late} overdue` : ''}`}>
         <span class="hi">{greeting()} <span>· {shortDate(todayStr)}</span></span>
         {#if total || !data}
           <span class="count"><b>{left}</b><span>left today</span></span>
@@ -180,13 +181,13 @@
     </div>
 
     <div class="tiles" class:pending={!data}>
-      <button class="tile" on:click={() => push({ k: 'late' })}>
+      <button class="tile" onclick={() => push({ k: 'late' })}>
         <span class="top"><span class="ic">{@html I.late}</span><b class:late={late > 0} class:quiet={!late}>{late}</b></span><span class="lbl">Overdue</span>
       </button>
-      <button class="tile" on:click={() => push({ k: 'focus' })}>
+      <button class="tile" onclick={() => push({ k: 'focus' })}>
         <span class="top"><span class="ic">{@html I.focus}</span><b class:quiet={!focus.total}>{focus.done}/{focus.total || 3}</b></span><span class="lbl">Focus</span>
       </button>
-      <button class="tile" on:click={() => push({ k: 'pinned' })}>
+      <button class="tile" onclick={() => push({ k: 'pinned' })}>
         <span class="top"><span class="ic">{@html I.pin}</span><b class:quiet={!pinned}>{pinned}</b></span><span class="lbl">Pinned</span>
       </button>
     </div>
@@ -196,12 +197,12 @@
       {@const ps = shownProjects.filter(p => p.space_id === s._id).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || a.position - b.position)}
       <div class="p-sec sec" role="heading" aria-level="2">
         <span>{s.name}</span>
-        {#if ps.length}<button class="secadd" on:click={() => newProject(s._id)} aria-label="New project in {s.name}">{@html I.plus}</button>{/if}
+        {#if ps.length}<button class="secadd" onclick={() => newProject(s._id)} aria-label="New project in {s.name}">{@html I.plus}</button>{/if}
       </div>
       <div class="p-group">
         {#each ps as p (p._id)}
           {@const st = data?.byProject[p._id]}
-          <button class="p-row" on:click={() => push({ k: 'project', id: p._id })}>
+          <button class="p-row" onclick={() => push({ k: 'project', id: p._id })}>
             <span class="p-dot" style="background:{soften(s.color)}"></span>
             <span class="lbl">{p.name}</span>
             {#if p.pinned}<span class="pin" aria-label="Pinned">{@html I.pin}</span>{/if}
@@ -210,7 +211,7 @@
           </button>
         {/each}
         {#if !ps.length}
-          <button class="p-row acc add" on:click={() => newProject(s._id)}>
+          <button class="p-row acc add" onclick={() => newProject(s._id)}>
             <span class="plus">{@html I.plus}</span><span class="lbl">New project</span>
           </button>
         {/if}
@@ -224,7 +225,7 @@
 
 {#if newIn}
   {#key newSession}
-    <NewProjectSheet spaceId={newIn} on:created={e => push({ k: 'project', id: e.detail._id })} on:close={() => (newIn = null)} />
+    <NewProjectSheet spaceId={newIn} oncreated={(v) => push({ k: 'project', id: v._id })} onclose={() => (newIn = null)} />
   {/key}
 {/if}
 

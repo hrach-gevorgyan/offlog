@@ -4,30 +4,35 @@
   // out, only the right PIN, biometrics, or the one-time recovery code.
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut } from '../motion';
-  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { verifyAppLockPin, clearAppLockPin, getAppLockHint, verifyAppLockRecoveryCode, hasAppLockRecoveryCode, isAppLockBiometricEnabled, isNativePlatform } from '../../config';
   import { trapFocus } from '../focusTrap';
   import { MARK_PATHS } from '../shared/mark';
   import { pauseLeft, recordMiss, clearMisses } from '../lockThrottle';
 
+  interface Props {
+    onunlocked?: () => void;
+  }
+
+  let { onunlocked }: Props = $props();
+
   // Intro transitions only run on an update inside the component (see AppLock).
-  let ready = false;
+  let ready = $state(false);
   onMount(() => { ready = true; });
 
-  const dispatch = createEventDispatcher<{ unlocked: void }>();
   const hint = getAppLockHint();
   const recoveryExists = hasAppLockRecoveryCode();
   const biometricEnabled = isNativePlatform() && isAppLockBiometricEnabled();
 
-  let pin = '';
-  let wrong = false, shake = false, cooldown = false;
+  let pin = $state('');
+  let wrong = $state(false), shake = $state(false), cooldown = $state(false);
   let cooldownTimer: ReturnType<typeof setTimeout> | undefined;
   // The digits last checked and found wrong: editing them away counts as a
   // wrong try too, or Backspace would allow guessing with no pause at all.
   let missed = '';
-  let showHint = false;
-  let showRecovery = false, recoveryCode = '', recoveryError = '', recoveryBusy = false;
-  let biometricBusy = false;
+  let showHint = $state(false);
+  let showRecovery = $state(false), recoveryCode = $state(''), recoveryError = $state(''), recoveryBusy = $state(false);
+  let biometricBusy = $state(false);
 
   // The PIN length isn't stored, so the screen can't know when typing is
   // done: it unlocks the moment the digits match, and treats a pause (or the
@@ -36,7 +41,7 @@
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
   let checkSeq = 0;
 
-  function unlock() { clearMisses(); dispatch('unlocked'); }
+  function unlock() { clearMisses(); onunlocked?.(); }
 
   function startPause(ms: number) {
     cooldown = true; pin = ''; missed = '';
@@ -116,11 +121,11 @@
     unlock();
   }
 
-  $: dots = Math.max(4, pin.length);
+  let dots = $derived(Math.max(4, pin.length));
   const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 </script>
 
-<svelte:window on:keydown={onKey} />
+<svelte:window onkeydown={onKey} />
 
 {#if ready}
 <div class="lock" use:trapFocus in:fade={scrimIn} out:fade={scrimOut}>
@@ -140,35 +145,35 @@
     </div>
 
     <div class="pad">
-      {#each KEYS as k}<button class="key" on:click={() => press(k)} disabled={cooldown} aria-label={k}>{k}</button>{/each}
+      {#each KEYS as k}<button class="key" onclick={() => press(k)} disabled={cooldown} aria-label={k}>{k}</button>{/each}
       {#if biometricEnabled}
-        <button class="key" on:click={tryBiometric} disabled={biometricBusy} aria-label="Unlock with fingerprint or face">
+        <button class="key" onclick={tryBiometric} disabled={biometricBusy} aria-label="Unlock with fingerprint or face">
           <svg class="big" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
         </button>
       {:else}<span></span>{/if}
-      <button class="key" on:click={() => press('0')} disabled={cooldown} aria-label="0">0</button>
-      <button class="key del" on:click={back} disabled={!pin} aria-label="Delete a digit">
+      <button class="key" onclick={() => press('0')} disabled={cooldown} aria-label="0">0</button>
+      <button class="key del" onclick={back} disabled={!pin} aria-label="Delete a digit">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6H9.5L4 12l5.5 6H20a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>
       </button>
     </div>
 
     <div class="foot">
-      {#if hint && !showHint}<button class="link" on:click={() => { showHint = true; wrong = false; }}>Show hint</button>{/if}
-      <button class="link" on:click={() => { showRecovery = true; recoveryError = ''; recoveryCode = ''; }}>Forgot PIN?</button>
+      {#if hint && !showHint}<button class="link" onclick={() => { showHint = true; wrong = false; }}>Show hint</button>{/if}
+      <button class="link" onclick={() => { showRecovery = true; recoveryError = ''; recoveryCode = ''; }}>Forgot PIN?</button>
     </div>
   {:else}
     <div class="rec">
       {#if recoveryExists}
         <p class="say">It's the code you saved when you set your PIN. It removes the PIN lock; your tasks stay as they are, and you can set a new PIN in Settings.</p>
-        <!-- svelte-ignore a11y-autofocus -->
+        <!-- svelte-ignore a11y_autofocus -->
         <input class="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" aria-label="Recovery code" autofocus
-          bind:value={recoveryCode} on:input={() => (recoveryError = '')} on:keydown={(e) => { if (e.key === 'Enter') submitRecovery(); }} />
+          bind:value={recoveryCode} oninput={() => (recoveryError = '')} onkeydown={(e) => { if (e.key === 'Enter') submitRecovery(); }} />
         {#if recoveryError}<p class="err" role="alert">{recoveryError}</p>{/if}
-        <button class="go" on:click={submitRecovery} disabled={!recoveryCode.trim() || recoveryBusy}>Unlock with code</button>
+        <button class="go" onclick={submitRecovery} disabled={!recoveryCode.trim() || recoveryBusy}>Unlock with code</button>
       {:else}
         <p class="say">No recovery code was saved on this phone, so the PIN lock can't be removed without the PIN. Try the hint, if you set one.</p>
       {/if}
-      <button class="link" on:click={() => (showRecovery = false)}>Back to PIN</button>
+      <button class="link" onclick={() => (showRecovery = false)}>Back to PIN</button>
     </div>
   {/if}
 </div>

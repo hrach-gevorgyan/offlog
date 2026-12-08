@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { panelIn, panelOut, panelScrimIn, panelScrimOut, exitMs } from '../motion';
   import { getAllDeletedTasks, undoDelete, deleteForever, emptyTrash, subscribe } from '../db';
@@ -10,6 +10,12 @@
   import { trapFocus } from '../focusTrap';
   import { timeAgo } from '../utils';
   import type { TaskDoc } from '../types';
+
+  interface Props {
+    onclose?: () => void;
+  }
+
+  let { onclose }: Props = $props();
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -17,10 +23,9 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
-  const dispatch = createEventDispatcher<{ close: void }>();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -33,14 +38,14 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.panel(560));
+    setTimeout(() => onclose?.(), exitMs.panel(560));
   });
 
   type TrashedTask = TaskDoc & { project_name?: string };
 
-  let items: TrashedTask[] = [];
-  let emptying = false;
-  let restoringAll = false;
+  let items = $state.raw<TrashedTask[]>([]);
+  let emptying = $state(false);
+  let restoringAll = $state(false);
 
   async function load() { items = await getAllDeletedTasks(); }
 
@@ -122,20 +127,20 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
-<!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 {#if __introReady}
-<div class="scrim" on:click|self={() => requestClose()} in:fade={panelScrimIn(560)} out:fade={panelScrimOut(560)}></div>
+<div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) requestClose(); }} in:fade={panelScrimIn(560)} out:fade={panelScrimOut(560)}></div>
 
 <div class="panel" role="dialog" aria-modal="true" aria-label="Recycle bin" use:trapFocus in:fly={panelIn(560)} out:fly={panelOut(560)}>
   <div class="panel-head">
     <span class="panel-title">Recycle bin</span>
     {#if items.length > 0}
-      <button class="restore-all-btn" on:click={restoreAll} disabled={restoringAll || emptying}>{restoringAll ? 'Restoring…' : 'Restore all'}</button>
-      <button class="clear-btn" on:click={emptyAll} disabled={emptying || restoringAll}>{emptying ? 'Emptying…' : 'Empty'}</button>
+      <button class="restore-all-btn" onclick={restoreAll} disabled={restoringAll || emptying}>{restoringAll ? 'Restoring…' : 'Restore all'}</button>
+      <button class="clear-btn" onclick={emptyAll} disabled={emptying || restoringAll}>{emptying ? 'Emptying…' : 'Empty'}</button>
     {/if}
-    <button class="close-btn" on:click={() => requestClose()} aria-label="Close">✕</button>
+    <button class="close-btn" onclick={() => requestClose()} aria-label="Close">✕</button>
   </div>
 
   <div class="rc-sub">{items.length} deleted task{items.length === 1 ? '' : 's'} · auto-removed after 3 months</div>
@@ -153,8 +158,8 @@
             </div>
             <span class="item-time">{timeAgo(t.updated_at)}</span>
             <div class="item-actions">
-            <button class="restore-btn" on:click={() => restore(t._id!)} aria-label="Restore {t.title}">Restore</button>
-            <button class="forever-btn" on:click={() => removeForever(t)} title="Delete forever" aria-label="Delete forever: {t.title}">
+            <button class="restore-btn" onclick={() => restore(t._id!)} aria-label="Restore {t.title}">Restore</button>
+            <button class="forever-btn" onclick={() => removeForever(t)} title="Delete forever" aria-label="Delete forever: {t.title}">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
             </button>
             </div>

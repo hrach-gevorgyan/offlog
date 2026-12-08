@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   // One project's note: loads it, saves as you type, follows other devices.
   // Mount it behind {#key projectId}. The editor comes in as a prop because
   // the phone loads it lazily (phone/noteEditor.ts).
@@ -7,14 +8,18 @@
   import { showError } from '../store';
   import type MarkdownEditor from './MarkdownEditor.svelte';
 
-  export let projectId: string;
-  export let editor: typeof MarkdownEditor | null;
-  export let onLink: (url: string) => void;
+  interface Props {
+    projectId: string;
+    editor: typeof MarkdownEditor | null;
+    onLink: (url: string) => void;
+  }
 
-  let body = '';
+  let { projectId, editor, onLink }: Props = $props();
+
+  let body = $state('');
   // The text as stored; null until read, and then nothing may be typed or
   // saved, or an unread note would be replaced by an empty one.
-  let saved: string | null = null;
+  let saved = $state<string | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let writes = 0;
 
@@ -30,8 +35,6 @@
     }
   }
 
-  // Each save is a History entry, so after a pause in typing, not each key.
-  $: queue(body);
   function queue(text: string) {
     if (saved === null || text === saved) return;
     clearTimeout(timer);
@@ -60,10 +63,15 @@
     return () => { unsub(); document.removeEventListener('visibilitychange', onHide); };
   });
   onDestroy(flush);
+  // Each save is a History entry, so after a pause in typing, not each key.
+  watch(() => body, () => queue(body));
 </script>
 
-<div class="project-note" role="group" aria-label="Project notes" on:focusout={flush}>
-  {#if editor && saved !== null}<svelte:component this={editor} bind:value={body} placeholderText="Write anything about this project" {onLink} />{/if}
+<div class="project-note" role="group" aria-label="Project notes" onfocusout={flush}>
+  {#if editor && saved !== null}
+    {@const Editor = editor}
+    <Editor bind:value={body} placeholderText="Write anything about this project" {onLink} />
+  {/if}
 </div>
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { hapticToggle } from '../haptics';
   // The phone's full-screen task. Every field saves the moment it changes;
   // there is no Save button. Recurrence advancing on finish, log entries and
@@ -36,28 +37,27 @@
   import Steps from './task/Steps.svelte';
   import { dueDateToReminderInput } from '../shared/taskHelpers';
 
-  export let id: string;
+  interface Props {
+    id: string;
+  }
 
-  let task: TaskDoc | null = null;
-  let loaded = false;
-  let fields: CustomFieldDef[] = [];
-  let colors: Record<string, string> = {};
-  let related: TaskDoc[] = [];
-  let blocking: TaskDoc[] = [];
+  let { id }: Props = $props();
+
+  let task = $state.raw<TaskDoc | null>(null);
+  let loaded = $state(false);
+  let fields = $state.raw<CustomFieldDef[]>([]);
+  let colors = $state.raw<Record<string, string>>({});
+  let related = $state.raw<TaskDoc[]>([]);
+  let blocking = $state.raw<TaskDoc[]>([]);
 
   // Local copies of the two free-text fields. A reload from the change feed
   // never overwrites the one being typed in.
-  let title = '';
-  let body = '';
-  let titleFocused = false;
+  let title = $state('');
+  let body = $state('');
+  let titleFocused = $state(false);
   // Typed in, not only tapped: a rename synced in meanwhile must survive.
-  let titleDirty = false;
+  let titleDirty = $state(false);
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
-
-  $: project = task ? $projects.find(p => p._id === task!.project_id) : undefined;
-  $: space = task ? $spaces.find(s => s._id === task!.space_id) : undefined;
-  $: lastCol = project?.columns.at(-1)?.id;
-  $: done = !!task && !!lastCol && task.column_id === lastCol;
 
   let loadSeq = 0;
   async function load() {
@@ -87,7 +87,7 @@
   }
 
   let unsub: (() => void) | undefined;
-  let NoteEditor: Awaited<ReturnType<typeof loadNoteEditor>>['default'] | null = null;
+  let NoteEditor = $state.raw<Awaited<ReturnType<typeof loadNoteEditor>>['default'] | null>(null);
   onMount(() => { loadNoteEditor().then(m => NoteEditor = m.default, () => showError('Could not open the note editor. Please reopen the task.')); });
 
   onMount(async () => {
@@ -204,9 +204,6 @@
     if (e.key === 'Enter') { e.preventDefault(); (e.currentTarget as HTMLTextAreaElement).blur(); }
   }
 
-  // Notes save on blur, on leaving the screen, and after a long pause in
-  // typing. Each save is a history entry, so not after every short pause.
-  $: queueNote(body);
   // noteDirty: the user typed. A remote edit that arrived while the note was
   // only focused must not be overwritten by the stale local text.
   let noteDirty = false;
@@ -302,9 +299,8 @@
   }
 
   // ── Duplicate nudges (never block saving) ─────────────────────────────────
-  let titleHint = '';
+  let titleHint = $state('');
   let titleHintTimer: ReturnType<typeof setTimeout> | undefined;
-  $: if (task) checkTitle(title, task.project_id, task._id);
   // A slow lookup must not overwrite the answer for newer text.
   let titleSeq = 0, noteSeq = 0;
   function checkTitle(t: string, projectId: string, excludeId: string) {
@@ -319,9 +315,8 @@
     }, 350);
   }
 
-  let noteHint = '';
+  let noteHint = $state('');
   let noteHintTimer: ReturnType<typeof setTimeout> | undefined;
-  $: if (task) checkNote(body, task._id);
   function checkNote(text: string, excludeId: string) {
     clearTimeout(noteHintTimer);
     const mine = ++noteSeq;
@@ -349,8 +344,8 @@
     add: 'Add', due: 'Due', prio: 'Priority', tags: 'Tags', reminder: 'Reminder', repeat: 'Repeat',
     blocked: 'Blocked by', related: 'Related tasks', files: 'Attachments', fields: 'Fields', more: 'More', history: 'Task history', project: 'Move to project',
   };
-  let sheet: SheetKind | null = null;
-  let sheetSession = 0;
+  let sheet = $state.raw<SheetKind | null>(null);
+  let sheetSession = $state(0);
   // Runs once the open sheet has finished closing, so a follow-up (another
   // sheet, a pushed screen, a confirm) never races the sheet's history entry.
   let afterClose: (() => void) | null = null;
@@ -393,32 +388,10 @@
   // ── Row values ────────────────────────────────────────────────────────────
   const REPEAT_WORD = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
   const UNIT = { daily: 'days', weekly: 'weeks', monthly: 'months' };
-  $: lastColByProject = Object.fromEntries($projects.map(p => [p._id, p.columns.at(-1)?.id]));
-  $: openBlockers = blocking.filter(b => !isBlockerResolved(b, lastColByProject)).length;
-  $: pill = task ? duePill(task.due_date, done, $today) : null;
-  $: reminderText = task?.reminder_at ? reminderLabel(task.reminder_at, $today) : '';
   const reminderLabel = (iso: string, todayStr: string) => reminderWhen(iso, todayStr);
-  $: repeatText = !task?.recurrence ? ''
-    : (task.recurrenceInterval ?? 1) > 1
-      ? `Every ${task.recurrenceInterval} ${UNIT[task.recurrence]}` + (task.recurrence === 'daily' && task.recurrenceWeekdaysOnly ? ', weekdays' : '')
-      : task.recurrence === 'daily' && task.recurrenceWeekdaysOnly ? 'Weekdays' : REPEAT_WORD[task.recurrence];
-  // The pill word, then the date, unless the date already starts with it
-  // (a weekday pill "Wed" and the date "Wed 7 Oct").
-  $: fullDue = task?.due_date ? shortDate(task.due_date) : '';
-  $: dueText = !pill ? '' : !fullDue || fullDue === pill.text || fullDue.startsWith(pill.text + ' ') ? fullDue || pill.text : `${pill.text} · ${fullDue}`;
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
   // Every detail that isn't set yet, in the order the Add sheet lists them.
   type AddKind = 'reminder' | 'repeat' | 'blocked' | 'related' | 'files' | 'fields';
-  $: unset = ([
-    !reminderText && { kind: 'reminder', label: 'Reminder', word: 'reminder', icon: I.bell },
-    !repeatText && { kind: 'repeat', label: 'Repeat', word: 'repeat', icon: I.repeat },
-    !blocking.length && { kind: 'blocked', label: 'Blocked by', word: 'links', icon: I.block },
-    !related.length && { kind: 'related', label: 'Related', word: 'links', icon: I.link },
-    !files && { kind: 'files', label: 'Attachment', word: 'attachment', icon: I.clip },
-    fields.length > 0 && !fieldsSet && { kind: 'fields', label: 'Field', word: 'fields', icon: I.field },
-  ] as const).filter(Boolean) as { kind: AddKind; label: string; word: string; icon: string }[];
-  $: addWords = [...new Set(unset.map(u => u.word))];
-  $: addText = `Add ${addWords.slice(0, 3).join(', ')}${addWords.length > 3 ? '…' : ''}`;
   // Keeps the current status in view in a bar that scrolls sideways.
   function centre(node: HTMLElement, on: boolean) {
     const go = (yes: boolean) => { const bar = node.parentElement; if (yes && bar) bar.scrollLeft = node.offsetLeft - (bar.clientWidth - node.clientWidth) / 2; };
@@ -426,21 +399,16 @@
     return { update: go };
   }
   // Overflow cue: the bar's far edge fades while more statuses sit past it.
-  let stFade = false;
+  let stFade = $state(false);
   function fadeCheck(bar: HTMLElement) {
     const set = () => { stFade = bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1; };
     set(); bar.addEventListener('scroll', set, { passive: true });
     return { destroy: () => bar.removeEventListener('scroll', set) };
   }
-  $: fieldsSet = fields.filter(f => { const v = task?.custom_values?.[f.id]; return v !== null && v !== undefined && v !== ''; }).length;
-  $: files = task?.attachments?.length ?? 0;
-  $: steps = task?.checklist ?? [];
-  $: tagColor = (t: string) => soften(resolveTagColor(t, colors));
-  $: canFinish = (project?.columns.length ?? 0) > 1;
 
   // The bar shows the title once the title field has scrolled
   // under it (48px: the bar's height, --p-bar).
-  let stuck = false;
+  let stuck = $state(false);
   function watchTitle(node: HTMLElement) {
     if (typeof IntersectionObserver === 'undefined') return;
     // A fast fling can batch several entries; the newest is the current state.
@@ -455,6 +423,42 @@
     fit();
     return { update: fit };
   }
+  let project = $derived(task ? $projects.find(p => p._id === task!.project_id) : undefined);
+  let space = $derived(task ? $spaces.find(s => s._id === task!.space_id) : undefined);
+  let lastCol = $derived(project?.columns.at(-1)?.id);
+  let done = $derived(!!task && !!lastCol && task.column_id === lastCol);
+  // Notes save on blur, on leaving the screen, and after a long pause in
+  // typing. Each save is a history entry, so not after every short pause.
+  watch(() => body, () => queueNote(body));
+  watch(() => [title, task], () => { if (task) checkTitle(title, task.project_id, task._id); });
+  watch(() => [body, task], () => { if (task) checkNote(body, task._id); });
+  let lastColByProject = $derived(Object.fromEntries($projects.map(p => [p._id, p.columns.at(-1)?.id])));
+  let openBlockers = $derived(blocking.filter(b => !isBlockerResolved(b, lastColByProject)).length);
+  let pill = $derived(task ? duePill(task.due_date, done, $today) : null);
+  let reminderText = $derived(task?.reminder_at ? reminderLabel(task.reminder_at, $today) : '');
+  let repeatText = $derived(!task?.recurrence ? ''
+    : (task.recurrenceInterval ?? 1) > 1
+      ? `Every ${task.recurrenceInterval} ${UNIT[task.recurrence]}` + (task.recurrence === 'daily' && task.recurrenceWeekdaysOnly ? ', weekdays' : '')
+      : task.recurrence === 'daily' && task.recurrenceWeekdaysOnly ? 'Weekdays' : REPEAT_WORD[task.recurrence]);
+  // The pill word, then the date, unless the date already starts with it
+  // (a weekday pill "Wed" and the date "Wed 7 Oct").
+  let fullDue = $derived(task?.due_date ? shortDate(task.due_date) : '');
+  let dueText = $derived(!pill ? '' : !fullDue || fullDue === pill.text || fullDue.startsWith(pill.text + ' ') ? fullDue || pill.text : `${pill.text} · ${fullDue}`);
+  let files = $derived(task?.attachments?.length ?? 0);
+  let fieldsSet = $derived(fields.filter(f => { const v = task?.custom_values?.[f.id]; return v !== null && v !== undefined && v !== ''; }).length);
+  let unset = $derived(([
+    !reminderText && { kind: 'reminder', label: 'Reminder', word: 'reminder', icon: I.bell },
+    !repeatText && { kind: 'repeat', label: 'Repeat', word: 'repeat', icon: I.repeat },
+    !blocking.length && { kind: 'blocked', label: 'Blocked by', word: 'links', icon: I.block },
+    !related.length && { kind: 'related', label: 'Related', word: 'links', icon: I.link },
+    !files && { kind: 'files', label: 'Attachment', word: 'attachment', icon: I.clip },
+    fields.length > 0 && !fieldsSet && { kind: 'fields', label: 'Field', word: 'fields', icon: I.field },
+  ] as const).filter(Boolean) as { kind: AddKind; label: string; word: string; icon: string }[]);
+  let addWords = $derived([...new Set(unset.map(u => u.word))]);
+  let addText = $derived(`Add ${addWords.slice(0, 3).join(', ')}${addWords.length > 3 ? '…' : ''}`);
+  let steps = $derived(task?.checklist ?? []);
+  let tagColor = $derived((t: string) => soften(resolveTagColor(t, colors)));
+  let canFinish = $derived((project?.columns.length ?? 0) > 1);
 </script>
 
 <!-- Order, top to bottom: title, note, fields, steps. The bar's heading
@@ -465,8 +469,8 @@
 {:else}
   <div class="tbar" class:stuck>
     <TopBar bare title={task.title}>
-      <button class="ib" class:on={task.pinned} aria-pressed={!!task.pinned} aria-label={task.pinned ? 'Unpin' : 'Pin'} on:click={togglePin}>{@html I.pin}</button>
-      <button class="ib" aria-label="More" on:click={() => openSheet('more')}>{@html I.more}</button>
+      <button class="ib" class:on={task.pinned} aria-pressed={!!task.pinned} aria-label={task.pinned ? 'Unpin' : 'Pin'} onclick={togglePin}>{@html I.pin}</button>
+      <button class="ib" aria-label="More" onclick={() => openSheet('more')}>{@html I.more}</button>
     </TopBar>
     <div class="crumb">
       {#if space}<span class="p-dot" style:background={soften(space.color)}></span>{/if}<span class="where">{space ? `${space.name} · ` : ''}{project?.name ?? ''}</span>{#if task.archived}<span class="p-pill">Archived</span>{/if}
@@ -474,14 +478,14 @@
   </div>
 
   <div class="ttl" use:watchTitle>
-    {#if canFinish}<button class="chk" class:prio={task.priority >= 2 && !!PRIORITY_COLOR[task.priority]} style:--prio={task.priority >= 2 ? PRIORITY_COLOR[task.priority] ?? null : null} class:on={done} aria-label={done ? 'Mark not done' : 'Finish'} on:click={toggleDone}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
-    <textarea rows="1" bind:value={title} use:autosize={title} on:input={() => titleDirty = true} aria-label="Title" placeholder="Task title"
-      on:focus={() => titleFocused = true} on:blur={commitTitle} on:keydown={onTitleKey}></textarea>
+    {#if canFinish}<button class="chk" class:prio={task.priority >= 2 && !!PRIORITY_COLOR[task.priority]} style:--prio={task.priority >= 2 ? PRIORITY_COLOR[task.priority] ?? null : null} class:on={done} aria-label={done ? 'Mark not done' : 'Finish'} onclick={toggleDone}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
+    <textarea rows="1" bind:value={title} use:autosize={title} oninput={() => titleDirty = true} aria-label="Title" placeholder="Task title"
+      onfocus={() => titleFocused = true} onblur={commitTitle} onkeydown={onTitleKey}></textarea>
   </div>
   {#if titleHint}<p class="p-say hint" class:indent={canFinish}>{titleHint}</p>{/if}
 
-  <div class="note" class:indent={canFinish} on:focusout={flushNote} role="group" aria-label="Note">
-    {#if NoteEditor}<svelte:component this={NoteEditor} bind:value={body} placeholderText="Add a note" onLink={openLink} />{/if}
+  <div class="note" class:indent={canFinish} onfocusout={flushNote} role="group" aria-label="Note">
+    {#if NoteEditor}<NoteEditor bind:value={body} placeholderText="Add a note" onLink={openLink} />{/if}
   </div>
   {#if noteHint}<p class="p-say hint" class:indent={canFinish}>{noteHint}</p>{/if}
 
@@ -489,119 +493,121 @@
     <!-- The last status is done: picking it fills the ring like finishing. -->
     <div class="stbar" class:fade-end={stFade} use:fadeCheck role="group" aria-label="Status">
       {#each project.columns as c (c.id)}
-        <button class:on={c.id === task.column_id} aria-pressed={c.id === task.column_id} use:centre={c.id === task.column_id} on:click={() => setStatus(c.id)}>{c.name}</button>
+        <button class:on={c.id === task.column_id} aria-pressed={c.id === task.column_id} use:centre={c.id === task.column_id} onclick={() => setStatus(c.id)}>{c.name}</button>
       {/each}
     </div>
   {/if}
 
   <!-- Rows show values, not labels; each still names itself for screen readers. -->
   <div class="p-group vals">
-    <button class="p-row" aria-label="Due: {dueText || 'none'}" on:click={() => openSheet('due')}>
+    <button class="p-row" aria-label="Due: {dueText || 'none'}" onclick={() => openSheet('due')}>
       <span class="p-ico">{@html I.date}</span>
       {#if pill}<span class="p-k {pill.tone}"><span>{dueText}</span></span>{:else}<span class="p-k empty"><span>Add due date</span></span>{/if}
     </button>
     {#if reminderText}
-      <button class="p-row" data-kind="reminder" aria-label="Reminder: {reminderText}" on:click={() => openSheet('reminder')}>
+      <button class="p-row" data-kind="reminder" aria-label="Reminder: {reminderText}" onclick={() => openSheet('reminder')}>
         <span class="p-ico">{@html I.bell}</span><span class="p-k"><span>{reminderText}</span></span>
       </button>
     {/if}
     {#if repeatText}
-      <button class="p-row" data-kind="repeat" aria-label="Repeat: {repeatText}" on:click={() => openSheet('repeat')}>
+      <button class="p-row" data-kind="repeat" aria-label="Repeat: {repeatText}" onclick={() => openSheet('repeat')}>
         <span class="p-ico">{@html I.repeat}</span><span class="p-k"><span>{repeatText}</span></span>
       </button>
     {/if}
-    <button class="p-row" aria-label="Priority: {PRIORITY_LABEL[task.priority]}" on:click={() => openSheet('prio')}>
+    <button class="p-row" aria-label="Priority: {PRIORITY_LABEL[task.priority]}" onclick={() => openSheet('prio')}>
       <span class="p-ico">{@html I.flag}</span>
       <span class="p-k"><span><span class="p-dot" style:background={soften(PRIORITY_COLOR[task.priority])}></span>{PRIORITY_LABEL[task.priority]} priority</span></span>
     </button>
-    <button class="p-row" aria-label="Tags: {task.tags.length ? task.tags.map(t => '#' + t).join(' ') : 'none'}" on:click={() => openSheet('tags')}>
+    <button class="p-row" aria-label="Tags: {task.tags.length ? task.tags.map(t => '#' + t).join(' ') : 'none'}" onclick={() => openSheet('tags')}>
       <span class="p-ico">{@html I.tag}</span>
       {#if task.tags.length}
         <span class="p-k tags">{#each [...new Set(task.tags)].slice(0, 3) as t (t)}<span class="p-tag plain" style="--tag:{tagColor(t)}">{t}</span>{/each}{#if task.tags.length > 3}<span class="more-tags">+{task.tags.length - 3}</span>{/if}</span>
       {:else}<span class="p-k empty"><span>Add tags</span></span>{/if}
     </button>
     {#if blocking.length}
-      <button class="p-row" data-kind="blocked" aria-label="Blocked by: {openBlockers ? openBlockers + ' open' : blocking.length + ' done'}" on:click={() => openSheet('blocked')}>
+      <button class="p-row" data-kind="blocked" aria-label="Blocked by: {openBlockers ? openBlockers + ' open' : blocking.length + ' done'}" onclick={() => openSheet('blocked')}>
         <span class="p-ico">{@html I.block}</span>
         <span class="p-k"><span>{#if openBlockers}<span class="blk">Blocked by {plural(openBlockers, 'open task')}</span>{:else}{plural(blocking.length, 'blocker')} done{/if}</span></span>
       </button>
     {/if}
     {#if related.length}
-      <button class="p-row" data-kind="related" aria-label="Related: {related.length}" on:click={() => openSheet('related')}>
+      <button class="p-row" data-kind="related" aria-label="Related: {related.length}" onclick={() => openSheet('related')}>
         <span class="p-ico">{@html I.link}</span><span class="p-k"><span>{plural(related.length, 'related task')}</span></span>
       </button>
     {/if}
     {#if files}
-      <button class="p-row" data-kind="files" aria-label="Attachments: {files}" on:click={() => openSheet('files')}>
+      <button class="p-row" data-kind="files" aria-label="Attachments: {files}" onclick={() => openSheet('files')}>
         <span class="p-ico">{@html I.clip}</span><span class="p-k"><span>{plural(files, 'attachment')}</span></span>
       </button>
     {/if}
     {#if fieldsSet}
-      <button class="p-row" data-kind="fields" aria-label="Fields: {fieldsSet} set" on:click={() => openSheet('fields')}>
+      <button class="p-row" data-kind="fields" aria-label="Fields: {fieldsSet} set" onclick={() => openSheet('fields')}>
         <span class="p-ico">{@html I.field}</span><span class="p-k"><span>{plural(fieldsSet, 'field')} set</span></span>
       </button>
     {/if}
     {#if unset.length}
-      <button class="p-row add" data-kind="add" on:click={() => openSheet('add')}>
+      <button class="p-row add" data-kind="add" onclick={() => openSheet('add')}>
         <span class="p-ico">{@html I.plus}</span><span class="p-k"><span>{addText}</span></span>
       </button>
     {/if}
   </div>
 
-  <Steps items={steps} on:change={e => setSteps(e.detail)} />
+  <Steps items={steps} onchange={(v) => setSteps(v)} />
 {/if}
 
 {#if sheet}
   {#key sheetSession}
-    <Sheet title={SHEET_TITLE[sheet]} on:close={onSheetClosed} let:close>
-      {#if !task}
-        <p class="p-empty">This task was deleted.</p>
-      {:else if sheet === 'add'}
-        <div class="p-group">
-          {#each unset as u (u.kind)}
-            <button class="p-row" aria-label="Add {u.label.toLowerCase()}" on:click={() => { const k = u.kind; afterClosing(close, () => openSheet(k)); }}>
-              <span class="p-ico">{@html u.icon}</span><span class="p-k"><span>{u.label}</span></span>
-            </button>
-          {/each}
-        </div>
-      {:else if sheet === 'due'}
-        <DueSheet value={task.due_date} on:pick={e => { setDue(e.detail); close(); }} />
-      {:else if sheet === 'prio'}
-        <Pick options={[3, 2, 1].map(p => ({ value: String(p), label: PRIORITY_LABEL[p], dot: soften(PRIORITY_COLOR[p]) }))} current={String(task.priority)}
-          on:pick={e => { save({ priority: Number(e.detail) as 1 | 2 | 3 }, 'Could not save the priority. Please try again.'); close(); }} />
-      {:else if sheet === 'tags'}
-        <TagsSheet {task} {colors} {save} on:colors={loadColors} />
-      {:else if sheet === 'reminder'}
-        <ReminderSheet {task} {save} on:done={close} />
-      {:else if sheet === 'repeat'}
-        <RepeatSheet {task} {save} on:skip={() => afterClosing(close, skip)} />
-      {:else if sheet === 'blocked' || sheet === 'related'}
-        <LinksSheet {task} mode={sheet} linked={sheet === 'blocked' ? blocking : related}
-          on:changed={load} on:open={e => { const to = e.detail; afterClosing(close, () => push({ k: 'task', id: to })); }} />
-      {:else if sheet === 'files'}
-        <AttachmentsSheet {task} on:changed={load} />
-      {:else if sheet === 'fields'}
-        <FieldsSheet {task} {fields} {save} />
-      {:else if sheet === 'history'}
-        <TaskHistoryPanel taskId={task._id} />
-      {:else if sheet === 'project'}
-        <ProjectPanel current={task.project_id} on:pick={e => { const to = e.detail; afterClosing(close, () => moveToProject(to)); }} />
-      {:else if sheet === 'more'}
-        <div class="p-group">
-          <button class="p-row" on:click={() => afterClosing(close, () => openSheet('history'))}><span class="p-ico">{@html I.history}</span><span class="p-k"><span>History</span></span></button>
-          {#if $projects.length > 1}<button class="p-row" on:click={() => afterClosing(close, () => openSheet('project'))}><span class="p-ico">{@html I.moveTo}</span><span class="p-k"><span>Move to project</span></span></button>{/if}
-          <button class="p-row" on:click={() => afterClosing(close, duplicate)}><span class="p-ico">{@html I.copy}</span><span class="p-k"><span>Duplicate</span></span></button>
-          {#if task.archived}
-            <button class="p-row" on:click={() => afterClosing(close, restoreFromArchive)}><span class="p-ico">{@html I.arch}</span><span class="p-k"><span>Restore from archive</span></span></button>
-          {:else}
-            <button class="p-row" on:click={() => afterClosing(close, archive)}><span class="p-ico">{@html I.arch}</span><span class="p-k"><span>Archive</span></span></button>
-          {/if}
-        </div>
-        <div class="p-group">
-          <button class="p-row danger" on:click={() => afterClosing(close, remove)}><span class="p-ico">{@html I.trash}</span><span class="p-k"><span>Delete</span></span></button>
-        </div>
-      {/if}
-    </Sheet>
+    <Sheet title={SHEET_TITLE[sheet]} onclose={onSheetClosed}>
+      {#snippet children({ close })}
+            {#if !task}
+          <p class="p-empty">This task was deleted.</p>
+        {:else if sheet === 'add'}
+          <div class="p-group">
+            {#each unset as u (u.kind)}
+              <button class="p-row" aria-label="Add {u.label.toLowerCase()}" onclick={() => { const k = u.kind; afterClosing(close, () => openSheet(k)); }}>
+                <span class="p-ico">{@html u.icon}</span><span class="p-k"><span>{u.label}</span></span>
+              </button>
+            {/each}
+          </div>
+        {:else if sheet === 'due'}
+          <DueSheet value={task.due_date} onpick={(v) => { setDue(v); close(); }} />
+        {:else if sheet === 'prio'}
+          <Pick options={[3, 2, 1].map(p => ({ value: String(p), label: PRIORITY_LABEL[p], dot: soften(PRIORITY_COLOR[p]) }))} current={String(task.priority)}
+            onpick={(v) => { save({ priority: Number(v) as 1 | 2 | 3 }, 'Could not save the priority. Please try again.'); close(); }} />
+        {:else if sheet === 'tags'}
+          <TagsSheet {task} {colors} {save} oncolors={loadColors} />
+        {:else if sheet === 'reminder'}
+          <ReminderSheet {task} {save} ondone={close} />
+        {:else if sheet === 'repeat'}
+          <RepeatSheet {task} {save} onskip={() => afterClosing(close, skip)} />
+        {:else if sheet === 'blocked' || sheet === 'related'}
+          <LinksSheet {task} mode={sheet} linked={sheet === 'blocked' ? blocking : related}
+            onchanged={load} onopen={(v) => { const to = v; afterClosing(close, () => push({ k: 'task', id: to })); }} />
+        {:else if sheet === 'files'}
+          <AttachmentsSheet {task} onchanged={load} />
+        {:else if sheet === 'fields'}
+          <FieldsSheet {task} {fields} {save} />
+        {:else if sheet === 'history'}
+          <TaskHistoryPanel taskId={task._id} />
+        {:else if sheet === 'project'}
+          <ProjectPanel current={task.project_id} onpick={(v) => { const to = v; afterClosing(close, () => moveToProject(to)); }} />
+        {:else if sheet === 'more'}
+          <div class="p-group">
+            <button class="p-row" onclick={() => afterClosing(close, () => openSheet('history'))}><span class="p-ico">{@html I.history}</span><span class="p-k"><span>History</span></span></button>
+            {#if $projects.length > 1}<button class="p-row" onclick={() => afterClosing(close, () => openSheet('project'))}><span class="p-ico">{@html I.moveTo}</span><span class="p-k"><span>Move to project</span></span></button>{/if}
+            <button class="p-row" onclick={() => afterClosing(close, duplicate)}><span class="p-ico">{@html I.copy}</span><span class="p-k"><span>Duplicate</span></span></button>
+            {#if task.archived}
+              <button class="p-row" onclick={() => afterClosing(close, restoreFromArchive)}><span class="p-ico">{@html I.arch}</span><span class="p-k"><span>Restore from archive</span></span></button>
+            {:else}
+              <button class="p-row" onclick={() => afterClosing(close, archive)}><span class="p-ico">{@html I.arch}</span><span class="p-k"><span>Archive</span></span></button>
+            {/if}
+          </div>
+          <div class="p-group">
+            <button class="p-row danger" onclick={() => afterClosing(close, remove)}><span class="p-ico">{@html I.trash}</span><span class="p-k"><span>Delete</span></span></button>
+          </div>
+        {/if}
+                {/snippet}
+        </Sheet>
   {/key}
 {/if}
 

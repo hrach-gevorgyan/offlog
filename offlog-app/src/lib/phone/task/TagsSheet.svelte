@@ -1,33 +1,37 @@
 <script lang="ts">
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount } from 'svelte';
   import type { TaskDoc } from '../../types';
   import { getAllTags, ensureFreshTagColor } from '../../db';
   import { resolveTagColor, soften } from '../../tagColors';
   import { I } from '../icons';
 
-  export let task: TaskDoc;
-  export let colors: Record<string, string>;
-  export let save: (changes: Partial<TaskDoc>, err: string) => Promise<boolean>;
+  interface Props {
+    task: TaskDoc;
+    colors: Record<string, string>;
+    save: (changes: Partial<TaskDoc>, err: string) => Promise<boolean>;
+    oncolors?: () => void;
+  }
+
+  let { task, colors, save, oncolors }: Props = $props();
 
   // Fired after a brand-new tag got its colour, so the parent re-reads overrides.
-  const dispatch = createEventDispatcher<{ colors: void }>();
   const ERR = 'Could not save the tags. Please try again.';
 
-  let input = '';
-  let projectTags: string[] = [];
-  let allTags: string[] = [];
+  let input = $state('');
+  let projectTags = $state.raw<string[]>([]);
+  let allTags = $state.raw<string[]>([]);
   onMount(async () => {
     try { [allTags, projectTags] = await Promise.all([getAllTags(), getAllTags(task.project_id)]); }
     catch { /* suggestions are optional; typing a tag still works */ }
   });
 
-  $: tags = task.tags ?? [];
+  let tags = $derived(task.tags ?? []);
   // This project's tags come first; the rest of the workspace's follow.
-  $: q = input.trim().toLowerCase();
-  $: ours = projectTags.filter(t => !tags.includes(t) && (!q || t.startsWith(q)));
-  $: others = allTags.filter(t => !tags.includes(t) && !projectTags.includes(t) && (!q || t.startsWith(q)));
+  let q = $derived(input.trim().toLowerCase());
+  let ours = $derived(projectTags.filter(t => !tags.includes(t) && (!q || t.startsWith(q))));
+  let others = $derived(allTags.filter(t => !tags.includes(t) && !projectTags.includes(t) && (!q || t.startsWith(q))));
 
-  $: color = (t: string) => soften(resolveTagColor(t, colors));
+  let color = $derived((t: string) => soften(resolveTagColor(t, colors)));
 
   function set(next: string[]) { return save({ tags: next }, ERR); }
 
@@ -41,7 +45,7 @@
     // the save: ensureFreshTagColor is a no-op for a tag already persisted on a
     // task. Never blocks the tag itself.
     if (isNew) {
-      try { await ensureFreshTagColor(t, before); dispatch('colors'); }
+      try { await ensureFreshTagColor(t, before); oncolors?.(); }
       catch (e) { console.warn('tag color assignment failed', e); }
     }
     if (!(await set([...before, t]))) return;
@@ -57,21 +61,21 @@
 {#if tags.length}
   <div class="p-cpick">
     {#each [...new Set(tags)] as t (t)}
-      <button class="rm" on:click={() => set(tags.filter(x => x !== t))} aria-label="Remove tag {t}">
+      <button class="rm" onclick={() => set(tags.filter(x => x !== t))} aria-label="Remove tag {t}">
         <span class="p-tag" style="--tag:{color(t)}">#{t}<span class="x">{@html I.x}</span></span>
       </button>
     {/each}
   </div>
 {/if}
 
-<input class="p-fld" bind:value={input} on:keydown={onKey} placeholder="Find or add a tag" autocomplete="off" enterkeyhint="done" aria-label="Find or add a tag" />
+<input class="p-fld" bind:value={input} onkeydown={onKey} placeholder="Find or add a tag" autocomplete="off" enterkeyhint="done" aria-label="Find or add a tag" />
 
 {#if ours.length || others.length}
   {#if ours.length}
     {#if others.length}<div class="p-lab">In this project</div>{/if}
     <div class="p-group">
       {#each ours as t (t)}
-        <button class="p-row" on:click={() => add(t)}><span class="p-dot" style:background={color(t)}></span><span class="p-k"><span>#{t}</span></span></button>
+        <button class="p-row" onclick={() => add(t)}><span class="p-dot" style:background={color(t)}></span><span class="p-k"><span>#{t}</span></span></button>
       {/each}
     </div>
   {/if}
@@ -79,7 +83,7 @@
     {#if ours.length}<div class="p-lab">Other tags</div>{/if}
     <div class="p-group">
       {#each others as t (t)}
-        <button class="p-row" on:click={() => add(t)}><span class="p-dot" style:background={color(t)}></span><span class="p-k"><span>#{t}</span></span></button>
+        <button class="p-row" onclick={() => add(t)}><span class="p-dot" style:background={color(t)}></span><span class="p-k"><span>#{t}</span></span></button>
       {/each}
     </div>
   {/if}

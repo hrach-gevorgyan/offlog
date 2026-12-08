@@ -17,17 +17,21 @@
   import { collapseIn, collapseOut } from '../motion';
   import { leaves, returns } from './rowMotion';
 
-  // today: a tab root (also pushed from Home's hero); late/pinned: pushed from Home's tiles.
-  export let kind: 'today' | 'late' | 'pinned';
-  export let root = false;
+  interface Props {
+    // today: a tab root (also pushed from Home's hero); late/pinned: pushed from Home's tiles.
+    kind: 'today' | 'late' | 'pinned';
+    root?: boolean;
+  }
+
+  let { kind, root = false }: Props = $props();
 
   type Row = TaskDoc & { project_name?: string };
-  let sections: { label: string; date?: string; tasks: Row[] }[] = [];
-  let count = 0;
+  let sections = $state.raw<{ label: string; date?: string; tasks: Row[] }[]>([]);
+  let count = $state(0);
   // Today shows overdue tasks as one row at the top that opens the Overdue screen.
-  let lateCount = 0;
-  let loaded = false;
-  let today = localDateStr(new Date());
+  let lateCount = $state(0);
+  let loaded = $state(false);
+  let today = $state.raw(localDateStr(new Date()));
   const byDue = (a: Row, b: Row) => (a.due_date ?? '9').localeCompare(b.due_date ?? '9') || b.priority - a.priority;
 
   async function load() {
@@ -68,15 +72,15 @@
     pinned: { title: 'Nothing pinned', text: 'Hold a task, or tap the pin on its page, to pin it.' },
   };
   // The card menu; {#key} bumped on every open (Sheet rule).
-  let menuTask: Row | null = null, menuSession = 0;
+  let menuTask = $state.raw<Row | null>(null), menuSession = $state(0);
   function openMenu(t: Row) { menuTask = t; menuSession++; }
 
   // Late: Move all to today and Complete all (shared/overdueActions.ts, the
   // desktop Agenda's Overdue group runs the same), each with Undo.
-  let busyAll = false;
-  $: lateRows = kind === 'late' ? (sections[0]?.tasks ?? []) : [];
-  $: movable = movableToToday(lateRows);
-  $: finishable = completable(lateRows, $projects);
+  let busyAll = $state(false);
+  let lateRows = $derived(kind === 'late' ? (sections[0]?.tasks ?? []) : []);
+  let movable = $derived(movableToToday(lateRows));
+  let finishable = $derived(completable(lateRows, $projects));
   async function runAll(action: keyof typeof BULK_TEXT, of: number, run: () => Promise<BulkResult>) {
     if (busyAll) return;
     busyAll = true;
@@ -95,20 +99,20 @@
       reloadTasks().catch(() => {});
     }
   }
-  let showAll = false, allSession = 0, allSheet: Sheet | undefined;
+  let showAll = $state(false), allSession = $state(0), allSheet = $state<Sheet>();
   function openAll() { showAll = true; allSession++; }
   function pickAll(run: () => void) { allSheet?.close(); run(); }
   const moveAll = () => runAll('move', movable.length, () => moveAllToToday(movable, today));
   const finishAll = () => runAll('complete', finishable.length, () => completeAll(finishable, $projects));
 
-  $: sub = kind === 'today' ? `${shortDate(today)} · ${count} due` : kind === 'late' ? `${count} past their date` : `${count} pinned`;
+  let sub = $derived(kind === 'today' ? `${shortDate(today)} · ${count} due` : kind === 'late' ? `${count} past their date` : `${count} pinned`);
 </script>
 
 <TopBar panel title={TITLE[kind]} {sub} {root}>
-  {#if kind === 'late' && (movable.length || finishable.length)}<button class="ib" on:click={openAll} disabled={busyAll} aria-label="Overdue actions">{@html I.more}</button>{/if}
+  {#if kind === 'late' && (movable.length || finishable.length)}<button class="ib" onclick={openAll} disabled={busyAll} aria-label="Overdue actions">{@html I.more}</button>{/if}
 </TopBar>
 {#if kind === 'today' && lateCount}
-  <button class="late-row" on:click={() => push({ k: 'late' })} aria-label="Open Overdue: {lateCount} overdue {lateCount === 1 ? 'task' : 'tasks'}">
+  <button class="late-row" onclick={() => push({ k: 'late' })} aria-label="Open Overdue: {lateCount} overdue {lateCount === 1 ? 'task' : 'tasks'}">
     <span class="n" aria-hidden="true">{lateCount}</span><span class="lbl">Overdue tasks</span>{@html I.chev}
   </button>
 {/if}
@@ -118,11 +122,11 @@
     <div out:collapseOut={{ on: true }}><div class="p-sec" role="heading" aria-level="2">{s.label} <span class="p-n">{s.tasks.length}</span></div></div>
   {/if}
   {#each s.tasks as t (t._id)}
-    <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={s.date ?? null} menu on:open={() => actions.openTask(t)} on:changed={load} on:menu={() => openMenu(t)} /></div>
+    <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={s.date ?? null} menu onopen={() => actions.openTask(t)} onchanged={load} onmenu={() => openMenu(t)} /></div>
   {:else}
     {#if loaded}
       <Empty title={EMPTY[kind].title} text={EMPTY[kind].text}>
-        {#if kind !== 'pinned'}<button class="p-tbtn" on:click={() => actions.quickAdd()}>Add task</button>{/if}
+        {#if kind !== 'pinned'}<button class="p-tbtn" onclick={() => actions.quickAdd()}>Add task</button>{/if}
       </Empty>
     {/if}
   {/each}
@@ -131,17 +135,17 @@
 <!-- Overdue's bulk actions; {#key} bumped on every open (Sheet rule). -->
 {#key allSession}
   {#if showAll}
-    <Sheet bind:this={allSheet} title="Overdue" on:close={() => (showAll = false)}>
+    <Sheet bind:this={allSheet} title="Overdue" onclose={() => (showAll = false)}>
       <div class="p-group">
-        {#if movable.length}<button class="p-row" on:click={() => pickAll(moveAll)}>Move all to today<span class="p-v">{movable.length}</span></button>{/if}
-        {#if finishable.length}<button class="p-row" on:click={() => pickAll(finishAll)}>Complete all<span class="p-v">{finishable.length}</span></button>{/if}
+        {#if movable.length}<button class="p-row" onclick={() => pickAll(moveAll)}>Move all to today<span class="p-v">{movable.length}</span></button>{/if}
+        {#if finishable.length}<button class="p-row" onclick={() => pickAll(finishAll)}>Complete all<span class="p-v">{finishable.length}</span></button>{/if}
       </div>
     </Sheet>
   {/if}
 {/key}
 
 {#key menuSession}
-  {#if menuTask}<TaskMenu task={menuTask} on:close={() => (menuTask = null)} />{/if}
+  {#if menuTask}<TaskMenu task={menuTask} onclose={() => (menuTask = null)} />{/if}
 {/key}
 
 <style>

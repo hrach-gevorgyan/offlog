@@ -13,9 +13,9 @@
   import { I } from '../icons';
   import { forgetView } from '../project/actions';
 
-  let active: ProjectDoc[] = [];
-  let archived: ProjectDoc[] = [];
-  let loaded = false;
+  let active = $state.raw<ProjectDoc[]>([]);
+  let archived = $state.raw<ProjectDoc[]>([]);
+  let loaded = $state(false);
 
   async function load() {
     try {
@@ -31,10 +31,10 @@
     return subscribe(() => load());
   });
 
-  $: spaceOf = (p: ProjectDoc) => $spaces.find(s => s._id === p.space_id);
+  let spaceOf = $derived((p: ProjectDoc) => $spaces.find(s => s._id === p.space_id));
 
-  let pickerOpen = false;
-  let pickerSession = 0;
+  let pickerOpen = $state(false);
+  let pickerSession = $state(0);
   function openPicker() { pickerSession++; pickerOpen = true; }
 
   // Archive runs after the sheet has finished closing: its history entry
@@ -114,12 +114,12 @@
             <span class="name">{p.name}</span>
             {#if s}<span class="p-sub sp"><span class="p-dot" style:background={soften(s.color)}></span>{s.name}</span>{/if}
           </span>
-          <button class="p-tbtn" on:click={() => doRestore(p)} aria-label="Restore {p.name}">Restore</button>
-          <button class="p-ib del" on:click={() => doDelete(p)} aria-label="Delete {p.name}">{@html I.trash}</button>
+          <button class="p-tbtn" onclick={() => doRestore(p)} aria-label="Restore {p.name}">Restore</button>
+          <button class="p-ib del" onclick={() => doDelete(p)} aria-label="Delete {p.name}">{@html I.trash}</button>
         </div>
       {/each}
       {#if active.length}
-        <button class="p-row acc" on:click={openPicker}>
+        <button class="p-row acc" onclick={openPicker}>
           <span class="p-ico">{@html I.plus}</span>Archive a project
         </button>
       {/if}
@@ -129,13 +129,15 @@
 
 {#if pickerOpen}
   {#key pickerSession}
-    <Sheet title="Archive a project" on:close={onPickerClosed} let:close>
-      <div class="p-group">
-        {#each active as p (p._id)}
-          <button class="p-row" on:click={() => pick(p, close)}><span class="p-k"><span>{p.name}</span></span></button>
-        {/each}
-      </div>
-    </Sheet>
+    <Sheet title="Archive a project" onclose={onPickerClosed}>
+      {#snippet children({ close })}
+            <div class="p-group">
+          {#each active as p (p._id)}
+            <button class="p-row" onclick={() => pick(p, close)}><span class="p-k"><span>{p.name}</span></span></button>
+          {/each}
+        </div>
+                {/snippet}
+        </Sheet>
   {/key}
 {/if}
 

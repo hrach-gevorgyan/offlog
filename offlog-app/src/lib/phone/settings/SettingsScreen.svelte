@@ -20,10 +20,10 @@
   const syncOn = isSyncEnabled();
   const syncUrl = getSyncUrl();
 
-  let status = syncState.status;
-  let lastSynced = syncState.lastSynced;
-  let syncError = syncState.error;
-  let conflicts = syncState.conflictCount;
+  let status = $state.raw(syncState.status);
+  let lastSynced = $state.raw(syncState.lastSynced);
+  let syncError = $state.raw(syncState.error);
+  let conflicts = $state.raw(syncState.conflictCount);
   function onSync() {
     status = syncState.status;
     lastSynced = syncState.lastSynced;
@@ -35,21 +35,21 @@
 
   // The three things that decide whether your tasks are safe and reach you,
   // each a tile that opens its page.
-  $: syncTile =
-    !syncOn ? { value: 'Off', tone: '' } :
+  let syncTile =
+    $derived(!syncOn ? { value: 'Off', tone: '' } :
     !syncUrl ? { value: 'Not set up', tone: '' } :
     status === 'error' ? { value: 'Error', tone: 'bad' } :
     status === 'syncing' ? { value: 'Syncing…', tone: 'ok' } :
     status === 'offline' ? { value: 'Offline', tone: '' } :
-    { value: lastSynced ? fmtLastSynced(lastSynced) : 'Waiting', tone: 'ok' };
-  $: remindTile = !notifications ? { value: 'Off', tone: '' } : $permissionState === 'denied' ? { value: 'Blocked', tone: 'bad' } : $permissionState === 'granted' ? { value: 'On', tone: 'ok' } : { value: 'Not yet', tone: '' };
-  $: lockTile = appLock ? { value: 'On', tone: 'ok' } : { value: 'Off', tone: '' };
-  $: alert = $staleHostAlert ? 'Paired computer not found. Pair again' : status === 'error' && syncError ? syncError : conflicts > 0 ? `${conflicts} sync conflict${conflicts === 1 ? '' : 's'} to resolve` : '';
+    { value: lastSynced ? fmtLastSynced(lastSynced) : 'Waiting', tone: 'ok' });
+  let remindTile = $derived(!notifications ? { value: 'Off', tone: '' } : $permissionState === 'denied' ? { value: 'Blocked', tone: 'bad' } : $permissionState === 'granted' ? { value: 'On', tone: 'ok' } : { value: 'Not yet', tone: '' });
+  let lockTile = $derived(appLock ? { value: 'On', tone: 'ok' } : { value: 'Off', tone: '' });
+  let alert = $derived($staleHostAlert ? 'Paired computer not found. Pair again' : status === 'error' && syncError ? syncError : conflicts > 0 ? `${conflicts} sync conflict${conflicts === 1 ? '' : 's'} to resolve` : '');
 
-  $: canSync = syncOn && !!syncUrl;
+  let canSync = $derived(syncOn && !!syncUrl);
 
-  let trashCount: number | null = null;
-  let archivedCount: number | null = null;
+  let trashCount = $state<number | null>(null);
+  let archivedCount = $state<number | null>(null);
   async function load() {
     try {
       const [t, a] = await Promise.all([getAllDeletedTasks(), getArchivedProjects()]);
@@ -65,7 +65,7 @@
   });
 
   // The native shell's own version, not the web bundle's.
-  let version = '';
+  let version = $state('');
   if (isNativePlatform()) {
     import('@capacitor/app').then(({ App }) => App.getInfo()).then(info => { version = info.version; }).catch(() => {});
   }
@@ -74,7 +74,7 @@
   const THEME = { system: 'System', light: 'Light', dark: 'Dark' };
 
   type Row = { page: string; icon: string; label: string; value?: string };
-  $: groups = [
+  let groups = $derived([
     [
       { page: 'appearance', icon: I.setSun, label: 'Appearance', value: THEME[theme] },
       { page: 'notifications', icon: I.bell, label: 'Notifications', value: remindTile.value },
@@ -90,7 +90,7 @@
       { page: 'history', icon: I.history, label: 'History' },
       { page: 'advanced', icon: I.sliders, label: 'Advanced' },
     ],
-  ] as Row[][];
+  ] as Row[][]);
 </script>
 
 <TopBar title="Settings" />
@@ -99,20 +99,20 @@
   <div class="head">
     <svg viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg>
     <span class="who"><b>Offlog{version ? ` ${version}` : ''}</b><span>On this phone · no account</span></span>
-    {#if canSync}<button class="p-tbtn" on:click={runSyncNow} disabled={$syncing || status === 'syncing'}>Sync now</button>{/if}
+    {#if canSync}<button class="p-tbtn" onclick={runSyncNow} disabled={$syncing || status === 'syncing'}>Sync now</button>{/if}
   </div>
   <div class="tiles">
-    <button class="tile" on:click={() => go('sync')}><small>Sync</small><strong class={syncTile.tone}>{syncTile.value}</strong></button>
-    <button class="tile" on:click={() => go('notifications')}><small>Notifications</small><strong class={remindTile.tone}>{remindTile.value}</strong></button>
-    <button class="tile" on:click={() => go('security')}><small>App lock</small><strong class={lockTile.tone}>{lockTile.value}</strong></button>
+    <button class="tile" onclick={() => go('sync')}><small>Sync</small><strong class={syncTile.tone}>{syncTile.value}</strong></button>
+    <button class="tile" onclick={() => go('notifications')}><small>Notifications</small><strong class={remindTile.tone}>{remindTile.value}</strong></button>
+    <button class="tile" onclick={() => go('security')}><small>App lock</small><strong class={lockTile.tone}>{lockTile.value}</strong></button>
   </div>
-  {#if alert}<button class="alert" on:click={() => go('sync')}>{alert}</button>{/if}
+  {#if alert}<button class="alert" onclick={() => go('sync')}>{alert}</button>{/if}
 </div>
 
 {#each groups as rows}
   <div class="p-group">
     {#each rows as r (r.page)}
-      <button class="p-row" on:click={() => go(r.page)}>
+      <button class="p-row" onclick={() => go(r.page)}>
         <span class="p-ico">{@html r.icon}</span>
         <span class="p-k"><span>{r.label}</span></span>
         {#if r.value}<span class="p-v">{r.value}</span>{/if}
@@ -121,7 +121,6 @@
     {/each}
   </div>
 {/each}
-
 
 <style>
   .chev { display: flex; color: var(--faint); margin-left: 2px; }

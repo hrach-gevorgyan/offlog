@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { watch } from '../../watch.svelte';
+  import { onDestroy } from 'svelte';
   import type { TaskDoc } from '../../types';
   import { addAttachment, deleteAttachment, getAttachmentBlob, ATTACHMENT_MAX_PER_TASK } from '../../db';
   import { ATTACHMENT_MAX_BYTES, isAttachmentExtensionAllowed, isAttachmentImage, attachmentExtension, formatAttachmentSize } from '../../attachments';
@@ -7,21 +8,20 @@
   import { showError } from '../../store';
   import { I } from '../icons';
 
-  export let task: TaskDoc;
+  interface Props {
+    task: TaskDoc;
+    onchanged?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ changed: void }>();
+  let { task, onchanged }: Props = $props();
 
-  $: files = task.attachments ?? [];
-  $: full = files.length >= ATTACHMENT_MAX_PER_TASK;
-
-  let busy = false;
-  let error = '';
-  let inputEl: HTMLInputElement;
+  let busy = $state(false);
+  let error = $state('');
+  let inputEl = $state<HTMLInputElement>()!;
   // A remove needs a second tap on the same file: the bytes are gone for good.
-  let confirming: string | null = null;
+  let confirming = $state<string | null>(null);
 
-  let thumbs: Record<string, string> = {};
-  $: loadThumbs(files);
+  let thumbs = $state<Record<string, string>>({});
   async function loadThumbs(list: typeof files) {
     for (const a of list) {
       if (thumbs[a.key] || !isAttachmentImage(a.filename)) continue;
@@ -30,7 +30,6 @@
         // A second pass or a closed sheet got here first: no URL to leak.
         if (destroyed || thumbs[a.key]) continue;
         thumbs[a.key] = URL.createObjectURL(blob);
-        thumbs = thumbs;
       }
       catch { /* a thumbnail is optional */ }
     }
@@ -81,7 +80,7 @@
         if (err) failures.push(err); else count++;
       }
     } finally { busy = false; }
-    if (count > files.length) dispatch('changed');
+    if (count > files.length) onchanged?.();
     // Every failure is listed; a partial success leads with the count.
     if (failures.length) {
       error = picked.length === 1 ? failures[0] : `Attached ${picked.length - failures.length} of ${picked.length}. ${failures.join(' ')}`;
@@ -94,8 +93,8 @@
     busy = true;
     try {
       await deleteAttachment(task._id, key);
-      if (thumbs[key]) { URL.revokeObjectURL(thumbs[key]); delete thumbs[key]; thumbs = thumbs; }
-      dispatch('changed');
+      if (thumbs[key]) { URL.revokeObjectURL(thumbs[key]); delete thumbs[key]; }
+      onchanged?.();
     } catch {
       showError('Could not remove the attachment. Please try again.');
     } finally { busy = false; }
@@ -108,21 +107,24 @@
     try { await openAttachmentFile(await getAttachmentBlob(task._id, key), filename); }
     catch { showError('Could not open that attachment. Please try again.'); }
   }
+  let files = $derived(task.attachments ?? []);
+  let full = $derived(files.length >= ATTACHMENT_MAX_PER_TASK);
+  watch(() => files, () => loadThumbs(files));
 </script>
 
 {#if files.length}
   <div class="p-group">
     {#each files as a (a.key)}
       <div class="file">
-        <button class="open" on:click={() => open(a.key, a.filename)} aria-label="Open {a.filename}">
+        <button class="open" onclick={() => open(a.key, a.filename)} aria-label="Open {a.filename}">
           {#if thumbs[a.key]}<img class="th" src={thumbs[a.key]} alt="" />
           {:else}<span class="th">{attachmentExtension(a.filename).toUpperCase().slice(0, 4) || 'FILE'}</span>{/if}
           <span class="p-k"><span>{a.filename}</span><span class="p-sub">{formatAttachmentSize(a.size)}</span></span>
         </button>
         {#if confirming === a.key}
-          <button class="p-tbtn danger" disabled={busy} on:click={() => remove(a.key)} use:focusNow aria-label="Remove {a.filename}">Remove</button>
+          <button class="p-tbtn danger" disabled={busy} onclick={() => remove(a.key)} use:focusNow aria-label="Remove {a.filename}">Remove</button>
         {:else}
-          <button class="p-ib" disabled={busy} on:click={() => remove(a.key)} aria-label="Remove {a.filename}">{@html I.x}</button>
+          <button class="p-ib" disabled={busy} onclick={() => remove(a.key)} aria-label="Remove {a.filename}">{@html I.x}</button>
         {/if}
       </div>
     {/each}
@@ -131,11 +133,11 @@
   <p class="p-empty">No files yet.</p>
 {/if}
 
-<button class="p-go" disabled={busy || full} on:click={() => inputEl.click()}>
+<button class="p-go" disabled={busy || full} onclick={() => inputEl.click()}>
   {busy ? 'Working…' : full ? 'Limit reached' : 'Add a file or photo'}
 </button>
 <!-- No `accept`: everything but HEIC/HEIF is allowed, and accept can't say "not". -->
-<input bind:this={inputEl} type="file" multiple hidden on:change={onPicked} />
+<input bind:this={inputEl} type="file" multiple hidden onchange={onPicked} />
 {#if error}<p class="p-say err" role="alert">{error}</p>{/if}
 <p class="p-say note">Up to {ATTACHMENT_MAX_BYTES / (1024 * 1024)} MB each</p>
 

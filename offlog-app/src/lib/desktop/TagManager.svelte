@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { panelIn, panelOut, panelScrimIn, panelScrimOut, exitMs } from '../motion';
   import { getTagCounts, renameTag, deleteTagEverywhere, getTagColorOverrides, setTagColor, subscribe } from '../db';
@@ -9,6 +9,12 @@
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
   import { TAG_PALETTE, resolveTagColor, soften } from '../tagColors';
+
+  interface Props {
+    onclose?: () => void;
+  }
+
+  let { onclose }: Props = $props();
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -16,10 +22,9 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
-  const dispatch = createEventDispatcher<{ close: void }>();
     // Closing hides the markup first and only tells the parent once the outro
   // has played -- the parent's {#if} destroys this component the instant it
   // hears, which would cut the exit off before its first frame.
@@ -32,14 +37,14 @@
   // even if it was switched on after this modal opened.
   const requestClose = closeOnBack(() => {
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.panel(420));
+    setTimeout(() => onclose?.(), exitMs.panel(420));
   });
 
-  let items: { tag: string; count: number }[] = [];
-  let editingTag: string | null = null;
-  let editingName = '';
-  let overrides: Record<string, string> = {};
-  let openPicker: string | null = null;
+  let items = $state.raw<{ tag: string; count: number }[]>([]);
+  let editingTag = $state<string | null>(null);
+  let editingName = $state('');
+  let overrides = $state.raw<Record<string, string>>({});
+  let openPicker = $state<string | null>(null);
 
   async function load() {
     items = await getTagCounts();
@@ -101,16 +106,16 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
-<!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 {#if __introReady}
-<div class="scrim" on:click|self={() => requestClose()} in:fade={panelScrimIn(420)} out:fade={panelScrimOut(420)}></div>
+<div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) requestClose(); }} in:fade={panelScrimIn(420)} out:fade={panelScrimOut(420)}></div>
 
 <div class="panel" role="dialog" aria-modal="true" aria-label="Tags" use:trapFocus in:fly={panelIn(420)} out:fly={panelOut(420)}>
   <div class="panel-head">
     <span class="panel-title">Tags</span>
-    <button class="close-btn" on:click={() => requestClose()} aria-label="Close">✕</button>
+    <button class="close-btn" onclick={() => requestClose()} aria-label="Close">✕</button>
   </div>
 
   <div class="tg-sub">Rename a tag to match another to merge them.</div>
@@ -127,22 +132,22 @@
               style="background:{soften(resolveTagColor(tag, overrides))}"
               title="Change color for tag {tag}"
               aria-label="Change color for tag {tag}"
-              on:click={() => openPicker = openPicker === tag ? null : tag}
+              onclick={() => openPicker = openPicker === tag ? null : tag}
             ></button>
             {#if editingTag === tag}
-              <!-- svelte-ignore a11y-autofocus -->
+              <!-- svelte-ignore a11y_autofocus -->
               <input
                 class="name-input"
                 autofocus
                 bind:value={editingName}
-                on:keydown={(e) => { if (e.key === 'Enter') saveEdit(tag); if (e.key === 'Escape') { e.preventDefault(); editingTag = null; } }}
-                on:blur={() => saveEdit(tag)}
+                onkeydown={(e) => { if (e.key === 'Enter') saveEdit(tag); if (e.key === 'Escape') { e.preventDefault(); editingTag = null; } }}
+                onblur={() => saveEdit(tag)}
               />
             {:else}
-              <button class="name-btn" on:click={() => startEdit(tag)}>{tag}</button>
+              <button class="name-btn" onclick={() => startEdit(tag)}>{tag}</button>
             {/if}
             <span class="count">{count}</span>
-            <button class="delete-btn" on:click={() => remove(tag, count)} title="Delete tag" aria-label="Delete tag {tag}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg></button>
+            <button class="delete-btn" onclick={() => remove(tag, count)} title="Delete tag" aria-label="Delete tag {tag}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg></button>
           </div>
           {#if openPicker === tag}
             <div class="swatch-row">
@@ -153,10 +158,10 @@
                   style="background:{soften(c)}"
                   title={c}
                   aria-label="Set tag {tag} color to {c}"
-                  on:click={() => pickColor(tag, c)}
+                  onclick={() => pickColor(tag, c)}
                 ></button>
               {/each}
-              <button class="swatch-auto" on:click={() => pickColor(tag, null)} title="Use automatic color" aria-label="Use automatic color for tag {tag}">Auto</button>
+              <button class="swatch-auto" onclick={() => pickColor(tag, null)} title="Use automatic color" aria-label="Use automatic color for tag {tag}">Auto</button>
             </div>
           {/if}
         {/each}

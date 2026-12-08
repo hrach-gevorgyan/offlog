@@ -49,7 +49,7 @@ const btn = (c: HTMLElement, label: string) => {
 function renderPrompt() {
   const close = vi.fn();
   const setupSync = vi.fn();
-  const utils = render(NamePrompt, { events: { close, setupSync } } as any);
+  const utils = render(NamePrompt, { props: { onclose: close, onsetupSync: setupSync } } as any);
   return { close, setupSync, ...utils };
 }
 

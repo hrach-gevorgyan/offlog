@@ -39,13 +39,13 @@ afterEach(cleanup);
 describe('CustomSelect selection', () => {
   it('emits the option value, not its label', async () => {
     const change = vi.fn();
-    const { container } = render(CustomSelect, { props: { options: OPTIONS, value: 'p2' }, events: { change } } as any);
+    const { container } = render(CustomSelect, { props: { options: OPTIONS, value: 'p2', onchange: change } } as any);
 
     await openWithMouse(container);
     await fireEvent.click(optionEls(container)[2]);
 
     expect(change).toHaveBeenCalledTimes(1);
-    expect(change.mock.calls[0][0].detail).toBe('p3');
+    expect(change.mock.calls[0][0]).toBe('p3');
   });
 
   it('shows the selected option\'s label, and the placeholder when nothing matches', async () => {
@@ -79,7 +79,7 @@ describe('CustomSelect keyboard', () => {
   // panel, so a mouse-opened select must still answer the arrow keys.
   it('arrows move the highlight from the current value and Enter picks it', async () => {
     const change = vi.fn();
-    const { container } = render(CustomSelect, { props: { options: OPTIONS, value: 'p1' }, events: { change } } as any);
+    const { container } = render(CustomSelect, { props: { options: OPTIONS, value: 'p1', onchange: change } } as any);
 
     const p = await openWithMouse(container);
     expect(highlightedEl(container)!.textContent).toBe('Low');
@@ -92,7 +92,7 @@ describe('CustomSelect keyboard', () => {
     await fireEvent.keyDown(p, { key: 'Enter' });
 
     expect(change).toHaveBeenCalledTimes(1);
-    expect(change.mock.calls[0][0].detail).toBe('p2');
+    expect(change.mock.calls[0][0]).toBe('p2');
   });
 
   it('clamps the highlight at both ends instead of wrapping past the list', async () => {
@@ -108,7 +108,7 @@ describe('CustomSelect keyboard', () => {
 
   it('Escape closes without emitting a change', async () => {
     const change = vi.fn();
-    const { container } = render(CustomSelect, { props: { options: OPTIONS, value: 'p1' }, events: { change } } as any);
+    const { container } = render(CustomSelect, { props: { options: OPTIONS, value: 'p1', onchange: change } } as any);
 
     const p = await openWithMouse(container);
     await fireEvent.keyDown(p, { key: 'Escape' });
@@ -151,7 +151,7 @@ describe('CustomSelect grouping', () => {
   // refers to the flat options array, not the regrouped order.
   it('renders one label per group and keeps highlight indices flat', async () => {
     const change = vi.fn();
-    const { container } = render(CustomSelect, { props: { options: GROUPED, value: 'a' }, events: { change } } as any);
+    const { container } = render(CustomSelect, { props: { options: GROUPED, value: 'a', onchange: change } } as any);
 
     const p = await openWithMouse(container);
     const labels = [...container.querySelectorAll('.cs-group-label')].map(e => e.textContent);
@@ -163,7 +163,7 @@ describe('CustomSelect grouping', () => {
     await fireEvent.keyDown(p, { key: 'ArrowDown' });
     await fireEvent.keyDown(p, { key: 'Enter' });
     expect(change).toHaveBeenCalledTimes(1);
-    expect(change.mock.calls[0][0].detail).toBe('b');
+    expect(change.mock.calls[0][0]).toBe('b');
   });
 
   it('omits the label for ungrouped options', async () => {

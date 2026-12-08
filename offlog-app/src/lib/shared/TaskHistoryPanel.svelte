@@ -1,14 +1,19 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { getLogsForTask } from '../db';
   import { timeAgo, fmtFullTimestamp, ACTION_COLOR } from '../utils';
   import { describeField, isRealDiff } from '../logFormat';
   import type { LogEntry } from '../logFormat';
 
-  export let taskId: string;
+  interface Props {
+    taskId: string;
+  }
 
-  let history: Awaited<ReturnType<typeof getLogsForTask>> = [];
-  let loaded = false;
-  getLogsForTask(taskId).then(h => { history = h; }, () => {}).finally(() => { loaded = true; });
+  let { taskId }: Props = $props();
+
+  let history = $state.raw<Awaited<ReturnType<typeof getLogsForTask>>>([]);
+  let loaded = $state(false);
+  getLogsForTask(untrack(() => taskId)).then(h => { history = h; }, () => {}).finally(() => { loaded = true; });
 
   const ACTION_LABEL: Record<string, string> = { create: 'Created', update: 'Edited', move: 'Moved', delete: 'Deleted' };
 

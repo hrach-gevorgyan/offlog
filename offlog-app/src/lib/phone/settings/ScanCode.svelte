@@ -1,7 +1,7 @@
 <script lang="ts">
   // The camera, full screen, reading the PC's pairing QR on the phone itself:
   // no picture is kept or sent. Calls closeOnBack(), so mount behind a {#key}.
-  import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { fade } from 'svelte/transition';
   import { closeOnBack } from '../../modalStack';
   import { holdModal } from '../../modalHold';
@@ -11,17 +11,22 @@
   import { releaseCameraPermission } from './cameraPermission';
   import { parsePairingQr, type PairingOffer } from '../../pairingQr';
 
+  interface Props {
+    ondone?: (detail: { offer?: PairingOffer; type?: boolean }) => void;
+  }
+
+  let { ondone }: Props = $props();
+
   // `done` fires once the exit has played, with what to do next.
-  const dispatch = createEventDispatcher<{ done: { offer?: PairingOffer; type?: boolean } }>();
-  let open = true;
-  let result: { offer?: PairingOffer; type?: boolean } = {};
+  let open = $state(true);
+  let result = $state.raw<{ offer?: PairingOffer; type?: boolean }>({});
   const requestClose = closeOnBack(() => { open = false; stop(); strip.release(); });
   function finish(r: typeof result) { if (open) { result = r; requestClose(); } }
 
-  let video: HTMLVideoElement, box: HTMLDivElement;
+  let video = $state<HTMLVideoElement>()!, box = $state<HTMLDivElement>()!;
   let stream: MediaStream | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let error = '', wrongCode = false, live = false;
+  let error = $state(''), wrongCode = $state(false), live = $state(false);
   // Looks at frames in turn large (a far-off code) and small: shrinking
   // averages away camera grain, which otherwise hides the code from jsQR.
   const SIDES = [640, 400];
@@ -86,16 +91,16 @@
   onDestroy(() => { open = false; stop(); release?.(); strip.release(); });
 </script>
 
-<svelte:document on:visibilitychange={onHidden} on:keydown|capture={onKey} />
+<svelte:document onvisibilitychange={onHidden} onkeydowncapture={onKey} />
 
 {#if open}
   <div class="scan" role="dialog" aria-modal="true" aria-label="Scan the code" tabindex="-1" bind:this={box} use:trapFocus
-    in:fade={scrimIn} out:fade={scrimOut} on:outroend={() => dispatch('done', result)}>
+    in:fade={scrimIn} out:fade={scrimOut} onoutroend={() => ondone?.(result)}>
     <!-- Unseen until it plays: Android draws a play symbol over an empty video. -->
     <video class:live bind:this={video} playsinline muted></video>
     {#if !error}<div class="frame"></div>{/if}
     <p class="say" class:mid={!!error} aria-live="polite">{error || (wrongCode ? "That isn't Offlog's code. Point at the one on your computer." : 'Point at the code on your computer')}{#if !error && !wrongCode}<small>It connects by itself</small>{/if}</p>
-    <button class="pill" on:click={() => finish({ type: true })}>Type it instead</button>
+    <button class="pill" onclick={() => finish({ type: true })}>Type it instead</button>
   </div>
 {/if}
 

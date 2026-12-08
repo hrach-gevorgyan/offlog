@@ -1,43 +1,48 @@
 <script lang="ts">
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { watch } from '../../watch.svelte';
+  import { onMount, untrack } from 'svelte';
   import { getAllTags, getTagColorOverrides } from '../../db';
   import { resolveTagColor, soften } from '../../tagColors';
   import { I } from '../icons';
 
-  export let selected: string[];
+  interface Props {
+    selected: string[];
+    ontoggle?: (detail: string) => void;
+    onadd?: (detail: string) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ toggle: string; add: string }>();
+  let { selected, ontoggle, onadd }: Props = $props();
 
-  let known: string[] = [];
-  let colors: Record<string, string> = {};
-  let input = '';
+  let known = $state.raw<string[]>([]);
+  let colors = $state.raw<Record<string, string>>({});
+  let input = $state('');
   onMount(async () => {
     try { [known, colors] = await Promise.all([getAllTags(), getTagColorOverrides()]); }
     catch { /* suggestions are optional; typing a tag still works */ }
   });
 
   // Tags picked or typed in this sheet stay listed even once deselected.
-  let seen: string[] = [...selected];
-  $: seen = [...seen, ...selected.filter(t => !seen.includes(t))];
-  $: all = [...seen, ...known.filter(t => !seen.includes(t))];
-  $: color = (t: string) => soften(resolveTagColor(t, colors));
+  let seen = $state.raw<string[]>(untrack(() => [...selected]));
+  watch(() => selected, () => { seen = [...seen, ...selected.filter(t => !seen.includes(t))]; });
+  let all = $derived([...seen, ...known.filter(t => !seen.includes(t))]);
+  let color = $derived((t: string) => soften(resolveTagColor(t, colors)));
 
   function onKey(e: KeyboardEvent) {
     if (e.key !== 'Enter' && e.key !== ',') return;
     e.preventDefault();
     const t = input.trim().toLowerCase().replace(/\s+/g, '-');
     input = '';
-    if (t && !selected.includes(t)) dispatch('add', t);
+    if (t && !selected.includes(t)) onadd?.(t);
   }
 </script>
 
 <!-- The field leads: while it holds the keyboard it stays right under the chips. -->
-<input class="p-fld" bind:value={input} on:keydown={onKey} placeholder="New tag" autocomplete="off" enterkeyhint="done" aria-label="New tag" />
+<input class="p-fld" bind:value={input} onkeydown={onKey} placeholder="New tag" autocomplete="off" enterkeyhint="done" aria-label="New tag" />
 {#if all.length}
   <div class="p-cpick">
     {#each all as t (t)}
       {@const on = selected.includes(t)}
-      <button class="tg" class:on aria-pressed={on} on:click={() => dispatch('toggle', t)}>
+      <button class="tg" class:on aria-pressed={on} onclick={() => ontoggle?.(t)}>
         <span class="p-tag" style="--tag:{color(t)}">#{t}{#if on}<span class="ck">{@html I.check}</span>{/if}</span>
       </button>
     {/each}

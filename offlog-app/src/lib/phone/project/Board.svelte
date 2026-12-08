@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { watch } from '../../watch.svelte';
   // One status at a time: pills on top, that status's cards below. A
   // sideways drag over the cards pulls the pane along and, let go far or
   // fast enough, pages to the next or previous status.
-  import { createEventDispatcher, tick } from 'svelte';
+  import { tick } from 'svelte';
   import type { ProjectDoc, TaskDoc } from '../../types';
   import { paneIn, paneOut, collapseIn, collapseOut } from '../../motion';
   import { prefersReducedMotion } from '../../theme';
@@ -13,36 +14,50 @@
   import { sideways } from '../sideways';
   import BoardCard from './BoardCard.svelte';
 
-  export let project: ProjectDoc;
-  export let tasks: TaskDoc[];
-  export let ci = 0;
-  export let blockedIds = new Set<string>();
-  export let relatedIds = new Set<string>();
-  export let tagColors: Record<string, string> = {};
-  // A filter is on: an empty status then says where the matches are.
-  export let filtered = false;
+  interface Props {
+    project: ProjectDoc;
+    tasks: TaskDoc[];
+    ci?: number;
+    blockedIds?: any;
+    relatedIds?: any;
+    tagColors?: Record<string, string>;
+    // A filter is on: an empty status then says where the matches are.
+    filtered?: boolean;
+    onopen?: (detail: TaskDoc) => void;
+    onmenu?: (detail: TaskDoc) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ open: TaskDoc; menu: TaskDoc }>();
+  let {
+    project,
+    tasks,
+    ci = $bindable(0),
+    blockedIds = new Set<string>(),
+    relatedIds = new Set<string>(),
+    tagColors = {},
+    filtered = false,
+    onopen,
+    onmenu
+  }: Props = $props();
 
-  $: cols = project.columns;
-  $: if (ci > cols.length - 1) ci = Math.max(0, cols.length - 1);
-  $: col = cols[ci];
-  $: shown = col ? columnTasks(tasks, col.id, cols) : [];
-  $: counts = Object.fromEntries(cols.map(c => [c.id, columnTasks(tasks, c.id, cols).length]));
+  let cols = $derived(project.columns);
+  watch(() => [ci, cols], () => { if (ci > cols.length - 1) ci = Math.max(0, cols.length - 1); });
+  let col = $derived(cols[ci]);
+  let shown = $derived(col ? columnTasks(tasks, col.id, cols) : []);
+  let counts = $derived(Object.fromEntries(cols.map(c => [c.id, columnTasks(tasks, c.id, cols).length])));
   // Adding to the last status would create a task that is already finished.
-  $: lastPane = cols.length > 1 && ci === cols.length - 1;
+  let lastPane = $derived(cols.length > 1 && ci === cols.length - 1);
 
   // The screen's side padding: a leaving pane travels this much further to
   // clear the screen edge.
   const GAP = 16;
   // dir and from are read by both panes' transitions when the key changes:
   // the side of travel, and where the drag left the panes.
-  let dir = 0, from = 0;
-  let pills: HTMLDivElement;
+  let dir = $state(0), from = $state(0);
+  let pills = $state<HTMLDivElement>()!;
   const showPill = (smooth: boolean) =>
     pills?.querySelector('.on')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto' });
   // Overflow cue: the row's far edge fades while more pills sit past it.
-  let fadeEnd = false;
+  let fadeEnd = $state(false);
   function updateFade() { fadeEnd = !!pills && pills.scrollLeft + pills.clientWidth < pills.scrollWidth - 1; }
   // The row comes and goes as the phone turns, so it is watched from its own mount.
   function watchPills(node: HTMLElement) {
@@ -65,10 +80,10 @@
   // left to the page scroll. Touches starting in the system back-gesture
   // zone at either screen edge are ignored.
   const EDGE = 24, SLOP = 10;
-  let body: HTMLDivElement;
-  let sx = 0, sy = 0, st = 0, dx = 0;
-  let axis: 'x' | 'y' | null = null, tracking = false;
-  $: dragging = axis === 'x';
+  let body = $state<HTMLDivElement>()!;
+  let sx = 0, sy = 0, st = 0, dx = $state(0);
+  let axis: 'x' | 'y' | null = $state(null), tracking = false;
+  let dragging = $derived(axis === 'x');
   function touchStart(e: TouchEvent) {
     const t = e.touches[0];
     tracking = e.touches.length === 1 && t.clientX >= EDGE && t.clientX <= window.innerWidth - EDGE;
@@ -115,7 +130,7 @@
       {#each columnTasks(tasks, c.id, cols) as t (t._id)}
         <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}>
           <BoardCard task={t} {project} {tagColors} blocked={blockedIds.has(t._id)} related={relatedIds.has(t._id)}
-            on:open={() => dispatch('open', t)} on:menu={() => dispatch('menu', t)} />
+            onopen={() => onopen?.(t)} onmenu={() => onmenu?.(t)} />
         </div>
       {/each}
     </section>
@@ -123,13 +138,13 @@
 </div>
 {#if filtered && !tasks.length}<div class="empty"><p>No tasks match the filter.</p></div>{/if}
 {:else}
-<div class="pills" class:fade-end={fadeEnd} bind:this={pills} use:watchPills on:scroll={updateFade} role="tablist" aria-label="Statuses">
+<div class="pills" class:fade-end={fadeEnd} bind:this={pills} use:watchPills onscroll={updateFade} role="tablist" aria-label="Statuses">
   {#each cols as c, i (c.id)}
-    <button role="tab" aria-selected={i === ci} class:on={i === ci} on:click={() => go(i)}>{c.name} <i>{counts[c.id]}</i></button>
+    <button role="tab" aria-selected={i === ci} class:on={i === ci} onclick={() => go(i)}>{c.name} <i>{counts[c.id]}</i></button>
   {/each}
 </div>
 
-<div class="body" bind:this={body} on:touchstart|passive={touchStart} on:touchmove|passive={touchMove} on:touchend={touchEnd} on:touchcancel={touchCancel}
+<div class="body" bind:this={body} ontouchstart={touchStart} ontouchmove={touchMove} ontouchend={touchEnd} ontouchcancel={touchCancel}
   role="tabpanel" tabindex="-1" aria-label={col?.name}>
   {#if col}
     <div class="track">
@@ -139,7 +154,7 @@
           {#each shown as t (t._id)}
             <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}>
               <BoardCard task={t} {project} {tagColors} blocked={blockedIds.has(t._id)} related={relatedIds.has(t._id)}
-                on:open={() => dispatch('open', t)} on:menu={() => dispatch('menu', t)} />
+                onopen={() => onopen?.(t)} onmenu={() => onmenu?.(t)} />
             </div>
           {:else}
             <div class="empty">
@@ -149,7 +164,7 @@
                 <p class="hint"><span class="tick">{@html I.check}</span>Tick a task to finish it.</p>
               {:else}
                 <p>Nothing in {col.name}.</p>
-                <button class="p-tbtn" on:click={() => actions.quickAdd()}>Add task</button>
+                <button class="p-tbtn" onclick={() => actions.quickAdd()}>Add task</button>
               {/if}
             </div>
           {/each}

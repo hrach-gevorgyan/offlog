@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   // The phone's answer to confirmAction(): a bottom sheet with the question,
   // then the action and Cancel as rows. Any way of closing it other than the
   // action row (Cancel, scrim, Back, Escape, drag) answers no.
@@ -6,23 +7,28 @@
   import Sheet from './Sheet.svelte';
   import { I } from './icons';
 
-  export let req: NonNullable<typeof $confirmRequest>;
+  interface Props {
+    req: NonNullable<typeof $confirmRequest>;
+  }
+
+  let { req }: Props = $props();
 
   // "Question? Detail." reads as a heading and a line under it.
-  const cut = req.message.indexOf('?') + 1;
-  const title = cut > 0 ? req.message.slice(0, cut) : req.message;
-  const body = cut > 0 ? req.message.slice(cut).trim() : '';
-  const bin = req.danger && /delete|remove|clear|empty/i.test(req.confirmLabel);
+  const { message, danger, confirmLabel } = untrack(() => req);
+  const cut = message.indexOf('?') + 1;
+  const title = cut > 0 ? message.slice(0, cut) : message;
+  const body = cut > 0 ? message.slice(cut).trim() : '';
+  const bin = danger && /delete|remove|clear|empty/i.test(confirmLabel);
 
-  let answer = false;
-  let sheet: Sheet;
+  let answer = $state(false);
+  let sheet = $state<Sheet>()!;
   function choose(v: boolean) { answer = v; sheet.close(); }
   // The caller hears the answer as the sheet starts to leave; the request
   // is cleared only once it has gone, or the exit would be cut short.
   function done() { if ($confirmRequest === req) confirmRequest.set(null); }
 </script>
 
-<Sheet raised label={title} bind:this={sheet} on:closing={() => req.resolve(answer)} on:close={done}>
+<Sheet raised label={title} bind:this={sheet} onclosing={() => req.resolve(answer)} onclose={done}>
   <div class="ask" role="alert">
     {#if bin}<span class="ic">{@html I.trash}</span>{/if}
     <div class="txt">
@@ -31,8 +37,8 @@
     </div>
   </div>
   <div class="p-group">
-    <button class="p-row" class:danger={req.danger} class:acc={!req.danger} on:click={() => choose(true)}>{req.confirmLabel}</button>
-    <button class="p-row" on:click={() => choose(false)}>{req.cancelLabel}</button>
+    <button class="p-row" class:danger={req.danger} class:acc={!req.danger} onclick={() => choose(true)}>{req.confirmLabel}</button>
+    <button class="p-row" onclick={() => choose(false)}>{req.cancelLabel}</button>
   </div>
 </Sheet>
 

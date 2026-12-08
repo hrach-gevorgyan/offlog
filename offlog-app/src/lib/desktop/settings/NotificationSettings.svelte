@@ -5,21 +5,33 @@
   import type { QuietHours } from '../../../config';
   import { requestPermission, permissionState, exactAlarmState, requestExactAlarmPermission } from '../../notifications';
 
-  export let isAndroid: boolean;
-  export let isTauri: boolean;
-  export let notificationsEnabled: boolean;
-  export let toggleNotificationsEnabled: () => void;
-  export let defaultReminderTime: string;
-  export let saveDefaultReminderTime: (e: CustomEvent<string>) => void;
-  export let quietHours: QuietHours;
-  export let saveQuietHours: (patch: Partial<QuietHours>) => void;
-</script>
+  interface Props {
+    isAndroid: boolean;
+    isTauri: boolean;
+    notificationsEnabled: boolean;
+    toggleNotificationsEnabled: () => void;
+    defaultReminderTime: string;
+    saveDefaultReminderTime: (time: string) => void;
+    quietHours: QuietHours;
+    saveQuietHours: (patch: Partial<QuietHours>) => void;
+  }
 
+  let {
+    isAndroid,
+    isTauri,
+    notificationsEnabled,
+    toggleNotificationsEnabled,
+    defaultReminderTime,
+    saveDefaultReminderTime,
+    quietHours,
+    saveQuietHours
+  }: Props = $props();
+</script>
 
               <div class="setting-group">
                                 <div class="setting-row">
                   <span class="setting-label">{notificationsEnabled ? 'Task reminders enabled' : 'Task reminders off'}</span>
-                  <button class="toggle-btn" class:on={notificationsEnabled} on:click={toggleNotificationsEnabled} aria-label="Toggle task reminders" role="switch" aria-checked={notificationsEnabled}>
+                  <button class="toggle-btn" class:on={notificationsEnabled} onclick={toggleNotificationsEnabled} aria-label="Toggle task reminders" role="switch" aria-checked={notificationsEnabled}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
@@ -38,7 +50,7 @@
                     {:else}Not enabled yet{/if}
                   </span>
                   {#if $permissionState !== 'granted' && $permissionState !== 'unsupported'}
-                    <button class="export-btn" on:click={() => requestPermission()}>Enable</button>
+                    <button class="export-btn" onclick={() => requestPermission()}>Enable</button>
                   {/if}
                 </div>
                 {#if isAndroid}
@@ -49,7 +61,7 @@
                       {:else}Checking…{/if}
                     </span>
                     {#if $exactAlarmState === 'denied'}
-                      <button class="export-btn" on:click={() => requestExactAlarmPermission()}>Enable</button>
+                      <button class="export-btn" onclick={() => requestExactAlarmPermission()}>Enable</button>
                     {/if}
                   </div>
                   <p class="setting-hint">
@@ -62,7 +74,7 @@
                 <div class="setting-section-title">Reminder timing</div>
                 <label class="field-label">
                   Default "remind me on the due date" time
-                  <TimePicker value={defaultReminderTime} label="Default reminder time" on:change={saveDefaultReminderTime} />
+                  <TimePicker value={defaultReminderTime} label="Default reminder time" onchange={saveDefaultReminderTime} />
                 </label>
                 <p class="setting-hint">For tasks set to remind on their due date.</p>
               </div>
@@ -71,16 +83,16 @@
                 <div class="setting-section-title">Quiet hours</div>
                 <div class="setting-row">
                   <span class="setting-label">Delay reminders until quiet hours end</span>
-                  <button class="toggle-btn" class:on={quietHours.enabled} on:click={() => saveQuietHours({ enabled: !quietHours.enabled })} aria-label="Toggle quiet hours" role="switch" aria-checked={quietHours.enabled}>
+                  <button class="toggle-btn" class:on={quietHours.enabled} onclick={() => saveQuietHours({ enabled: !quietHours.enabled })} aria-label="Toggle quiet hours" role="switch" aria-checked={quietHours.enabled}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
                 {#if quietHours.enabled}
                   <div class="setting-row" in:slide={revealIn} out:slide={revealOut}>
                     <span class="setting-label">From</span>
-                    <TimePicker value={quietHours.start} label="Quiet hours start" placement="up" on:change={(e) => saveQuietHours({ start: e.detail })} />
+                    <TimePicker value={quietHours.start} label="Quiet hours start" placement="up" onchange={(v) => saveQuietHours({ start: v })} />
                     <span class="setting-label">to</span>
-                    <TimePicker value={quietHours.end} label="Quiet hours end" placement="up" on:change={(e) => saveQuietHours({ end: e.detail })} />
+                    <TimePicker value={quietHours.end} label="Quiet hours end" placement="up" onchange={(v) => saveQuietHours({ end: v })} />
                   </div>
                 {/if}
                 <p class="setting-hint">Reminders due in this window wait until it ends.</p>

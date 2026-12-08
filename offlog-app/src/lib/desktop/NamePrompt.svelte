@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, dialogIn, dialogOut, exitMs } from '../motion';
   import { getDeviceName, setDeviceName, isNativePlatform, isTauri, getSyncUrl, getWeekStartsMonday, setWeekStartsMonday, getTimeFormat24h, setTimeFormat24h } from '../../config';
@@ -7,6 +7,13 @@
   import { permissionState, requestPermission } from '../notifications';
   import { trapFocus } from '../focusTrap';
   import { MARK_PATHS } from '../shared/mark';
+
+  interface Props {
+    onclose?: () => void;
+    onsetupSync?: () => void;
+  }
+
+  let { onclose, onsetupSync }: Props = $props();
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -14,18 +21,17 @@
   // markup on a flag set in onMount() makes the elements the product of an
   // UPDATE inside this component, which is what Svelte animates.
   // See docs/motion.md.
-  let __introReady = false;
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 
   // 'setupSync' fires only from the last step's "Set up sync" button —
   // App.svelte uses it to open Settings straight into the Sync tab.
   // 'close' fires whenever the flow actually ends (Skip on step 1 or the
   // sync step, Done on the prefs step when sync isn't offered).
-  const dispatch = createEventDispatcher<{ close: void; setupSync: void }>();
 
   // Pre-filled with the same auto-generated default Settings shows
   // ("PC" / "Android phone"), so saving unchanged is a no-op.
-  let name = getDeviceName();
+  let name = $state.raw(getDeviceName());
 
   // Sync is offered once here, rather than via a standing button
   // elsewhere. Only meaningful on native: desktop/web always have a
@@ -38,19 +44,19 @@
   // also exposes, shown on every platform. Sync is offered last, as step
   // 3, so choosing "Set up sync" — which hands off to full Settings —
   // never skips past prefs that were still ahead of it.
-  let step: 1 | 2 | 3 = 1;
+  let step = $state<1 | 2 | 3>(1);
 
-  let themeMode: ThemeMode = getThemeMode();
+  let themeMode = $state.raw<ThemeMode>(getThemeMode());
   function selectThemeMode(mode: ThemeMode) {
     themeMode = mode;
     setThemeMode(mode);
   }
-  let weekStartsMonday = getWeekStartsMonday();
+  let weekStartsMonday = $state.raw(getWeekStartsMonday());
   function setWeekStart(monday: boolean) {
     weekStartsMonday = monday;
     setWeekStartsMonday(monday);
   }
-  let timeFormat24h = getTimeFormat24h();
+  let timeFormat24h = $state.raw(getTimeFormat24h());
   function setTimeFormat(is24h: boolean) {
     timeFormat24h = is24h;
     setTimeFormat24h(is24h);
@@ -64,7 +70,7 @@
   // close time, so Reduce Motion is honoured.
   function dismiss() {
     __introReady = false;
-    setTimeout(() => dispatch('close'), exitMs.medium);
+    setTimeout(() => onclose?.(), exitMs.medium);
   }
 
   function next() {
@@ -79,7 +85,7 @@
   }
 
   function setupSync() {
-    dispatch('setupSync');
+    onsetupSync?.();
   }
 
   // Mirrors each step's own decline button, so Escape/scrim-click never
@@ -96,20 +102,20 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown} />
+<svelte:window onkeydown={onWindowKeydown} />
 
-<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if __introReady}
-<div class="prompt-scrim" on:click|self={decline} in:fade={scrimIn} out:fade={scrimOut}></div>
+<div class="prompt-scrim" onclick={(e) => { if (e.target === e.currentTarget) decline(); }} in:fade={scrimIn} out:fade={scrimOut}></div>
 {#if step === 1}
   <div class="prompt-panel" role="dialog" aria-modal="true" aria-labelledby="prompt-title" use:trapFocus in:dialogIn out:dialogOut>
     <div class="prompt-head"><svg class="prompt-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="prompt-title" id="prompt-title">What should we call this device?</p></div>
     <p class="prompt-hint">Shown next to your changes when you sync. You can change it in Settings.</p>
-    <!-- svelte-ignore a11y-autofocus -->
+    <!-- svelte-ignore a11y_autofocus -->
     <input class="prompt-input" bind:value={name} placeholder="PC" autofocus enterkeyhint="done" />
     <div class="prompt-actions">
-      <button class="skip-btn" on:click={dismiss}>Skip</button>
-      <button class="save-btn" on:click={next}>Next</button>
+      <button class="skip-btn" onclick={dismiss}>Skip</button>
+      <button class="save-btn" onclick={next}>Next</button>
     </div>
   </div>
 {:else if step === 2}
@@ -120,25 +126,25 @@
     <div class="pref-row">
       <span class="pref-label">Theme</span>
       <div class="pref-toggle">
-        <button class:active={themeMode === 'light'} class:is-selected={themeMode === 'light'} aria-pressed={themeMode === 'light'} on:click={() => selectThemeMode('light')}>Light</button>
-        <button class:active={themeMode === 'dark'} class:is-selected={themeMode === 'dark'} aria-pressed={themeMode === 'dark'} on:click={() => selectThemeMode('dark')}>Dark</button>
-        <button class:active={themeMode === 'system'} class:is-selected={themeMode === 'system'} aria-pressed={themeMode === 'system'} on:click={() => selectThemeMode('system')}>System</button>
+        <button class:active={themeMode === 'light'} class:is-selected={themeMode === 'light'} aria-pressed={themeMode === 'light'} onclick={() => selectThemeMode('light')}>Light</button>
+        <button class:active={themeMode === 'dark'} class:is-selected={themeMode === 'dark'} aria-pressed={themeMode === 'dark'} onclick={() => selectThemeMode('dark')}>Dark</button>
+        <button class:active={themeMode === 'system'} class:is-selected={themeMode === 'system'} aria-pressed={themeMode === 'system'} onclick={() => selectThemeMode('system')}>System</button>
       </div>
     </div>
 
     <div class="pref-row">
       <span class="pref-label">Week starts on</span>
       <div class="pref-toggle">
-        <button class:active={!weekStartsMonday} class:is-selected={!weekStartsMonday} aria-pressed={!weekStartsMonday} on:click={() => setWeekStart(false)}>Sunday</button>
-        <button class:active={weekStartsMonday} class:is-selected={weekStartsMonday} aria-pressed={weekStartsMonday} on:click={() => setWeekStart(true)}>Monday</button>
+        <button class:active={!weekStartsMonday} class:is-selected={!weekStartsMonday} aria-pressed={!weekStartsMonday} onclick={() => setWeekStart(false)}>Sunday</button>
+        <button class:active={weekStartsMonday} class:is-selected={weekStartsMonday} aria-pressed={weekStartsMonday} onclick={() => setWeekStart(true)}>Monday</button>
       </div>
     </div>
 
     <div class="pref-row">
       <span class="pref-label">Time format</span>
       <div class="pref-toggle">
-        <button class:active={!timeFormat24h} class:is-selected={!timeFormat24h} aria-pressed={!timeFormat24h} on:click={() => setTimeFormat(false)}>12h</button>
-        <button class:active={timeFormat24h} class:is-selected={timeFormat24h} aria-pressed={timeFormat24h} on:click={() => setTimeFormat(true)}>24h</button>
+        <button class:active={!timeFormat24h} class:is-selected={!timeFormat24h} aria-pressed={!timeFormat24h} onclick={() => setTimeFormat(false)}>12h</button>
+        <button class:active={timeFormat24h} class:is-selected={timeFormat24h} aria-pressed={timeFormat24h} onclick={() => setTimeFormat(true)}>24h</button>
       </div>
     </div>
 
@@ -154,12 +160,12 @@
             {/if}
           </span>
         </span>
-        <button class="notif-btn" on:click={() => requestPermission()}>Enable</button>
+        <button class="notif-btn" onclick={() => requestPermission()}>Enable</button>
       </div>
     {/if}
 
     <div class="prompt-actions">
-      <button class="save-btn" on:click={finishPrefs}>Done</button>
+      <button class="save-btn" onclick={finishPrefs}>Done</button>
     </div>
   </div>
 {:else}
@@ -170,8 +176,8 @@
     </p>
     <p class="prompt-hint">You can always set this up later from Settings → Sync.</p>
     <div class="prompt-actions">
-      <button class="skip-btn" on:click={dismiss}>Skip</button>
-      <button class="save-btn" on:click={setupSync}>Set up sync</button>
+      <button class="skip-btn" onclick={dismiss}>Skip</button>
+      <button class="save-btn" onclick={setupSync}>Set up sync</button>
     </div>
   </div>
 {/if}

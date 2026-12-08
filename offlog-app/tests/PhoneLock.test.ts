@@ -19,7 +19,7 @@ import { expectNoAxeViolations } from './axe';
 
 function renderLock() {
   const unlocked = vi.fn();
-  const utils = render(PhoneLock, { events: { unlocked } } as any);
+  const utils = render(PhoneLock, { props: { onunlocked: unlocked } } as any);
   return { ...utils, unlocked };
 }
 async function type(getByLabelText: (s: string) => HTMLElement, digits: string) {

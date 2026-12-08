@@ -111,9 +111,9 @@ const entries = (c: HTMLElement) => [...c.querySelectorAll('.entry')] as HTMLEle
 
 // Older days are labelled through toLocaleDateString, so the expectation is
 // derived the same way rather than hardcoding an en-US string.
-async function renderTT(logs: unknown[], events: Record<string, () => void> = {}) {
+async function renderTT(logs: unknown[], props: Record<string, () => void> = {}) {
   getRecentLogs.mockResolvedValue(logs);
-  const r = render(TimeTravelView, { events } as any);
+  const r = render(TimeTravelView, { props } as any);
   if (logs.length) {
     await waitFor(() => { if (entries(r.container).length === 0) throw new Error('not loaded'); });
   } else {
@@ -211,7 +211,7 @@ describe('TimeTravelView day grouping', () => {
 describe('TimeTravelView load failure', () => {
   it('shows an error instead of crashing or hanging when the log read fails', async () => {
     getRecentLogs.mockRejectedValueOnce(new Error('db unreachable'));
-    render(TimeTravelView, { events: {} } as any);
+    render(TimeTravelView);
 
     await vi.waitFor(() => expect(showError).toHaveBeenCalled());
     expect(String((showError as any).mock.calls[0][0])).toMatch(/history/i);
@@ -219,7 +219,7 @@ describe('TimeTravelView load failure', () => {
 
   it('does not get stuck refusing to load again after a failed load', async () => {
     getRecentLogs.mockRejectedValueOnce(new Error('db unreachable'));
-    const { container } = render(TimeTravelView, { events: {} } as any);
+    const { container } = render(TimeTravelView);
     await vi.waitFor(() => expect(showError).toHaveBeenCalledTimes(1));
 
     // A second load (the subscribe() change feed firing) must still go
@@ -373,7 +373,7 @@ describe('TimeTravelView clear all', () => {
 describe('TimeTravelView closing', () => {
   it('closes on Escape', async () => {
     const close = vi.fn();
-    await renderTT([mkLog('log:1')], { close });
+    await renderTT([mkLog('log:1')], { onclose: close });
 
     await fireEvent.keyDown(window, { key: 'Escape' });
 
@@ -382,7 +382,7 @@ describe('TimeTravelView closing', () => {
 
   it('closes on the close button', async () => {
     const close = vi.fn();
-    const { container } = await renderTT([mkLog('log:1')], { close });
+    const { container } = await renderTT([mkLog('log:1')], { onclose: close });
 
     await fireEvent.click(container.querySelector('.close-btn') as HTMLButtonElement);
 

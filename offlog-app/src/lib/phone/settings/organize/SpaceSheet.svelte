@@ -1,6 +1,6 @@
 <script lang="ts">
   // One space: name, colour, icon, order, delete — or a new one (id null).
-  import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { createSpace, updateSpace, reorderSpaces, deleteSpace, findSpacesByName } from '../../../db';
   import { showError } from '../../../store';
   import { confirmAction } from '../../../confirm';
@@ -10,13 +10,18 @@
   import Sheet from '../../Sheet.svelte';
   import { showToast } from '../../nav';
 
-  export let id: string | null;
-  export let items: SpaceDoc[];
-  // Live projects in this space (they move to Unsorted on delete).
-  export let count = 0;
+  interface Props {
+    id: string | null;
+    items: SpaceDoc[];
+    // Live projects in this space (they move to Unsorted on delete).
+    count?: number;
+    onclose?: () => void;
+    onchanged?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void; changed: void }>();
-  let sheet: Sheet;
+  let { id, items, count = 0, onclose, onchanged }: Props = $props();
+
+  let sheet = $state<Sheet>()!;
 
   // Eight calm hues; any other colour through the custom picker.
   const SWATCHES = [0, 2, 3, 8, 11, 14, 16, 22].map(i => TAG_PALETTE[i]);
@@ -24,19 +29,19 @@
   const svgOf = (inner: string) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-  $: idx = id ? items.findIndex(s => s._id === id) : -1;
-  $: space = idx >= 0 ? items[idx] : null;
+  let idx = $derived(id ? items.findIndex(s => s._id === id) : -1);
+  let space = $derived(idx >= 0 ? items[idx] : null);
 
   // New-space draft; an existing space edits live.
-  let name = id ? (items.find(s => s._id === id)?.name ?? '') : '';
-  let newColor = DEFAULT_COLOR;
-  let newIcon = DEFAULT_SPACE_ICON_KEY;
-  $: color = space ? space.color : newColor;
-  $: custom = !SWATCHES.some(c => same(c, color));
-  $: icon = space ? (space.icon ?? DEFAULT_SPACE_ICON_KEY) : newIcon;
+  let name = $state.raw(untrack(() => id ? (items.find(s => s._id === id)?.name ?? '') : ''));
+  let newColor = $state.raw(DEFAULT_COLOR);
+  let newIcon = $state.raw(DEFAULT_SPACE_ICON_KEY);
+  let color = $derived(space ? space.color : newColor);
+  let custom = $derived(!SWATCHES.some(c => same(c, color)));
+  let icon = $derived(space ? (space.icon ?? DEFAULT_SPACE_ICON_KEY) : newIcon);
 
   // A hint only, never blocking.
-  let dupHint = '';
+  let dupHint = $state('');
   let dupSeq = 0;
   async function checkDuplicate() {
     const seq = ++dupSeq, trimmed = name.trim();
@@ -47,7 +52,7 @@
     } catch { dupHint = ''; }
   }
 
-  let input: HTMLInputElement;
+  let input = $state<HTMLInputElement>()!;
   onMount(() => { if (!id) input?.focus(); });
 
   let renamed = false;
@@ -58,7 +63,7 @@
     renamed = true;
     try {
       await updateSpace(s._id, { name: next });
-      dispatch('changed');
+      onchanged?.();
     } catch {
       name = old;
       showError('Could not rename space. Please try again.');
@@ -80,7 +85,7 @@
     if (!space) { newColor = c; return; }
     try {
       await updateSpace(space._id, { color: c });
-      dispatch('changed');
+      onchanged?.();
     } catch {
       showError('Could not recolor space. Please try again.');
     }
@@ -90,7 +95,7 @@
     if (!space) { newIcon = key; return; }
     try {
       await updateSpace(space._id, { icon: key });
-      dispatch('changed');
+      onchanged?.();
     } catch {
       showError('Could not change space icon. Please try again.');
     }
@@ -103,7 +108,7 @@
     [ids[i], ids[j]] = [ids[j], ids[i]];
     try {
       await reorderSpaces(ids);
-      dispatch('changed');
+      onchanged?.();
     } catch {
       showError('Could not reorder spaces. Please try again.');
     }
@@ -122,11 +127,11 @@
     }
     renamed = true;
     sheet?.close();
-    dispatch('changed');
+    onchanged?.();
     showToast(`Deleted ${s.name}`);
   }
 
-  let creating = false;
+  let creating = $state(false);
   async function create() {
     const n = name.trim();
     if (!n || creating) return;
@@ -139,29 +144,29 @@
       return;
     }
     sheet?.close();
-    dispatch('changed');
+    onchanged?.();
   }
 </script>
 
-<Sheet bind:this={sheet} title={id ? 'Space' : 'New space'} on:close={() => dispatch('close')}>
+<Sheet bind:this={sheet} title={id ? 'Space' : 'New space'} onclose={() => onclose?.()}>
   {#if id && !space}
     <p class="p-empty">This space no longer exists.</p>
   {:else}
     <input class="p-fld" bind:this={input} bind:value={name} placeholder="Space name" aria-label="Space name" enterkeyhint="done"
-      on:input={typed}
-      on:change={() => id && rename()}
-      on:keydown={e => { if (e.key === 'Enter') { if (id) e.currentTarget.blur(); else create(); } }} />
+      oninput={typed}
+      onchange={() => id && rename()}
+      onkeydown={e => { if (e.key === 'Enter') { if (id) e.currentTarget.blur(); else create(); } }} />
     {#if dupHint}<p class="hint" role="status">{dupHint}</p>{/if}
 
     <div class="p-lab">Color</div>
     <div class="sw" role="radiogroup" aria-label="Color">
       {#each SWATCHES as c (c)}
-        <button role="radio" aria-checked={same(color, c)} aria-label={colourName(c)} class:on={same(color, c)} on:click={() => setColor(c)}>
+        <button role="radio" aria-checked={same(color, c)} aria-label={colourName(c)} class:on={same(color, c)} onclick={() => setColor(c)}>
           <span style:background={soften(c)}></span>
         </button>
       {/each}
       <label class="custom" class:on={custom} title="Any color">
-        <input type="color" value={color} aria-label="Any color" on:change={e => setColor(e.currentTarget.value)} />
+        <input type="color" value={color} aria-label="Any color" onchange={e => setColor(e.currentTarget.value)} />
         <span class:pick={!custom} style:background={custom ? soften(color) : null}></span>
       </label>
     </div>
@@ -169,20 +174,20 @@
     <div class="p-lab">Icon</div>
     <div class="icons" role="radiogroup" aria-label="Icon">
       {#each SPACE_ICONS as o (o.key)}
-        <button role="radio" aria-checked={icon === o.key} aria-label="Icon {o.key}" class:on={icon === o.key} on:click={() => setIcon(o.key)}>{@html svgOf(o.svg)}</button>
+        <button role="radio" aria-checked={icon === o.key} aria-label="Icon {o.key}" class:on={icon === o.key} onclick={() => setIcon(o.key)}>{@html svgOf(o.svg)}</button>
       {/each}
     </div>
 
     {#if space}
       <div class="p-group">
-        <button class="p-row" disabled={idx <= 0} on:click={() => move(-1)}>Move up</button>
-        <button class="p-row" disabled={idx >= items.length - 1} on:click={() => move(1)}>Move down</button>
+        <button class="p-row" disabled={idx <= 0} onclick={() => move(-1)}>Move up</button>
+        <button class="p-row" disabled={idx >= items.length - 1} onclick={() => move(1)}>Move down</button>
       </div>
       {#if space._id !== 'space:unsorted'}
-        <div class="p-group"><button class="p-row danger" on:click={remove}>Delete space</button></div>
+        <div class="p-group"><button class="p-row danger" onclick={remove}>Delete space</button></div>
       {/if}
     {:else}
-      <button class="p-go" disabled={!name.trim() || creating} on:click={create}>Add space</button>
+      <button class="p-go" disabled={!name.trim() || creating} onclick={create}>Add space</button>
     {/if}
   {/if}
 </Sheet>

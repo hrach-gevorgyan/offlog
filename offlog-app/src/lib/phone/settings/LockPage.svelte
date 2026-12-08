@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../../watch.svelte';
   // The phone's App lock page. Same state and actions as the desktop's
   // SecuritySettings (owned by PrefsPage); here every form opens in a sheet
   // and every choice is a row.
@@ -16,28 +17,55 @@
     { value: '30', label: '30 minutes' },
   ];
 
-  export let appLockEnabled: boolean;
-  export let showPinForm: boolean;
-  export let openPinForm: () => void;
-  export let newPin: string;
-  export let confirmPin: string;
-  export let pinHint: string;
-  export let pinError: string;
-  export let pinSaving: boolean;
-  export let savePin: () => void;
-  export let pinGateMode: 'change' | 'remove' | null;
-  export let onPinGateVerified: () => void;
-  export let lockTimeoutStr: string;
-  export let onLockTimeoutChange: (v: string) => void;
-  export let biometricEnabled: boolean;
-  export let biometricBusy: boolean;
-  export let biometricError: string;
-  export let biometricNoneEnrolled: boolean;
-  export let toggleBiometric: () => void;
-  export let openBiometricEnrollment: () => void;
-  export let privacyScreenEnabled: boolean;
-  export let togglePrivacyScreen: () => void;
-  export let onPinFormClosed: () => void = () => {};
+  interface Props {
+    appLockEnabled: boolean;
+    showPinForm: boolean;
+    openPinForm: () => void;
+    newPin: string;
+    confirmPin: string;
+    pinHint: string;
+    pinError: string;
+    pinSaving: boolean;
+    savePin: () => void;
+    pinGateMode: 'change' | 'remove' | null;
+    onPinGateVerified: () => void;
+    lockTimeoutStr: string;
+    onLockTimeoutChange: (v: string) => void;
+    biometricEnabled: boolean;
+    biometricBusy: boolean;
+    biometricError: string;
+    biometricNoneEnrolled: boolean;
+    toggleBiometric: () => void;
+    openBiometricEnrollment: () => void;
+    privacyScreenEnabled: boolean;
+    togglePrivacyScreen: () => void;
+    onPinFormClosed?: () => void;
+  }
+
+  let {
+    appLockEnabled,
+    showPinForm = $bindable(),
+    openPinForm,
+    newPin = $bindable(),
+    confirmPin = $bindable(),
+    pinHint = $bindable(),
+    pinError,
+    pinSaving,
+    savePin,
+    pinGateMode = $bindable(),
+    onPinGateVerified,
+    lockTimeoutStr = $bindable(),
+    onLockTimeoutChange,
+    biometricEnabled,
+    biometricBusy,
+    biometricError,
+    biometricNoneEnrolled,
+    toggleBiometric,
+    openBiometricEnrollment,
+    privacyScreenEnabled,
+    togglePrivacyScreen,
+    onPinFormClosed = () => {}
+  }: Props = $props();
 
   const native = isNativePlatform();
   // The sheet focuses its own panel as it opens; the field takes focus just
@@ -47,24 +75,24 @@
     return { destroy: () => clearTimeout(t) };
   }
   const digits = (e: Event) => (e.currentTarget as HTMLInputElement).value.replace(/\D/g, '').slice(0, 8);
-  $: confirmMismatch = confirmPin.length >= newPin.length && confirmPin.length > 0 && confirmPin !== newPin;
-  $: timeoutLabel = LOCK_TIMEOUT_OPTIONS.find(o => o.value === lockTimeoutStr)?.label ?? `${lockTimeoutStr} minutes`;
+  let confirmMismatch = $derived(confirmPin.length >= newPin.length && confirmPin.length > 0 && confirmPin !== newPin);
+  let timeoutLabel = $derived(LOCK_TIMEOUT_OPTIONS.find(o => o.value === lockTimeoutStr)?.label ?? `${lockTimeoutStr} minutes`);
 
   // Every sheet calls closeOnBack(), so each mounts behind a {#key} bumped on
   // every real open.
-  let formSession = 0, gateSession = 0, timeoutSession = 0, timeoutOpen = false;
+  let formSession = $state(0), gateSession = $state(0), timeoutSession = $state(0), timeoutOpen = $state(false);
   // The form sheet follows showPinForm, but a successful save clears that flag
   // from PrefsPage; the sheet then closes itself through Back, never by
   // unmounting, so no history entry is left behind.
-  let formOpen = false, formSheet: Sheet | undefined;
-  $: if (showPinForm && !formOpen) { formSession++; formOpen = true; }
-  $: if (!showPinForm && formOpen) formSheet?.close();
-  let wasGate = false;
-  $: { if (pinGateMode && !wasGate) gateSession++; wasGate = !!pinGateMode; }
+  let formOpen = $state(false), formSheet = $state<Sheet>();
+  watch(() => [showPinForm, formOpen], () => { if (showPinForm && !formOpen) { formSession++; formOpen = true; } });
+  watch(() => [showPinForm, formOpen], () => { if (!showPinForm && formOpen) formSheet?.close(); });
+  let wasGate = $state(false);
+  watch(() => pinGateMode, () => { if (pinGateMode && !wasGate) gateSession++; wasGate = !!pinGateMode; });
 
   // The current-PIN check that guards Change and Turn off.
-  let gatePin = '', gateError = '', gateBusy = false, gateOk = false, gateInput: HTMLInputElement | undefined;
-  $: if (pinGateMode) { gatePin = ''; gateError = ''; }
+  let gatePin = $state(''), gateError = $state(''), gateBusy = $state(false), gateOk = false, gateInput = $state<HTMLInputElement>();
+  watch(() => pinGateMode, () => { if (pinGateMode) { gatePin = ''; gateError = ''; } });
   async function checkGate(close: () => void) {
     if (gateBusy || !gatePin) return;
     gateBusy = true;
@@ -85,7 +113,7 @@
 
 {#if !appLockEnabled}
   <div class="p-group">
-    <button class="p-row" on:click={openPinForm}><span class="p-ico">{@html I.setLock}</span><span class="p-k">Set a PIN</span><span class="p-v">Off{@html I.chev}</span></button>
+    <button class="p-row" onclick={openPinForm}><span class="p-ico">{@html I.setLock}</span><span class="p-k">Set a PIN</span><span class="p-v">Off{@html I.chev}</span></button>
   </div>
 {:else}
   <div class="p-group">
@@ -93,15 +121,15 @@
       <span class="p-ico">{@html I.setLock}</span>
       <span class="p-k"><span>PIN lock is on</span></span>
     </div>
-    <button class="p-row" on:click={() => (pinGateMode = 'change')}>
+    <button class="p-row" onclick={() => (pinGateMode = 'change')}>
       <span class="p-k"><span>Change PIN</span></span>
       <span class="p-v">{@html I.chev}</span>
     </button>
-    <button class="p-row" on:click={() => { timeoutSession++; timeoutOpen = true; }}>
+    <button class="p-row" onclick={() => { timeoutSession++; timeoutOpen = true; }}>
       <span class="p-k"><span>Lock again after</span><span class="p-sub">Away from Offlog this long</span></span>
       <span class="p-v set">{timeoutLabel}{@html I.chev}</span>
     </button>
-    <button class="p-row danger" on:click={() => (pinGateMode = 'remove')}>
+    <button class="p-row danger" onclick={() => (pinGateMode = 'remove')}>
       <span class="p-k"><span>Turn off PIN lock</span></span>
     </button>
   </div>
@@ -110,19 +138,19 @@
     <div class="setting-group">
       <div class="setting-row">
         <span class="setting-label">Unlock with fingerprint or face</span>
-        <button class="toggle-btn" class:on={biometricEnabled} on:click={toggleBiometric} disabled={biometricBusy} aria-label="Unlock with fingerprint or face" role="switch" aria-checked={biometricEnabled}>
+        <button class="toggle-btn" class:on={biometricEnabled} onclick={toggleBiometric} disabled={biometricBusy} aria-label="Unlock with fingerprint or face" role="switch" aria-checked={biometricEnabled}>
           <span class="toggle-knob"></span>
         </button>
       </div>
       <p class="setting-hint compact-hint">Your PIN still works too.</p>
       {#if biometricError}<p class="setting-hint setting-hint-error">{biometricError}</p>{/if}
-      {#if biometricNoneEnrolled}<button class="export-btn" on:click={openBiometricEnrollment}>Open phone settings</button>{/if}
+      {#if biometricNoneEnrolled}<button class="export-btn" onclick={openBiometricEnrollment}>Open phone settings</button>{/if}
     </div>
 
     <div class="setting-group">
       <div class="setting-row">
         <span class="setting-label">Hide Offlog in recent apps</span>
-        <button class="toggle-btn" class:on={privacyScreenEnabled} on:click={togglePrivacyScreen} aria-label="Hide Offlog in recent apps" role="switch" aria-checked={privacyScreenEnabled}>
+        <button class="toggle-btn" class:on={privacyScreenEnabled} onclick={togglePrivacyScreen} aria-label="Hide Offlog in recent apps" role="switch" aria-checked={privacyScreenEnabled}>
           <span class="toggle-knob"></span>
         </button>
       </div>
@@ -133,19 +161,19 @@
 
 {#if formOpen}
   {#key formSession}
-    <Sheet bind:this={formSheet} title={appLockEnabled ? 'New PIN' : 'Set a PIN'} on:close={() => { formOpen = false; showPinForm = false; onPinFormClosed(); }}>
+    <Sheet bind:this={formSheet} title={appLockEnabled ? 'New PIN' : 'Set a PIN'} onclose={() => { formOpen = false; showPinForm = false; onPinFormClosed(); }}>
       <div class="sh">
         <label class="lbl" for="pin-new">PIN, 4 to 8 digits</label>
         <input id="pin-new" class="p-fld pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" use:focusSoon
-          value={newPin} on:input={(e) => (newPin = digits(e))} />
+          value={newPin} oninput={(e) => (newPin = digits(e))} />
         <label class="lbl" for="pin-again">Same PIN again</label>
         <input id="pin-again" class="p-fld pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"
-          value={confirmPin} on:input={(e) => (confirmPin = digits(e))} />
+          value={confirmPin} oninput={(e) => (confirmPin = digits(e))} />
         {#if confirmMismatch}<p class="err">Doesn't match yet</p>{/if}
         <label class="lbl" for="pin-hint">Hint, if you want one</label>
         <input id="pin-hint" class="p-fld" type="text" maxlength="60" bind:value={pinHint} placeholder="Something only you'd understand" />
         {#if pinError}<p class="err">{pinError}</p>{/if}
-        <button class="p-go" on:click={savePin} disabled={pinSaving || newPin.length < 4 || confirmPin !== newPin}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
+        <button class="p-go" onclick={savePin} disabled={pinSaving || newPin.length < 4 || confirmPin !== newPin}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
       </div>
     </Sheet>
   {/key}
@@ -153,27 +181,31 @@
 
 {#if pinGateMode}
   {#key gateSession}
-    <Sheet title={pinGateMode === 'remove' ? 'Turn off PIN lock' : 'Change PIN'} on:close={onGateClosed} let:close>
-      <div class="sh">
-        <p class="p-say">{pinGateMode === 'remove' ? 'Offlog will open without a PIN. Enter your current PIN to confirm.' : 'Enter your current PIN first.'}</p>
-        <input class="p-fld pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" use:focusSoon aria-label="Current PIN"
-          bind:this={gateInput} value={gatePin} on:input={(e) => { gatePin = digits(e); gateError = ''; }}
-          on:keydown={(e) => { if (e.key === 'Enter') checkGate(close); }} />
-        {#if gateError}<p class="err">{gateError}</p>{/if}
-        <button class="p-go" class:danger={pinGateMode === 'remove'} on:click={() => checkGate(close)} disabled={gateBusy || gatePin.length < 4}>
-          {pinGateMode === 'remove' ? 'Turn off' : 'Continue'}
-        </button>
-      </div>
-    </Sheet>
+    <Sheet title={pinGateMode === 'remove' ? 'Turn off PIN lock' : 'Change PIN'} onclose={onGateClosed}>
+      {#snippet children({ close })}
+            <div class="sh">
+          <p class="p-say">{pinGateMode === 'remove' ? 'Offlog will open without a PIN. Enter your current PIN to confirm.' : 'Enter your current PIN first.'}</p>
+          <input class="p-fld pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" use:focusSoon aria-label="Current PIN"
+            bind:this={gateInput} value={gatePin} oninput={(e) => { gatePin = digits(e); gateError = ''; }}
+            onkeydown={(e) => { if (e.key === 'Enter') checkGate(close); }} />
+          {#if gateError}<p class="err">{gateError}</p>{/if}
+          <button class="p-go" class:danger={pinGateMode === 'remove'} onclick={() => checkGate(close)} disabled={gateBusy || gatePin.length < 4}>
+            {pinGateMode === 'remove' ? 'Turn off' : 'Continue'}
+          </button>
+        </div>
+                {/snippet}
+        </Sheet>
   {/key}
 {/if}
 
 {#if timeoutOpen}
   {#key timeoutSession}
-    <Sheet title="Lock again after" on:close={() => (timeoutOpen = false)} let:close>
-      <p class="p-say">After you leave Offlog for this long, it asks for your PIN again. It always asks when it starts.</p>
-      <Pick options={LOCK_TIMEOUT_OPTIONS} current={lockTimeoutStr} on:pick={(e) => { lockTimeoutStr = e.detail; onLockTimeoutChange(e.detail); close(); }} />
-    </Sheet>
+    <Sheet title="Lock again after" onclose={() => (timeoutOpen = false)}>
+      {#snippet children({ close })}
+            <p class="p-say">After you leave Offlog for this long, it asks for your PIN again. It always asks when it starts.</p>
+        <Pick options={LOCK_TIMEOUT_OPTIONS} current={lockTimeoutStr} onpick={(v) => { lockTimeoutStr = v; onLockTimeoutChange(v); close(); }} />
+                {/snippet}
+        </Sheet>
   {/key}
 {/if}
 

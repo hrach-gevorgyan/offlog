@@ -14,27 +14,53 @@
     { value: '30', label: '30 minutes' },
   ];
 
-  export let appLockEnabled: boolean;
-  export let showPinForm: boolean;
-  export let openPinForm: () => void;
-  export let newPin: string;
-  export let confirmPin: string;
-  export let pinHint: string;
-  export let pinError: string;
-  export let pinSaving: boolean;
-  export let savePin: () => void;
-  export let pinGateMode: 'change' | 'remove' | null;
-  export let onPinGateVerified: () => void;
-  export let lockTimeoutStr: string;
-  export let onLockTimeoutChange: (v: string) => void;
-  export let biometricEnabled: boolean;
-  export let biometricBusy: boolean;
-  export let biometricError: string;
-  export let biometricNoneEnrolled: boolean;
-  export let toggleBiometric: () => void;
-  export let openBiometricEnrollment: () => void;
-  export let privacyScreenEnabled: boolean;
-  export let togglePrivacyScreen: () => void;
+  interface Props {
+    appLockEnabled: boolean;
+    showPinForm: boolean;
+    openPinForm: () => void;
+    newPin: string;
+    confirmPin: string;
+    pinHint: string;
+    pinError: string;
+    pinSaving: boolean;
+    savePin: () => void;
+    pinGateMode: 'change' | 'remove' | null;
+    onPinGateVerified: () => void;
+    lockTimeoutStr: string;
+    onLockTimeoutChange: (v: string) => void;
+    biometricEnabled: boolean;
+    biometricBusy: boolean;
+    biometricError: string;
+    biometricNoneEnrolled: boolean;
+    toggleBiometric: () => void;
+    openBiometricEnrollment: () => void;
+    privacyScreenEnabled: boolean;
+    togglePrivacyScreen: () => void;
+  }
+
+  let {
+    appLockEnabled,
+    showPinForm = $bindable(),
+    openPinForm,
+    newPin = $bindable(),
+    confirmPin = $bindable(),
+    pinHint = $bindable(),
+    pinError,
+    pinSaving,
+    savePin,
+    pinGateMode = $bindable(),
+    onPinGateVerified,
+    lockTimeoutStr = $bindable(),
+    onLockTimeoutChange,
+    biometricEnabled,
+    biometricBusy,
+    biometricError,
+    biometricNoneEnrolled,
+    toggleBiometric,
+    openBiometricEnrollment,
+    privacyScreenEnabled,
+    togglePrivacyScreen
+  }: Props = $props();
 
   // Matches ConfirmPinGate's own onPinInput -- that re-auth field already
   // strips non-digits live; this, the primary entry form for the same PIN
@@ -49,7 +75,7 @@
   // check most likely to trip on a simple typo, and the earliest point a
   // typo becomes checkable is the moment Confirm PIN is at least as long
   // as New PIN (before that, of course it doesn't match yet).
-  $: confirmMismatch = confirmPin.length >= newPin.length && confirmPin.length > 0 && confirmPin !== newPin;
+  let confirmMismatch = $derived(confirmPin.length >= newPin.length && confirmPin.length > 0 && confirmPin !== newPin);
   const PIN_INTRO = "Require a PIN to open Offlog. This is a screen lock, not encryption — it keeps a passer-by from casually opening the app, not a substitute for your device's own lock.";
 </script>
 
@@ -58,7 +84,7 @@
                 {#if !appLockEnabled && !showPinForm}
                   <div class="setting-row">
                     <p class="setting-hint pin-intro">{PIN_INTRO}</p>
-                    <button class="export-btn" on:click={openPinForm}>Set a PIN</button>
+                    <button class="export-btn" onclick={openPinForm}>Set a PIN</button>
                   </div>
                 {:else}
                   <p class="setting-hint">{PIN_INTRO}</p>
@@ -68,11 +94,11 @@
                   {#if showPinForm}
                     <label class="field-label">
                       New PIN
-                      <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} on:input={onNewPinInput} placeholder="4–8 digits" />
+                      <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} oninput={onNewPinInput} placeholder="4–8 digits" />
                     </label>
                     <label class="field-label">
                       Confirm PIN
-                      <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={confirmPin} on:input={onConfirmPinInput} placeholder="4–8 digits" />
+                      <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={confirmPin} oninput={onConfirmPinInput} placeholder="4–8 digits" />
                     </label>
                     {#if confirmMismatch}<p class="setting-hint setting-hint-warn compact-hint">Doesn't match yet</p>{/if}
                     <label class="field-label">
@@ -81,8 +107,8 @@
                     </label>
                     {#if pinError}<p class="setting-hint setting-hint-warn">{pinError}</p>{/if}
                     <div class="setting-row">
-                      <button class="export-btn" on:click={() => showPinForm = false}>Cancel</button>
-                      <button class="export-btn" on:click={savePin} disabled={pinSaving}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
+                      <button class="export-btn" onclick={() => showPinForm = false}>Cancel</button>
+                      <button class="export-btn" onclick={savePin} disabled={pinSaving}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
                     </div>
                   {/if}
                 {:else if pinGateMode}
@@ -92,25 +118,25 @@
                       : 'Enter your current PIN to change it.'}
                     confirmLabel={pinGateMode === 'remove' ? 'Turn off' : 'Continue'}
                     danger={pinGateMode === 'remove'}
-                    on:verified={onPinGateVerified}
-                    on:cancel={() => pinGateMode = null}
+                    onverified={onPinGateVerified}
+                    oncancel={() => pinGateMode = null}
                   />
                 {:else if !showPinForm}
                   <div class="setting-row">
                     <span class="setting-label">PIN is set</span>
                     <div class="setting-row">
-                      <button class="export-btn" on:click={() => pinGateMode = 'change'}>Change PIN</button>
-                      <button class="export-btn" on:click={() => pinGateMode = 'remove'}>Remove PIN</button>
+                      <button class="export-btn" onclick={() => pinGateMode = 'change'}>Change PIN</button>
+                      <button class="export-btn" onclick={() => pinGateMode = 'remove'}>Remove PIN</button>
                     </div>
                   </div>
                 {:else}
                   <label class="field-label">
                     New PIN
-                    <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} on:input={onNewPinInput} placeholder="4–8 digits" />
+                    <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} oninput={onNewPinInput} placeholder="4–8 digits" />
                   </label>
                   <label class="field-label">
                     Confirm PIN
-                    <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={confirmPin} on:input={onConfirmPinInput} placeholder="4–8 digits" />
+                    <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={confirmPin} oninput={onConfirmPinInput} placeholder="4–8 digits" />
                   </label>
                   {#if confirmMismatch}<p class="setting-hint setting-hint-warn compact-hint">Doesn't match yet</p>{/if}
                   <label class="field-label">
@@ -119,8 +145,8 @@
                   </label>
                   {#if pinError}<p class="setting-hint setting-hint-warn">{pinError}</p>{/if}
                   <div class="setting-row">
-                    <button class="export-btn" on:click={() => showPinForm = false}>Cancel</button>
-                    <button class="export-btn" on:click={savePin} disabled={pinSaving}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
+                    <button class="export-btn" onclick={() => showPinForm = false}>Cancel</button>
+                    <button class="export-btn" onclick={savePin} disabled={pinSaving}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
                   </div>
                 {/if}
               </div>
@@ -130,7 +156,7 @@
                   <div class="setting-section-title">Lock after</div>
                   <label class="field-label">
                     Lock after this much idle/background time
-                    <CustomSelect options={LOCK_TIMEOUT_OPTIONS} bind:value={lockTimeoutStr} on:change={(e) => onLockTimeoutChange(e.detail)} />
+                    <CustomSelect options={LOCK_TIMEOUT_OPTIONS} bind:value={lockTimeoutStr} onchange={(v) => onLockTimeoutChange(v)} />
                   </label>
                   <p class="setting-hint">Also locks whenever Offlog is closed and reopened, regardless of this setting.</p>
                 </div>
@@ -141,14 +167,14 @@
                   <div class="setting-section-title">Biometric unlock</div>
                   <div class="setting-row">
                     <div class="setting-label">Unlock with fingerprint/face</div>
-                    <button class="toggle-btn" class:on={biometricEnabled} on:click={toggleBiometric} disabled={biometricBusy} aria-label="Toggle biometric unlock" role="switch" aria-checked={biometricEnabled}>
+                    <button class="toggle-btn" class:on={biometricEnabled} onclick={toggleBiometric} disabled={biometricBusy} aria-label="Toggle biometric unlock" role="switch" aria-checked={biometricEnabled}>
                       <span class="toggle-knob"></span>
                     </button>
                   </div>
                   <p class="setting-hint">A faster path on top of your PIN, not a replacement — the PIN still works, and is still the only way to change or recover the lock.</p>
                   {#if biometricError}<p class="setting-hint setting-hint-error">{biometricError}</p>{/if}
                   {#if biometricNoneEnrolled}
-                    <button class="export-btn" on:click={openBiometricEnrollment}>Open enrollment settings</button>
+                    <button class="export-btn" onclick={openBiometricEnrollment}>Open enrollment settings</button>
                   {/if}
                 </div>
 
@@ -156,7 +182,7 @@
                   <div class="setting-section-title">Privacy screen</div>
                   <div class="setting-row">
                     <div class="setting-label">Hide preview when backgrounded</div>
-                    <button class="toggle-btn" class:on={privacyScreenEnabled} on:click={togglePrivacyScreen} aria-label="Toggle privacy screen" role="switch" aria-checked={privacyScreenEnabled}>
+                    <button class="toggle-btn" class:on={privacyScreenEnabled} onclick={togglePrivacyScreen} aria-label="Toggle privacy screen" role="switch" aria-checked={privacyScreenEnabled}>
                       <span class="toggle-knob"></span>
                     </button>
                   </div>

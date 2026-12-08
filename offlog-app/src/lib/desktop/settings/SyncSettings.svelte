@@ -3,25 +3,43 @@
   import { timeAgo } from '../../utils';
   import type { ConflictInfo } from '../../db';
 
-  export let isAndroid: boolean;
-  export let isTauri: boolean;
-  export let syncEnabled: boolean;
-  export let toggleSyncEnabled: () => void;
-  export let connectionStatus: { text: string; tone: string };
-  export let showConnectModal: boolean;
-  export let showConflictsModal: boolean;
-  export let deviceName: string;
-  export let saveDeviceName: () => void;
-  export let deviceLastSeen: { device: string; lastSeen: string }[];
-  export let conflictCount: number;
-  export let rejected = 0;
-  export let conflictList: ConflictInfo[];
+  interface Props {
+    isAndroid: boolean;
+    isTauri: boolean;
+    syncEnabled: boolean;
+    toggleSyncEnabled: () => void;
+    connectionStatus: { text: string; tone: string };
+    showConnectModal: boolean;
+    showConflictsModal: boolean;
+    deviceName: string;
+    saveDeviceName: () => void;
+    deviceLastSeen: { device: string; lastSeen: string }[];
+    conflictCount: number;
+    rejected?: number;
+    conflictList: ConflictInfo[];
+  }
+
+  let {
+    isAndroid,
+    isTauri,
+    syncEnabled,
+    toggleSyncEnabled,
+    connectionStatus,
+    showConnectModal = $bindable(),
+    showConflictsModal = $bindable(),
+    deviceName = $bindable(),
+    saveDeviceName,
+    deviceLastSeen,
+    conflictCount,
+    rejected = 0,
+    conflictList
+  }: Props = $props();
 </script>
 
               <div class="setting-group">
                                 <div class="setting-row">
                   <span class="setting-label">{syncEnabled ? 'Sync enabled' : 'Sync paused'}</span>
-                  <button class="toggle-btn" class:on={syncEnabled} on:click={toggleSyncEnabled} aria-label="Toggle sync" role="switch" aria-checked={syncEnabled}>
+                  <button class="toggle-btn" class:on={syncEnabled} onclick={toggleSyncEnabled} aria-label="Toggle sync" role="switch" aria-checked={syncEnabled}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
@@ -40,7 +58,7 @@
               {#if syncEnabled}
                 <div class="setting-group">
                   {#if isAndroid || isTauri}
-                    <button class="link-row link-row-compact" on:click={() => showConnectModal = true}>
+                    <button class="link-row link-row-compact" onclick={() => showConnectModal = true}>
                       <span class="link-row-title">{isTauri ? 'Connect a phone' : 'Connect to my computer'}</span>
                       <svg viewBox="0 0 8 14" width="7" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 7,7 1,13"/></svg>
                     </button>
@@ -54,8 +72,8 @@
                   <div class="setting-section-title">This device</div>
                   <label class="field-label">
                     Name
-                    <input bind:value={deviceName} placeholder="PC" on:blur={saveDeviceName} enterkeyhint="done"
-                      on:keydown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }} />
+                    <input bind:value={deviceName} placeholder="PC" onblur={saveDeviceName} enterkeyhint="done"
+                      onkeydown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }} />
                   </label>
                   <p class="setting-hint">Shown next to changes made here.</p>
                 </div>
@@ -75,7 +93,7 @@
                 {#if conflictCount > 0 || conflictList.length > 0}
                   <div class="setting-group">
                     <div class="setting-section-title">Conflicts</div>
-                    <button class="link-row link-row-compact" on:click={() => showConflictsModal = true}>
+                    <button class="link-row link-row-compact" onclick={() => showConflictsModal = true}>
                       <span class="link-row-title">Resolve conflicts</span>
                       <span class="nav-badge">{conflictList.length || conflictCount}</span>
                     </button>

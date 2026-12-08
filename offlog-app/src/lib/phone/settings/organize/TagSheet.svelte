@@ -1,6 +1,6 @@
 <script lang="ts">
   // One tag: rename (onto another tag = merge), colour, merge, remove.
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { renameTag, deleteTagEverywhere, setTagColor } from '../../../db';
   import { reloadTasks, showError } from '../../../store';
   import { confirmAction } from '../../../confirm';
@@ -8,21 +8,26 @@
   import Sheet from '../../Sheet.svelte';
   import { showToast } from '../../nav';
 
-  export let tag: string;
-  export let items: { tag: string; count: number }[];
-  export let overrides: Record<string, string>;
+  interface Props {
+    tag: string;
+    items: { tag: string; count: number }[];
+    overrides: Record<string, string>;
+    onclose?: () => void;
+    onchanged?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void; changed: void }>();
-  let sheet: Sheet;
+  let { tag, items, overrides, onclose, onchanged }: Props = $props();
 
-  $: count = items.find(i => i.tag === tag)?.count ?? 0;
-  $: others = items.map(i => i.tag).filter(t => t !== tag).sort((a, b) => a.localeCompare(b));
-  $: current = overrides[tag] ?? null;
+  let sheet = $state<Sheet>()!;
+
+  let count = $derived(items.find(i => i.tag === tag)?.count ?? 0);
+  let others = $derived(items.map(i => i.tag).filter(t => t !== tag).sort((a, b) => a.localeCompare(b)));
+  let current = $derived(overrides[tag] ?? null);
   const tasks = (n: number) => `${n} task${n === 1 ? '' : 's'}`;
   // Tags are stored lowercase with dashes for spaces.
   const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, '-');
 
-  let name = tag;
+  let name = $state.raw(untrack(() => tag));
   let done = false;
 
   async function rename() {
@@ -41,7 +46,7 @@
       return;
     }
     sheet?.close();
-    dispatch('changed');
+    onchanged?.();
     const old = tag;
     showToast(`Renamed to #${next}`, async () => {
       try {
@@ -65,7 +70,7 @@
       return;
     }
     sheet?.close();
-    dispatch('changed');
+    onchanged?.();
     showToast(`Merged into #${into}`);
   }
 
@@ -79,7 +84,7 @@
   async function pickColor(c: string | null) {
     try {
       await setTagColor(tag, c);
-      dispatch('changed');
+      onchanged?.();
     } catch {
       showError('Could not update tag color. Please try again.');
     }
@@ -97,22 +102,22 @@
       return;
     }
     sheet?.close();
-    dispatch('changed');
+    onchanged?.();
     showToast(`#${tag} removed everywhere`);
   }
 </script>
 
-<Sheet bind:this={sheet} title="#{tag}" on:close={() => dispatch('close')}>
+<Sheet bind:this={sheet} title="#{tag}" onclose={() => onclose?.()}>
   <input class="p-fld" bind:value={name} aria-label="Tag name" enterkeyhint="done" autocapitalize="off"
-    on:change={rename} on:keydown={e => e.key === 'Enter' && e.currentTarget.blur()} />
+    onchange={rename} onkeydown={e => e.key === 'Enter' && e.currentTarget.blur()} />
 
   <div class="p-lab">Color</div>
   <div class="sw" role="radiogroup" aria-label="Color">
-    <button role="radio" aria-checked={current === null} aria-label="Automatic" class="auto" class:on={current === null} on:click={() => pickColor(null)}>
+    <button role="radio" aria-checked={current === null} aria-label="Automatic" class="auto" class:on={current === null} onclick={() => pickColor(null)}>
       <span style:background={soften(hashTagColor(tag))}>A</span>
     </button>
     {#each TAG_PALETTE as c (c)}
-      <button role="radio" aria-checked={current === c} aria-label={colourName(c)} class:on={current === c} on:click={() => pickColor(c)}>
+      <button role="radio" aria-checked={current === c} aria-label={colourName(c)} class:on={current === c} onclick={() => pickColor(c)}>
         <span style:background={soften(c)}></span>
       </button>
     {/each}
@@ -122,12 +127,12 @@
     <div class="p-lab">Merge into</div>
     <div class="p-cpick">
       {#each others as o (o)}
-        <button class="p-chip" on:click={() => merge(o)}>#{o}</button>
+        <button class="p-chip" onclick={() => merge(o)}>#{o}</button>
       {/each}
     </div>
   {/if}
 
-  <div class="p-group"><button class="p-row danger" on:click={remove}>Remove from {tasks(count)}</button></div>
+  <div class="p-group"><button class="p-row danger" onclick={remove}>Remove from {tasks(count)}</button></div>
 </Sheet>
 
 <style>

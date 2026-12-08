@@ -39,10 +39,7 @@ export function dueDateToReminderInput(date: string): string {
 
 const RECURRENCE_LABEL: Record<string, string> = { daily: 'Repeats daily', weekly: 'Repeats weekly', monthly: 'Repeats monthly' };
 
-// Collapsed-state summary for the outer "Extras" toggle. Every value
-// read must be passed in as an argument (not read from closure) so
-// Svelte's static dependency analysis on the `$:` call re-runs this
-// when any of them changes.
+// Collapsed-state summary for the outer "Extras" toggle.
 // Splits parts across two lines as evenly as possible by rendered length,
 // not by item count -- a plain word-wrap on one long joined string picks
 // its break point by whatever fits the container width, which regularly

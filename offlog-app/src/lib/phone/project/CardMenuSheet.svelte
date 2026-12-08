@@ -1,6 +1,5 @@
 <script lang="ts">
   // The card menu (hold a card). Mount behind a {#key} bumped per open (Sheet rule).
-  import { createEventDispatcher } from 'svelte';
   import type { ProjectDoc, TaskDoc } from '../../types';
   import { updateTask, duplicateTask, archiveTask, unarchiveTask, deleteTask, computeDropPosition } from '../../db';
   import { reloadTasks, showError } from '../../store';
@@ -11,23 +10,34 @@
   import { I } from '../icons';
   import Sheet from '../Sheet.svelte';
 
-  export let task: TaskDoc;
-  export let project: ProjectDoc;
   // Every task in the project, filtered-out ones included: positions are
-  // computed against these, so a move never lands before a hidden card.
-  export let tasks: TaskDoc[];
-  // The tasks on show; Move up/down step past the visible neighbour.
-  export let shown: TaskDoc[] = tasks;
 
-  const dispatch = createEventDispatcher<{ close: void }>();
-  let sheet: Sheet;
+  interface Props {
+    task: TaskDoc;
+    project: ProjectDoc;
+    // computed against these, so a move never lands before a hidden card.
+    tasks: TaskDoc[];
+    // The tasks on show; Move up/down step past the visible neighbour.
+    shown?: TaskDoc[];
+    onclose?: () => void;
+  }
 
-  $: lastId = project.columns.at(-1)?.id;
+  let {
+    task,
+    project,
+    tasks,
+    shown = tasks,
+    onclose
+  }: Props = $props();
 
-  $: col = columnTasks(tasks, task.column_id);
-  $: seen = columnTasks(shown, task.column_id);
-  $: upPos = stepPosition(col, task, -1, seen);
-  $: downPos = stepPosition(col, task, 1, seen);
+  let sheet = $state<Sheet>()!;
+
+  let lastId = $derived(project.columns.at(-1)?.id);
+
+  let col = $derived(columnTasks(tasks, task.column_id));
+  let seen = $derived(columnTasks(shown, task.column_id));
+  let upPos = $derived(stepPosition(col, task, -1, seen));
+  let downPos = $derived(stepPosition(col, task, 1, seen));
 
   // Reversible changes go through at once and offer Undo.
   async function run(fn: () => Promise<unknown>, fail: string, done?: string, undo?: () => Promise<void>) {
@@ -82,25 +92,25 @@
   const remove = () => run(() => deleteTask(task._id), 'Could not delete this task. Please try again.');
 </script>
 
-<Sheet bind:this={sheet} title={task.title} on:close={() => dispatch('close')}>
+<Sheet bind:this={sheet} title={task.title} onclose={() => onclose?.()}>
   {#if project.columns.length > 1}
     <div class="sts" role="group" aria-label="Status">
       {#each project.columns as c (c.id)}
         {@const on = c.id === task.column_id}
-        <button class:on class:last={c.id === lastId} aria-pressed={on} on:click={() => toStatus(c.id)}>
+        <button class:on class:last={c.id === lastId} aria-pressed={on} onclick={() => toStatus(c.id)}>
           {#if on}<span class="tk">{@html I.check}</span>{/if}{c.name}
         </button>
       {/each}
     </div>
   {/if}
   <div class="p-group">
-    <button class="p-row" on:click={pin}>{task.pinned ? 'Unpin' : 'Pin'}</button>
-    {#if upPos !== null}<button class="p-row" on:click={() => step(upPos ?? 0)}>Move up</button>{/if}
-    {#if downPos !== null}<button class="p-row" on:click={() => step(downPos ?? 0)}>Move down</button>{/if}
-    <button class="p-row" on:click={duplicate}>Duplicate</button>
-    <button class="p-row" on:click={archive}>Archive</button>
+    <button class="p-row" onclick={pin}>{task.pinned ? 'Unpin' : 'Pin'}</button>
+    {#if upPos !== null}<button class="p-row" onclick={() => step(upPos ?? 0)}>Move up</button>{/if}
+    {#if downPos !== null}<button class="p-row" onclick={() => step(downPos ?? 0)}>Move down</button>{/if}
+    <button class="p-row" onclick={duplicate}>Duplicate</button>
+    <button class="p-row" onclick={archive}>Archive</button>
   </div>
-  <div class="p-group"><button class="p-row danger" on:click={remove}>Delete</button></div>
+  <div class="p-group"><button class="p-row danger" onclick={remove}>Delete</button></div>
 </Sheet>
 
 <style>

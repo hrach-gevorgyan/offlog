@@ -6,11 +6,15 @@
   import { loadNoteEditor } from './noteEditor';
   import { openLink } from './openLink';
 
-  export let id: string;
+  interface Props {
+    id: string;
+  }
 
-  $: project = $projects.find(p => p._id === id) ?? null;
+  let { id }: Props = $props();
 
-  let editor: Awaited<ReturnType<typeof loadNoteEditor>>['default'] | null = null;
+  let project = $derived($projects.find(p => p._id === id) ?? null);
+
+  let editor = $state.raw<Awaited<ReturnType<typeof loadNoteEditor>>['default'] | null>(null);
   onMount(() => { loadNoteEditor().then(m => (editor = m.default), () => showError('Could not open the note editor. Please try again.')); });
 </script>
 

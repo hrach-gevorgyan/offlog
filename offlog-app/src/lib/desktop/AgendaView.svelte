@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
   import { revealIn, revealOut } from '../motion';
   import { getAllTasksDue, updateTask, subscribe, getTaskById } from '../db';
@@ -17,32 +17,38 @@
   import { offerUndo, shortTitle } from '../undoToast';
   import { movableToToday, moveAllToToday, completable, completeAll, undoBulk, BULK_TEXT, type BulkResult } from '../shared/overdueActions';
 
-  const dispatch = createEventDispatcher<{ menu: void; search: void; addTask: string }>();
+  interface Props {
+    onmenu?: () => void;
+    onsearch?: () => void;
+    onaddTask?: (detail: string) => void;
+  }
+
+  let { onmenu, onsearch, onaddTask }: Props = $props();
 
   type DueTask = TaskDoc & { project_name?: string };
 
-  let all: DueTask[] = [];
-  let detailTask: DueTask | null = null;
-  let detailProject: ProjectDoc | null = null;
+  let all = $state.raw<DueTask[]>([]);
+  let detailTask = $state.raw<DueTask | null>(null);
+  let detailProject = $state.raw<ProjectDoc | null>(null);
   // See KanbanBoard.svelte's identical detailOpenSession for why this
   // exists — {#key detailTask._id} alone doesn't change value on a fast
   // close-then-reopen of the same task.
-  let detailOpenSession = 0;
+  let detailOpenSession = $state(0);
 
   // Reactive, not a one-shot const: the desktop app is tray-resident, so
   // this view can stay mounted across midnight. Captured once, it would
   // keep yesterday's date and silently mis-group Overdue/Today/This week.
-  $: today = $todayStore;
+  let today = $derived($todayStore);
 
   // Agenda's second view mode alongside the flat list. Same underlying
   // getAllTasksDue() query, just re-laid out. Per-device preference
   // (localStorage), same as every other view-mode toggle.
   const VIEW_KEY = 'offlog_agenda_view';
   const storedMode = typeof localStorage !== 'undefined' ? localStorage.getItem(VIEW_KEY) : null;
-  let mode: 'list' | 'month' = storedMode === 'month' ? 'month' : 'list';
+  let mode = $state.raw<'list' | 'month'>(storedMode === 'month' ? 'month' : 'list');
   function setMode(m: 'list' | 'month') { mode = m; localStorage.setItem(VIEW_KEY, m); }
 
-  let weekStartsMonday = getWeekStartsMonday();
+  let weekStartsMonday = $state.raw(getWeekStartsMonday());
   onMount(() => {
     const sync = () => (weekStartsMonday = getWeekStartsMonday());
     window.addEventListener(WEEK_START_CHANGED, sync);
@@ -51,15 +57,11 @@
   function toDateStr(d: Date): string {
     return localDateStr(d);
   }
-  // A reactive lookup, not a plain function called from the template: a
-  // `tasksOnDay(day)` call inside {#each monthGridDays as day} references
-  // only `tasksOnDay` and `day` as far as the compiler is concerned, not
-  // `all` (hidden in the function body), so the grid never re-renders once
-  // `all` loads async. `$:` makes the `all` dependency explicit.
-  $: tasksByDate = all.reduce<Record<string, DueTask[]>>((acc, t) => {
+  // Grouped once per load, not filtered again for every cell.
+  let tasksByDate = $derived(all.reduce<Record<string, DueTask[]>>((acc, t) => {
     if (t.due_date) (acc[t.due_date] ??= []).push(t);
     return acc;
-  }, {});
+  }, {}));
 
   // Month grid. Each cell shows a priority-colored dot per task always,
   // plus a short title chip on wider viewports only (see .month-titles
@@ -67,32 +69,32 @@
   // this density, so month cells never try to fit titles below 700px;
   // tapping a day opens its tasks in the panel below the grid instead,
   // same interaction on every platform.
-  let monthOffset = 0;
-  let selectedDay: string | null = null;
+  let monthOffset = $state(0);
+  let selectedDay = $state<string | null>(null);
   const DOW_MONDAY_FIRST = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const DOW_SUNDAY_FIRST = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  $: orderedDayNames = weekStartsMonday ? DOW_MONDAY_FIRST : DOW_SUNDAY_FIRST;
-  $: monthAnchor = (() => {
+  let orderedDayNames = $derived(weekStartsMonday ? DOW_MONDAY_FIRST : DOW_SUNDAY_FIRST);
+  let monthAnchor = $derived((() => {
     const d = new Date(`${today}T12:00:00`);
     d.setDate(1);
     d.setHours(0, 0, 0, 0);
     d.setMonth(d.getMonth() + monthOffset);
     return d;
-  })();
-  $: monthLabel = monthAnchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  $: monthLeadDays = daysSinceWeekStart(monthAnchor, weekStartsMonday);
-  $: monthDaysInMonth = new Date(monthAnchor.getFullYear(), monthAnchor.getMonth() + 1, 0).getDate();
-  $: monthGridLength = Math.ceil((monthLeadDays + monthDaysInMonth) / 7) * 7;
-  $: monthGridStart = (() => {
+  })());
+  let monthLabel = $derived(monthAnchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
+  let monthLeadDays = $derived(daysSinceWeekStart(monthAnchor, weekStartsMonday));
+  let monthDaysInMonth = $derived(new Date(monthAnchor.getFullYear(), monthAnchor.getMonth() + 1, 0).getDate());
+  let monthGridLength = $derived(Math.ceil((monthLeadDays + monthDaysInMonth) / 7) * 7);
+  let monthGridStart = $derived((() => {
     const d = new Date(monthAnchor);
     d.setDate(d.getDate() - monthLeadDays);
     return d;
-  })();
-  $: monthGridDays = Array.from({ length: monthGridLength }, (_, i) => {
+  })());
+  let monthGridDays = $derived(Array.from({ length: monthGridLength }, (_, i) => {
     const d = new Date(monthGridStart);
     d.setDate(d.getDate() + i);
     return d;
-  });
+  }));
   function inCurrentMonth(d: Date): boolean { return d.getMonth() === monthAnchor.getMonth(); }
   function monthPrev() { monthOffset -= 1; }
   function monthNext() { monthOffset += 1; }
@@ -105,7 +107,7 @@
   // template guard into an event-handler closure, so the type stays
   // string|null there. Guarding here is honest; asserting non-null at the
   // call site would just be hiding it.
-  function addCardOnDay(dStr: string | null) { if (dStr) dispatch('addTask', dStr); }
+  function addCardOnDay(dStr: string | null) { if (dStr) onaddTask?.(dStr); }
 
   // From `today`, not the clock, so a view left open into a new week moves on with it.
   function endOfWeek(monday: boolean, day: string): string {
@@ -113,7 +115,7 @@
     d.setDate(d.getDate() + (6 - daysSinceWeekStart(d, monday)));
     return localDateStr(d);
   }
-  $: weekEnd = endOfWeek(weekStartsMonday, today);
+  let weekEnd = $derived(endOfWeek(weekStartsMonday, today));
 
   async function load() { all = await getAllTasksDue(); }
 
@@ -123,23 +125,23 @@
     return unsub;
   });
 
-  $: overdue   = all.filter(t => t.due_date! < today);
-  $: dueToday  = all.filter(t => t.due_date === today);
-  $: tomorrow = (() => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() + 1); return localDateStr(d); })();
-  $: dueTomorrow = all.filter(t => t.due_date === tomorrow);
-  $: thisWeek  = all.filter(t => t.due_date! > tomorrow && t.due_date! <= weekEnd);
-  $: later     = all.filter(t => t.due_date! > tomorrow && t.due_date! > weekEnd);
+  let overdue   = $derived(all.filter(t => t.due_date! < today));
+  let dueToday  = $derived(all.filter(t => t.due_date === today));
+  let tomorrow = $derived((() => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() + 1); return localDateStr(d); })());
+  let dueTomorrow = $derived(all.filter(t => t.due_date === tomorrow));
+  let thisWeek  = $derived(all.filter(t => t.due_date! > tomorrow && t.due_date! <= weekEnd));
+  let later     = $derived(all.filter(t => t.due_date! > tomorrow && t.due_date! > weekEnd));
   // "3d overdue · Wed 25 Nov" → ["3d overdue", " · Wed 25 Nov"]: only the
   // first part carries the overdue colour.
   function lateParts(due: string, day: string): [string, string] {
     const [lateBy, ...when] = dueLabelLong(due, day).split(' · ');
     return [lateBy, when.length ? ' · ' + when.join(' · ') : ''];
   }
-  $: summary = [
+  let summary = $derived([
     overdue.length && `${overdue.length} overdue`,
     dueToday.length && `${dueToday.length} today`,
     (dueTomorrow.length + thisWeek.length + later.length) && `${dueTomorrow.length + thisWeek.length + later.length} coming up`,
-  ].filter(Boolean).join(', ') || 'Nothing due';
+  ].filter(Boolean).join(', ') || 'Nothing due');
 
   function openDetail(t: DueTask) {
     detailOpenSession++;
@@ -159,9 +161,9 @@
 
   // Overdue's Move all to today and Complete all (shared/overdueActions.ts,
   // the same as the phone's Overdue screen), each with Undo.
-  let busyAll = false, bulkRun = 0;
-  $: movableOverdue = movableToToday(overdue);
-  $: finishableOverdue = completable(overdue, $projects);
+  let busyAll = $state(false), bulkRun = 0;
+  let movableOverdue = $derived(movableToToday(overdue));
+  let finishableOverdue = $derived(completable(overdue, $projects));
   async function runAll(action: keyof typeof BULK_TEXT, of: number, run: () => Promise<BulkResult>) {
     if (busyAll) return;
     busyAll = true;
@@ -204,7 +206,7 @@
 <div class="agenda">
   <div class="fluid-stage over-scroll">
   <div class="agenda-header fluid-panel view-head">
-    <button class="hamburger" on:click={() => dispatch('menu')} aria-label="Menu">
+    <button class="hamburger" onclick={() => onmenu?.()} aria-label="Menu">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
     </button>
     <div class="title-block">
@@ -214,12 +216,12 @@
     <div class="agenda-header-actions">
       <!-- Same Command Palette button/icon as List view's top bar; Agenda
            has its own header rather than the shared board-header. -->
-      <button class="palette-btn cmd-entry" on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+      <button class="palette-btn cmd-entry" onclick={() => onsearch?.()} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">{@html ICON.palette}</svg>
       </button>
       <div class="mode-toggle">
-        <button class="mode-btn" class:active={mode === 'list'} class:is-selected={mode === 'list'} aria-pressed={mode === 'list'} on:click={() => setMode('list')}>List</button>
-        <button class="mode-btn" class:active={mode === 'month'} class:is-selected={mode === 'month'} aria-pressed={mode === 'month'} on:click={() => setMode('month')}>Month</button>
+        <button class="mode-btn" class:active={mode === 'list'} class:is-selected={mode === 'list'} aria-pressed={mode === 'list'} onclick={() => setMode('list')}>List</button>
+        <button class="mode-btn" class:active={mode === 'month'} class:is-selected={mode === 'month'} aria-pressed={mode === 'month'} onclick={() => setMode('month')}>Month</button>
       </div>
     </div>
   </div>
@@ -228,12 +230,12 @@
   {#if mode === 'month'}
     <div class="month-nav">
       <div class="month-nav-center">
-        <button class="cal-nav-btn" on:click={monthPrev} aria-label="Previous month">‹</button>
+        <button class="cal-nav-btn" onclick={monthPrev} aria-label="Previous month">‹</button>
         <span class="cal-label">{monthLabel}</span>
-        <button class="cal-nav-btn" on:click={monthNext} aria-label="Next month">›</button>
+        <button class="cal-nav-btn" onclick={monthNext} aria-label="Next month">›</button>
       </div>
       {#if monthOffset !== 0}
-        <button class="month-today-btn" on:click={goToTodayMonth}>Today</button>
+        <button class="month-today-btn" onclick={goToTodayMonth}>Today</button>
       {/if}
     </div>
     <div class="month-scroll" class:fill={!selectedDay}>
@@ -247,7 +249,7 @@
             class:today={dStr === today}
             class:out-month={!inCurrentMonth(day)}
             class:selected={dStr === selectedDay}
-            on:click={() => toggleSelectedDay(dStr)}
+            onclick={() => toggleSelectedDay(dStr)}
           >
             <div class="month-daynum-row">
               <span class="month-daynum">{day.getDate()}</span>
@@ -274,7 +276,7 @@
         <div class="month-day-panel glass flat" in:slide={revealIn} out:slide={revealOut}>
           <div class="month-day-panel-head">
             <span>{fmtDay(dayOf(selectedDay), { weekday: true })}</span>
-            <button class="month-day-close" on:click={() => selectedDay = null} aria-label="Close">×</button>
+            <button class="month-day-close" onclick={() => selectedDay = null} aria-label="Close">×</button>
           </div>
           {#if (tasksByDate[selectedDay] ?? []).length === 0}
             <div class="empty">No tasks due this day.</div>
@@ -285,10 +287,10 @@
                 title={PRIO_LABEL[t.priority]}
                 role="button"
                 tabindex="0"
-                on:click={() => openDetail(t)}
-                on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
+                onclick={() => openDetail(t)}
+                onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
               >
-                <button class="circle" on:click|stopPropagation={() => markDone(t)} title="Mark done" aria-label="Mark done"></button>
+                <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
                 <div class="task-body">
                   <span class="task-title">{t.title}</span>
                   <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -297,7 +299,7 @@
               </div>
             {/each}
           {/if}
-          <button class="month-add-card-btn" on:click={() => addCardOnDay(selectedDay)}>
+          <button class="month-add-card-btn" onclick={() => addCardOnDay(selectedDay)}>
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/>
             </svg>
@@ -314,17 +316,17 @@
 
       {#if overdue.length}
         <section class="glass flat">
-          <div class="group-label overdue-label">Overdue <span class="badge-count">{overdue.length}</span>{#if movableOverdue.length || finishableOverdue.length}<span class="group-acts">{#if movableOverdue.length}<button class="group-act" on:click={moveAllOverdue} disabled={busyAll}>Move all to today</button>{/if}{#if finishableOverdue.length}<button class="group-act" on:click={finishAllOverdue} disabled={busyAll}>Complete all</button>{/if}</span>{/if}</div>
+          <div class="group-label overdue-label">Overdue <span class="badge-count">{overdue.length}</span>{#if movableOverdue.length || finishableOverdue.length}<span class="group-acts">{#if movableOverdue.length}<button class="group-act" onclick={moveAllOverdue} disabled={busyAll}>Move all to today</button>{/if}{#if finishableOverdue.length}<button class="group-act" onclick={finishAllOverdue} disabled={busyAll}>Complete all</button>{/if}</span>{/if}</div>
           {#each overdue as t (t._id)}
             <div
               class="task-row"
               title={PRIO_LABEL[t.priority]}
               role="button"
               tabindex="0"
-              on:click={() => openDetail(t)}
-              on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
+              onclick={() => openDetail(t)}
+              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" on:click|stopPropagation={() => markDone(t)} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -345,10 +347,10 @@
               title={PRIO_LABEL[t.priority]}
               role="button"
               tabindex="0"
-              on:click={() => openDetail(t)}
-              on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
+              onclick={() => openDetail(t)}
+              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" on:click|stopPropagation={() => markDone(t)} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -368,10 +370,10 @@
               title={PRIO_LABEL[t.priority]}
               role="button"
               tabindex="0"
-              on:click={() => openDetail(t)}
-              on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
+              onclick={() => openDetail(t)}
+              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" on:click|stopPropagation={() => markDone(t)} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -391,10 +393,10 @@
               title={PRIO_LABEL[t.priority]}
               role="button"
               tabindex="0"
-              on:click={() => openDetail(t)}
-              on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
+              onclick={() => openDetail(t)}
+              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" on:click|stopPropagation={() => markDone(t)} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -415,10 +417,10 @@
               title={PRIO_LABEL[t.priority]}
               role="button"
               tabindex="0"
-              on:click={() => openDetail(t)}
-              on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
+              onclick={() => openDetail(t)}
+              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" on:click|stopPropagation={() => markDone(t)} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -440,8 +442,8 @@
     <CardDetail
       task={detailTask}
       project={detailProject}
-      on:close={async () => { detailTask = null; detailProject = null; await load(); }}
-      on:openRelated={(e) => openRelatedTask(e.detail)}
+      onclose={async () => { detailTask = null; detailProject = null; await load(); }}
+      onopenRelated={(v) => openRelatedTask(v)}
     />
   {/key}
 {/if}

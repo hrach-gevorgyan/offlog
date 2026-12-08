@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   // Edit a project's statuses: rename in place, reorder, archive a status's
   // tasks, remove one, add one. Done is positional, so any change to which
   // status is last says what it does to done-ness.
@@ -12,16 +13,20 @@
   import TopBar from './TopBar.svelte';
   import Sheet from './Sheet.svelte';
 
-  export let id: string;
+  interface Props {
+    id: string;
+  }
 
-  $: project = $projects.find(p => p._id === id) ?? null;
-  $: if (project && $activeProjectId !== id) { activeSpaceId.set(project.space_id); activeProjectId.set(id); }
-  $: mine = $activeProjectId === id ? $projectTasks : [];
-  $: count = (cid: string) => mine.filter(t => t.column_id === cid).length;
+  let { id }: Props = $props();
+
+  let project = $derived($projects.find(p => p._id === id) ?? null);
+  watch(() => [project, $activeProjectId, id], () => { if (project && $activeProjectId !== id) { activeSpaceId.set(project.space_id); activeProjectId.set(id); } });
+  let mine = $derived($activeProjectId === id ? $projectTasks : []);
+  let count = $derived((cid: string) => mine.filter(t => t.column_id === cid).length);
 
   // Typed names not yet saved: leaving the screen (Android back with the
   // field focused) fires no change event, so these are saved on the way out.
-  let drafts: Record<string, string> = {};
+  let drafts = $state<Record<string, string>>({});
   async function rename(c: Column, e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const name = input.value.trim();
@@ -113,7 +118,7 @@
     }
   }
 
-  let newName = '';
+  let newName = $state('');
   async function add() {
     const name = newName.trim();
     if (!project || !name) return;
@@ -130,11 +135,11 @@
   }
 
   // Per-status menu; {#key} bumped on every open (Sheet rule).
-  let menu: Column | null = null, session = 0, confirming = false;
-  let sheet: Sheet;
+  let menu = $state.raw<Column | null>(null), session = $state(0), confirming = $state(false);
+  let sheet = $state<Sheet>()!;
   function openMenu(c: Column) { menu = c; confirming = false; session++; }
-  $: mi = menu && project ? project.columns.findIndex(c => c.id === menu!.id) : -1;
-  $: mc = project && mi >= 0 ? project.columns[mi] : null;
+  let mi = $derived(menu && project ? project.columns.findIndex(c => c.id === menu!.id) : -1);
+  let mc = $derived(project && mi >= 0 ? project.columns[mi] : null);
   function pick(fn: () => void) { sheet.close(); fn(); }
 </script>
 
@@ -144,33 +149,33 @@
     {#each project.columns as c (c.id)}
       <div class="p-row st">
         <input class="name" value={c.name} aria-label="Name of {c.name}" enterkeyhint="done"
-          on:input={e => (drafts[c.id] = e.currentTarget.value)} on:change={e => rename(c, e)} on:keydown={e => e.key === 'Enter' && e.currentTarget.blur()} />
+          oninput={e => (drafts[c.id] = e.currentTarget.value)} onchange={e => rename(c, e)} onkeydown={e => e.key === 'Enter' && e.currentTarget.blur()} />
         <span class="n">{count(c.id)}</span>
-        <button class="p-ib" aria-label="More for {c.name}" on:click={() => openMenu(c)}>{@html I.more}</button>
+        <button class="p-ib" aria-label="More for {c.name}" onclick={() => openMenu(c)}>{@html I.more}</button>
       </div>
     {/each}
     <div class="p-row st">
-      <input class="name" bind:value={newName} placeholder="Add a status" aria-label="New status name" enterkeyhint="done" on:keydown={e => e.key === 'Enter' && add()} />
-      <button class="p-tbtn" disabled={!newName.trim()} on:click={add}>Add</button>
+      <input class="name" bind:value={newName} placeholder="Add a status" aria-label="New status name" enterkeyhint="done" onkeydown={e => e.key === 'Enter' && add()} />
+      <button class="p-tbtn" disabled={!newName.trim()} onclick={add}>Add</button>
     </div>
   </div>
 
   {#if menu}
     {@const c = mc ?? menu}
     {#key session}
-      <Sheet bind:this={sheet} title={confirming ? `Remove ${c.name}?` : c.name} on:close={() => (menu = null)}>
+      <Sheet bind:this={sheet} title={confirming ? `Remove ${c.name}?` : c.name} onclose={() => (menu = null)}>
         {#if !confirming}
           <div class="p-group">
-            {#if mi > 0}<button class="p-row" on:click={() => pick(() => move(mi, -1))}>Move up</button>{/if}
-            {#if mi >= 0 && mi < project.columns.length - 1}<button class="p-row" on:click={() => pick(() => move(mi, 1))}>Move down</button>{/if}
-            <button class="p-row" disabled={!count(c.id)} on:click={() => pick(() => archiveAll(c))}>Archive all its tasks</button>
+            {#if mi > 0}<button class="p-row" onclick={() => pick(() => move(mi, -1))}>Move up</button>{/if}
+            {#if mi >= 0 && mi < project.columns.length - 1}<button class="p-row" onclick={() => pick(() => move(mi, 1))}>Move down</button>{/if}
+            <button class="p-row" disabled={!count(c.id)} onclick={() => pick(() => archiveAll(c))}>Archive all its tasks</button>
           </div>
-          <div class="p-group"><button class="p-row danger" disabled={project.columns.length < 2} on:click={() => (confirming = true)}>Remove status</button></div>
+          <div class="p-group"><button class="p-row danger" disabled={project.columns.length < 2} onclick={() => (confirming = true)}>Remove status</button></div>
           {#if mi === project.columns.length - 1}<p class="p-say">This is the last status, so its tasks count as done.</p>{/if}
         {:else}
           <p class="p-say">{removeWarning(c)}</p>
-          <button class="p-go danger" on:click={() => pick(() => remove(c))}>Remove status</button>
-          <button class="p-row cancel" on:click={() => (confirming = false)}>Cancel</button>
+          <button class="p-go danger" onclick={() => pick(() => remove(c))}>Remove status</button>
+          <button class="p-row cancel" onclick={() => (confirming = false)}>Cancel</button>
         {/if}
       </Sheet>
     {/key}

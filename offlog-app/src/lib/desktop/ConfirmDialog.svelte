@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, dialogIn, dialogOut } from '../motion';
   import { confirmRequest } from '../confirm';
@@ -12,21 +13,23 @@
   // `pendingResult` carries which button was pressed through the async
   // history.back() -> popstate round-trip, since the promise resolves
   // inside the registered close callback, not synchronously in respond().
-  let popLayer: (() => void) | null = null;
-  let pendingResult = false;
+  let popLayer = $state<(() => void) | null>(null);
+  let pendingResult = $state(false);
 
-  $: if ($confirmRequest && !popLayer) {
-    // Reset per dialog: a dismissal (back, closeAll) must answer "no", never
-    // the button pressed on a previous dialog.
-    pendingResult = false;
-    popLayer = closeOnBack(() => {
-      const result = pendingResult;
+  watch(() => [$confirmRequest, popLayer], () => {
+    if ($confirmRequest && !popLayer) {
+      // Reset per dialog: a dismissal (back, closeAll) must answer "no", never
+      // the button pressed on a previous dialog.
       pendingResult = false;
-      $confirmRequest?.resolve(result);
-      confirmRequest.set(null);
-      popLayer = null;
-    });
-  }
+      popLayer = closeOnBack(() => {
+        const result = pendingResult;
+        pendingResult = false;
+        $confirmRequest?.resolve(result);
+        confirmRequest.set(null);
+        popLayer = null;
+      });
+    }
+  });
 
   function respond(v: boolean) {
     pendingResult = v;
@@ -42,17 +45,17 @@
   }
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window onkeydown={onWindowKeydown}/>
 
 {#if $confirmRequest}
-  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-  <div class="confirm-scrim" on:click|self={() => respond(false)} in:fade={scrimIn} out:fade={scrimOut}></div>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="confirm-scrim" onclick={(e) => { if (e.target === e.currentTarget) respond(false); }} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" use:trapFocus in:dialogIn out:dialogOut>
     <p class="confirm-msg" id="confirm-msg">{$confirmRequest.message}</p>
     <div class="confirm-actions">
-      <button class="cancel-btn" on:click={() => respond(false)}>{$confirmRequest.cancelLabel}</button>
-      <!-- svelte-ignore a11y-autofocus -->
-      <button class="ok-btn" class:danger={$confirmRequest.danger} on:click={() => respond(true)} autofocus>
+      <button class="cancel-btn" onclick={() => respond(false)}>{$confirmRequest.cancelLabel}</button>
+      <!-- svelte-ignore a11y_autofocus -->
+      <button class="ok-btn" class:danger={$confirmRequest.danger} onclick={() => respond(true)} autofocus>
         {$confirmRequest.confirmLabel}
       </button>
     </div>

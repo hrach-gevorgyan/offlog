@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createEventDispatcher, tick } from 'svelte';
+  import { tick } from 'svelte';
   import { fly } from 'svelte/transition';
   import { popIn, popOut } from '../motion';
 
@@ -11,24 +11,33 @@
   // stops propagation so it only closes this popover, not a parent modal
   // it happens to be opened inside of.
   // dotColor is optional and additive -- every existing caller omits it and
-  // renders exactly as before. Only priority currently sets it.
-  export let options: { value: string; label: string; group?: string; dotColor?: string }[] = [];
-  export let value: string;
-  export let placeholder = 'Select…';
-  export let placement: 'up' | 'down' = 'down';
-  export let disabled = false;
-  // Names the control for screen readers when no visible <label> does.
-  export let ariaLabel: string | undefined = undefined;
 
-  const dispatch = createEventDispatcher<{ change: string }>();
+  interface Props {
+    // renders exactly as before. Only priority currently sets it.
+    options?: { value: string; label: string; group?: string; dotColor?: string }[];
+    value: string;
+    placeholder?: string;
+    placement?: 'up' | 'down';
+    disabled?: boolean;
+    // Names the control for screen readers when no visible <label> does.
+    ariaLabel?: string | undefined;
+    onchange?: (detail: string) => void;
+  }
 
-  let open = false;
-  let triggerEl: HTMLButtonElement;
-  let panelEl: HTMLDivElement;
-  let highlighted = 0;
+  let {
+    options = [],
+    value = $bindable(),
+    placeholder = 'Select…',
+    placement = 'down',
+    disabled = false,
+    ariaLabel = undefined,
+    onchange
+  }: Props = $props();
 
-  $: selected = options.find(o => o.value === value);
-  $: grouped = groupOptions(options);
+  let open = $state(false);
+  let triggerEl = $state<HTMLButtonElement>()!;
+  let panelEl = $state<HTMLDivElement>()!;
+  let highlighted = $state(0);
 
   function groupOptions(opts: typeof options): [string, typeof options][] {
     const groups = new Map<string, typeof options>();
@@ -55,7 +64,7 @@
 
   function choose(o: { value: string }) {
     value = o.value;
-    dispatch('change', o.value);
+    onchange?.(o.value);
     close();
   }
 
@@ -80,9 +89,11 @@
     if (triggerEl?.contains(t) || panelEl?.contains(t)) return;
     close();
   }
+  let selected = $derived(options.find(o => o.value === value));
+  let grouped = $derived(groupOptions(options));
 </script>
 
-<svelte:window on:click={onWindowClick} />
+<svelte:window onclick={onWindowClick} />
 
 <div class="custom-select">
   <button
@@ -91,8 +102,8 @@
     class:cs-disabled={disabled}
     bind:this={triggerEl}
     {disabled}
-    on:click={toggle}
-    on:keydown={onTriggerKey}
+    onclick={toggle}
+    onkeydown={onTriggerKey}
     aria-haspopup="listbox"
     aria-expanded={open}
     aria-label={ariaLabel ? `${ariaLabel}: ${selected?.label ?? placeholder}` : undefined}
@@ -102,7 +113,7 @@
   </button>
 
   {#if open}
-    <div class="cs-panel glass pop" class:placement-up={placement === 'up'} bind:this={panelEl} role="listbox" tabindex="-1" on:keydown={onPanelKey} in:fly={popIn} out:fly={popOut}>
+    <div class="cs-panel glass pop" class:placement-up={placement === 'up'} bind:this={panelEl} role="listbox" tabindex="-1" onkeydown={onPanelKey} in:fly={popIn} out:fly={popOut}>
       {#each grouped as [group, opts] (group)}
         {#if group}<div class="cs-group-label">{group}</div>{/if}
         {#each opts as o (o.value)}
@@ -114,8 +125,8 @@
             class:highlighted={idx === highlighted}
             role="option"
             aria-selected={o.value === value}
-            on:click={() => choose(o)}
-            on:mouseenter={() => highlighted = idx}
+            onclick={() => choose(o)}
+            onmouseenter={() => highlighted = idx}
           >{#if o.dotColor}<span class="cs-dot" style="background:{o.dotColor}"></span>{/if}{o.label}</button>
         {/each}
       {/each}

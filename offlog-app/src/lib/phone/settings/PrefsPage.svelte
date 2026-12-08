@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../../watch.svelte';
   // The phone settings pages. Appearance reuses shared/AppearanceSettings;
   // the page carries SettingsPanel's state and handlers for one category at a time,
   // so every setting keeps its exact behaviour; only the chrome is phone.
@@ -36,7 +37,11 @@
   import { closeOnBack } from '../../modalStack';
   import { rowTaps } from './rowTaps';
 
-  export let page: string;
+  interface Props {
+    page: string;
+  }
+
+  let { page }: Props = $props();
 
   const TITLE: Record<string, string> = {
     appearance: 'Appearance', notifications: 'Notifications',
@@ -44,40 +49,40 @@
   };
 
   // ── Appearance ──
-  let themeMode: ThemeMode = getThemeMode();
+  let themeMode = $state.raw<ThemeMode>(getThemeMode());
   function selectThemeMode(mode: ThemeMode) { themeMode = mode; setThemeMode(mode); }
-  let highContrast = getHighContrast();
+  let highContrast = $state.raw(getHighContrast());
   function toggleHighContrast() { highContrast = !highContrast; setHighContrast(highContrast); }
-  let reduceMotion = getReduceMotion();
+  let reduceMotion = $state.raw(getReduceMotion());
   function toggleReduceMotion() { reduceMotion = !reduceMotion; setReduceMotion(reduceMotion); }
-  let reduceTransparency = getReduceTransparency();
+  let reduceTransparency = $state.raw(getReduceTransparency());
   function toggleReduceTransparency() { reduceTransparency = !reduceTransparency; setReduceTransparency(reduceTransparency); }
-  let hapticsEnabled = isHapticsEnabled();
+  let hapticsEnabled = $state.raw(isHapticsEnabled());
   function toggleHaptics() { hapticsEnabled = !hapticsEnabled; setHapticsEnabled(hapticsEnabled); }
   async function copyFeedbackEmail() {
     if (await copyText(FEEDBACK_EMAIL)) showToast('Email address copied');
     else showError('Could not copy the address. Please try again.');
   }
 
-  let weekStartsMonday = getWeekStartsMonday();
+  let weekStartsMonday = $state.raw(getWeekStartsMonday());
   function setWeekStart(monday: boolean) { weekStartsMonday = monday; setWeekStartsMonday(monday); }
-  let timeFormat24h = getTimeFormat24h();
+  let timeFormat24h = $state.raw(getTimeFormat24h());
   function setTimeFormat(is24h: boolean) { timeFormat24h = is24h; setTimeFormat24h(is24h); }
 
   // ── Notifications ──
   const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
-  let notificationsEnabled = getNotificationsEnabled();
+  let notificationsEnabled = $state.raw(getNotificationsEnabled());
   function toggleNotificationsEnabled() {
     notificationsEnabled = !notificationsEnabled;
     setNotificationsEnabled(notificationsEnabled);
     rescheduleAll().catch(() => {});
   }
-  let defaultReminderTime = getDefaultReminderTime();
-  function saveDefaultReminderTime(e: CustomEvent<string>) {
-    defaultReminderTime = e.detail;
+  let defaultReminderTime = $state.raw(getDefaultReminderTime());
+  function saveDefaultReminderTime(time: string) {
+    defaultReminderTime = time;
     setDefaultReminderTime(defaultReminderTime);
   }
-  let quietHours = getQuietHours();
+  let quietHours = $state.raw(getQuietHours());
   // rescheduleAll() re-applies quiet hours to reminders already pending.
   function saveQuietHours(patch: Partial<typeof quietHours>) {
     quietHours = { ...quietHours, ...patch };
@@ -89,7 +94,7 @@
   onMount(() => { if (isAndroid && page === 'notifications') checkExactAlarmPermission(); });
 
   // ── App lock ──
-  let appLockEnabled = isAppLockEnabled();
+  let appLockEnabled = $state.raw(isAppLockEnabled());
   // The lock screen's "Forgot PIN?" clears the PIN while this page may be open.
   function onAppLockChanged() {
     appLockEnabled = isAppLockEnabled();
@@ -99,17 +104,17 @@
     window.addEventListener(APP_LOCK_CHANGED, onAppLockChanged);
     return () => window.removeEventListener(APP_LOCK_CHANGED, onAppLockChanged);
   });
-  let lockTimeoutStr = String(getAppLockTimeoutMinutes());
-  let showPinForm = false;
-  let newPin = '';
-  let confirmPin = '';
-  let pinHint = '';
-  let pinError = '';
-  let pinSaving = false;
+  let lockTimeoutStr = $state.raw(String(getAppLockTimeoutMinutes()));
+  let showPinForm = $state(false);
+  let newPin = $state('');
+  let confirmPin = $state('');
+  let pinHint = $state('');
+  let pinError = $state('');
+  let pinSaving = $state(false);
   // The plaintext recovery code is never stored: this is the only time it
   // can be shown.
-  let newRecoveryCode: string | null = null;
-  let recoveryCopied = false;
+  let newRecoveryCode = $state<string | null>(null);
+  let recoveryCopied = $state(false);
 
   async function copyRecoveryCode() {
     if (!newRecoveryCode || !(await copyText(newRecoveryCode))) return;
@@ -158,17 +163,17 @@
   }
   onDestroy(() => { destroyed = true; });
 
-  let privacyScreenEnabled = isPrivacyScreenEnabled();
+  let privacyScreenEnabled = $state.raw(isPrivacyScreenEnabled());
   function togglePrivacyScreen() {
     privacyScreenEnabled = !privacyScreenEnabled;
     setPrivacyScreenEnabled(privacyScreenEnabled);
     syncPrivacyScreen();
   }
 
-  let biometricEnabled = isAppLockBiometricEnabled();
-  let biometricError = '';
-  let biometricBusy = false;
-  let biometricNoneEnrolled = false;
+  let biometricEnabled = $state.raw(isAppLockBiometricEnabled());
+  let biometricError = $state('');
+  let biometricBusy = $state(false);
+  let biometricNoneEnrolled = $state(false);
   // Enabling needs a real successful prompt, so a device with nothing
   // enrolled never ends up "enabled" with no way to unlock.
   async function toggleBiometric() {
@@ -235,7 +240,7 @@
 
   // Change and Remove both go through ConfirmPinGate; entering the current
   // PIN is the confirmation.
-  let pinGateMode: 'change' | 'remove' | null = null;
+  let pinGateMode = $state.raw<'change' | 'remove' | null>(null);
   function onPinGateVerified() {
     const mode = pinGateMode;
     pinGateMode = null;
@@ -252,17 +257,15 @@
 
   // Set by the Check and repair row; the sheet clears it once its outro has
   // played.
-  let showMaintenanceModal = false;
+  let showMaintenanceModal = $state(false);
   // Sheet calls closeOnBack() at setup, so each real open needs a fresh {#key}.
-  let maintSession = 0, importSession = 0;
-  let scopeOpen = false, scopeSession = 0;
+  let maintSession = $state(0), importSession = $state(0);
+  let scopeOpen = $state(false), scopeSession = $state(0);
   function openScope() { scopeSession++; scopeOpen = true; }
-  let wasMaint = false, wasImport = false;
-  $: { if (showMaintenanceModal && !wasMaint) maintSession++; wasMaint = showMaintenanceModal; }
-  $: { if (importPreview && !wasImport) importSession++; wasImport = !!importPreview; }
+  let wasMaint = $state(false), wasImport = $state(false);
 
   // ── Backup & storage ──
-  let breakdown: StorageBreakdown | null = null;
+  let breakdown = $state.raw<StorageBreakdown | null>(null);
   async function loadBreakdown() {
     try {
       breakdown = await getStorageBreakdown();
@@ -270,11 +273,11 @@
       showError('Could not load storage usage. Please try again.');
     }
   }
-  let storageUsed = '';
+  let storageUsed = $state('');
   // The automatic backups sit outside the database the estimate measures.
-  let backupUsage: { count: number; bytes: number } | null = null;
-  let storagePercent = 0;
-  let storageAvailable = true;
+  let backupUsage = $state.raw<{ count: number; bytes: number } | null>(null);
+  let storagePercent = $state(0);
+  let storageAvailable = $state(true);
   async function loadStorage() {
     try {
       if (navigator.storage?.estimate) {
@@ -296,13 +299,13 @@
   });
 
   // Restore parses and previews counts before anything is written.
-  let importStatus = '';
+  let importStatus = $state('');
   let pendingImportDocs: ImportedDoc[] | null = null;
-  let importPreview: { toCreate: number; toSkip: number; byType: Record<string, number> } | null = null;
-  let importFileName = '';
-  let importFileModified = '';
+  let importPreview = $state.raw<{ toCreate: number; toSkip: number; byType: Record<string, number> } | null>(null);
+  let importFileName = $state('');
+  let importFileModified = $state('');
   // Blocks a second restore from starting while one is still writing.
-  let importBusy = false;
+  let importBusy = $state(false);
 
   function handleImport() {
     if (importBusy) return;
@@ -321,7 +324,7 @@
 
   // The daily safety copies kept on this device, newest first; one opens in
   // the same preview as a picked file.
-  let autoBackups: AutoBackupFile[] = [];
+  let autoBackups = $state.raw<AutoBackupFile[]>([]);
   listAutoBackups().then(l => (autoBackups = l), () => {});
   async function openAutoBackup(b: AutoBackupFile) {
     if (importBusy) return;
@@ -354,12 +357,11 @@
     importBusy = false;
   }
 
-  let autoBackupEnabled = isAutoBackupEnabled();
+  let autoBackupEnabled = $state.raw(isAutoBackupEnabled());
   let lastAutoBackupAt = getLastAutoBackupAt();
   function toggleAutoBackup() { autoBackupEnabled = !autoBackupEnabled; setAutoBackupEnabled(autoBackupEnabled); }
 
-  let backupScope = ''; // '' = everything
-  $: backupScopeOptions = [{ value: '', label: 'Everything' }, ...$projectsStore.map(p => ({ value: p._id!, label: p.name }))];
+  let backupScope = $state(''); // '' = everything
   async function doBackup() {
     try {
       const docs = backupScope
@@ -381,16 +383,16 @@
   }
 
   // ── Advanced ──
-  let appVersion = '';
+  let appVersion = $state('');
   if (isNativePlatform()) {
     import('@capacitor/app').then(({ App }) => App.getInfo()).then(info => { appVersion = info.version; }).catch(() => {});
   }
-  let maintRunning = false;
-  let maintSteps: MaintStep[] = freshMaintSteps();
-  let maintRemainingIssues: IntegrityIssue[] = [];
+  let maintRunning = $state(false);
+  let maintSteps = $state.raw<MaintStep[]>(freshMaintSteps());
+  let maintRemainingIssues = $state.raw<IntegrityIssue[]>([]);
   // Cooperative: the step already running still finishes.
-  let maintCancelled = false;
-  let maintFoundIssues: IntegrityIssue[] = [];
+  let maintCancelled = $state(false);
+  let maintFoundIssues = $state.raw<IntegrityIssue[]>([]);
   function setMaintStep(key: MaintStepResult['key'], patch: Partial<MaintStep>) {
     maintSteps = maintSteps.map(s => s.key === key ? { ...s, ...patch } : s);
   }
@@ -424,7 +426,7 @@
     }
   }
   // Set while the run waits on Repair / Skip in the sheet.
-  let maintDecide: ((repair: boolean) => void) | null = null;
+  let maintDecide = $state<((repair: boolean) => void) | null>(null);
   function decideRepair(repair: boolean) {
     const fn = maintDecide;
     maintDecide = null;
@@ -437,13 +439,16 @@
   // one counts as the phone's own server.
   const ownServer = !!getSyncUrl() && !getPairedHostUuid();
   const pairedName = getPairedHostName();
-  $: allTasks = breakdown ? breakdown.activeTasks + breakdown.archivedTasks + breakdown.deletedTasks : 0;
 
   const MAINT_LABEL: Record<string, string> = {
     check: 'Check data', repair: 'Repair', history: 'Clear old history',
     trash: 'Clear old Recycle bin items', compact: 'Free up space',
   };
 
+  watch(() => showMaintenanceModal, () => { if (showMaintenanceModal && !wasMaint) maintSession++; wasMaint = showMaintenanceModal; });
+  watch(() => importPreview, () => { if (importPreview && !wasImport) importSession++; wasImport = !!importPreview; });
+  let backupScopeOptions = $derived([{ value: '', label: 'Everything' }, ...$projectsStore.map(p => ({ value: p._id!, label: p.name }))]);
+  let allTasks = $derived(breakdown ? breakdown.activeTasks + breakdown.archivedTasks + breakdown.deletedTasks : 0);
 </script>
 
 <TopBar title={TITLE[page] ?? 'Settings'} />
@@ -479,7 +484,7 @@
     <div class="adv">
       <div class="p-sec" role="heading" aria-level="2">Your data</div>
       <div class="p-group">
-        <button class="p-row" on:click={() => (showMaintenanceModal = true)}>
+        <button class="p-row" onclick={() => (showMaintenanceModal = true)}>
           <span class="ri">{@html I.wrench}</span>
           <span class="p-k"><span>Check and repair</span><span class="p-sub">Finds problems and clears old history</span></span>
           <span class="chev">{@html I.chev}</span>
@@ -492,7 +497,7 @@
       </div>
       <div class="p-sec" role="heading" aria-level="2">Sync</div>
       <div class="p-group">
-        <button class="p-row" on:click={() => push({ k: 'set', page: 'server' })}>
+        <button class="p-row" onclick={() => push({ k: 'set', page: 'server' })}>
           <span class="ri">{@html I.server}</span>
           <span class="p-k"><span>Own server</span><span class="p-sub">{ownServer ? 'In use' : pairedName ? `Not used · syncing with ${pairedName}` : 'Not used'}</span></span>
           <span class="chev">{@html I.chev}</span>
@@ -505,12 +510,12 @@
           <span class="p-k"><span>Version</span>{#if isNativePlatform()}<span class="p-sub">Updates come through the Play Store</span>{/if}</span>
           <span class="p-v">{appVersion || '—'}</span>
         </div>
-        <button class="p-row" on:click={() => push({ k: 'set', page: 'privacy' })}>
+        <button class="p-row" onclick={() => push({ k: 'set', page: 'privacy' })}>
           <span class="ri">{@html I.shield}</span>
           <span class="p-k"><span>Privacy</span><span class="p-sub">No accounts, no tracking, no cloud</span></span>
           <span class="chev">{@html I.chev}</span>
         </button>
-        <button class="p-row" on:click={() => openLink(REPO_URL)}>
+        <button class="p-row" onclick={() => openLink(REPO_URL)}>
           <span class="ri">{@html I.code}</span>
           <span class="p-k"><span>Source code</span><span class="p-sub">Open source on GitHub</span></span>
           <span class="chev">{@html I.ext}</span>
@@ -518,12 +523,12 @@
       </div>
       <div class="p-sec" role="heading" aria-level="2">Feedback</div>
       <div class="p-group">
-        <button class="p-row" on:click={() => openLink(FEEDBACK_URL)}>
+        <button class="p-row" onclick={() => openLink(FEEDBACK_URL)}>
           <span class="ri">{@html I.pen}</span>
           <span class="p-k"><span>Report a bug or idea</span><span class="p-sub">Opens GitHub</span></span>
           <span class="chev">{@html I.ext}</span>
         </button>
-        <button class="p-row" on:click={copyFeedbackEmail}>
+        <button class="p-row" onclick={copyFeedbackEmail}>
           <span class="ri">{@html I.copy}</span>
           <span class="p-k"><span>Email</span><span class="p-sub">{FEEDBACK_EMAIL}</span></span>
           <span class="p-v">Copy</span>
@@ -537,15 +542,17 @@
 
   {#if scopeOpen}
     {#key scopeSession}
-      <Sheet title="What to back up" on:close={() => (scopeOpen = false)} let:close>
-        <Pick options={backupScopeOptions} current={backupScope} on:pick={(e) => { backupScope = e.detail; close(); }} />
-      </Sheet>
+      <Sheet title="What to back up" onclose={() => (scopeOpen = false)}>
+        {#snippet children({ close })}
+            <Pick options={backupScopeOptions} current={backupScope} onpick={(v) => { backupScope = v; close(); }} />
+                  {/snippet}
+        </Sheet>
     {/key}
   {/if}
 
   {#if showMaintenanceModal}
     {#key maintSession}
-      <Sheet title="Maintenance" on:close={onMaintClosed}>
+      <Sheet title="Maintenance" onclose={onMaintClosed}>
         <div class="sh">
           <p class="p-say">Checks for problems and clears old history.</p>
           <div class="p-group">
@@ -566,8 +573,8 @@
               {/each}
               <span class="p-sub">Repair can't be undone.</span>
             </div>
-            <button class="p-go" on:click={() => decideRepair(true)}>Repair</button>
-            <button class="p-tbtn wide" on:click={() => decideRepair(false)}>Skip</button>
+            <button class="p-go" onclick={() => decideRepair(true)}>Repair</button>
+            <button class="p-tbtn wide" onclick={() => decideRepair(false)}>Skip</button>
           {:else}
             {#if maintFoundIssues.length > 0}
               <p class="p-lab">Found</p>
@@ -583,11 +590,11 @@
                 {#each maintRemainingIssues.slice(0, 8) as issue}<div>{issue.description}</div>{/each}
               </div>
             {/if}
-            <button class="p-go" on:click={runMaintenance} disabled={maintRunning}>
+            <button class="p-go" onclick={runMaintenance} disabled={maintRunning}>
               {maintRunning ? 'Running…' : maintSteps.some(s => s.status === 'done') ? 'Run again' : 'Run'}
             </button>
             {#if maintRunning}
-              <button class="p-tbtn wide" on:click={() => maintCancelled = true} disabled={maintCancelled}>
+              <button class="p-tbtn wide" onclick={() => maintCancelled = true} disabled={maintCancelled}>
                 {maintCancelled ? 'Stopping after this step…' : 'Cancel'}
               </button>
             {/if}
@@ -598,23 +605,26 @@
   {/if}
 
   {#if importPreview}
+    {@const preview = importPreview}
     {#key importSession}
-      <Sheet title="Restore from backup" on:close={cancelImport} let:close>
-        <div class="sh">
-          {#if importFileName}
-            <p class="fname"><strong>{importFileName}</strong>{#if importFileModified}&nbsp;— modified {importFileModified}{/if}</p>
-          {/if}
-          <p class="p-say">
-            Will restore <strong>{importPreview.byType.space}</strong> space{importPreview.byType.space === 1 ? '' : 's'},
-            <strong>{importPreview.byType.project}</strong> project{importPreview.byType.project === 1 ? '' : 's'},
-            <strong>{importPreview.byType.task}</strong> task{importPreview.byType.task === 1 ? '' : 's'}{#if importPreview.toSkip > 0} — <strong>{importPreview.toSkip}</strong> unrecognized entr{importPreview.toSkip === 1 ? 'y' : 'ies'} will be skipped{/if}.
-            Anything you already have that is also in this backup goes back to the backup's version, not a copy, so changes made to it since are replaced.
-            Anything created after the backup stays as it is.
-          </p>
-          <button class="p-go" on:click={() => confirmImport(close)}>Import {importPreview.toCreate} item{importPreview.toCreate === 1 ? '' : 's'}</button>
-          <button class="p-tbtn wide" on:click={close}>Cancel</button>
-        </div>
-      </Sheet>
+      <Sheet title="Restore from backup" onclose={cancelImport}>
+        {#snippet children({ close })}
+            <div class="sh">
+            {#if importFileName}
+              <p class="fname"><strong>{importFileName}</strong>{#if importFileModified}&nbsp;— modified {importFileModified}{/if}</p>
+            {/if}
+            <p class="p-say">
+              Will restore <strong>{preview.byType.space}</strong> space{preview.byType.space === 1 ? '' : 's'},
+              <strong>{preview.byType.project}</strong> project{preview.byType.project === 1 ? '' : 's'},
+              <strong>{preview.byType.task}</strong> task{preview.byType.task === 1 ? '' : 's'}{#if preview.toSkip > 0} — <strong>{preview.toSkip}</strong> unrecognized entr{preview.toSkip === 1 ? 'y' : 'ies'} will be skipped{/if}.
+              Anything you already have that is also in this backup goes back to the backup's version, not a copy, so changes made to it since are replaced.
+              Anything created after the backup stays as it is.
+            </p>
+            <button class="p-go" onclick={() => confirmImport(close)}>Import {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>
+            <button class="p-tbtn wide" onclick={close}>Cancel</button>
+          </div>
+                  {/snippet}
+        </Sheet>
     {/key}
   {/if}
 
@@ -627,12 +637,12 @@
     <p class="p-say">If you forget your PIN, this code is the only way back in. There's no account to reset it.</p>
     <div class="rcode">{newRecoveryCode}</div>
     <div class="racts" class:one={!canShare}>
-      <button class="rbtn" on:click={copyRecoveryCode}>{@html I.copy}{recoveryCopied ? 'Copied' : 'Copy'}</button>
-      {#if canShare}<button class="rbtn" on:click={shareRecoveryCode}>{@html I.share}Share</button>{/if}
+      <button class="rbtn" onclick={copyRecoveryCode}>{@html I.copy}{recoveryCopied ? 'Copied' : 'Copy'}</button>
+      {#if canShare}<button class="rbtn" onclick={shareRecoveryCode}>{@html I.share}Share</button>{/if}
     </div>
     <div class="rfill"></div>
     <p class="rfine">It won't be shown again.</p>
-    <button class="p-go" on:click={finishRecovery}>I've saved it</button>
+    <button class="p-go" onclick={finishRecovery}>I've saved it</button>
   </div>
 {/if}
 

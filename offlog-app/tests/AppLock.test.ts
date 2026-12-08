@@ -23,7 +23,7 @@ import { expectNoAxeViolations } from './axe';
 
 function renderLock() {
   const unlocked = vi.fn();
-  const utils = render(AppLock, { events: { unlocked } } as any);
+  const utils = render(AppLock, { props: { onunlocked: unlocked } } as any);
   return { unlocked, ...utils };
 }
 

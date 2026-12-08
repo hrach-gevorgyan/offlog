@@ -6,7 +6,7 @@
   import { showError } from '../../store';
   import { openWebLink } from '../openWebLink';
 
-  let copied = false;
+  let copied = $state(false);
   async function copyAddress() {
     try {
       const { Clipboard } = await import('@capacitor/clipboard');
@@ -34,8 +34,8 @@
                 <div class="setting-section-title">Full privacy policy</div>
                 <div class="pv-link">
                   <span class="pv-url">{PRIVACY_URL}</span>
-                  <button class="export-btn" on:click={() => openWebLink(PRIVACY_URL)}>Open</button>
-                  <button class="export-btn" on:click={copyAddress}>{copied ? 'Copied' : 'Copy'}</button>
+                  <button class="export-btn" onclick={() => openWebLink(PRIVACY_URL)}>Open</button>
+                  <button class="export-btn" onclick={copyAddress}>{copied ? 'Copied' : 'Copy'}</button>
                 </div>
               </div>
 

@@ -275,8 +275,7 @@ describe('KanbanBoard adding a status between two', () => {
     addColumn.mockResolvedValue(added);
     const updated = vi.fn();
     const { container, getByPlaceholderText } = render(KanbanBoard, {
-      props: { project: mkProject(), tasks: [] },
-      events: { projectUpdated: (e: CustomEvent) => updated(e.detail) },
+      props: { project: mkProject(), tasks: [], onprojectUpdated: updated },
     } as any);
 
     await fireEvent.click(container.querySelector('[aria-label="Add status before In Process"]')!);

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
   import { soften } from '../tagColors';
-  import { onMount, createEventDispatcher } from 'svelte';
+  import { onMount } from 'svelte';
   import { getDashboardData, getTaskById, subscribe } from '../db';
   import { reloadTasks, showError } from '../store';
   import { PRIORITY_COLOR } from '../constants';
@@ -12,26 +12,34 @@
   import CardDetail from './CardDetail.svelte';
   import { loadFocusLock, focusDone, FOCUS_CHANGED, type FocusLock } from '../focusLock';
 
+  interface Props {
+    onopenProject?: (detail: string) => void;
+    onmenu?: () => void;
+    onfocus?: () => void;
+    onsearch?: () => void;
+    onagenda?: () => void;
+  }
+
+  let { onopenProject, onmenu, onfocus, onsearch, onagenda }: Props = $props();
+
   // Today and tomorrow by name; anything later by its day.
   function nextDueLabel(due: string, day: string): string {
     const days = daysDiff(due, day);
     return days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `Next due ${fmtDay(dayOf(due), { weekday: true })}`;
   }
 
-  const dispatch = createEventDispatcher<{ openProject: string; menu: void; focus: void; search: void; agenda: void }>();
-
   // Dashboard is a glanceable overview, not a second task browser (that's
   // List/Agenda's job), so each list is capped. Today/Overdue "View all"
   // links out to Agenda; pinned tasks (listed under Today) have no
   // cross-project view anywhere else, so theirs expands in place.
   const TASK_CAP = 6;
-  let pinnedExpanded = false;
+  let pinnedExpanded = $state(false);
 
-  let data: Awaited<ReturnType<typeof getDashboardData>> | null = null;
+  let data = $state.raw<Awaited<ReturnType<typeof getDashboardData>> | null>(null);
   // A task shows once, in its most pressing place: the pinned rows under
   // Today leave out what Today and Overdue already show.
-  $: shownAbove = new Set(data ? [...data.todayTasks.slice(0, TASK_CAP), ...data.overdueTasks.slice(0, TASK_CAP)].map(t => t._id) : []);
-  $: pinnedRest = data ? data.pinnedAll.filter(t => !shownAbove.has(t._id)) : [];
+  let shownAbove = $derived(new Set(data ? [...data.todayTasks.slice(0, TASK_CAP), ...data.overdueTasks.slice(0, TASK_CAP)].map(t => t._id) : []));
+  let pinnedRest = $derived(data ? data.pinnedAll.filter(t => !shownAbove.has(t._id)) : []);
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   function daySummary(today: number, overdue: number): string {
     if (today && overdue) return `${count(today, 'task')} due today and ${overdue} overdue.`;
@@ -45,24 +53,24 @@
   }
   // Projects that need attention now: something overdue, pinned, or due
   // within a week. The rest are one click away ("All N projects").
-  let showAllProjects = false;
-  $: attention = data ? data.allProjects.filter(p => {
+  let showAllProjects = $state(false);
+  let attention = $derived(data ? data.allProjects.filter(p => {
     const st = data!.byProject[p._id];
     return !!st && (st.overdue > 0 || st.pinned > 0 || (!!st.nextDue && daysDiff(st.nextDue, $today) <= 7));
-  }) : [];
-  $: shownProjects = data ? (showAllProjects || attention.length === 0 ? data.allProjects : attention) : [];
-  let detailTask: TaskDoc | null = null;
-  let detailProject: ProjectDoc | null = null;
+  }) : []);
+  let shownProjects = $derived(data ? (showAllProjects || attention.length === 0 ? data.allProjects : attention) : []);
+  let detailTask = $state.raw<TaskDoc | null>(null);
+  let detailProject = $state.raw<ProjectDoc | null>(null);
   // See KanbanBoard.svelte's identical detailOpenSession for why this
   // exists -- {#key detailTask._id} alone doesn't change value on a fast
   // close-then-reopen of the same task.
-  let detailOpenSession = 0;
+  let detailOpenSession = $state(0);
 
   // "Daily Brief" card: surfaces Focus's daily commitment lock, the one
   // piece of state only Focus otherwise has. Deliberately doesn't re-show
   // Today/Pinned/Overdue — those are their own sections below.
-  let focusLock: FocusLock | null = null;
-  let focusLockedTasks: TaskDoc[] = [];
+  let focusLock = $state.raw<FocusLock | null>(null);
+  let focusLockedTasks = $state.raw<TaskDoc[]>([]);
 
   function isFocusTaskDone(t: TaskDoc): boolean {
     const proj = data?.allProjects.find(p => p._id === t.project_id);
@@ -124,7 +132,7 @@
 <div class="dash">
   <div class="fluid-stage over-scroll">
   <div class="dash-header fluid-panel view-head">
-    <button class="hamburger" on:click={() => dispatch('menu')} aria-label="Menu">
+    <button class="hamburger" onclick={() => onmenu?.()} aria-label="Menu">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
     </button>
     <div class="title-block">
@@ -139,7 +147,7 @@
     <!-- Every full-page view needs a visible Command Palette entry point,
          not just the Ctrl+K shortcut — unreachable on mobile with no
          physical keyboard. -->
-    <button class="palette-btn cmd-entry" on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+    <button class="palette-btn cmd-entry" onclick={() => onsearch?.()} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">{@html ICON.palette}</svg>
     </button>
   </div>
@@ -149,7 +157,7 @@
     <div class="loading"><span class="spinner"></span>Loading…</div>
   {:else}
     <div class="dash-body">
-      <div class="brief glass" role="button" tabindex="0" on:click={() => dispatch('focus')} on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); dispatch('focus'); } }}>
+      <div class="brief glass" role="button" tabindex="0" onclick={() => onfocus?.()} onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onfocus?.(); } }}>
         {#if focusLock}
           {@const doneCount = focusLockedTasks.filter(isFocusTaskDone).length}
           <div class="brief-head">
@@ -177,7 +185,7 @@
           <div class="section-title proj-head">
             <span>{showAllProjects || attention.length === 0 ? 'Projects' : 'Needs attention'}</span>
             {#if attention.length > 0 && attention.length < data.allProjects.length}
-              <button class="proj-toggle" on:click={() => showAllProjects = !showAllProjects}>
+              <button class="proj-toggle" onclick={() => showAllProjects = !showAllProjects}>
                 {showAllProjects ? 'Show fewer' : 'All ' + data.allProjects.length + ' projects ›'}
               </button>
             {/if}
@@ -191,8 +199,8 @@
                 class="proj-card glass"
                 role="button"
                 tabindex="0"
-                on:click={() => dispatch('openProject', proj._id)}
-                on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); dispatch('openProject', proj._id); } }}
+                onclick={() => onopenProject?.(proj._id)}
+                onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onopenProject?.(proj._id); } }}
               >
                 <div class="proj-card-top">
                   {#if space}
@@ -229,8 +237,8 @@
                     class="task-row"
                     role="button"
                     tabindex="0"
-                    on:click={() => openTask(t)}
-                    on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
+                    onclick={() => openTask(t)}
+                    onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
                   >
                     <span class="prio-bar" style="background:color-mix(in srgb, {PRIORITY_COLOR[t.priority]} 85%, transparent)"></span>
                     <div class="task-body">
@@ -247,8 +255,8 @@
                     class="task-row"
                     role="button"
                     tabindex="0"
-                    on:click={() => openTask(t)}
-                    on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
+                    onclick={() => openTask(t)}
+                    onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
                   >
                     <span class="prio-bar" style="background:color-mix(in srgb, {PRIORITY_COLOR[t.priority]} 85%, transparent)"></span>
                     <div class="task-body">
@@ -260,10 +268,10 @@
                 {/each}
               </div>
               {#if data.todayTasks.length > TASK_CAP}
-                <button class="view-all" on:click={() => dispatch('agenda')}>View all {data.todayTasks.length} in Agenda</button>
+                <button class="view-all" onclick={() => onagenda?.()}>View all {data.todayTasks.length} in Agenda</button>
               {/if}
               {#if pinnedRest.length > TASK_CAP}
-                <button class="view-all" on:click={() => pinnedExpanded = !pinnedExpanded}>
+                <button class="view-all" onclick={() => pinnedExpanded = !pinnedExpanded}>
                   {pinnedExpanded ? 'Show fewer pinned' : 'View all ' + pinnedRest.length + ' pinned'}
                 </button>
               {/if}
@@ -279,8 +287,8 @@
                     class="task-row"
                     role="button"
                     tabindex="0"
-                    on:click={() => openTask(t)}
-                    on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
+                    onclick={() => openTask(t)}
+                    onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(t); } }}
                   >
                     <span class="prio-bar" style="background:color-mix(in srgb, {PRIORITY_COLOR[t.priority]} 85%, transparent)"></span>
                     <div class="task-body">
@@ -291,7 +299,7 @@
                 {/each}
               </div>
               {#if data.overdueTasks.length > TASK_CAP}
-                <button class="view-all" on:click={() => dispatch('agenda')}>View all {data.overdueTasks.length} in Agenda</button>
+                <button class="view-all" onclick={() => onagenda?.()}>View all {data.overdueTasks.length} in Agenda</button>
               {/if}
             </section>
           {/if}
@@ -311,8 +319,8 @@
     <CardDetail
       task={detailTask}
       project={detailProject}
-      on:close={async () => { detailTask = null; detailProject = null; await reloadTasks(); await load(); }}
-      on:openRelated={(e) => openRelatedTask(e.detail)}
+      onclose={async () => { detailTask = null; detailProject = null; await reloadTasks(); await load(); }}
+      onopenRelated={(v) => openRelatedTask(v)}
     />
   {/key}
 {/if}

@@ -3,22 +3,42 @@
   import { calendarDots } from './calendarDots';
   import type { ThemeMode } from '../theme';
 
-  export let themeMode: ThemeMode;
-  export let selectThemeMode: (mode: ThemeMode) => void;
-  export let weekStartsMonday: boolean;
-  export let setWeekStart: (monday: boolean) => void;
-  export let timeFormat24h: boolean;
-  export let setTimeFormat: (is24h: boolean) => void;
-  export let highContrast: boolean;
-  export let toggleHighContrast: () => void;
-  export let reduceMotion: boolean;
-  export let toggleReduceMotion: () => void;
-  export let reduceTransparency: boolean;
-  export let toggleReduceTransparency: () => void;
-  export let hapticsEnabled: boolean;
-  export let toggleHaptics: () => void;
-  // The phone page drops the hints its labels already make obvious.
-  export let phone = false;
+  interface Props {
+    themeMode: ThemeMode;
+    selectThemeMode: (mode: ThemeMode) => void;
+    weekStartsMonday: boolean;
+    setWeekStart: (monday: boolean) => void;
+    timeFormat24h: boolean;
+    setTimeFormat: (is24h: boolean) => void;
+    highContrast: boolean;
+    toggleHighContrast: () => void;
+    reduceMotion: boolean;
+    toggleReduceMotion: () => void;
+    reduceTransparency: boolean;
+    toggleReduceTransparency: () => void;
+    hapticsEnabled: boolean;
+    toggleHaptics: () => void;
+    // The phone page drops the hints its labels already make obvious.
+    phone?: boolean;
+  }
+
+  let {
+    themeMode,
+    selectThemeMode,
+    weekStartsMonday,
+    setWeekStart,
+    timeFormat24h,
+    setTimeFormat,
+    highContrast,
+    toggleHighContrast,
+    reduceMotion,
+    toggleReduceMotion,
+    reduceTransparency,
+    toggleReduceTransparency,
+    hapticsEnabled,
+    toggleHaptics,
+    phone = false
+  }: Props = $props();
 </script>
 
               <div class="setting-group">
@@ -33,7 +53,7 @@
                         class:is-selected={themeMode === mode}
                         role="radio"
                         aria-checked={themeMode === mode}
-                        on:click={() => selectThemeMode(mode)}
+                        onclick={() => selectThemeMode(mode)}
                       >
                         {mode === 'light' ? 'Light' : mode === 'dark' ? 'Dark' : 'System'}
                       </button>
@@ -51,7 +71,7 @@
                       class:is-selected={!weekStartsMonday}
                       role="radio"
                       aria-checked={!weekStartsMonday}
-                      on:click={() => setWeekStart(false)}
+                      onclick={() => setWeekStart(false)}
                     >Sunday</button>
                     <button
                       class="theme-seg-btn"
@@ -59,7 +79,7 @@
                       class:is-selected={weekStartsMonday}
                       role="radio"
                       aria-checked={weekStartsMonday}
-                      on:click={() => setWeekStart(true)}
+                      onclick={() => setWeekStart(true)}
                     >Monday</button>
                   </div>
                 </div>
@@ -74,7 +94,7 @@
                       class:is-selected={$calendarDots === 'priority'}
                       role="radio"
                       aria-checked={$calendarDots === 'priority'}
-                      on:click={() => setCalendarDots('priority')}
+                      onclick={() => setCalendarDots('priority')}
                     >Priority</button>
                     <button
                       class="theme-seg-btn"
@@ -82,7 +102,7 @@
                       class:is-selected={$calendarDots === 'space'}
                       role="radio"
                       aria-checked={$calendarDots === 'space'}
-                      on:click={() => setCalendarDots('space')}
+                      onclick={() => setCalendarDots('space')}
                     >Space</button>
                   </div>
                 </div>
@@ -97,7 +117,7 @@
                       class:is-selected={!timeFormat24h}
                       role="radio"
                       aria-checked={!timeFormat24h}
-                      on:click={() => setTimeFormat(false)}
+                      onclick={() => setTimeFormat(false)}
                     >12h</button>
                     <button
                       class="theme-seg-btn"
@@ -105,7 +125,7 @@
                       class:is-selected={timeFormat24h}
                       role="radio"
                       aria-checked={timeFormat24h}
-                      on:click={() => setTimeFormat(true)}
+                      onclick={() => setTimeFormat(true)}
                     >24h</button>
                   </div>
                 </div>
@@ -116,7 +136,7 @@
                 <div class="setting-section-title">Accessibility</div>
                 <div class="setting-row">
                   <div class="setting-label">High contrast</div>
-                  <button class="toggle-btn" class:on={highContrast} on:click={toggleHighContrast} aria-label="Toggle high contrast" role="switch" aria-checked={highContrast}>
+                  <button class="toggle-btn" class:on={highContrast} onclick={toggleHighContrast} aria-label="Toggle high contrast" role="switch" aria-checked={highContrast}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
@@ -124,7 +144,7 @@
 
                 <div class="setting-row">
                   <div class="setting-label">Reduce motion</div>
-                  <button class="toggle-btn" class:on={reduceMotion} on:click={toggleReduceMotion} aria-label="Toggle reduce motion" role="switch" aria-checked={reduceMotion}>
+                  <button class="toggle-btn" class:on={reduceMotion} onclick={toggleReduceMotion} aria-label="Toggle reduce motion" role="switch" aria-checked={reduceMotion}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
@@ -132,7 +152,7 @@
 
                 <div class="setting-row">
                   <div class="setting-label">Reduce transparency</div>
-                  <button class="toggle-btn" class:on={reduceTransparency} on:click={toggleReduceTransparency} aria-label="Toggle reduce transparency" role="switch" aria-checked={reduceTransparency}>
+                  <button class="toggle-btn" class:on={reduceTransparency} onclick={toggleReduceTransparency} aria-label="Toggle reduce transparency" role="switch" aria-checked={reduceTransparency}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
@@ -141,7 +161,7 @@
                 {#if isNativePlatform()}
                   <div class="setting-row">
                     <div class="setting-label">Haptic feedback</div>
-                    <button class="toggle-btn" class:on={hapticsEnabled} on:click={toggleHaptics} aria-label="Toggle haptic feedback" role="switch" aria-checked={hapticsEnabled}>
+                    <button class="toggle-btn" class:on={hapticsEnabled} onclick={toggleHaptics} aria-label="Toggle haptic feedback" role="switch" aria-checked={hapticsEnabled}>
                       <span class="toggle-knob"></span>
                     </button>
                   </div>

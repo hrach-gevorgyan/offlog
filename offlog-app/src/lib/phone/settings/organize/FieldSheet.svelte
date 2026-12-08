@@ -1,6 +1,6 @@
 <script lang="ts">
   // One custom field: name, type, options, remove — or a new one (field null).
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { addCustomFieldDef, updateCustomFieldDef, removeCustomFieldDef, getCustomFieldUsageCount } from '../../../db';
   import { showError } from '../../../store';
   import { confirmAction } from '../../../confirm';
@@ -8,22 +8,27 @@
   import Sheet from '../../Sheet.svelte';
   import { showToast } from '../../nav';
 
-  export let field: CustomFieldDef | null;
+  interface Props {
+    field: CustomFieldDef | null;
+    onclose?: () => void;
+    onchanged?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void; changed: void }>();
-  let sheet: Sheet;
+  let { field, onclose, onchanged }: Props = $props();
+
+  let sheet = $state<Sheet>()!;
   const TYPES: [CustomFieldDef['type'], string][] = [['text', 'Text'], ['number', 'Number'], ['date', 'Date'], ['select', 'Select']];
 
-  const editing = !!field;
-  let name = field?.name ?? '';
-  let type: CustomFieldDef['type'] = field?.type ?? 'text';
-  let options = (field?.options ?? []).join(', ');
+  const editing = untrack(() => !!field);
+  let name = $state.raw(untrack(() => field?.name ?? ''));
+  let type = $state.raw<CustomFieldDef['type']>(untrack(() => field?.type ?? 'text'));
+  let options = $state.raw(untrack(() => (field?.options ?? []).join(', ')));
   const parse = (s: string) => s.split(',').map(o => o.trim()).filter(Boolean);
 
-  let input: HTMLInputElement;
+  let input = $state<HTMLInputElement>()!;
   onMount(() => { if (!editing) input?.focus(); });
 
-  let busy = false;
+  let busy = $state(false);
   async function save() {
     const n = name.trim();
     if (!n || busy) return;
@@ -40,7 +45,7 @@
       return;
     }
     sheet?.close();
-    dispatch('changed');
+    onchanged?.();
     if (field) {
       const old = field;
       showToast('Field saved', async () => {
@@ -66,32 +71,32 @@
       busy = false;
     }
     sheet?.close();
-    dispatch('changed');
+    onchanged?.();
     showToast(`Removed ${f.name}`);
   }
 </script>
 
-<Sheet bind:this={sheet} title={editing ? 'Field' : 'New field'} on:close={() => dispatch('close')}>
+<Sheet bind:this={sheet} title={editing ? 'Field' : 'New field'} onclose={() => onclose?.()}>
   <input class="p-fld" bind:this={input} bind:value={name} placeholder="Field name" aria-label="Field name" enterkeyhint="done"
-    on:keydown={e => e.key === 'Enter' && save()} />
+    onkeydown={e => e.key === 'Enter' && save()} />
 
   <div class="p-lab">Type</div>
   <div class="p-cpick" role="radiogroup" aria-label="Type">
     {#each TYPES as [k, label] (k)}
-      <button class="p-chip" role="radio" aria-checked={type === k} class:on={type === k} on:click={() => (type = k)}>{label}</button>
+      <button class="p-chip" role="radio" aria-checked={type === k} class:on={type === k} onclick={() => (type = k)}>{label}</button>
     {/each}
   </div>
 
   {#if type === 'select'}
     <div class="p-lab">Options</div>
     <input class="p-fld" bind:value={options} placeholder="Comma-separated" aria-label="Options" enterkeyhint="done"
-      on:keydown={e => e.key === 'Enter' && save()} />
+      onkeydown={e => e.key === 'Enter' && save()} />
   {/if}
 
-  <button class="p-go" disabled={!name.trim() || busy || (type === 'select' && !parse(options).length)} on:click={save}>{editing ? 'Save' : 'Add field'}</button>
+  <button class="p-go" disabled={!name.trim() || busy || (type === 'select' && !parse(options).length)} onclick={save}>{editing ? 'Save' : 'Add field'}</button>
 
   {#if editing}
-    <div class="p-group rm"><button class="p-row danger" disabled={busy} on:click={remove}>Remove field</button></div>
+    <div class="p-group rm"><button class="p-row danger" disabled={busy} onclick={remove}>Remove field</button></div>
   {/if}
 </Sheet>
 

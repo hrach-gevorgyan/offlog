@@ -1,18 +1,20 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
   import type { TaskDoc } from '../../types';
   import { advanceDate } from '../../utils';
   import { shortDate } from '../format';
   import Pick from './Pick.svelte';
 
-  export let task: TaskDoc;
-  export let save: (changes: Partial<TaskDoc>, err: string) => Promise<boolean>;
+  interface Props {
+    task: TaskDoc;
+    save: (changes: Partial<TaskDoc>, err: string) => Promise<boolean>;
+    onskip?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ skip: void }>();
+  let { task, save, onskip }: Props = $props();
+
   type Rec = 'daily' | 'weekly' | 'monthly';
   const ERR = 'Could not save the repeat. Please try again.';
   const UNIT: Record<Rec, string> = { daily: 'day', weekly: 'week', monthly: 'month' };
-  $: unit = (r: Rec) => UNIT[r] + (every === 1 ? '' : 's');
   const OPTIONS = [
     { value: '', label: 'No repeat' },
     { value: 'daily', label: 'Daily' },
@@ -21,18 +23,10 @@
     { value: 'monthly', label: 'Monthly' },
   ];
 
-  $: rec = (task.recurrence ?? null) as Rec | null;
-  $: every = task.recurrenceInterval ?? 1;
-  $: weekdays = !!task.recurrenceWeekdaysOnly;
-  // Weekdays is daily with weekdays-only set, so picking Daily clears that
-  // flag and the switch under Daily stays the same setting.
-  $: current = rec === 'daily' && weekdays ? 'weekdays' : rec ?? '';
   function pick(v: string) {
     if (v === 'weekdays') save(rule('daily', every, true), ERR);
     else save(rule((v || null) as Rec | null, every, false), ERR);
   }
-  // The same recurrence maths a real completion uses.
-  $: next = task.due_date && rec ? advanceDate(task.due_date, rec, every, rec === 'daily' && weekdays, task.repeat_day) : null;
 
   // Interval and weekdays-only only mean something alongside a rule; without
   // one they are cleared, never left behind.
@@ -46,25 +40,34 @@
     input.value = String(n);
     if (rec && n !== every) save(rule(rec, n, weekdays), ERR);
   }
+  let every = $derived(task.recurrenceInterval ?? 1);
+  let unit = $derived((r: Rec) => UNIT[r] + (every === 1 ? '' : 's'));
+  let rec = $derived((task.recurrence ?? null) as Rec | null);
+  let weekdays = $derived(!!task.recurrenceWeekdaysOnly);
+  // Weekdays is daily with weekdays-only set, so picking Daily clears that
+  // flag and the switch under Daily stays the same setting.
+  let current = $derived(rec === 'daily' && weekdays ? 'weekdays' : rec ?? '');
+  // The same recurrence maths a real completion uses.
+  let next = $derived(task.due_date && rec ? advanceDate(task.due_date, rec, every, rec === 'daily' && weekdays, task.repeat_day) : null);
 </script>
 
 {#if !task.due_date}<p class="p-say">Set a due date to make this repeat.</p>{/if}
-<Pick options={OPTIONS} {current} disabled={!task.due_date} on:pick={e => pick(e.detail)} />
+<Pick options={OPTIONS} {current} disabled={!task.due_date} onpick={(v) => pick(v)} />
 
 {#if rec}
   <div class="p-group">
     <label class="p-row every">
       <span class="p-k"><span>Every</span></span>
-      <input type="number" min="1" max="365" inputmode="numeric" value={every} on:change={onEvery} aria-label="Repeat every N {unit(rec)}" />
+      <input type="number" min="1" max="365" inputmode="numeric" value={every} onchange={onEvery} aria-label="Repeat every N {unit(rec)}" />
       <span class="unit">{unit(rec)}</span>
     </label>
     {#if rec === 'daily'}
-      <button class="p-row" role="switch" aria-checked={weekdays} on:click={() => save(rule(rec, every, !weekdays), ERR)}>
+      <button class="p-row" role="switch" aria-checked={weekdays} onclick={() => save(rule(rec, every, !weekdays), ERR)}>
         <span class="p-k"><span>Weekdays only</span><span class="p-sub">Skips Saturday and Sunday</span></span>
         <span class="p-sw" class:on={weekdays}></span>
       </button>
     {/if}
-    <button class="p-row acc" on:click={() => dispatch('skip')}>
+    <button class="p-row acc" onclick={() => onskip?.()}>
       <span class="p-k"><span>Skip to the next one</span></span>
     </button>
   </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nonpassive } from '../../touch';
   import { ICON } from '../../shared/iconPaths';
   // The phone's Steps.svelte, in this window's look: the circle ticks a step, its
   // text opens it for editing, dragging it moves it (Alt+↑/↓ from a keyboard).
@@ -7,18 +8,32 @@
   import { revealIn, revealOut } from '../../motion';
   import { dropIndex, moveItem } from '../../shared/stepOrder';
 
-  export let showChecklistBlock: boolean;
-  export let checklist: { text: string; done: boolean }[];
-  export let checklistInput: string;
-  export let duplicateChecklistItems: string[];
-  export let toggleChecklistItem: (i: number) => void;
-  export let removeChecklistItem: (i: number) => void;
-  export let addChecklistItem: () => void;
-  export let onChecklistKey: (e: KeyboardEvent) => void;
-  export let setChecklist: (next: { text: string; done: boolean }[]) => void;
+  interface Props {
+    showChecklistBlock: boolean;
+    checklist: { text: string; done: boolean }[];
+    checklistInput: string;
+    duplicateChecklistItems: string[];
+    toggleChecklistItem: (i: number) => void;
+    removeChecklistItem: (i: number) => void;
+    addChecklistItem: () => void;
+    onChecklistKey: (e: KeyboardEvent) => void;
+    setChecklist: (next: { text: string; done: boolean }[]) => void;
+  }
+
+  let {
+    showChecklistBlock = $bindable(),
+    checklist,
+    checklistInput = $bindable(),
+    duplicateChecklistItems,
+    toggleChecklistItem,
+    removeChecklistItem,
+    addChecklistItem,
+    onChecklistKey,
+    setChecklist
+  }: Props = $props();
 
   // ── Edit in place ──
-  let editing: number | null = null, editText = '', editInput: HTMLInputElement | undefined;
+  let editing = $state<number | null>(null), editText = $state(''), editInput = $state<HTMLInputElement>();
   async function startEdit(i: number) {
     editing = i; editText = checklist[i].text;
     await tick();
@@ -38,7 +53,7 @@
   }
 
   // ── Reorder ──
-  let rows: HTMLElement[] = [];
+  let rows = $state<HTMLElement[]>([]);
   function move(from: number, to: number) {
     const next = moveItem(checklist, from, to);
     if (next) setChecklist(next);
@@ -56,7 +71,7 @@
   // A mouse drags as soon as it moves; a finger must hold first, or it scrolls.
   const HOLD_MS = 400, SLOP = 5;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
-  let start = { x: 0, y: 0 }, pressed: number | null = null, dragging: number | null = null, target: number | null = null, dragged = false;
+  let start = { x: 0, y: 0 }, pressed: number | null = null, dragging = $state<number | null>(null), target = $state<number | null>(null), dragged = false;
   function lift(el: HTMLElement, pointer: number, i: number) {
     if (checklist.length < 2) return;
     dragging = i; target = i; dragged = true;
@@ -96,7 +111,7 @@
 </script>
 
           <div class="extra-block">
-            <button type="button" class="extra-block-toggle" on:click={() => showChecklistBlock = !showChecklistBlock} aria-expanded={showChecklistBlock}>
+            <button type="button" class="extra-block-toggle" onclick={() => showChecklistBlock = !showChecklistBlock} aria-expanded={showChecklistBlock}>
               <span class="xb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.steps}</svg></span><span class="field-label">
                 Steps{#if checklist.length} <span class="checklist-progress">{checklist.filter(i => i.done).length}/{checklist.length}</span>{/if}
               </span>
@@ -106,18 +121,18 @@
               <div class="extra-block-body checklist-field" in:slide={revealIn} out:slide={revealOut}>
                 {#each checklist as item, i}
                   <div class="checklist-row" class:lifted={dragging === i} class:gap-above={target === i && dragging !== null && dragging > i} class:gap-below={target === i && dragging !== null && dragging < i} bind:this={rows[i]}>
-                    <button type="button" class="checklist-check" class:done={item.done} on:click={() => toggleChecklistItem(i)} aria-pressed={item.done} aria-label="{item.done ? 'Mark not done' : 'Mark done'}: {item.text}">
+                    <button type="button" class="checklist-check" class:done={item.done} onclick={() => toggleChecklistItem(i)} aria-pressed={item.done} aria-label="{item.done ? 'Mark not done' : 'Mark done'}: {item.text}">
                       {#if item.done}✓{/if}
                     </button>
                     {#if editing === i}
-                      <input class="checklist-edit" bind:this={editInput} bind:value={editText} on:keydown={onEditKey} on:blur={commitEdit} aria-label="Edit step" />
+                      <input class="checklist-edit" bind:this={editInput} bind:value={editText} onkeydown={onEditKey} onblur={commitEdit} aria-label="Edit step" />
                     {:else}
                       <button type="button" class="checklist-text" class:done={item.done} aria-label="Edit step: {item.text}" title="Click to edit, drag to move"
-                        on:click={() => onLabelClick(i)} on:keydown={e => onLabelKey(e, i)}
-                        on:pointerdown={e => onDown(e, i)} on:pointermove={onMove} on:pointerup={onUp} on:pointercancel={onUp}
-                        on:touchmove|nonpassive={e => { if (dragging !== null) e.preventDefault(); }}>{item.text}</button>
+                        onclick={() => onLabelClick(i)} onkeydown={e => onLabelKey(e, i)}
+                        onpointerdown={e => onDown(e, i)} onpointermove={onMove} onpointerup={onUp} onpointercancel={onUp}
+                        {@attach nonpassive('touchmove', (e) => { if (dragging !== null) e.preventDefault(); })}>{item.text}</button>
                     {/if}
-                    <button type="button" class="checklist-remove" on:click={() => removeChecklistItem(i)} aria-label="Remove step: {item.text}">×</button>
+                    <button type="button" class="checklist-remove" onclick={() => removeChecklistItem(i)} aria-label="Remove step: {item.text}">×</button>
                   </div>
                 {/each}
                 <input
@@ -125,8 +140,8 @@
                   bind:value={checklistInput}
                   placeholder="Add a step"
                   enterkeyhint="done"
-                  on:keydown={onChecklistKey}
-                  on:blur={() => setTimeout(addChecklistItem, 150)}
+                  onkeydown={onChecklistKey}
+                  onblur={() => setTimeout(addChecklistItem, 150)}
                 />
                 {#if duplicateChecklistItems.length}
                   <p class="dup-name-hint">Repeated step{duplicateChecklistItems.length > 1 ? 's' : ''}: {duplicateChecklistItems.join(', ')}</p>

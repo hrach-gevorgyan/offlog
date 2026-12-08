@@ -10,32 +10,53 @@
   // matter; below this the storage line stays a quiet fact, not a nag.
   const STORAGE_WARN_THRESHOLD = 0.8;
 
-  export let storageAvailable: boolean;
-  export let storagePercent: number;
-  export let storageInfo: string;
-  export let backupUsage: { count: number; bytes: number } | null = null;
-  export let breakdown: StorageBreakdown | null;
-  export let autoBackupEnabled: boolean;
-  export let toggleAutoBackup: () => void;
-  export let lastAutoBackupAt: string | null;
-  export let backupScope: string;
-  export let backupScopeOptions: { value: string; label: string }[];
-  export let doBackup: () => void;
-  export let doExportCSV: () => void;
-  export let importStatus: string;
-  export let handleImport: () => void;
-  export let importBusy: boolean;
-  export let autoBackups: AutoBackupFile[] = [];
-  export let openAutoBackup: (b: AutoBackupFile) => void;
+  interface Props {
+    storageAvailable: boolean;
+    storagePercent: number;
+    storageInfo: string;
+    backupUsage?: { count: number; bytes: number } | null;
+    breakdown: StorageBreakdown | null;
+    autoBackupEnabled: boolean;
+    toggleAutoBackup: () => void;
+    lastAutoBackupAt: string | null;
+    backupScope: string;
+    backupScopeOptions: { value: string; label: string }[];
+    doBackup: () => void;
+    doExportCSV: () => void;
+    importStatus: string;
+    handleImport: () => void;
+    importBusy: boolean;
+    autoBackups?: AutoBackupFile[];
+    openAutoBackup: (b: AutoBackupFile) => void;
+  }
+
+  let {
+    storageAvailable,
+    storagePercent,
+    storageInfo,
+    backupUsage = null,
+    breakdown,
+    autoBackupEnabled,
+    toggleAutoBackup,
+    lastAutoBackupAt,
+    backupScope = $bindable(),
+    backupScopeOptions,
+    doBackup,
+    doExportCSV,
+    importStatus,
+    handleImport,
+    importBusy,
+    autoBackups = [],
+    openAutoBackup
+  }: Props = $props();
 
   const count = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
-  $: holds = breakdown ? [
+  let holds = $derived(breakdown ? [
     count(breakdown.activeTasks + breakdown.archivedTasks, 'task'),
     breakdown.attachmentCount && count(breakdown.attachmentCount, 'file'),
     backupUsage?.count && count(backupUsage.count, 'backup'),
-  ].filter(Boolean).join(' · ') : '';
+  ].filter(Boolean).join(' · ') : '');
 </script>
-
 
               <div class="setting-group">
                 <div class="setting-section-title">Storage</div>
@@ -63,7 +84,7 @@
                 <div class="setting-section-title">Automatic backups</div>
                 <div class="setting-row">
                   <span class="setting-label">Back up automatically</span>
-                  <button class="toggle-btn" class:on={autoBackupEnabled} on:click={toggleAutoBackup} aria-label="Toggle automatic backups" role="switch" aria-checked={autoBackupEnabled}>
+                  <button class="toggle-btn" class:on={autoBackupEnabled} onclick={toggleAutoBackup} aria-label="Toggle automatic backups" role="switch" aria-checked={autoBackupEnabled}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
@@ -74,7 +95,7 @@
                 {#each autoBackups as b (b.name)}
                   <div class="setting-row">
                     <span class="setting-label">Daily copy, {fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))} <span class="storage-info">· {formatAttachmentSize(b.bytes)}</span></span>
-                    <button class="export-btn" on:click={() => openAutoBackup(b)} disabled={importBusy} aria-label="Restore the copy from {fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))}">Restore…</button>
+                    <button class="export-btn" onclick={() => openAutoBackup(b)} disabled={importBusy} aria-label="Restore the copy from {fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))}">Restore…</button>
                   </div>
                 {/each}
               </div>
@@ -87,11 +108,11 @@
                   <div class="project-export-select">
                     <CustomSelect options={backupScopeOptions} bind:value={backupScope} />
                   </div>
-                  <button class="export-btn" on:click={doBackup}>Back up</button>
+                  <button class="export-btn" onclick={doBackup}>Back up</button>
                 </div>
                 <div class="setting-row">
                   <span class="storage-info">Every task, one row, for a spreadsheet (one-way, can't be restored)</span>
-                  <button class="export-btn" on:click={doExportCSV}>Export CSV</button>
+                  <button class="export-btn" onclick={doExportCSV}>Export CSV</button>
                 </div>
               </div>
 
@@ -99,6 +120,6 @@
                 <div class="setting-section-title">Restore</div>
                 <div class="setting-row">
                   <span class="storage-info">{importStatus || 'Restore from a backup file'}</span>
-                  <button class="export-btn" on:click={handleImport} disabled={importBusy}>Choose backup file</button>
+                  <button class="export-btn" onclick={handleImport} disabled={importBusy}>Choose backup file</button>
                 </div>
               </div>

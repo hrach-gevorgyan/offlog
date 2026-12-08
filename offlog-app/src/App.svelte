@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { watch } from './lib/watch.svelte';
   import { trapFocus } from './lib/focusTrap';
   import { ICON } from './lib/shared/iconPaths';
   import { soften } from './lib/tagColors';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { fade, scale } from 'svelte/transition';
   import { scrimIn, scrimOut, centredIn, centredOut, toastIn, toastOut, viewIn, viewOut } from './lib/motion';
   import { get } from 'svelte/store';
@@ -42,14 +43,14 @@
   // a *different* update is found — background checks re-run every ~6h
   // (updateChecker.ts) and would otherwise re-show the same dismissed
   // banner on every check.
-  let dismissedUpdateVersion: string | null = null;
+  let dismissedUpdateVersion = $state<string | null>(null);
 
-  let ready = false;
-  let initError: string | null = null;
-  let showAgenda = false;
-  let showDashboard = true;
-  let showFocus = false;
-  let sidebarOpen = false;
+  let ready = $state(false);
+  let initError = $state<string | null>(null);
+  let showAgenda = $state(false);
+  let showDashboard = $state(true);
+  let showFocus = $state(false);
+  let sidebarOpen = $state(false);
 
   type View = 'kanban' | 'list';
   // Per-project Board/List choice for the *current* browser session,
@@ -57,7 +58,7 @@
   // reloading mid-List-view doesn't silently bounce back to Board.
   // Only reset to 'kanban' at genuine navigation points (picking a
   // project from the sidebar/dashboard) — see goToProject().
-  let currentView: View = 'kanban';
+  let currentView = $state<View>('kanban');
 
   // sessionStorage, not localStorage: a hard close (swipe away from
   // recents) must land back on Dashboard, while minimizing and reopening
@@ -69,8 +70,6 @@
     const view = showDashboard ? 'dashboard' : showFocus ? 'focus' : showAgenda ? 'agenda' : 'project';
     sessionStorage.setItem('offlog_view', JSON.stringify({ view, projectId: get(activeProjectId), mode: currentView }));
   }
-
-  $: if (ready) { showDashboard; showAgenda; showFocus; $activeProjectId; currentView; saveView(); }
 
   // The one place `activeProjectId` should reset the view to Board —
   // called from deliberate "go to this project" actions (sidebar project/
@@ -84,40 +83,39 @@
     activeProjectId.set(id);
     currentView = 'kanban';
   }
-  let showSearch = false;
-  let showQuickAdd = false;
-  let showShortcuts = false;
-  let sidebarRef: Sidebar;
+  let showSearch = $state(false);
+  let showQuickAdd = $state(false);
+  let showShortcuts = $state(false);
+  let sidebarRef = $state<Sidebar>()!;
   // See modalStack.ts's mandatory {#key} pattern for any closeOnBack()
   // consumer — QuickAdd/GlobalSearch are reachable from multiple rapid
   // triggers (FAB + Ctrl+N, search button + Ctrl+K), so their {#key} must
   // change on every open.
-  let quickAddSession = 0;
-  let searchSession = 0;
+  let quickAddSession = $state(0);
+  let searchSession = $state(0);
   // Open and not on its way out: opening it again would wipe what was typed.
-  let quickAddLive = false, searchLive = false;
+  let quickAddLive = $state(false), searchLive = $state(false);
   // Month view's "Add task" (a day cell tapped in Agenda's Month mode)
   // passes the tapped date through here so the new task's due date is
   // prefilled instead of blank — reset to null after every open so a
   // later Ctrl+N/FAB open (no date context) doesn't inherit a stale one.
-  let quickAddDueDate: string | null = null;
-  let quickAddShared: SharedDraft | null = null;
+  let quickAddDueDate = $state<string | null>(null);
+  let quickAddShared = $state.raw<SharedDraft | null>(null);
   // Overlays render outside the inert wrapper, so nothing may open one
   // behind the App Lock screen.
   function openQuickAdd(dueDate: string | null = null, shared: SharedDraft | null = null) { if (locked || quickAddLive) return; quickAddLive = true; quickAddSession++; quickAddDueDate = dueDate; quickAddShared = shared; showQuickAdd = true; }
   function openSearch() { if (locked || searchLive) return; searchLive = true; searchSession++; showSearch = true; }
 
   // The open project's filter, one for Board and List alike.
-  let kbSearch = '';
-  let kbFilterCol = '';
-  let kbFilterPrio = 0;
-  let kbFilterTag = '';
-  let kbCustomFieldFilters: CustomFieldFilter[] = [];
-  $: kbAllTags = [...new Set($projectTasks.flatMap(t => t.tags))].sort();
+  let kbSearch = $state('');
+  let kbFilterCol = $state('');
+  let kbFilterPrio = $state(0);
+  let kbFilterTag = $state('');
+  let kbCustomFieldFilters = $state.raw<CustomFieldFilter[]>([]);
   // Custom fields are global (not per-project), same as ListView's own
   // copy, for Board's FilterBar. App never remounts, so a field added,
   // renamed or synced in has to come through the change feed.
-  let customFieldDefs: CustomFieldDef[] = [];
+  let customFieldDefs = $state.raw<CustomFieldDef[]>([]);
   const loadFieldDefs = () => getCustomFieldDefs().then(f => { customFieldDefs = f; }).catch(() => {});
   onMount(() => { loadFieldDefs(); return subscribeDb(loadFieldDefs); });
   // Stale filter values from a previous project shouldn't silently narrow
@@ -129,22 +127,18 @@
   function resetKanbanFilters(_projectId: string | null) {
     kbSearch = ''; kbFilterCol = ''; kbFilterPrio = 0; kbFilterTag = ''; kbCustomFieldFilters = [];
   }
-  $: resetKanbanFilters($activeProjectId);
 
   // Print: what the open project's view shows, filters included. Android's
   // WebView cannot print.
-  let listShown: TaskDoc[] = [];
-  let printing: { project: ProjectDoc; spaceName: string; tasks: TaskDoc[] } | null = null;
-  $: inProject = !!Desktop && !$isPhone && !showDashboard && !showFocus && !showAgenda && !!$activeProject;
-  $: canPrint = inProject && !isNativePlatform();
+  let listShown = $state.raw<TaskDoc[]>([]);
+  let printing = $state.raw<{ project: ProjectDoc; spaceName: string; tasks: TaskDoc[] } | null>(null);
 
   // The notes panel stays open from one project to the next.
-  let notesOpen = false, hasNote = false;
+  let notesOpen = $state(false), hasNote = $state(false);
   function loadHasNote(id: string | null) {
     if (!id) { hasNote = false; return; }
     getProjectNote(id).then(v => { if (id === get(activeProjectId)) hasNote = !!v.trim(); }).catch(() => {});
   }
-  $: loadHasNote($activeProjectId);
   onMount(() => subscribeDb(() => loadHasNote(get(activeProjectId))));
   // Escape belongs to whatever has focus (a rename, a menu), so it closes the
   // panel only from inside it, from its button, or with nothing focused.
@@ -172,26 +166,12 @@
   function goToAgenda() { showDashboard = false; showFocus = false; showAgenda = true; }
   function goToDashboard() { showAgenda = false; showFocus = false; showDashboard = true; }
 
-  $: commands = [...getCommands({
-    goToDashboard,
-    goToFocus,
-    goToAgenda,
-    openQuickAdd,
-    toggleTheme: () => setThemeMode(isEffectivelyDark(getThemeMode()) ? 'light' : 'dark'),
-    openSettings: () => sidebarRef?.openSettings(),
-    openTimeTravel: () => sidebarRef?.openTimeTravel(),
-    openTrash: () => sidebarRef?.openTrash(),
-    // Paused sync stays paused; an unreachable server is a quiet no-op here
-    // (the sync status shows it), not the global "Something went wrong".
-    syncNow: () => { if (isSyncEnabled()) syncNow().catch(() => {}); },
-  }), ...projectCommands($projects, $spaces, id => { showDashboard = false; showAgenda = false; showFocus = false; goToProject(id); })];
-  $: paletteCommands = canPrint ? [...commands, printCommand(printProject)] : commands;
-  let searchDetailTask: import('./lib/types').TaskDoc | null = null;
-  let searchDetailProject: import('./lib/types').ProjectDoc | null = null;
+  let searchDetailTask = $state.raw<import('./lib/types').TaskDoc | null>(null);
+  let searchDetailProject = $state.raw<import('./lib/types').ProjectDoc | null>(null);
   // See KanbanBoard.svelte's identical detailOpenSession for why this
   // exists — {#key searchDetailTask._id} alone doesn't change value on a
   // fast close-then-reopen of the same task.
-  let searchDetailSession = 0;
+  let searchDetailSession = $state(0);
   function openSearchDetail(task: import('./lib/types').TaskDoc, project: import('./lib/types').ProjectDoc) {
     searchDetailSession++;
     searchDetailTask = task;
@@ -211,10 +191,7 @@
   // unmounts per open — so unlike the other overlays (which each register
   // their own back-button layer via closeOnBack at component init), it
   // needs it wired reactively. See modalStack.ts.
-  let popShortcutsLayer: (() => void) | null = null;
-  $: if (showShortcuts && !popShortcutsLayer) {
-    popShortcutsLayer = closeOnBack(() => { showShortcuts = false; popShortcutsLayer = null; });
-  }
+  let popShortcutsLayer = $state<(() => void) | null>(null);
   function closeShortcuts() { if (popShortcutsLayer) popShortcutsLayer(); else showShortcuts = false; }
 
   // The mobile sidebar drawer deliberately does NOT get a closeOnBack
@@ -253,18 +230,6 @@
       openSearchDetail(task, proj);
     }
     pendingOpenTaskId.set(null);
-  }
-
-  // Held while locked and opened on unlock, rather than behind the lock.
-  $: if ($pendingOpenTaskId && !locked) openFromNotification($pendingOpenTaskId);
-
-  // A "Done"/"Snooze" tap straight from a notification toast whose write
-  // failed — surfaced here rather than via a showError() call inside
-  // notifications.ts, which would be a circular import (see that store's
-  // own comment).
-  $: if ($notificationActionError) {
-    showError($notificationActionError);
-    notificationActionError.set('');
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -325,12 +290,10 @@
   // preview (swipe and see the home screen), which it cannot do while the
   // app's own handler is claiming the gesture. Anything open, another tab, or
   // the lock screen takes it back.
-  let backHandler: ((enabled: boolean) => void) | null = null;
+  let backHandler = $state<((enabled: boolean) => void) | null>(null);
   // Only where predictive back exists (Android 13+): before that, a Back the
   // app does not claim finishes the activity, so the next open is cold.
   const predictiveBack = Number(/Android (\d+)/.exec(navigator.userAgent)?.[1] ?? 0) >= 13;
-  $: releaseBack = predictiveBack && $isPhone && $phoneTab === 'home' && $openLayers === 0 && !locked;
-  $: backHandler?.(!releaseBack);
 
   // The home-screen widget (OffologWidgetProvider) opens MainActivity
   // with a com.offlog.app://<host>[?query] VIEW intent, depending on
@@ -385,8 +348,7 @@
 
   // Text shared from another app waits for the app to be up, unlocked and past
   // the welcome screen, then opens in Quick add.
-  let pendingShare: SharedDraft | null = null;
-  $: if (pendingShare && ready && !locked && !showNamePrompt) openShare(pendingShare);
+  let pendingShare = $state.raw<SharedDraft | null>(null);
   function openShare(draft: SharedDraft) {
     pendingShare = null;
     if (get(isPhone)) { navigate(get(phoneTab), undefined, () => phoneActions.quickAdd(null, draft)); return; }
@@ -530,7 +492,7 @@
   // re-checks isAppLockEnabled() below) plus after `timeout` minutes of
   // being backgrounded or idle while foregrounded. This is a UI gate,
   // not encryption — see config.ts.
-  let locked = false;
+  let locked = $state(false);
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
   let hiddenAt: number | null = null;
   let lastActivity = Date.now();
@@ -595,49 +557,30 @@
   // The phone's keypad lock screen lives in the phone code too; until it has
   // loaded, a plain cover hides the app, and if it can't load the desktop
   // lock screen stands in.
-  let PhoneLock: typeof import('./lib/phone/PhoneLock.svelte').default | null = null;
-  let phoneLockFailed = false;
-  $: if ($isPhone && !PhoneLock && !phoneLockFailed) import('./lib/phone/PhoneLock.svelte').then(m => { PhoneLock = m.default; }).catch(() => { phoneLockFailed = true; });
+  let PhoneLock = $state.raw<typeof import('./lib/phone/PhoneLock.svelte').default | null>(null);
+  let phoneLockFailed = $state(false);
   // On a phone the welcome page needs no data, so it shows straight after
   // the splash while the database is set up behind it; the desktop's first-run
   // window waits for `ready` below.
-  let showNamePrompt = get(isPhone) && !hasShownNamePrompt();
-  if (showNamePrompt) markNamePromptShown();
+  let showNamePrompt = $state.raw(get(isPhone) && !hasShownNamePrompt());
+  if (untrack(() => showNamePrompt)) markNamePromptShown();
   // The phone's first-launch page replaces the desktop's preferences window.
-  let Welcome: typeof import('./lib/phone/Welcome.svelte').default | null = null;
-  $: if ($isPhone && showNamePrompt && !Welcome) import('./lib/phone/Welcome.svelte').then(m => { Welcome = m.default; }).catch(() => { showNamePrompt = false; });
-  let PhoneApp: typeof import('./lib/phone/PhoneApp.svelte').default | null = null;
-  $: if ($isPhone && !PhoneApp) import('./lib/phone/PhoneApp.svelte').then(m => { PhoneApp = m.default; }).catch(() => showError('Could not load the app. Please reopen it.'));
+  let Welcome = $state.raw<typeof import('./lib/phone/Welcome.svelte').default | null>(null);
+  let PhoneApp = $state.raw<typeof import('./lib/phone/PhoneApp.svelte').default | null>(null);
   // Likewise the desktop views are one chunk a phone never fetches. Every
   // desktop component below renders only once `Desktop` is set; a static
   // import of any of them here would put them all back in the main bundle.
-  let Desktop: typeof import('./lib/desktop/desktopViews') | null = null;
-  // The Windows window has no native frame (tauri.conf.json); TitleBar draws
-  // the caption buttons and hosts the sidebar's logo row and footer buttons.
-  $: useTitleBar = isTauri() && !$isPhone;
-  $: document.body.classList.toggle('has-titlebar', useTitleBar);
-  let titleBarLeft: HTMLElement | null = null;
-  let titleBarRight: HTMLElement | null = null;
+  let Desktop = $state.raw<typeof import('./lib/desktop/desktopViews') | null>(null);
+  let titleBarLeft = $state.raw<HTMLElement | null>(null);
+  let titleBarRight = $state.raw<HTMLElement | null>(null);
   let desktopLoad: Promise<void> | null = null;
   function loadDesktop(): Promise<void> {
     desktopLoad ??= import('./lib/desktop/desktopViews').then(m => { Desktop = m; }).catch(() => showError('Could not load the app. Please reopen it.'));
     return desktopLoad;
   }
-  $: if (!$isPhone) loadDesktop();
-  $: setStatusBarSuppressed(locked);
   // The phone loading screen is --hero (it continues the splash), so the
   // status icons go light with it until the launch cover has faded away.
-  let heroWhileLoading = false, launchGone = false, launchEnding = false;
-  $: if ($isPhone && !ready && !initError && !heroWhileLoading) { heroWhileLoading = true; setStatusBarOnHero(true); }
-  $: if (launchGone && heroWhileLoading) { heroWhileLoading = false; setStatusBarOnHero(false); }
-  // The cover fades once something real is drawn under it: the app, the
-  // first-launch page, or the startup error. A frame first, so it has painted.
-  $: if (!launchEnding && (initError || (showNamePrompt && Welcome) || (ready && ($isPhone ? PhoneApp : Desktop)))) {
-    launchEnding = true;
-    tick().then(() => requestAnimationFrame(() => endLaunchCover(() => { launchGone = true; })));
-  }
-  // Toasts sit above the phone's navigation bar rather than on top of it.
-  $: document.body.classList.toggle('phone', $isPhone);
+  let heroWhileLoading = $state(false), launchGone = $state(false), launchEnding = $state(false);
 
   async function setView(v: View) {
     currentView = v;
@@ -653,8 +596,6 @@
     } catch {}
   }
 
-  $: activeSpace = $spaces.find(s => s._id === $activeSpaceId);
-
   const ICONS: Record<View, string> = {
     kanban: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="4" height="11" rx="1"/><rect x="6.5" y="2.5" width="4" height="7" rx="1"/><rect x="11.5" y="2.5" width="3" height="9" rx="1"/></svg>',
     list:   `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON.listView}</svg>`,
@@ -664,21 +605,83 @@
     { key: 'kanban', label: 'Board' },
     { key: 'list',   label: 'List' },
   ];
+  let commands = $derived([...getCommands({
+    goToDashboard,
+    goToFocus,
+    goToAgenda,
+    openQuickAdd,
+    toggleTheme: () => setThemeMode(isEffectivelyDark(getThemeMode()) ? 'light' : 'dark'),
+    openSettings: () => sidebarRef?.openSettings(),
+    openTimeTravel: () => sidebarRef?.openTimeTravel(),
+    openTrash: () => sidebarRef?.openTrash(),
+    // Paused sync stays paused; an unreachable server is a quiet no-op here
+    // (the sync status shows it), not the global "Something went wrong".
+    syncNow: () => { if (isSyncEnabled()) syncNow().catch(() => {}); },
+  }), ...projectCommands($projects, $spaces, id => { showDashboard = false; showAgenda = false; showFocus = false; goToProject(id); })]);
+  watch(() => [ready, showDashboard, showAgenda, showFocus, $activeProjectId, currentView], () => { if (ready) saveView(); });
+  let kbAllTags = $derived([...new Set($projectTasks.flatMap(t => t.tags))].sort());
+  watch(() => $activeProjectId, () => resetKanbanFilters($activeProjectId));
+  let inProject = $derived(!!Desktop && !$isPhone && !showDashboard && !showFocus && !showAgenda && !!$activeProject);
+  let canPrint = $derived(inProject && !isNativePlatform());
+  watch(() => $activeProjectId, () => loadHasNote($activeProjectId));
+  let paletteCommands = $derived(canPrint ? [...commands, printCommand(printProject)] : commands);
+  watch(() => showShortcuts, () => {
+    if (showShortcuts && !popShortcutsLayer) {
+      popShortcutsLayer = closeOnBack(() => { showShortcuts = false; popShortcutsLayer = null; });
+    }
+  });
+  // Held while locked and opened on unlock, rather than behind the lock.
+  watch(() => [$pendingOpenTaskId, locked], () => { if ($pendingOpenTaskId && !locked) openFromNotification($pendingOpenTaskId); });
+  // A "Done"/"Snooze" tap straight from a notification toast whose write
+  // failed — surfaced here rather than via a showError() call inside
+  // notifications.ts, which would be a circular import (see that store's
+  // own comment).
+  watch(() => $notificationActionError, () => {
+    if ($notificationActionError) {
+      showError($notificationActionError);
+      notificationActionError.set('');
+    }
+  });
+  let releaseBack = $derived(predictiveBack && $isPhone && $phoneTab === 'home' && $openLayers === 0 && !locked);
+  watch(() => [backHandler, releaseBack], () => backHandler?.(!releaseBack));
+  watch(() => [$isPhone, showNamePrompt, Welcome], () => { if ($isPhone && showNamePrompt && !Welcome) import('./lib/phone/Welcome.svelte').then(m => { Welcome = m.default; }).catch(() => { showNamePrompt = false; }); });
+  watch(() => [pendingShare, ready, locked, showNamePrompt], () => { if (pendingShare && ready && !locked && !showNamePrompt) openShare(pendingShare); });
+  watch(() => [$isPhone, PhoneLock, phoneLockFailed], () => { if ($isPhone && !PhoneLock && !phoneLockFailed) import('./lib/phone/PhoneLock.svelte').then(m => { PhoneLock = m.default; }).catch(() => { phoneLockFailed = true; }); });
+  watch(() => [$isPhone, PhoneApp], () => { if ($isPhone && !PhoneApp) import('./lib/phone/PhoneApp.svelte').then(m => { PhoneApp = m.default; }).catch(() => showError('Could not load the app. Please reopen it.')); });
+  // The Windows window has no native frame (tauri.conf.json); TitleBar draws
+  // the caption buttons and hosts the sidebar's logo row and footer buttons.
+  let useTitleBar = $derived(isTauri() && !$isPhone);
+  watch(() => useTitleBar, () => document.body.classList.toggle('has-titlebar', useTitleBar));
+  watch(() => $isPhone, () => { if (!$isPhone) loadDesktop(); });
+  watch(() => locked, () => setStatusBarSuppressed(locked));
+  watch(() => [$isPhone, ready, initError, heroWhileLoading], () => { if ($isPhone && !ready && !initError && !heroWhileLoading) { heroWhileLoading = true; setStatusBarOnHero(true); } });
+  // The cover fades once something real is drawn under it: the app, the
+  // first-launch page, or the startup error. A frame first, so it has painted.
+  watch(() => [launchEnding, initError, showNamePrompt, Welcome, ready, $isPhone, PhoneApp, Desktop], () => {
+    if (!launchEnding && (initError || (showNamePrompt && Welcome) || (ready && ($isPhone ? PhoneApp : Desktop)))) {
+      launchEnding = true;
+      tick().then(() => requestAnimationFrame(() => endLaunchCover(() => { launchGone = true; })));
+    }
+  });
+  watch(() => [launchGone, heroWhileLoading], () => { if (launchGone && heroWhileLoading) { heroWhileLoading = false; setStatusBarOnHero(false); } });
+  // Toasts sit above the phone's navigation bar rather than on top of it.
+  watch(() => $isPhone, () => document.body.classList.toggle('phone', $isPhone));
+  let activeSpace = $derived($spaces.find(s => s._id === $activeSpaceId));
 </script>
 
-<svelte:window on:dragover={refuseFileDrop} on:drop={refuseFileDrop} on:keydown={onKeydown} on:blur={releasePointerHolds}/>
-<svelte:document on:visibilitychange={() => { if (document.hidden) releasePointerHolds(); }}/>
+<svelte:window ondragover={refuseFileDrop} ondrop={refuseFileDrop} onkeydown={onKeydown} onblur={releasePointerHolds}/>
+<svelte:document onvisibilitychange={() => { if (document.hidden) releasePointerHolds(); }}/>
 
 {#if locked}
   {#if $isPhone && !phoneLockFailed}
-    {#if PhoneLock}<svelte:component this={PhoneLock} on:unlocked={onUnlocked} />{:else}<div class="lock-cover"></div>{/if}
+    {#if PhoneLock}<PhoneLock onunlocked={onUnlocked} />{:else}<div class="lock-cover"></div>{/if}
   {:else}
-    <AppLock on:unlocked={onUnlocked} />
+    <AppLock onunlocked={onUnlocked} />
   {/if}
 {/if}
 
 {#if Desktop && useTitleBar}
-  <svelte:component this={Desktop.TitleBar} bind:left={titleBarLeft} bind:right={titleBarRight} {locked} on:search={openSearch} />
+  <Desktop.TitleBar bind:left={titleBarLeft} bind:right={titleBarRight} {locked} onsearch={openSearch} />
 {/if}
 
 {#if ready && ($isPhone || Desktop)}
@@ -690,8 +693,7 @@
   <div class="status-bar-fill"></div>
   <div class="layout" class:with-titlebar={useTitleBar}>
     {#if Desktop}
-    <svelte:component
-      this={Desktop.Sidebar}
+    <Desktop.Sidebar
       bind:this={sidebarRef}
       titleBarLeft={useTitleBar ? titleBarLeft : null}
       titleBarRight={useTitleBar ? titleBarRight : null}
@@ -699,47 +701,45 @@
       bind:showDashboard
       bind:showFocus
       bind:open={sidebarOpen}
-      on:navigate={() => { closeSidebar(); currentView = 'kanban'; }}
-      on:openTask={(e) => { openSearchDetail(e.detail.task, e.detail.project); closeSidebar(); }}
+      onnavigate={() => { closeSidebar(); currentView = 'kanban'; }}
     />
     {/if}
 
     <!-- Mobile scrim -->
     {#if sidebarOpen}
-      <!-- svelte-ignore a11y-no-static-element-interactions a11y-click-events-have-key-events -->
-      <div class="mobile-scrim" on:click={closeSidebar} in:fade={scrimIn} out:fade={scrimOut}></div>
+      <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+      <div class="mobile-scrim" onclick={closeSidebar} in:fade={scrimIn} out:fade={scrimOut}></div>
     {/if}
 
     <main class="main">
       {#if $isPhone}
-        <div class="view-fade">{#if PhoneApp}<svelte:component this={PhoneApp} />{/if}</div>
+        <div class="view-fade">{#if PhoneApp}<PhoneApp />{/if}</div>
       {:else if Desktop && showDashboard}
         <div class="view-fade" in:fade={viewIn} out:fade={viewOut}>
-          <svelte:component
-            this={Desktop.DashboardView}
-            on:menu={() => sidebarOpen = true}
-            on:openProject={(e) => {
+          <Desktop.DashboardView
+            onmenu={() => sidebarOpen = true}
+            onopenProject={(v) => {
               showDashboard = false;
-              goToProject(e.detail);
+              goToProject(v);
             }}
-            on:focus={goToFocus}
-            on:search={openSearch}
-            on:agenda={goToAgenda}
+            onfocus={goToFocus}
+            onsearch={openSearch}
+            onagenda={goToAgenda}
           />
         </div>
       {:else if Desktop && showFocus}
         <div class="view-fade" in:fade={viewIn} out:fade={viewOut}>
-          <svelte:component this={Desktop.FocusView} on:menu={() => sidebarOpen = true} on:search={openSearch} />
+          <Desktop.FocusView onmenu={() => sidebarOpen = true} onsearch={openSearch} />
         </div>
       {:else if Desktop && showAgenda}
         <div class="view-fade" in:fade={viewIn} out:fade={viewOut}>
-          <svelte:component this={Desktop.AgendaView} on:menu={() => sidebarOpen = true} on:search={openSearch} on:addTask={(e) => openQuickAdd(e.detail)} />
+          <Desktop.AgendaView onmenu={() => sidebarOpen = true} onsearch={openSearch} onaddTask={(v) => openQuickAdd(v)} />
         </div>
       {:else if Desktop && $activeProject}
       <div class="view-fade" in:fade={viewIn} out:fade={viewOut}>
         <div class="fluid-stage">
         <header class="board-header fluid fluid-panel view-head">
-          <button class="hamburger" on:click={() => sidebarOpen = true} aria-label="Menu">
+          <button class="hamburger" onclick={() => sidebarOpen = true} aria-label="Menu">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
           </button>
 
@@ -764,7 +764,7 @@
                  keeps the plain search framing. -->
             <button
               class="search-btn cmd-entry"
-              on:click={openSearch}
+              onclick={openSearch}
               title={currentView === 'list' ? 'Commands and search (Ctrl+K)' : 'Search (Ctrl+K)'}
               aria-label={currentView === 'list' ? 'Commands and search (Ctrl+K)' : 'Search (Ctrl+K)'}
             >
@@ -778,14 +778,14 @@
             </button>
             {#if currentView === 'kanban'}
               <span class="search-filter-divider"></span>
-              <svelte:component this={Desktop.FilterBar} compact project={$activeProject} allTags={kbAllTags} tasks={$projectTasks} customFields={customFieldDefs} bind:search={kbSearch} bind:filterCol={kbFilterCol} bind:filterPrio={kbFilterPrio} bind:filterTag={kbFilterTag} bind:customFieldFilters={kbCustomFieldFilters} />
+              <Desktop.FilterBar compact project={$activeProject} allTags={kbAllTags} tasks={$projectTasks} customFields={customFieldDefs} bind:search={kbSearch} bind:filterCol={kbFilterCol} bind:filterPrio={kbFilterPrio} bind:filterTag={kbFilterTag} bind:customFieldFilters={kbCustomFieldFilters} />
             {/if}
             {#if canPrint}
-              <button class="search-btn" on:click={printProject} title="Print (Ctrl+P)" aria-label="Print (Ctrl+P)">
+              <button class="search-btn" onclick={printProject} title="Print (Ctrl+P)" aria-label="Print (Ctrl+P)">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.print}</svg>
               </button>
             {/if}
-            <button class="search-btn notes-btn" class:has={hasNote} class:open={notesOpen} class:is-selected={notesOpen} aria-pressed={notesOpen} on:click={() => (notesOpen = !notesOpen)} title={hasNote ? 'Notes' : 'Notes (empty)'} aria-label={hasNote ? 'Notes' : 'Notes, empty'}>
+            <button class="search-btn notes-btn" class:has={hasNote} class:open={notesOpen} class:is-selected={notesOpen} aria-pressed={notesOpen} onclick={() => (notesOpen = !notesOpen)} title={hasNote ? 'Notes' : 'Notes (empty)'} aria-label={hasNote ? 'Notes' : 'Notes, empty'}>
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.note}</svg>
             </button>
           </div>
@@ -797,7 +797,7 @@
                    removes it from the accessible-name computation too, so
                    without it the button has no accessible name at all
                    once collapsed. -->
-              <button class="view-btn" class:active={currentView === v.key} class:is-selected={currentView === v.key} aria-pressed={currentView === v.key} on:click={() => setView(v.key)} aria-label={v.label} title={v.label}>
+              <button class="view-btn" class:active={currentView === v.key} class:is-selected={currentView === v.key} aria-pressed={currentView === v.key} onclick={() => setView(v.key)} aria-label={v.label} title={v.label}>
                 {@html ICONS[v.key]}
                 <span class="view-label" aria-hidden="true">{v.label}</span>
               </button>
@@ -807,8 +807,7 @@
         </div>
 
         {#if currentView === 'kanban'}
-          <svelte:component
-            this={Desktop.KanbanBoard}
+          <Desktop.KanbanBoard
             project={$activeProject}
             tasks={$projectTasks}
             search={kbSearch}
@@ -816,12 +815,12 @@
             filterPrio={kbFilterPrio}
             filterTag={kbFilterTag}
             customFieldFilters={kbCustomFieldFilters}
-            on:projectUpdated={(e) => {
-              projects.update(ps => ps.map(p => p._id === e.detail._id ? e.detail : p));
+            onprojectUpdated={(v) => {
+              projects.update(ps => ps.map(p => p._id === v._id ? v : p));
             }}
           />
         {:else}
-          <svelte:component this={Desktop.ListView} project={$activeProject} tasks={$projectTasks} bind:shown={listShown}
+          <Desktop.ListView project={$activeProject} tasks={$projectTasks} bind:shown={listShown}
             bind:search={kbSearch} bind:filterCol={kbFilterCol} bind:filterPrio={kbFilterPrio} bind:filterTag={kbFilterTag} bind:customFieldFilters={kbCustomFieldFilters} />
         {/if}
       </div>
@@ -829,7 +828,7 @@
       {:else}
         <div class="view-fade" in:fade={viewIn} out:fade={viewOut}>
         <div class="empty-state">
-          <button class="hamburger" on:click={() => sidebarOpen = true} aria-label="Menu">
+          <button class="hamburger" onclick={() => sidebarOpen = true} aria-label="Menu">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
           </button>
           <span>Select or create a project.</span>
@@ -838,7 +837,7 @@
       {/if}
     </main>
     {#if Desktop && inProject && notesOpen && $activeProject}
-      <svelte:component this={Desktop.NotesPanel} project={$activeProject} on:close={() => (notesOpen = false)} />
+      <Desktop.NotesPanel project={$activeProject} onclose={() => (notesOpen = false)} />
     {/if}
   </div>
   </div>
@@ -847,7 +846,7 @@
     <h2>Offlog couldn't start</h2>
     <p class="crash-hint">This usually clears up on a retry. If it keeps happening, back up your data from another device or an earlier working session first, if you can, before trying anything else.</p>
     <p class="crash-msg">Details: {initError}</p>
-    <button class="retry-btn" on:click={retryInit}>Retry</button>
+    <button class="retry-btn" onclick={retryInit}>Retry</button>
   </div>
 {:else}
   <div class="loading"><span class="spinner"></span>Loading…</div>
@@ -858,9 +857,9 @@
 {#if showNamePrompt}
   {#if $isPhone}
     <!-- Shown once per install, so a single fixed key satisfies the per-open rule. -->
-    {#if Welcome}{#key 'welcome'}<svelte:component this={Welcome} on:start={() => showNamePrompt = false} on:connect={() => { showNamePrompt = false; navigate('home', { k: 'set', page: 'sync' }); }} />{/key}{/if}
+    {#if Welcome}{#key 'welcome'}<Welcome onstart={() => showNamePrompt = false} onconnect={() => { showNamePrompt = false; navigate('home', { k: 'set', page: 'sync' }); }} />{/key}{/if}
   {:else}
-    <NamePrompt on:close={() => showNamePrompt = false} on:setupSync={() => { showNamePrompt = false; sidebarRef?.openSettings('sync'); }} />
+    <NamePrompt onclose={() => showNamePrompt = false} onsetupSync={() => { showNamePrompt = false; sidebarRef?.openSettings('sync'); }} />
   {/if}
 {/if}
 
@@ -870,15 +869,15 @@
     <div class="update-banner" in:fade={scrimIn} out:fade={scrimOut}>
       <span>Offlog {$updateState.version} is available</span>
       <div class="update-banner-actions">
-        <button class="update-banner-dismiss" on:click={() => dismissedUpdateVersion = $updateState.version ?? null}>Dismiss</button>
-        <button class="update-banner-view" on:click={() => showUpdateModal.set(true)}>View</button>
+        <button class="update-banner-dismiss" onclick={() => dismissedUpdateVersion = $updateState.version ?? null}>Dismiss</button>
+        <button class="update-banner-view" onclick={() => showUpdateModal.set(true)}>View</button>
       </div>
     </div>
   {/if}
 {/if}
 
 {#if !$isPhone && !showQuickAdd && !showSearch && !searchDetailTask && !sidebarOpen && !$modalOpen && !showAgenda && !showFocus}
-<button class="fab" class:beside-notes={inProject && notesOpen} on:click={() => openQuickAdd()} title="Quick add task (Ctrl+N)" aria-label="Quick add task">
+<button class="fab" class:beside-notes={inProject && notesOpen} onclick={() => openQuickAdd()} title="Quick add task (Ctrl+N)" aria-label="Quick add task">
   <svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
     <line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/>
   </svg>
@@ -887,46 +886,44 @@
 
 {#if showQuickAdd && Desktop}
   {#key quickAddSession}
-    <svelte:component this={Desktop.QuickAdd} initialDueDate={quickAddDueDate} shared={quickAddShared} on:closing={() => quickAddLive = false} on:close={() => showQuickAdd = false} on:created={() => reloadTasks().catch(() => {})} />
+    <Desktop.QuickAdd initialDueDate={quickAddDueDate} shared={quickAddShared} onclosing={() => quickAddLive = false} onclose={() => showQuickAdd = false} oncreated={() => reloadTasks().catch(() => {})} />
   {/key}
 {/if}
 
 {#if showSearch && Desktop}
   {#key searchSession}
-    <svelte:component
-      this={Desktop.GlobalSearch}
+    <Desktop.GlobalSearch
       commands={paletteCommands}
-      on:closing={() => searchLive = false}
-      on:close={() => { showSearch = false; searchLive = false; }}
-      on:notes={(e) => { showDashboard = false; showAgenda = false; showFocus = false; goToProject(e.detail); notesOpen = true; }}
-      on:open={(e) => { openSearchDetail(e.detail.task, e.detail.project); showSearch = false; searchLive = false; }}
+      onclosing={() => searchLive = false}
+      onclose={() => { showSearch = false; searchLive = false; }}
+      onnotes={(v) => { showDashboard = false; showAgenda = false; showFocus = false; goToProject(v); notesOpen = true; }}
+      onopen={(v) => { openSearchDetail(v.task, v.project); showSearch = false; searchLive = false; }}
     />
   {/key}
 {/if}
 
 {#if searchDetailTask && searchDetailProject && Desktop}
   {#key searchDetailTask._id + ':' + searchDetailSession}
-    <svelte:component
-      this={Desktop.CardDetail}
+    <Desktop.CardDetail
       task={searchDetailTask}
       project={searchDetailProject}
-      on:close={async () => { searchDetailTask = null; searchDetailProject = null; await reloadTasks(); }}
-      on:openRelated={(e) => openRelatedTask(e.detail)}
+      onclose={async () => { searchDetailTask = null; searchDetailProject = null; await reloadTasks(); }}
+      onopenRelated={(v) => openRelatedTask(v)}
     />
   {/key}
 {/if}
 
 {#if printing && Desktop}
-  <svelte:component this={Desktop.PrintSheet} {...printing} on:close={() => (printing = null)} />
+  <Desktop.PrintSheet {...printing} onclose={() => (printing = null)} />
 {/if}
 
 {#if showShortcuts}
-  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-  <div class="scrim" on:click|self={closeShortcuts} in:fade={scrimIn} out:fade={scrimOut}>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) closeShortcuts(); }} in:fade={scrimIn} out:fade={scrimOut}>
     <div class="shortcuts-panel" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" use:trapFocus in:scale={centredIn} out:scale={centredOut}>
       <div class="shortcuts-head">
         <h3 id="shortcuts-title">Keyboard shortcuts</h3>
-        <button class="shortcuts-close" on:click={closeShortcuts} aria-label="Close">✕</button>
+        <button class="shortcuts-close" onclick={closeShortcuts} aria-label="Close">✕</button>
       </div>
       <div class="shortcuts-list">
         <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>K</kbd><span class="shortcut-desc">Commands and search</span></div>
@@ -954,10 +951,10 @@
 {#if $undoToasts.length}
   <div class="toast-stack">
     {#each $undoToasts as t (t.key)}
-      <div class="toast glass" role="status" on:mouseenter={() => holdUndo(t.key, 'pointer')} on:mouseleave={() => releaseUndo(t.key, 'pointer')} on:focusin={() => holdUndo(t.key, 'focus')} on:focusout={() => releaseUndo(t.key, 'focus')} in:toastIn out:toastOut>
+      <div class="toast glass" role="status" onmouseenter={() => holdUndo(t.key, 'pointer')} onmouseleave={() => releaseUndo(t.key, 'pointer')} onfocusin={() => holdUndo(t.key, 'focus')} onfocusout={() => releaseUndo(t.key, 'focus')} in:toastIn out:toastOut>
         <span class="toast-msg">{t.msg}</span>
-        <button class="toast-undo" on:click={() => runUndo(t.key)}>Undo</button>
-        <button class="toast-close" on:click={() => dismissUndo(t.key)} aria-label="Dismiss">✕</button>
+        <button class="toast-undo" onclick={() => runUndo(t.key)}>Undo</button>
+        <button class="toast-close" onclick={() => dismissUndo(t.key)} aria-label="Dismiss">✕</button>
       </div>
     {/each}
   </div>

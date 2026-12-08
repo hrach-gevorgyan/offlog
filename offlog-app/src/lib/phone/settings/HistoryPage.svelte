@@ -14,10 +14,10 @@
   // A growing limit on getRecentLogs(), not a date-range query.
   const PAGE_SIZE = 150;
   let limit = PAGE_SIZE;
-  let logs: LogDoc[] = [];
-  let loading = false;
-  let loaded = false;
-  let hasMore = false;
+  let logs = $state.raw<LogDoc[]>([]);
+  let loading = $state(false);
+  let loaded = $state(false);
+  let hasMore = $state(false);
 
   // subscribe() fires on every write app-wide: a change that lands mid-load
   // queues one follow-up load instead of starting another or being lost.
@@ -57,16 +57,16 @@
   }
 
   // The device chip only tells devices apart, so it shows once there are two.
-  $: multiDevice = new Set(logs.map(l => l.source ?? 'Unknown device')).size > 1;
+  let multiDevice = $derived(new Set(logs.map(l => l.source ?? 'Unknown device')).size > 1);
 
-  $: groups = (() => {
+  let groups = $derived((() => {
     const map = new Map<string, LogDoc[]>();
     for (const log of logs) {
       const key = dayKey(new Date(log.ts));
       (map.get(key) ?? map.set(key, []).get(key)!).push(log);
     }
     return [...map].map(([key, entries]) => ({ key, label: dayLabel(key), entries }));
-  })();
+  })());
 
   // Short for the two commonest entries, so they fit one line; the rest read
   // as on the desktop.
@@ -103,7 +103,7 @@
 </script>
 
 <TopBar title="History" sub="Every change, newest first">
-  {#if logs.length}<button class="p-tbtn danger" on:click={clearAll}>Clear all</button>{/if}
+  {#if logs.length}<button class="p-tbtn danger" onclick={clearAll}>Clear all</button>{/if}
 </TopBar>
 
 {#if loaded && groups.length === 0}
@@ -116,7 +116,7 @@
         {@const isTask = entityLabel(log) === 'task'}
         {@const sub = log.project_name && entityLabel(log) !== 'project' ? log.project_name : ''}
         {#if isTask}
-          <button class="p-row entry" on:click={() => open(log)}>
+          <button class="p-row entry" onclick={() => open(log)}>
             <span class="p-k"><span class="desc">{line(log)}</span>{#if sub || multiDevice}<span class="p-sub">{sub}{#if multiDevice}{sub ? ' · ' : ''}<span class="src">{log.source ?? 'Unknown device'}</span>{/if}</span>{/if}</span>
             <span class="p-v">{fmt(log.ts).split(' · ')[1] ?? ''}</span>
           </button>
@@ -130,7 +130,7 @@
     </div>
   {/each}
   {#if hasMore}
-    <button class="p-tbtn more" on:click={loadMore} disabled={loading}>Load more</button>
+    <button class="p-tbtn more" onclick={loadMore} disabled={loading}>Load more</button>
   {/if}
 {/if}
 

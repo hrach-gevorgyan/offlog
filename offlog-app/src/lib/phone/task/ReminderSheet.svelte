@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
   import type { TaskDoc } from '../../types';
   import ReminderPicker from './ReminderPicker.svelte';
   import { requestPermission, permissionState } from '../../notifications';
@@ -7,17 +6,21 @@
   import { fmtTime } from '../../utils';
   import { dueDateToReminderInput } from '../../shared/taskHelpers';
 
-  export let task: TaskDoc;
-  export let save: (changes: Partial<TaskDoc>, err: string) => Promise<boolean>;
+  interface Props {
+    task: TaskDoc;
+    save: (changes: Partial<TaskDoc>, err: string) => Promise<boolean>;
+    ondone?: () => void;
+  }
+
+  let { task, save, ondone }: Props = $props();
 
   const ERR = 'Could not save the reminder. Please try again.';
   const defTime = getDefaultReminderTime();
   const timeLabel = (hhmm: string) => fmtTime(new Date(`1970-01-01T${hhmm}`));
 
   // `done`: a reminder was set or removed; the sheet can close.
-  const dispatch = createEventDispatcher<{ done: void }>();
 
-  $: onDue = !!task.remindOnDue;
+  let onDue = $derived(!!task.remindOnDue);
 
   // The first reminder is the moment the permission makes sense, so that's
   // when Android is asked; never at launch.
@@ -25,7 +28,7 @@
 
   async function setAt(iso: string) {
     if (iso) askOnce();
-    if (await save(iso ? { reminder_at: iso } : { reminder_at: null, remindOnDue: false }, ERR)) dispatch('done');
+    if (await save(iso ? { reminder_at: iso } : { reminder_at: null, remindOnDue: false }, ERR)) ondone?.();
   }
 
   // On: the reminder follows the due date at the default reminder time.
@@ -41,7 +44,7 @@
 
 <div class="rs">
 <div class="p-group due">
-  <button class="p-row" role="switch" aria-checked={onDue} disabled={!task.due_date} on:click={toggleOnDue}>
+  <button class="p-row" role="switch" aria-checked={onDue} disabled={!task.due_date} onclick={toggleOnDue}>
     <span class="p-k">
       <span>On the due date</span>
       <span class="p-sub">{task.due_date ? `At ${timeLabel(defTime)}, and it moves with the date` : 'Set a due date first'}</span>
@@ -51,9 +54,9 @@
 </div>
 
 {#if !onDue}
-  <ReminderPicker value={task.reminder_at ?? null} on:set={(e) => setAt(e.detail)} />
+  <ReminderPicker value={task.reminder_at ?? null} onset={(v) => setAt(v)} />
 {:else}
-  <button class="clear" on:click={() => setAt('')}>No reminder</button>
+  <button class="clear" onclick={() => setAt('')}>No reminder</button>
 {/if}
 
 {#if task.reminder_at && $permissionState !== 'granted'}
@@ -62,10 +65,10 @@
       Reminders can't pop up here.
     {:else if $permissionState === 'denied'}
       Android is blocking reminders, so this one won’t pop up.
-      <button class="p-tbtn" on:click={() => requestPermission()}>Allow</button>
+      <button class="p-tbtn" onclick={() => requestPermission()}>Allow</button>
     {:else}
       Reminders can't pop up yet.
-      <button class="p-tbtn" on:click={() => requestPermission()}>Allow</button>
+      <button class="p-tbtn" onclick={() => requestPermission()}>Allow</button>
     {/if}
   </p>
 {/if}

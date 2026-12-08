@@ -1,17 +1,21 @@
 <script lang="ts">
   // One scroll wheel: the item that snaps to the middle is the value. Arrow
   // keys step it for keyboard users; tapping an item scrolls it into the middle.
-  import { onMount, onDestroy, createEventDispatcher } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
 
-  export let items: { value: number; label: string }[];
-  export let value: number;
-  export let label: string;
+  interface Props {
+    items: { value: number; label: string }[];
+    value: number;
+    label: string;
+    onchange?: (detail: number) => void;
+  }
+
+  let { items, value = $bindable(), label, onchange }: Props = $props();
 
   // Must match .it's height below.
   const ITEM = 44;
-  const dispatch = createEventDispatcher<{ change: number }>();
-  let el: HTMLDivElement;
-  $: index = Math.max(0, items.findIndex(i => i.value === value));
+  let el = $state<HTMLDivElement>()!;
+  let index = $derived(Math.max(0, items.findIndex(i => i.value === value)));
 
   onMount(() => { el.scrollTop = index * ITEM; });
 
@@ -21,14 +25,14 @@
   function onScroll() { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 90); }
   function settle() {
     const i = Math.min(items.length - 1, Math.max(0, Math.round(el.scrollTop / ITEM)));
-    if (items[i].value !== value) { value = items[i].value; dispatch('change', value); }
+    if (items[i].value !== value) { value = items[i].value; onchange?.(value); }
   }
   onDestroy(() => clearTimeout(settleTimer));
 
   function go(i: number) {
     i = Math.min(items.length - 1, Math.max(0, i));
     el.scrollTo?.({ top: i * ITEM, behavior: 'smooth' });
-    if (items[i].value !== value) { value = items[i].value; dispatch('change', value); }
+    if (items[i].value !== value) { value = items[i].value; onchange?.(value); }
   }
   function onKey(e: KeyboardEvent) {
     if (e.key === 'ArrowUp') { e.preventDefault(); go(index - 1); }
@@ -36,11 +40,11 @@
   }
 </script>
 
-<div class="wheel" bind:this={el} on:scroll={onScroll} on:keydown={onKey} tabindex="0"
+<div class="wheel" bind:this={el} onscroll={onScroll} onkeydown={onKey} tabindex="0"
   role="spinbutton" aria-label={label} aria-valuenow={value} aria-valuetext={items[index]?.label}>
   <div class="pad"></div>
   {#each items as it, i (it.value)}
-    <button class="it" class:on={i === index} tabindex="-1" on:click={() => go(i)}>{it.label}</button>
+    <button class="it" class:on={i === index} tabindex="-1" onclick={() => go(i)}>{it.label}</button>
   {/each}
   <div class="pad"></div>
 </div>

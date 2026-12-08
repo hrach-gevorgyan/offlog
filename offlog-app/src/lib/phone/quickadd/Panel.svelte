@@ -4,23 +4,28 @@
   // {#key} bumped on every open (modalStack.ts), and close it only through
   // `close()`. `close` is dispatched once the layer is gone; `done` fires on
   // the Done tap, ahead of the close, so the parent can refocus in-gesture.
-  import { createEventDispatcher } from 'svelte';
   import { closeOnBack } from '../../modalStack';
 
-  export let title: string;
+  interface Props {
+    title: string;
+    children?: import('svelte').Snippet<[any]>;
+    onclose?: () => void;
+    ondone?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void; done: void }>();
+  let { title, children, onclose, ondone }: Props = $props();
+
   let open = true;
-  const requestClose = closeOnBack(() => { open = false; dispatch('close'); });
+  const requestClose = closeOnBack(() => { open = false; onclose?.(); });
   export function close() { if (open) requestClose(); }
 </script>
 
 <div class="qp" role="group" aria-label={title}>
   <div class="head">
     <span>{title}</span>
-    <button class="p-tbtn" on:click={() => { dispatch('done'); close(); }}>Done</button>
+    <button class="p-tbtn" onclick={() => { ondone?.(); close(); }}>Done</button>
   </div>
-  <div class="body"><slot {close} /></div>
+  <div class="body">{@render children?.({ close, })}</div>
 </div>
 
 <style>

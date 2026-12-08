@@ -1,7 +1,7 @@
 <script lang="ts">
   // Filter a project's board and list. Choices are a draft until "Show N
   // tasks"; a saved filter applies at once. Mount behind a {#key} bumped per open.
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { CustomFieldDef, ProjectDoc, TaskDoc } from '../../types';
   import { PRIORITY_LABEL } from '../../constants';
   import { applyFilter, activeCount, loadSaved, saveFilter, deleteSaved, EMPTY, type Filter } from './filter';
@@ -11,36 +11,49 @@
   import { moveLocalSavedFilters } from '../../shared/savedFilters';
   import { showError } from '../../store';
 
-  export let project: ProjectDoc;
-  export let tasks: TaskDoc[];
-  export let filter: Filter;
-  export let customFields: CustomFieldDef[] = [];
-  // List keeps its search in its own field, which Clear leaves alone.
-  export let list = false;
+  interface Props {
+    project: ProjectDoc;
+    tasks: TaskDoc[];
+    filter: Filter;
+    customFields?: CustomFieldDef[];
+    // List keeps its search in its own field, which Clear leaves alone.
+    list?: boolean;
+    onapply?: (detail: Filter) => void;
+    onclose?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ apply: Filter; close: void }>();
-  let sheet: Sheet;
-  let draft: Filter = { ...filter, fields: filter.fields.map(f => ({ ...f })) };
-  let saved: Awaited<ReturnType<typeof loadSaved>> = [];
+  let {
+    project,
+    tasks,
+    filter,
+    customFields = [],
+    list = false,
+    onapply,
+    onclose
+  }: Props = $props();
+
+  let sheet = $state<Sheet>()!;
+  let draft = $state.raw<Filter>(untrack(() => ({ ...filter, fields: filter.fields.map(f => ({ ...f })) })));
+  let saved = $state.raw<Awaited<ReturnType<typeof loadSaved>>>([]);
   onMount(async () => {
     await moveLocalSavedFilters(project._id);
     try { saved = await loadSaved(project._id); } catch { /* shows none; nothing the user did failed */ }
   });
-  let name = '';
+  let name = $state('');
 
   const PRIOS: (1 | 2 | 3)[] = [3, 2, 1];
-  $: tags = [...new Set(tasks.flatMap(t => t.tags))].sort();
+  let tags = $derived([...new Set(tasks.flatMap(t => t.tags))].sort());
   // Only fields some task here has a value for, each with the values in use.
-  $: fieldValues = customFields
+  let fieldValues = $derived(customFields
     .map(f => ({ f, values: [...new Set(tasks.map(t => t.custom_values?.[f.id]).filter(v => v !== undefined && v !== null && v !== '').map(String))].sort() }))
-    .filter(x => x.values.length);
-  $: n = applyFilter(tasks, draft).length;
-  $: chosen = activeCount(draft) > 0;
-  $: dirty = chosen || (!list && !!draft.search);
+    .filter(x => x.values.length));
+  let n = $derived(applyFilter(tasks, draft).length);
+  let chosen = $derived(activeCount(draft) > 0);
+  let dirty = $derived(chosen || (!list && !!draft.search));
   // What each chip would show if picked, the rest of the draft kept; a chip
   // that would show nothing is dimmed but still tappable.
-  $: count = (patch: Partial<Filter>) => applyFilter(tasks, { ...draft, ...patch }).length;
-  $: fieldCount = (id: string, v: string) => count({ fields: [...draft.fields.filter(f => f.fieldId !== id), { fieldId: id, value: v }] });
+  let count = $derived((patch: Partial<Filter>) => applyFilter(tasks, { ...draft, ...patch }).length);
+  let fieldCount = $derived((id: string, v: string) => count({ fields: [...draft.fields.filter(f => f.fieldId !== id), { fieldId: id, value: v }] }));
 
   const pick = <K extends 'col' | 'tag'>(k: K, v: string) => { draft = { ...draft, [k]: draft[k] === v ? '' : v }; };
   const pickPrio = (v: number) => { draft = { ...draft, prio: draft.prio === v ? 0 : v }; };
@@ -50,7 +63,7 @@
     draft = { ...draft, fields: fieldValue(id) === v ? rest : [...rest, { fieldId: id, value: v }] };
   }
 
-  function apply(f: Filter) { dispatch('apply', f); sheet.close(); }
+  function apply(f: Filter) { onapply?.(f); sheet.close(); }
   async function save() {
     const nm = name.trim();
     if (!nm) return;
@@ -67,14 +80,14 @@
   }
 </script>
 
-<Sheet bind:this={sheet} title="Filter" on:close={() => dispatch('close')}>
+<Sheet bind:this={sheet} title="Filter" onclose={() => onclose?.()}>
   {#if saved.length}
     <div class="p-lab">Saved</div>
     <div class="p-cpick">
       {#each saved as s (s.name)}
         <span class="saved">
-          <button class="p-chip" on:click={() => apply(s.filter)}>{s.name}</button>
-          <button class="del" aria-label="Delete filter {s.name}" on:click={() => remove(s.name)}>{@html I.x}</button>
+          <button class="p-chip" onclick={() => apply(s.filter)}>{s.name}</button>
+          <button class="del" aria-label="Delete filter {s.name}" onclick={() => remove(s.name)}>{@html I.x}</button>
         </span>
       {/each}
     </div>
@@ -84,7 +97,7 @@
   <div class="p-cpick">
     {#each project.columns as c (c.id)}
       {@const k = count({ col: c.id })}
-      <button class="p-chip" class:on={draft.col === c.id} class:none={!k} aria-pressed={draft.col === c.id} on:click={() => pick('col', c.id)}>{c.name}<i>{k}</i></button>
+      <button class="p-chip" class:on={draft.col === c.id} class:none={!k} aria-pressed={draft.col === c.id} onclick={() => pick('col', c.id)}>{c.name}<i>{k}</i></button>
     {/each}
   </div>
 
@@ -92,7 +105,7 @@
   <div class="p-cpick">
     {#each PRIOS as v}
       {@const k = count({ prio: v })}
-      <button class="p-chip" class:on={draft.prio === v} class:none={!k} aria-pressed={draft.prio === v} on:click={() => pickPrio(v)}>{PRIORITY_LABEL[v]}<i>{k}</i></button>
+      <button class="p-chip" class:on={draft.prio === v} class:none={!k} aria-pressed={draft.prio === v} onclick={() => pickPrio(v)}>{PRIORITY_LABEL[v]}<i>{k}</i></button>
     {/each}
   </div>
 
@@ -101,7 +114,7 @@
     <div class="p-cpick">
       {#each tags as g}
         {@const k = count({ tag: g })}
-        <button class="p-chip" class:on={draft.tag === g} class:none={!k} aria-pressed={draft.tag === g} on:click={() => pick('tag', g)}>#{g}<i>{k}</i></button>
+        <button class="p-chip" class:on={draft.tag === g} class:none={!k} aria-pressed={draft.tag === g} onclick={() => pick('tag', g)}>#{g}<i>{k}</i></button>
       {/each}
     </div>
   {/if}
@@ -111,7 +124,7 @@
     <div class="p-cpick">
       {#each values as v}
         {@const k = fieldCount(f.id, v)}
-        <button class="p-chip" class:on={fieldValue(f.id) === v} class:none={!k} aria-pressed={fieldValue(f.id) === v} on:click={() => pickField(f.id, v)}>{f.type === 'date' ? shortDate(v) : v}<i>{k}</i></button>
+        <button class="p-chip" class:on={fieldValue(f.id) === v} class:none={!k} aria-pressed={fieldValue(f.id) === v} onclick={() => pickField(f.id, v)}>{f.type === 'date' ? shortDate(v) : v}<i>{k}</i></button>
       {/each}
     </div>
   {/each}
@@ -121,14 +134,14 @@
   {#if chosen}
     <div class="p-lab save-lab">Save this filter</div>
     <div class="save">
-      <input class="p-fld" bind:value={name} placeholder="Name this filter" aria-label="Filter name" on:keydown={e => e.key === 'Enter' && save()} />
-      <button class="p-tbtn" disabled={!name.trim()} on:click={save}>Save</button>
+      <input class="p-fld" bind:value={name} placeholder="Name this filter" aria-label="Filter name" onkeydown={e => e.key === 'Enter' && save()} />
+      <button class="p-tbtn" disabled={!name.trim()} onclick={save}>Save</button>
     </div>
   {/if}
 
   <div class="foot">
-    <button class="p-go" on:click={() => apply(draft)}>Show {n} {n === 1 ? 'task' : 'tasks'}</button>
-    {#if dirty}<button class="p-tbtn" on:click={() => apply({ ...EMPTY, search: list ? draft.search : '' })}>Clear</button>{/if}
+    <button class="p-go" onclick={() => apply(draft)}>Show {n} {n === 1 ? 'task' : 'tasks'}</button>
+    {#if dirty}<button class="p-tbtn" onclick={() => apply({ ...EMPTY, search: list ? draft.search : '' })}>Clear</button>{/if}
   </div>
 </Sheet>
 

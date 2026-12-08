@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { watch } from '../../watch.svelte';
   // The project's ⋯ menu. Mount behind a {#key} bumped per open (Sheet rule).
   // Navigation waits until the sheet has closed: the sheet's own history
   // entry must be gone before a screen is pushed or popped.
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { ProjectDoc, TaskDoc } from '../../types';
   import { getArchivedTasksForProject, unarchiveTask, archiveProject, unarchiveProject, deleteProject, findProjectsByName } from '../../db';
   import { activeProjectId, projects, spaces, reloadTasks, showError } from '../../store';
@@ -12,22 +13,42 @@
   import { patchProject, forgetView } from './actions';
   import Sheet from '../Sheet.svelte';
 
-  export let project: ProjectDoc;
-  // The project's tasks on show; archived ones are loaded here.
-  export let tasks: TaskDoc[] = [];
-  export let hasNote = false;
-  // Sort, search and select belong to List.
-  export let list = false;
-  export let sort = '';
-  export let nFilters = 0;
+  interface Props {
+    project: ProjectDoc;
+    // The project's tasks on show; archived ones are loaded here.
+    tasks?: TaskDoc[];
+    hasNote?: boolean;
+    // Sort, search and select belong to List.
+    list?: boolean;
+    sort?: string;
+    nFilters?: number;
+    onclose?: () => void;
+    onfilter?: () => void;
+    onsort?: () => void;
+    onsearch?: () => void;
+    onselect?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ close: void; filter: void; sort: void; search: void; select: void }>();
-  let sheet: Sheet;
-  let view: 'main' | 'archived' | 'delete' | 'rename' | 'move' = 'main';
+  let {
+    project,
+    tasks = [],
+    hasNote = false,
+    list = false,
+    sort = '',
+    nFilters = 0,
+    onclose,
+    onfilter,
+    onsort,
+    onsearch,
+    onselect
+  }: Props = $props();
+
+  let sheet = $state<Sheet>()!;
+  let view = $state<'main' | 'archived' | 'delete' | 'rename' | 'move'>('main');
   let after: (() => void) | null = null;
   let gone = false;
-  let archived: TaskDoc[] = [];
-  let busy = false;
+  let archived = $state.raw<TaskDoc[]>([]);
+  let busy = $state(false);
 
   async function loadArchived() {
     try { archived = await getArchivedTasksForProject(project._id); }
@@ -42,7 +63,7 @@
     after = fn;
     sheet?.close();
   }
-  function closed() { gone = true; dispatch('close'); after?.(); }
+  function closed() { gone = true; onclose?.(); after?.(); }
 
   async function restore(t: TaskDoc) {
     try {
@@ -104,7 +125,7 @@
     }
   }
   // ── Rename ──
-  let newName = project.name, dupHint = '', seq = 0;
+  let newName = $state(untrack(() => project.name)), dupHint = $state(''), seq = 0;
   async function checkDup(value: string) {
     const n = value.trim(), mine = ++seq;
     if (!n || n === project.name) { dupHint = ''; return; }
@@ -115,7 +136,7 @@
       dupHint = matches.length ? `“${n}” already exists in ${where.join(', ')}.` : '';
     } catch { dupHint = ''; }
   }
-  $: if (view === 'rename') checkDup(newName);
+  watch(() => [view, newName], () => { if (view === 'rename') checkDup(newName); });
   async function rename() {
     const n = newName.trim();
     const { _id, name } = project;
@@ -127,7 +148,7 @@
   }
 
   // ── Move to another space ──
-  $: spaceList = [...$spaces].sort((a, b) => a.position - b.position);
+  let spaceList = $derived([...$spaces].sort((a, b) => a.position - b.position));
   async function move(spaceId: string) {
     const { _id, space_id: from, position } = project;
     if (spaceId === from) { view = 'main'; return; }
@@ -140,29 +161,29 @@
       showToast(`Moved to ${to}`, async () => { await patchProject(_id, { space_id: from, position }, fail); });
   }
 
-  $: total = tasks.length + archived.length;
+  let total = $derived(tasks.length + archived.length);
   const nameOf = (colId: string) => project.columns.find(c => c.id === colId)?.name ?? '';
 </script>
 
-<Sheet bind:this={sheet} title={view === 'archived' ? 'Archived tasks' : view === 'delete' ? 'Delete this project?' : view === 'rename' ? 'Rename project' : view === 'move' ? 'Move to another space' : project.name} on:close={closed}>
+<Sheet bind:this={sheet} title={view === 'archived' ? 'Archived tasks' : view === 'delete' ? 'Delete this project?' : view === 'rename' ? 'Rename project' : view === 'move' ? 'Move to another space' : project.name} onclose={closed}>
   {#if view === 'main'}
     <div class="p-group">
-      {#if list}<button class="p-row" aria-label="Sort: {sort}" on:click={() => then(() => dispatch('sort'))}><span class="p-ico">{@html I.sort}</span>Sort by<span class="p-v">{sort}</span></button>{/if}
-      <button class="p-row" aria-label={nFilters ? `Filter, ${nFilters} on` : 'Filter'} on:click={() => then(() => dispatch('filter'))}><span class="p-ico">{@html I.filter}</span>Filter<span class="p-v">{nFilters ? `${nFilters} on` : 'None'}</span></button>
+      {#if list}<button class="p-row" aria-label="Sort: {sort}" onclick={() => then(() => onsort?.())}><span class="p-ico">{@html I.sort}</span>Sort by<span class="p-v">{sort}</span></button>{/if}
+      <button class="p-row" aria-label={nFilters ? `Filter, ${nFilters} on` : 'Filter'} onclick={() => then(() => onfilter?.())}><span class="p-ico">{@html I.filter}</span>Filter<span class="p-v">{nFilters ? `${nFilters} on` : 'None'}</span></button>
     </div>
     <div class="p-group tiles" class:five={list}>
       {#if list}
-        <button aria-label="Search this project" on:click={() => then(() => dispatch('search'))}>{@html I.search}<span>Search</span></button>
-        <button aria-label="Select tasks" on:click={() => then(() => dispatch('select'))}>{@html I.check}<span>Select</span></button>
+        <button aria-label="Search this project" onclick={() => then(() => onsearch?.())}>{@html I.search}<span>Search</span></button>
+        <button aria-label="Select tasks" onclick={() => then(() => onselect?.())}>{@html I.check}<span>Select</span></button>
       {/if}
-      <button class:pale={!hasNote} aria-label={hasNote ? 'Notes' : 'Notes, empty'} on:click={() => then(() => push({ k: 'notes', id: project._id }))}>{@html I.note}<span>Notes</span></button>
-      <button aria-label={project.pinned ? 'Unpin project' : 'Pin project'} on:click={pin}>{@html I.pin}<span>{project.pinned ? 'Unpin' : 'Pin'}</span></button>
-      <button aria-label="Rename project" on:click={() => { newName = project.name; view = 'rename'; }}>{@html I.pen}<span>Rename</span></button>
-      <button aria-label="Edit statuses" on:click={() => then(() => push({ k: 'statuses', id: project._id }))}>{@html I.status}<span>Statuses</span></button>
-      <button aria-label="Move to another space" disabled={spaceList.length < 2} on:click={() => view = 'move'}>{@html I.moveTo}<span>Move</span></button>
-      <button aria-label="Archived tasks, {archived.length}" on:click={() => view = 'archived'}>{@html I.history}<span>Archived{archived.length ? ` ${archived.length}` : ''}</span></button>
-      <button aria-label="Archive project" disabled={busy} on:click={archive}>{@html I.arch}<span>Archive</span></button>
-      <button class="danger" aria-label="Delete project" on:click={() => view = 'delete'}>{@html I.trash}<span>Delete</span></button>
+      <button class:pale={!hasNote} aria-label={hasNote ? 'Notes' : 'Notes, empty'} onclick={() => then(() => push({ k: 'notes', id: project._id }))}>{@html I.note}<span>Notes</span></button>
+      <button aria-label={project.pinned ? 'Unpin project' : 'Pin project'} onclick={pin}>{@html I.pin}<span>{project.pinned ? 'Unpin' : 'Pin'}</span></button>
+      <button aria-label="Rename project" onclick={() => { newName = project.name; view = 'rename'; }}>{@html I.pen}<span>Rename</span></button>
+      <button aria-label="Edit statuses" onclick={() => then(() => push({ k: 'statuses', id: project._id }))}>{@html I.status}<span>Statuses</span></button>
+      <button aria-label="Move to another space" disabled={spaceList.length < 2} onclick={() => view = 'move'}>{@html I.moveTo}<span>Move</span></button>
+      <button aria-label="Archived tasks, {archived.length}" onclick={() => view = 'archived'}>{@html I.history}<span>Archived{archived.length ? ` ${archived.length}` : ''}</span></button>
+      <button aria-label="Archive project" disabled={busy} onclick={archive}>{@html I.arch}<span>Archive</span></button>
+      <button class="danger" aria-label="Delete project" onclick={() => view = 'delete'}>{@html I.trash}<span>Delete</span></button>
     </div>
   {:else if view === 'archived'}
     {#if archived.length}
@@ -170,38 +191,38 @@
         {#each archived as t (t._id)}
           <div class="p-row">
             <span class="p-k"><span>{t.title}</span><span class="p-sub">{nameOf(t.column_id)}</span></span>
-            <button class="p-tbtn" on:click={() => restore(t)}>Restore</button>
+            <button class="p-tbtn" onclick={() => restore(t)}>Restore</button>
           </div>
         {/each}
       </div>
     {:else}
       <p class="p-empty">No archived tasks.</p>
     {/if}
-    <button class="p-row cancel" on:click={() => view = 'main'}>Back</button>
+    <button class="p-row cancel" onclick={() => view = 'main'}>Back</button>
   {:else if view === 'rename'}
-    <!-- svelte-ignore a11y-autofocus -->
+    <!-- svelte-ignore a11y_autofocus -->
     <input class="p-fld" bind:value={newName} aria-label="Project name" autofocus enterkeyhint="done"
-      on:keydown={(e) => { if (e.key === 'Enter') rename(); }} />
+      onkeydown={(e) => { if (e.key === 'Enter') rename(); }} />
     {#if dupHint}<p class="p-say">{dupHint}</p>{/if}
-    <button class="p-go" disabled={!newName.trim()} on:click={rename}>Save</button>
-    <button class="p-row cancel" on:click={() => view = 'main'}>Cancel</button>
+    <button class="p-go" disabled={!newName.trim()} onclick={rename}>Save</button>
+    <button class="p-row cancel" onclick={() => view = 'main'}>Cancel</button>
   {:else if view === 'move'}
     <div class="p-group">
       {#each spaceList as sp (sp._id)}
-        <button class="p-row" aria-pressed={sp._id === project.space_id} on:click={() => move(sp._id)}>
+        <button class="p-row" aria-pressed={sp._id === project.space_id} onclick={() => move(sp._id)}>
           <span class="p-dot" style="background:{soften(sp.color)}"></span>
           <span class="p-k"><span>{sp.name}</span></span>
           {#if sp._id === project.space_id}<span class="p-tick">{@html I.check}</span>{/if}
         </button>
       {/each}
     </div>
-    <button class="p-row cancel" on:click={() => view = 'main'}>Cancel</button>
+    <button class="p-row cancel" onclick={() => view = 'main'}>Cancel</button>
   {:else}
     <p class="p-say">
       Deletes <b>{project.name}</b>{#if total}{' and its '}<b>{total} {total === 1 ? 'task' : 'tasks'}</b>{#if archived.length}, archived ones included{/if}{/if}. Can’t be undone.
     </p>
-    <button class="p-go danger" disabled={busy} on:click={remove}>Delete project</button>
-    <button class="p-row cancel" on:click={() => view = 'main'}>Cancel</button>
+    <button class="p-go danger" disabled={busy} onclick={remove}>Delete project</button>
+    <button class="p-row cancel" onclick={() => view = 'main'}>Cancel</button>
   {/if}
 </Sheet>
 

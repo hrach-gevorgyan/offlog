@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import Empty from './Empty.svelte';
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import type { TaskDoc } from '../types';
   import { getAllTasksDue, subscribe } from '../db';
   import { showError, spaces } from '../store';
@@ -25,14 +26,14 @@
   function readMode(): 'list' | 'month' {
     try { return localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'list'; } catch { return 'list'; }
   }
-  let mode = readMode();
+  let mode = $state.raw(readMode());
   function setMode(m: 'list' | 'month') {
     mode = m;
     try { localStorage.setItem(VIEW_KEY, m); } catch { /* preference only */ }
   }
 
-  let all: Row[] = [];
-  let loaded = false;
+  let all = $state.raw<Row[]>([]);
+  let loaded = $state(false);
   async function load() {
     try {
       all = await getAllTasksDue();
@@ -43,13 +44,13 @@
   }
 
   // Re-read so a screen left open past midnight regroups.
-  let today = localDateStr(new Date());
+  let today = $state.raw(localDateStr(new Date()));
   function refreshToday() {
     const t = localDateStr(new Date());
     if (t !== today) { if (selected === today) selected = t; today = t; }
   }
 
-  let mondayFirst = getWeekStartsMonday();
+  let mondayFirst = $state.raw(getWeekStartsMonday());
   onMount(() => {
     const sync = () => (mondayFirst = getWeekStartsMonday());
     window.addEventListener(WEEK_START_CHANGED, sync);
@@ -57,53 +58,53 @@
   });
   const byDue = (a: Row, b: Row) => (a.due_date ?? '').localeCompare(b.due_date ?? '') || b.priority - a.priority;
 
-  $: tomorrow = (() => { const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() + 1); return localDateStr(d); })();
-  $: weekEnd = endOfWeek(mondayFirst, new Date(today + 'T12:00:00'));
+  let tomorrow = $derived((() => { const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() + 1); return localDateStr(d); })());
+  let weekEnd = $derived(endOfWeek(mondayFirst, new Date(today + 'T12:00:00')));
   // `date`: the one day a group stands for, so its rows drop the repeated pill.
   // Overdue and today have their own tab; the list starts tomorrow, with one
   // row pointing back there so they are not out of sight.
-  $: todayCount = all.filter(t => t.due_date === today).length;
-  $: lateCount = all.filter(t => t.due_date! < today).length;
-  $: groups = [
+  let todayCount = $derived(all.filter(t => t.due_date === today).length);
+  let lateCount = $derived(all.filter(t => t.due_date! < today).length);
+  let groups = $derived([
     { label: 'Tomorrow', date: tomorrow, tasks: all.filter(t => t.due_date === tomorrow) },
     { label: 'This week', tasks: all.filter(t => t.due_date! > tomorrow && t.due_date! <= weekEnd) },
     { label: 'Later', tasks: all.filter(t => t.due_date! > tomorrow && t.due_date! > weekEnd) },
-  ].map(g => ({ ...g, late: false, tasks: g.tasks.sort(byDue) })).filter(g => g.tasks.length);
+  ].map(g => ({ ...g, late: false, tasks: g.tasks.sort(byDue) })).filter(g => g.tasks.length));
 
-  $: byDate = all.reduce<Record<string, Row[]>>((acc, t) => {
+  let byDate = $derived(all.reduce<Record<string, Row[]>>((acc, t) => {
     if (t.due_date) (acc[t.due_date] ??= []).push(t);
     return acc;
-  }, {});
+  }, {}));
 
   // Month and day survive opening a task and coming back.
-  const m = memo({ offset: 0, selected: today });
-  let offset = m.offset;
-  let selected = m.selected;
-  $: m.offset = offset;
-  $: m.selected = selected;
-  $: grid = monthGrid(offset, mondayFirst, new Date(today + 'T12:00:00'));
-  $: monthLabel = grid.anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  $: dayTasks = (byDate[selected] ?? []).slice().sort(byDue);
+  const m = memo({ offset: 0, selected: untrack(() => today) });
+  let offset = $state.raw(m.offset);
+  let selected = $state.raw(m.selected);
+  watch(() => offset, () => { m.offset = offset; });
+  watch(() => selected, () => { m.selected = selected; });
+  let grid = $derived(monthGrid(offset, mondayFirst, new Date(today + 'T12:00:00')));
+  let monthLabel = $derived(grid.anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
+  let dayTasks = $derived((byDate[selected] ?? []).slice().sort(byDue));
   // The same month as the date picker (Month.svelte): header inside the
   // card, two-letter days, round days.
   const WD_MON = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
   const WD_SUN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-  $: weekdays = mondayFirst ? WD_MON : WD_SUN;
+  let weekdays = $derived(mondayFirst ? WD_MON : WD_SUN);
 
   // The new month slides in from the side it lies on.
-  let monthDir = 0;
+  let monthDir = $state(0);
   function shiftMonth(n: number) {
     monthDir = Math.sign(n);
     offset += n;
-    selected = offset === 0 ? today : localDateStr(new Date(grid.anchor.getFullYear(), grid.anchor.getMonth() + n, 1, 12));
+    selected = offset === 0 ? today : localDateStr(grid.anchor);
   }
   function thisMonth() { monthDir = -Math.sign(offset); offset = 0; selected = today; }
 
   // The card menu; {#key} bumped on every open (Sheet rule).
-  let menuTask: Row | null = null, menuSession = 0;
+  let menuTask = $state.raw<Row | null>(null), menuSession = $state(0);
   function openMenu(t: Row) { menuTask = t; menuSession++; }
 
-  $: agendaDay.set(mode === 'month' ? selected : null);
+  watch(() => [mode, selected], () => agendaDay.set(mode === 'month' ? selected : null));
   onDestroy(() => agendaDay.set(null));
 
   onMount(() => {
@@ -121,17 +122,17 @@
 
 <TopBar panel title="Agenda" root>
   <div class="p-seg mode" role="group" aria-label="Agenda view" style="--n:2;--i:{mode === 'list' ? 0 : 1}">
-    <button aria-pressed={mode === 'list'} class:on={mode === 'list'} on:click={() => setMode('list')}>List</button>
-    <button aria-pressed={mode === 'month'} class:on={mode === 'month'} on:click={() => setMode('month')}>Month</button>
+    <button aria-pressed={mode === 'list'} class:on={mode === 'list'} onclick={() => setMode('list')}>List</button>
+    <button aria-pressed={mode === 'month'} class:on={mode === 'month'} onclick={() => setMode('month')}>Month</button>
   </div>
 </TopBar>
 
 {#if mode === 'month'}
   <div class="month">
     <div class="mh">
-      <button class="nav" on:click={() => shiftMonth(-1)} aria-label="Previous month">{@html I.back}</button>
-      <span class="mc"><span class="ml">{monthLabel}</span>{#if offset !== 0}<button class="p-tbtn" on:click={thisMonth}>Today</button>{/if}</span>
-      <button class="nav" on:click={() => shiftMonth(1)} aria-label="Next month">{@html I.chev}</button>
+      <button class="nav" onclick={() => shiftMonth(-1)} aria-label="Previous month">{@html I.back}</button>
+      <span class="mc"><span class="ml">{monthLabel}</span>{#if offset !== 0}<button class="p-tbtn" onclick={thisMonth}>Today</button>{/if}</span>
+      <button class="nav" onclick={() => shiftMonth(1)} aria-label="Next month">{@html I.chev}</button>
     </div>
     <div class="wds">{#each weekdays as w, i (i)}<span class="wd">{w}</span>{/each}</div>
     {#key offset}
@@ -141,7 +142,7 @@
       <button
         class:out={!d.inMonth} class:today={d.iso === today} class:sel={d.iso === selected}
         aria-label="{shortDate(d.iso)}, {n.length} due" aria-pressed={d.iso === selected}
-        on:click={() => (selected = d.iso)}
+        onclick={() => (selected = d.iso)}
       >
         <span class="n">{d.day}</span>
         <!-- Up to three dots; past that a count, so three and six differ. -->
@@ -153,18 +154,18 @@
   </div>
   <div class="p-sec" role="heading" aria-level="2">{selected === today ? 'Today' : shortDate(selected)} <span class="p-n">{dayTasks.length}</span></div>
   {#each dayTasks as t (t._id)}
-    <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={selected >= today ? selected : null} menu on:open={() => actions.openTask(t)} on:changed={load} on:menu={() => openMenu(t)} /></div>
+    <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={selected >= today ? selected : null} menu onopen={() => actions.openTask(t)} onchanged={load} onmenu={() => openMenu(t)} /></div>
   {:else}
     <div class="none">
       <p class="p-empty">Nothing due.</p>
-      <button class="p-tbtn" on:click={() => actions.quickAdd(selected)}>Add task</button>
+      <button class="p-tbtn" onclick={() => actions.quickAdd(selected)}>Add task</button>
     </div>
   {/each}
 {:else if loaded && !all.length}
   <Empty title="Nothing scheduled" text="Tasks with a date show up here." />
 {:else}
   {#if todayCount || lateCount}
-    <button class="today-row" on:click={() => switchTab('today')}>
+    <button class="today-row" onclick={() => switchTab('today')}>
       {#if todayCount}<span class="n" aria-hidden="true">{todayCount}</span>{/if}
       <span class="lbl">Today{#if lateCount}<span class="late">{' · '}{lateCount} overdue</span>{/if}</span>{@html I.chev}
     </button>
@@ -176,14 +177,14 @@
     <div in:collapseIn={{ on: g.tasks.some(t => returns(t._id)) }} out:collapseOut={{ on: g.tasks.some(t => leaves(t._id)) }}>
       <div class="p-sec" role="heading" aria-level="2" class:late={g.late}>{g.label} <span class="p-n">{g.tasks.length}</span></div>
       {#each g.tasks as t (t._id)}
-        <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={g.date ?? null} menu on:open={() => actions.openTask(t)} on:changed={load} on:menu={() => openMenu(t)} /></div>
+        <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={g.date ?? null} menu onopen={() => actions.openTask(t)} onchanged={load} onmenu={() => openMenu(t)} /></div>
       {/each}
     </div>
   {/each}
 {/if}
 
 {#key menuSession}
-  {#if menuTask}<TaskMenu task={menuTask} on:close={() => (menuTask = null)} />{/if}
+  {#if menuTask}<TaskMenu task={menuTask} onclose={() => (menuTask = null)} />{/if}
 {/key}
 
 <style>

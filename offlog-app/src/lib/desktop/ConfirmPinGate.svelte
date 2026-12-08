@@ -4,19 +4,23 @@
   // can silently disable the lock. Kept as its own component (rather
   // than inline SettingsPanel state) so the flow is unit-testable
   // without mounting the whole settings panel.
-  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { verifyAppLockPin } from '../../config';
 
-  export let message: string;
-  export let confirmLabel = 'Continue';
-  export let danger = false;
+  interface Props {
+    message: string;
+    confirmLabel?: string;
+    danger?: boolean;
+    onverified?: () => void;
+    oncancel?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ verified: void; cancel: void }>();
+  let { message, confirmLabel = 'Continue', danger = false, onverified, oncancel }: Props = $props();
 
-  let pin = '';
-  let error = '';
-  let busy = false;
-  let inputEl: HTMLInputElement;
+  let pin = $state('');
+  let error = $state('');
+  let busy = $state(false);
+  let inputEl = $state<HTMLInputElement>()!;
 
   onMount(async () => { await tick(); inputEl?.focus(); });
 
@@ -38,7 +42,7 @@
       inputEl?.focus();
       return;
     }
-    dispatch('verified');
+    onverified?.();
   }
 
   function onKey(e: KeyboardEvent) {
@@ -48,7 +52,7 @@
       // would otherwise see the same keystroke after this dispatch
       // already backs out of the gate, and close the whole panel too.
       e.stopPropagation();
-      dispatch('cancel');
+      oncancel?.();
     }
   }
 </script>
@@ -64,15 +68,15 @@
     maxlength="8"
     placeholder="4–8 digits"
     value={pin}
-    on:input={onPinInput}
-    on:keydown={onKey}
+    oninput={onPinInput}
+    onkeydown={onKey}
     aria-label="Current PIN"
   />
 </label>
 {#if error}<p class="gate-error">{error}</p>{/if}
 <div class="gate-row">
-  <button class="gate-btn" on:click={() => dispatch('cancel')}>Cancel</button>
-  <button class="gate-btn" class:gate-btn-danger={danger} on:click={submit} disabled={!pin || busy}>
+  <button class="gate-btn" onclick={() => oncancel?.()}>Cancel</button>
+  <button class="gate-btn" class:gate-btn-danger={danger} onclick={submit} disabled={!pin || busy}>
     {busy ? 'Checking…' : confirmLabel}
   </button>
 </div>

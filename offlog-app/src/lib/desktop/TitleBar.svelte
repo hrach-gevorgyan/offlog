@@ -1,25 +1,31 @@
 <script lang="ts">
-  import { onMount, createEventDispatcher } from 'svelte';
-  const dispatch = createEventDispatcher<{ search: void }>();
+  import { onMount } from 'svelte';
   import { openLayers } from '../modalStack';
   import { showError } from '../store';
   import { invokeTauri } from '../../config';
 
   // Sidebar portals its logo row into `left` and its footer buttons into
-  // `right` (see portal.ts).
-  export let left: HTMLElement | null = null;
-  export let right: HTMLElement | null = null;
+
   // The bar sits above the lock screen so the window can still be moved and
-  // closed, so the app's own buttons must go inert with it.
-  export let locked = false;
+
+  interface Props {
+    // `right` (see portal.ts).
+    left?: HTMLElement | null;
+    right?: HTMLElement | null;
+    // closed, so the app's own buttons must go inert with it.
+    locked?: boolean;
+    onsearch?: () => void;
+  }
+
+  let { left = $bindable(null), right = $bindable(null), locked = false, onsearch }: Props = $props();
 
   type Win = import('@tauri-apps/api/window').Window;
   let win: Win | null = null;
-  let maximized = false;
-  let maxBtn: HTMLButtonElement;
+  let maximized = $state(false);
+  let maxBtn = $state<HTMLButtonElement>()!;
   // A native window over this button owns the mouse there (snap_layout.rs),
   // so its hover arrives as an event instead of :hover.
-  let maxHover = false;
+  let maxHover = $state(false);
 
   function placeSnapOverlay() {
     if (!maxBtn) return;
@@ -59,42 +65,42 @@
     action(win).catch(() => showError('Could not change the window. Please try again.'));
   }
 
-  $: appInert = locked || $openLayers > 0;
+  let appInert = $derived(locked || $openLayers > 0);
 
   // Search is centred on the whole window, so it stays put when the sidebar
   // is resized or collapsed, but never closer than GAP to the items on
   // either side. In a narrow window it shrinks to the room between them.
   const PAD_L = 14, PAD_R = 10, GAP = 12;
-  let barW = 0, leftW = 0, rightW = 0, capW = 0, searchW = 0;
-  $: searchX = Math.max(
+  let barW = $state(0), leftW = $state(0), rightW = $state(0), capW = $state(0), searchW = $state(0);
+  let searchX = $derived(Math.max(
     PAD_L + leftW + GAP + searchW / 2,
     Math.min(barW / 2, barW - capW - PAD_R - rightW - GAP - searchW / 2),
-  );
-  $: searchRoom = Math.max(28, barW - PAD_L - leftW - rightW - PAD_R - capW - 2 * GAP);
+  ));
+  let searchRoom = $derived(Math.max(28, barW - PAD_L - leftW - rightW - PAD_R - capW - 2 * GAP));
 </script>
 
 <header class="titlebar" data-tauri-drag-region bind:clientWidth={barW}>
   <div class="slot slot-left" class:dim={appInert} inert={appInert} bind:this={left} bind:clientWidth={leftW}></div>
   <div class="spacer" data-tauri-drag-region></div>
-  <button class="search" class:dim={appInert} inert={appInert} bind:clientWidth={searchW} style:left={barW ? `${searchX}px` : null} style:max-width={barW ? `${searchRoom}px` : null} on:click={() => dispatch('search')} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+  <button class="search" class:dim={appInert} inert={appInert} bind:clientWidth={searchW} style:left={barW ? `${searchX}px` : null} style:max-width={barW ? `${searchRoom}px` : null} onclick={() => onsearch?.()} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
     <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg>
     <span>Search</span>
     <span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span>
   </button>
   <div class="slot slot-right" class:dim={appInert} inert={appInert} bind:this={right} bind:clientWidth={rightW}></div>
   <!-- A click leaves focus where it was, as in any window's own buttons. -->
-  <div class="caption" role="presentation" bind:clientWidth={capW} on:mousedown|preventDefault>
-    <button class="cap-btn" on:click={() => run(w => w.minimize())} title="Minimize" aria-label="Minimize">
+  <div class="caption" role="presentation" bind:clientWidth={capW} onmousedown={(e) => e.preventDefault()}>
+    <button class="cap-btn" onclick={() => run(w => w.minimize())} title="Minimize" aria-label="Minimize">
       <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><line x1="0" y1="5" x2="10" y2="5"/></svg>
     </button>
-    <button class="cap-btn cap-max" class:hover={maxHover} bind:this={maxBtn} on:click={() => run(w => w.toggleMaximize())} title={maximized ? 'Restore' : 'Maximize'} aria-label={maximized ? 'Restore' : 'Maximize'}>
+    <button class="cap-btn cap-max" class:hover={maxHover} bind:this={maxBtn} onclick={() => run(w => w.toggleMaximize())} title={maximized ? 'Restore' : 'Maximize'} aria-label={maximized ? 'Restore' : 'Maximize'}>
       {#if maximized}
         <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><rect x="0.5" y="2.5" width="7" height="7" rx="1"/><path d="M2.5 2.5V1.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></svg>
       {:else}
         <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" rx="1"/></svg>
       {/if}
     </button>
-    <button class="cap-btn cap-close" on:click={() => run(w => w.close())} title="Close" aria-label="Close">
+    <button class="cap-btn cap-close" onclick={() => run(w => w.close())} title="Close" aria-label="Close">
       <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><line x1="0.5" y1="0.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="0.5" x2="0.5" y2="9.5"/></svg>
     </button>
   </div>

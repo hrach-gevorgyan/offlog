@@ -71,7 +71,7 @@ describe('TitleBar', () => {
 
   it('opens search from the bar', async () => {
     const onSearch = vi.fn();
-    const { getByLabelText } = render(TitleBar, { events: { search: onSearch } });
+    const { getByLabelText } = render(TitleBar, { props: { onsearch: onSearch } });
     await fireEvent.click(getByLabelText('Commands and search (Ctrl+K)'));
     expect(onSearch).toHaveBeenCalledTimes(1);
   });

@@ -115,9 +115,9 @@ const sectionRows = (c: HTMLElement, name: string) => {
   return { sec, titles: [...sec.querySelectorAll('.task-title')].map(e => e.textContent) };
 };
 
-async function renderDash(data: Data, events: Record<string, (e: CustomEvent) => void> = {}) {
+async function renderDash(data: Data, props: Record<string, (detail: string) => void> = {}) {
   getDashboardData.mockResolvedValue(data);
-  const r = render(DashboardView, { events } as any);
+  const r = render(DashboardView, { props } as any);
   await waitFor(() => { if (!r.container.querySelector('.dash-body')) throw new Error('not loaded'); });
   return r;
 }
@@ -192,7 +192,7 @@ describe('DashboardView daily brief', () => {
 
   it('opens Focus when the brief is clicked', async () => {
     const focus = vi.fn();
-    const { container } = await renderDash(mkData(), { focus });
+    const { container } = await renderDash(mkData(), { onfocus: focus });
 
     await fireEvent.click(container.querySelector('.brief') as HTMLElement);
 
@@ -253,7 +253,7 @@ describe('DashboardView task sections', () => {
     const todayTasks = Array.from({ length: 8 }, (_, i) =>
       mkTask('task:' + i, { title: 'T' + i, due_date: TODAY }));
     const agenda = vi.fn();
-    const { container } = await renderDash(mkData({ todayTasks }), { agenda });
+    const { container } = await renderDash(mkData({ todayTasks }), { onagenda: agenda });
 
     const { sec, titles } = sectionRows(container, 'Today');
     expect(titles).toEqual(['T0', 'T1', 'T2', 'T3', 'T4', 'T5']);
@@ -278,7 +278,7 @@ describe('DashboardView task sections', () => {
     const pinnedTasks = Array.from({ length: 8 }, (_, i) =>
       mkTask('task:' + i, { title: 'P' + i, pinned: true }));
     const agenda = vi.fn();
-    const { container } = await renderDash(mkData({ pinnedTasks }), { agenda });
+    const { container } = await renderDash(mkData({ pinnedTasks }), { onagenda: agenda });
 
     const viewAll = () => sectionRows(container, 'Today').sec.querySelector('.view-all') as HTMLButtonElement;
     expect(sectionRows(container, 'Today').titles).toHaveLength(6);
@@ -299,7 +299,7 @@ describe('DashboardView project cards', () => {
     const openProject = vi.fn();
     const { container } = await renderDash(mkData({
       byProject: { 'project:1': { total: 7, open: 4, pinned: 2, overdue: 3, nextDue: localDateStr(new Date()), lastColId: 'col:done' } },
-    }), { openProject: (e) => openProject(e.detail) });
+    }), { onopenProject: openProject });
 
     const card = container.querySelector('.proj-card') as HTMLElement;
     // Overdue takes the due date's place on the one text line; the count

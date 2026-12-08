@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import Empty from './Empty.svelte';
   import { onMount } from 'svelte';
   import { searchAllTasks, searchProjectNotes, subscribe } from '../db';
@@ -15,15 +16,15 @@
   import { leaves, returns } from './rowMotion';
 
   const m = memo({ q: '', limit: 40 });
-  let q = m.q, limit = m.limit;
+  let q = $state.raw(m.q), limit = $state(m.limit);
   // The search repeats in the empty state so a typo shows; a long one is cut.
-  $: echo = q.trim().length > 40 ? `${q.trim().slice(0, 39)}…` : q.trim();
-  $: m.q = q;
+  let echo = $derived(q.trim().length > 40 ? `${q.trim().slice(0, 39)}…` : q.trim());
+  watch(() => q, () => { m.q = q; });
   let lastQ = m.q;
-  $: if (q !== lastQ) { lastQ = q; limit = 40; }
-  $: m.limit = limit;
-  let results: Awaited<ReturnType<typeof searchAllTasks>> = [];
-  let notes: Awaited<ReturnType<typeof searchProjectNotes>> = [];
+  watch(() => q, () => { if (q !== lastQ) { lastQ = q; limit = 40; } });
+  watch(() => limit, () => { m.limit = limit; });
+  let results = $state.raw<Awaited<ReturnType<typeof searchAllTasks>>>([]);
+  let notes = $state.raw<Awaited<ReturnType<typeof searchProjectNotes>>>([]);
   let seq = 0;
 
   const WHERE: Partial<Record<TaskSearchMatch, string>> = { attachments: 'attachments' };
@@ -36,11 +37,11 @@
     return text ? snippetAround(text, q) : null;
   }
 
-  let input: HTMLInputElement;
+  let input = $state<HTMLInputElement>()!;
   function clear() { q = ''; input?.focus(); }
 
   // The card menu; {#key} bumped on every open (Sheet rule).
-  let menuTask: Result | null = null, menuSession = 0;
+  let menuTask = $state.raw<Result | null>(null), menuSession = $state(0);
   function openMenu(t: Result) { menuTask = t; menuSession++; }
 
   async function run(query: string) {
@@ -53,14 +54,14 @@
       showError('Could not search. Please try again.');
     }
   }
-  $: run(q);
+  watch(() => q, () => run(q));
   // Re-run on any write, so a finish, an Undo or a menu action shows at once.
   onMount(() => subscribe(() => run(q)));
   // Opening the tab goes straight to typing; coming back to results already
   // shown leaves the keyboard down.
   onMount(() => { if (!q) input?.focus({ preventScroll: true }); });
-  $: ql = q.trim().toLowerCase();
-  $: matchedProjects = ql ? $projects.filter(p => p.name.toLowerCase().includes(ql)) : [];
+  let ql = $derived(q.trim().toLowerCase());
+  let matchedProjects = $derived(ql ? $projects.filter(p => p.name.toLowerCase().includes(ql)) : []);
   const colorOf = (spaceId: string) => { const c = $spaces.find(s => s._id === spaceId)?.color; return c ? soften(c) : 'var(--faint)'; };
 </script>
 
@@ -68,7 +69,7 @@
 <label class="field">
   {@html I.search}
   <input bind:this={input} bind:value={q} placeholder="Tasks, notes, steps, tags…" autocomplete="off" enterkeyhint="search" aria-label="Search" />
-  {#if q}<button class="p-ib clr" on:click={clear} aria-label="Clear search">{@html I.x}</button>{/if}
+  {#if q}<button class="p-ib clr" onclick={clear} aria-label="Clear search">{@html I.x}</button>{/if}
 </label>
 
 {#if !ql}
@@ -78,7 +79,7 @@
     <div class="p-sec" role="heading" aria-level="2">Projects</div>
     <div class="p-group">
       {#each matchedProjects as p (p._id)}
-        <button class="p-row" on:click={() => push({ k: 'project', id: p._id })}>
+        <button class="p-row" onclick={() => push({ k: 'project', id: p._id })}>
           <span class="p-dot" style="background:{colorOf(p.space_id)}"></span><span class="lbl">{p.name}</span>
         </button>
       {/each}
@@ -89,7 +90,7 @@
     <div class="p-group">
       {#each notes as n (n.project._id)}
         {@const sn = snippetAround(n.body, ql)}
-        <button class="p-row" on:click={() => push({ k: 'notes', id: n.project._id })}>
+        <button class="p-row" onclick={() => push({ k: 'notes', id: n.project._id })}>
           <span class="p-dot" style="background:{colorOf(n.project.space_id)}"></span>
           <span class="lbl">{n.project.name}{#if sn}<small>{sn[0]}<mark>{sn[1]}</mark>{sn[2]}</small>{/if}</span>
         </button>
@@ -102,18 +103,18 @@
       {@const sn = snippet(t, ql)}
       {#if t.archived && !results[i - 1]?.archived}<div class="p-sec" role="heading" aria-level="2">Archived</div>{/if}
       <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}>
-        <TaskCard task={t} highlight={t.matchedIn === 'title' ? ql : ''} menu on:open={() => actions.openTask(t)} on:changed={() => run(q)} on:menu={() => openMenu(t)}
+        <TaskCard task={t} highlight={t.matchedIn === 'title' ? ql : ''} menu onopen={() => actions.openTask(t)} onchanged={() => run(q)} onmenu={() => openMenu(t)}
           note={sn ? { pre: sn[0], hit: sn[1], post: sn[2] } : WHERE[t.matchedIn] ? { pre: `Matched in ${WHERE[t.matchedIn]}` } : null} />
       </div>
     {/each}
-    {#if results.length > limit}<button class="p-tbtn more" on:click={() => (limit += 40)}>Show {Math.min(40, results.length - limit)} more</button>{/if}
+    {#if results.length > limit}<button class="p-tbtn more" onclick={() => (limit += 40)}>Show {Math.min(40, results.length - limit)} more</button>{/if}
   {:else if !matchedProjects.length && !notes.length}
     <Empty title={`No matches for "${echo}"`} text="Archived projects aren't searched." />
   {/if}
 {/if}
 
 {#key menuSession}
-  {#if menuTask}<TaskMenu task={menuTask} on:close={() => (menuTask = null)} />{/if}
+  {#if menuTask}<TaskMenu task={menuTask} onclose={() => (menuTask = null)} />{/if}
 {/key}
 
 <style>

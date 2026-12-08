@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from '../watch.svelte';
   import { ICON } from '../shared/iconPaths';
   import { onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
@@ -20,41 +21,44 @@
   import { confirmAction } from '../confirm';
   import { offerUndo } from '../undoToast';
 
-  export let project: ProjectDoc;
-  export let tasks: TaskDoc[];
-  // Bound by App to print what is on screen.
-  export let shown: TaskDoc[] = [];
-  $: shown = sorted;
-
   // A real data grid: saved filters, column selection and reordering,
   // native horizontal scroll (no truncation, ever), multi-column sort,
   // generous columns, plain colored text for dates instead of pill badges.
   // Every preference here is per-device (`localStorage`), never per-project
   // or synced — a phone and a PC may reasonably want different columns.
 
-  // The project's filter, shared with the Board: App holds it.
-  export let search = '';
-  export let filterCol = '';
-  export let filterPrio = 0;
-  export let filterTag = '';
-  export let customFieldFilters: CustomFieldFilter[] = [];
-  let showArchived = false;
+  interface Props {
+    project: ProjectDoc;
+    tasks: TaskDoc[];
+    // Bound by App to print what is on screen.
+    shown?: TaskDoc[];
+    // The project's filter, shared with the Board: App holds it.
+    search?: string;
+    filterCol?: string;
+    filterPrio?: number;
+    filterTag?: string;
+    customFieldFilters?: CustomFieldFilter[];
+  }
+
+  let {
+    project,
+    tasks,
+    shown = $bindable([]),
+    search = $bindable(''),
+    filterCol = $bindable(''),
+    filterPrio = $bindable(0),
+    filterTag = $bindable(''),
+    customFieldFilters = $bindable([])
+  }: Props = $props();
+  let showArchived = $state(false);
   // Declared up here (not down by colLabel/isCustomCol below, where it's
   // also used) so cmpOne()/sortIcons above can reference it without a
-  // temporal-dead-zone hazard -- `$:`/plain-`let` declaration order is
+  // temporal-dead-zone hazard: declaration order is
   // still real JS execution order, unlike function declarations.
-  let customFields: CustomFieldDef[] = [];
+  let customFields = $state.raw<CustomFieldDef[]>([]);
 
   const colName = (id: string) => project.columns.find(c => c.id === id)?.name ?? '—';
   const lastColId = () => project.columns.at(-1)?.id ?? '';
-
-  $: allTags = [...new Set(tasks.flatMap(t => t.tags))].sort();
-  $: filtered = filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters);
-  // The empty-state message needs to tell "no tasks at all" apart from
-  // "filtered down to zero". Mirrors FilterBar.svelte's own activeFilters,
-  // which only drives that popover's badge/clear-button, not this text.
-  $: activeFilters = (search ? 1 : 0) + (filterCol ? 1 : 0) + (filterPrio ? 1 : 0) + (filterTag ? 1 : 0)
-    + customFieldFilters.filter(f => f.fieldId && f.value).length;
 
   // ── Multi-column sort ──────────────────────────────────────────────────
   // Plain click sorts by that column alone (resets any prior multi-sort).
@@ -70,8 +74,8 @@
   // Default sort is priority descending (High → Medium → Low), matching
   // how the data is ordered/queried elsewhere. cmpOne('priority') returns
   // high-first with asc:true.
-  let sortSpec: { col: SortCol; asc: boolean }[] = [{ col: 'priority', asc: true }];
-  let pinnedFirst = false;
+  let sortSpec = $state.raw<{ col: SortCol; asc: boolean }[]>([{ col: 'priority', asc: true }]);
+  let pinnedFirst = $state(false);
   const PINNED_FIRST_KEY = 'offlog_list_pinned_first';
   function togglePinnedFirst() {
     pinnedFirst = !pinnedFirst;
@@ -100,16 +104,6 @@
     return 0;
   }
 
-  $: sorted = [...filtered].sort((a, b) => {
-    if (pinnedFirst && !!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
-    for (const { col, asc } of sortSpec) {
-      const cmp = cmpOne(col, a, b);
-      const empty = (t: TaskDoc) => col.startsWith('field:') && (t.custom_values?.[col] ?? '') === '';
-      if (cmp !== 0) return asc || empty(a) || empty(b) ? cmp : -cmp;
-    }
-    return 0;
-  });
-
   // The title track must be a fixed pixel width, never `max-content`:
   // .grid-head and each .grid-row are independent CSS grids
   // (grid-template-columns is set per-element, not once on a shared
@@ -130,9 +124,6 @@
   // It's the only inline mark in this view — pinned shows via the row's
   // left accent instead.
   const TITLE_ICON_BUFFER = 24;
-  $: titleColWidth = Math.min(480, Math.max(220, Math.ceil(
-    Math.max(0, ...sorted.map(t => measureTextWidth(t.title, TITLE_FONT))) + TITLE_ICON_BUFFER
-  )));
 
   function toggleSort(col: SortCol, additive: boolean) {
     const existing = sortSpec.find(s => s.col === col);
@@ -155,16 +146,6 @@
     // when there's more than one active — otherwise a bare arrow is enough.
     return spec.length > 1 ? `${arrow}${idx + 1}` : arrow;
   }
-
-  // Precomputed as a `$:` reactive map, not called as a plain function
-  // from inside a {#each} block — a plain call there doesn't reliably
-  // re-run when `sortSpec` changes (the sort updates but the header arrow
-  // doesn't). A top-level `$:` statement re-runs whenever sortSpec
-  // changes, since Svelte tracks it as an explicit dependency.
-  $: sortIcons = Object.fromEntries(
-    ['title', 'column', 'priority', 'due', 'created', 'updated', 'source', ...customFields.map(f => f.id)]
-      .map(col => [col, sortIconFor(col, sortSpec)])
-  ) as Record<string, string>;
 
   // The Filters button/popover + saved filters live in shared
   // FilterBar.svelte (also used by KanbanBoard.svelte); this view keeps
@@ -201,10 +182,10 @@
   // Priority column off by default: the row's left-edge color already
   // carries priority. It can be turned on via the column menu.
   // Priority shows by default: the column is the only place a row says it.
-  let cols: Record<ColKey, boolean> = { status: true, priority: true, due: true, tags: true, created: false, updated: false, source: false };
-  let colOrder: ColKey[] = [...DEFAULT_ORDER];
-  let showColMenu = false;
-  let colMenuPos = { top: 0, left: 0 };
+  let cols = $state.raw<Record<ColKey, boolean>>({ status: true, priority: true, due: true, tags: true, created: false, updated: false, source: false });
+  let colOrder = $state.raw<ColKey[]>([...DEFAULT_ORDER]);
+  let showColMenu = $state(false);
+  let colMenuPos = $state.raw({ top: 0, left: 0 });
   function openColMenu(e: MouseEvent) {
     if (!showColMenu) {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -217,15 +198,12 @@
   // the visual insertion indicator (a highlighted edge on the header
   // being dragged over), showing whether dropping would place the column
   // to the left or right of the one under the cursor.
-  let dragCol: ColKey | null = null;
-  let dragOverCol: ColKey | null = null;
-  let dragOverSide: 'left' | 'right' | null = null;
-
+  let dragCol = $state.raw<ColKey | null>(null);
+  let dragOverCol = $state.raw<ColKey | null>(null);
+  let dragOverSide = $state.raw<'left' | 'right' | null>(null);
 
   // Tag dots use the same colours as the Board's.
-  let tagColorOverrides: Record<string, string> = {};
-  // Reactive, so the template repaints when the overrides arrive or change.
-  $: tagColor = (tag: string) => soften(resolveTagColor(tag, tagColorOverrides));
+  let tagColorOverrides = $state.raw<Record<string, string>>({});
   // A tag recoloured elsewhere (Tags panel, sync) arrives through the change feed.
   onMount(() => { const load = () => getTagColorOverrides().then(o => tagColorOverrides = o).catch(() => {}); load(); return subscribe(load); });
 
@@ -290,8 +268,6 @@
 
   function onColDragEnd() { dragCol = null; dragOverCol = null; dragOverSide = null; }
 
-  $: visibleOrder = colOrder.filter(k => cols[k]);
-
   function onWindowClick(e: MouseEvent) {
     const t = e.target as HTMLElement;
     if (showColMenu && !t.closest('.col-menu-wrap')) showColMenu = false;
@@ -316,8 +292,8 @@
   // The search box ends where the last column ends. Measured against the
   // header's own left edge, so a horizontally scrolled grid gives the same width.
   // Takes the template only so it re-runs whenever the columns change.
-  let panelEl: HTMLElement, searchEl: HTMLElement, headEl: HTMLElement;
-  let searchWidth: number | null = null;
+  let panelEl = $state.raw<HTMLElement>()!, searchEl = $state<HTMLElement>()!, headEl = $state<HTMLElement>()!;
+  let searchWidth = $state<number | null>(null);
   async function fitSearch(_template: string) {
     await tick();
     const last = headEl?.lastElementChild;
@@ -326,20 +302,17 @@
       - (searchEl.getBoundingClientRect().left - panelEl.getBoundingClientRect().left);
     searchWidth = w > 0 ? Math.round(w) : null;
   }
-  $: fitSearch(gridTemplate);
-  $: gridTemplate = (selectionMode ? '20px ' : '') + `24px ${titleColWidth}px` + visibleOrder.map(k => ` ${colWidth(k)}`).join('');
 
   // Checkboxes appear only once "Select" mode is explicitly turned on
   // (a toggle in the same action group as Filters/Archived/Columns);
   // there's deliberately no shift-click range-select. `selected` is
   // per-project-view state only, never persisted.
-  let selectionMode = false;
-  let selected = new Set<string>();
-  let bulkStatus = '';
-  let bulkPriorityStr = '';
-  let bulkTagAdd = '';
-  let bulkBusy = false;
-  $: bulkStatusOptions = [{ value: '', label: 'Status…' }, ...project.columns.map(col => ({ value: col.id, label: col.name }))];
+  let selectionMode = $state(false);
+  let selected = $state.raw(new Set<string>());
+  let bulkStatus = $state('');
+  let bulkPriorityStr = $state('');
+  let bulkTagAdd = $state('');
+  let bulkBusy = $state(false);
   const bulkPriorityOptions = [
     { value: '', label: 'Priority…' },
     { value: '1', label: 'Low' },
@@ -357,11 +330,6 @@
     if (next.has(taskId)) next.delete(taskId); else next.add(taskId);
     selected = next;
   }
-
-  // Selection references task ids from whatever was visible when picked —
-  // if a filter/sort change hides a previously-selected task, drop it
-  // rather than silently bulk-acting on a task the user can no longer see.
-  $: { const visible = new Set(sorted.map(t => t._id!)); const next = new Set([...selected].filter(id => visible.has(id))); if (next.size !== selected.size) selected = next; }
 
   // Per task, not one try around the loop: one failure must not abort the
   // rest. Returns the ids whose write failed.
@@ -456,15 +424,15 @@
     }
   }
 
-  let detailTask: TaskDoc | null = null;
+  let detailTask = $state.raw<TaskDoc | null>(null);
   // See KanbanBoard.svelte's identical detailOpenSession for why this
   // exists — {#key detailTask._id} alone doesn't change value on a fast
   // close-then-reopen of the same task.
-  let detailOpenSession = 0;
+  let detailOpenSession = $state(0);
   // null = "use this view's own `project` prop" (the normal case). Only
   // set to a real ProjectDoc when a related-task link opens a task
   // belonging to a *different* project than this list.
-  let detailProjectOverride: ProjectDoc | null = null;
+  let detailProjectOverride = $state.raw<ProjectDoc | null>(null);
   function openDetail(task: TaskDoc) { detailOpenSession++; detailTask = task; detailProjectOverride = null; }
 
   async function openRelatedTask(id: string) {
@@ -479,11 +447,7 @@
 
   // Loaded regardless of showArchived (not just while the section is open)
   // so the toggle button itself can carry a count badge.
-  let archivedTasksRaw: TaskDoc[] = [];
-  $: getArchivedTasksForProject(project._id).then(t => { archivedTasksRaw = t; });
-  // The archived section honors the same active search/status/priority/tag
-  // filters as the main list.
-  $: archivedTasks = filterTasks(archivedTasksRaw, search, filterCol, filterPrio, filterTag, customFieldFilters);
+  let archivedTasksRaw = $state.raw<TaskDoc[]>([]);
 
   // Full date (month/day/year) — nothing truncates and the grid scrolls
   // horizontally, so there's no reason to abbreviate away the year.
@@ -496,7 +460,7 @@
   // with one tap — same undo pattern as deletion (App.svelte's undo toast).
   // The snapshot is completion.ts's: a repeating task's date, reminder and
   // checklist change in the same write as its status.
-  let undoMarkDone: { id: string; title: string; before: CompletionSnapshot; timer: ReturnType<typeof setTimeout> } | null = null;
+  let undoMarkDone = $state.raw<{ id: string; title: string; before: CompletionSnapshot; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   async function markDone(task: TaskDoc) {
     const before = completionSnapshot(task);
@@ -531,9 +495,47 @@
       showError('Could not undo. Please try again.');
     }
   }
+  let filtered = $derived(filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters));
+  let sorted = $derived([...filtered].sort((a, b) => {
+    if (pinnedFirst && !!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
+    for (const { col, asc } of sortSpec) {
+      const cmp = cmpOne(col, a, b);
+      const empty = (t: TaskDoc) => col.startsWith('field:') && (t.custom_values?.[col] ?? '') === '';
+      if (cmp !== 0) return asc || empty(a) || empty(b) ? cmp : -cmp;
+    }
+    return 0;
+  }));
+  watch(() => sorted, () => { shown = sorted; });
+  let allTags = $derived([...new Set(tasks.flatMap(t => t.tags))].sort());
+  // The empty-state message needs to tell "no tasks at all" apart from
+  // "filtered down to zero". Mirrors FilterBar.svelte's own activeFilters,
+  // which only drives that popover's badge/clear-button, not this text.
+  let activeFilters = $derived((search ? 1 : 0) + (filterCol ? 1 : 0) + (filterPrio ? 1 : 0) + (filterTag ? 1 : 0)
+    + customFieldFilters.filter(f => f.fieldId && f.value).length);
+  let titleColWidth = $derived(Math.min(480, Math.max(220, Math.ceil(
+    Math.max(0, ...sorted.map(t => measureTextWidth(t.title, TITLE_FONT))) + TITLE_ICON_BUFFER
+  ))));
+  let sortIcons = $derived(Object.fromEntries(
+    ['title', 'column', 'priority', 'due', 'created', 'updated', 'source', ...customFields.map(f => f.id)]
+      .map(col => [col, sortIconFor(col, sortSpec)])
+  ) as Record<string, string>);
+  // Reactive, so the template repaints when the overrides arrive or change.
+  let tagColor = $derived((tag: string) => soften(resolveTagColor(tag, tagColorOverrides)));
+  let visibleOrder = $derived(colOrder.filter(k => cols[k]));
+  let gridTemplate = $derived((selectionMode ? '20px ' : '') + `24px ${titleColWidth}px` + visibleOrder.map(k => ` ${colWidth(k)}`).join(''));
+  watch(() => gridTemplate, () => fitSearch(gridTemplate));
+  let bulkStatusOptions = $derived([{ value: '', label: 'Status…' }, ...project.columns.map(col => ({ value: col.id, label: col.name }))]);
+  // Selection references task ids from whatever was visible when picked —
+  // if a filter/sort change hides a previously-selected task, drop it
+  // rather than silently bulk-acting on a task the user can no longer see.
+  watch(() => [sorted, selected], () => { const visible = new Set(sorted.map(t => t._id!)); const next = new Set([...selected].filter(id => visible.has(id))); if (next.size !== selected.size) selected = next; });
+  watch(() => project, () => { getArchivedTasksForProject(project._id).then(t => { archivedTasksRaw = t; }); });
+  // The archived section honors the same active search/status/priority/tag
+  // filters as the main list.
+  let archivedTasks = $derived(filterTasks(archivedTasksRaw, search, filterCol, filterPrio, filterTag, customFieldFilters));
 </script>
 
-<svelte:window on:click={onWindowClick} on:keydown={onMenuKey} />
+<svelte:window onclick={onWindowClick} onkeydown={onMenuKey} />
 
 <div class="list-wrap">
   <!-- Toolbar + grid share one outer panel (single border/radius). The
@@ -552,19 +554,19 @@
           <circle cx="6.5" cy="6.5" r="4.5"/><line x1="10" y1="10" x2="14" y2="14"/>
         </svg>
         <input class="search-input" bind:value={search} placeholder="Search tasks…" />
-        {#if search}<button class="clear-x" on:click={() => search = ''} aria-label="Clear search">×</button>{/if}
+        {#if search}<button class="clear-x" onclick={() => search = ''} aria-label="Clear search">×</button>{/if}
       </div>
 
     <div class="toolbar-actions">
       <FilterBar {project} {allTags} {tasks} {customFields} bind:search bind:filterCol bind:filterPrio bind:filterTag bind:customFieldFilters />
 
-      <button class="action-btn" class:active={showArchived} on:click={() => showArchived = !showArchived} aria-label="Show archived tasks ({archivedTasksRaw.length})" title="Show archived tasks">
+      <button class="action-btn" class:active={showArchived} onclick={() => showArchived = !showArchived} aria-label="Show archived tasks ({archivedTasksRaw.length})" title="Show archived tasks">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.archive}</svg>
         <span class="action-label">Archived{#if archivedTasksRaw.length > 0}{' · '}{archivedTasksRaw.length}{/if}</span>
       </button>
 
       <div class="col-menu-wrap">
-        <button class="action-btn" class:active={showColMenu || selectionMode} on:click={openColMenu} aria-expanded={showColMenu} aria-label="View: select rows, order, columns" title="Select rows, pinned first, show or hide columns">
+        <button class="action-btn" class:active={showColMenu || selectionMode} onclick={openColMenu} aria-expanded={showColMenu} aria-label="View: select rows, order, columns" title="Select rows, pinned first, show or hide columns">
           <svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="3" y1="3" x2="3" y2="11"/><line x1="7" y1="3" x2="7" y2="11"/><line x1="11" y1="3" x2="11" y2="11"/>
           </svg>
@@ -581,20 +583,20 @@
           <div class="col-menu col-menu--fixed glass pop" style="top:{colMenuPos.top}px; left:{colMenuPos.left}px;">
             <label class="col-menu-item select-rows-item">
               Select rows
-              <button class="toggle-mini" class:on={selectionMode} on:click={toggleSelectionMode} role="switch" aria-checked={selectionMode} aria-label="Toggle row selection">
+              <button class="toggle-mini" class:on={selectionMode} onclick={toggleSelectionMode} role="switch" aria-checked={selectionMode} aria-label="Toggle row selection">
                 <span class="toggle-mini-knob"></span>
               </button>
             </label>
             <label class="col-menu-item select-rows-item">
               Pinned first
-              <button class="toggle-mini" class:on={pinnedFirst} on:click={togglePinnedFirst} role="switch" aria-checked={pinnedFirst} aria-label="Toggle pinned-first sorting">
+              <button class="toggle-mini" class:on={pinnedFirst} onclick={togglePinnedFirst} role="switch" aria-checked={pinnedFirst} aria-label="Toggle pinned-first sorting">
                 <span class="toggle-mini-knob"></span>
               </button>
             </label>
             <div class="menu-divider"></div>
             {#each colOrder as key (key)}
               <label class="col-menu-item">
-                <input type="checkbox" class="col-check" checked={cols[key]} on:change={() => toggleCol(key)} />
+                <input type="checkbox" class="col-check" checked={cols[key]} onchange={() => toggleCol(key)} />
                 {colLabel(key)}
               </label>
             {/each}
@@ -608,16 +610,16 @@
     <div class="bulk-bar">
       <span class="bulk-count">{selected.size} selected</span>
       <div class="bulk-sel-wrap">
-        <CustomSelect options={bulkStatusOptions} bind:value={bulkStatus} on:change={bulkMoveStatus} disabled={bulkBusy || !selected.size} />
+        <CustomSelect options={bulkStatusOptions} bind:value={bulkStatus} onchange={bulkMoveStatus} disabled={bulkBusy || !selected.size} />
       </div>
       <div class="bulk-sel-wrap">
-        <CustomSelect options={bulkPriorityOptions} bind:value={bulkPriorityStr} on:change={bulkChangePriority} disabled={bulkBusy || !selected.size} />
+        <CustomSelect options={bulkPriorityOptions} bind:value={bulkPriorityStr} onchange={bulkChangePriority} disabled={bulkBusy || !selected.size} />
       </div>
-      <input class="bulk-input" bind:value={bulkTagAdd} placeholder="Add tag…" on:keydown={(e) => e.key === 'Enter' && bulkAddTag()} disabled={bulkBusy || !selected.size} />
-      {#if bulkTagAdd.trim()}<button class="bulk-btn" on:click={bulkAddTag} disabled={bulkBusy || !selected.size}>Add tag</button>{/if}
-      <button class="bulk-btn" on:click={() => bulkRemove('archive')} disabled={bulkBusy || !selected.size}>Archive</button>
-      <button class="bulk-btn bulk-danger" on:click={() => bulkRemove('delete')} disabled={bulkBusy || !selected.size}>Delete</button>
-      <button class="bulk-btn bulk-clear" on:click={toggleSelectionMode} disabled={bulkBusy}>Done</button>
+      <input class="bulk-input" bind:value={bulkTagAdd} placeholder="Add tag…" onkeydown={(e) => e.key === 'Enter' && bulkAddTag()} disabled={bulkBusy || !selected.size} />
+      {#if bulkTagAdd.trim()}<button class="bulk-btn" onclick={bulkAddTag} disabled={bulkBusy || !selected.size}>Add tag</button>{/if}
+      <button class="bulk-btn" onclick={() => bulkRemove('archive')} disabled={bulkBusy || !selected.size}>Archive</button>
+      <button class="bulk-btn bulk-danger" onclick={() => bulkRemove('delete')} disabled={bulkBusy || !selected.size}>Delete</button>
+      <button class="bulk-btn bulk-clear" onclick={toggleSelectionMode} disabled={bulkBusy}>Done</button>
     </div>
   {/if}
 
@@ -633,13 +635,13 @@
             role="checkbox"
             aria-checked={allSelected}
             aria-label="Select all visible tasks"
-            on:click={() => { selected = allSelected ? new Set() : new Set(sorted.map(t => t._id!)); }}
+            onclick={() => { selected = allSelected ? new Set() : new Set(sorted.map(t => t._id!)); }}
           >
             {#if allSelected}<svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6.5 5,9.5 10,3"/></svg>{/if}
           </button>
         {/if}
         <span class="head-spacer"></span>
-        <button class="th-btn" title="Click to sort. Shift+click to add as a secondary sort." on:click={(e) => toggleSort('title', e.shiftKey)}>Title <span class="sort-icon" class:idle={sortIcons.title === '↕'}>{sortIcons.title}</span></button>
+        <button class="th-btn" title="Click to sort. Shift+click to add as a secondary sort." onclick={(e) => toggleSort('title', e.shiftKey)}>Title <span class="sort-icon" class:idle={sortIcons.title === '↕'}>{sortIcons.title}</span></button>
         {#each visibleOrder as key (key)}
           {@const sortKey = key === 'tags' ? null : (key === 'status' ? 'column' : key) as SortCol | null}
           <button
@@ -648,12 +650,12 @@
             class:drag-over-right={dragOverCol === key && dragOverSide === 'right'}
             class:dragging={dragCol === key}
             draggable="true"
-            on:dragstart={() => onColDragStart(key)}
-            on:dragover={(e) => { e.preventDefault(); onColDragOver(e, key); }}
-            on:dragleave={() => onColDragLeave(key)}
-            on:drop={() => onColDrop(key)}
-            on:dragend={onColDragEnd}
-            on:click={(e) => sortKey && toggleSort(sortKey, e.shiftKey)}
+            ondragstart={() => onColDragStart(key)}
+            ondragover={(e) => { e.preventDefault(); onColDragOver(e, key); }}
+            ondragleave={() => onColDragLeave(key)}
+            ondrop={() => onColDrop(key)}
+            ondragend={onColDragEnd}
+            onclick={(e) => sortKey && toggleSort(sortKey, e.shiftKey)}
             title={sortKey ? 'Drag to reorder. Click to sort. Shift+click to add as a secondary sort.' : 'Drag to reorder. Not sortable.'}
           >
             {colLabel(key)}
@@ -669,8 +671,8 @@
           style="grid-template-columns:{gridTemplate}"
           role="button"
           tabindex="0"
-          on:click={() => selectionMode ? toggleRowSelect(task._id!) : openDetail(task)}
-          on:keydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectionMode ? toggleRowSelect(task._id!) : openDetail(task); } }}
+          onclick={() => selectionMode ? toggleRowSelect(task._id!) : openDetail(task)}
+          onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectionMode ? toggleRowSelect(task._id!) : openDetail(task); } }}
           in:slide={revealIn} out:slide={revealOut}
           animate:flip={reflow}
         >
@@ -681,7 +683,7 @@
               role="checkbox"
               aria-checked={selected.has(task._id!)}
               aria-label="Select {task.title}"
-              on:click|stopPropagation={() => toggleRowSelect(task._id!)}
+              onclick={(e) => { e.stopPropagation(); toggleRowSelect(task._id!); }}
             >
               {#if selected.has(task._id!)}<svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6.5 5,9.5 10,3"/></svg>{/if}
             </button>
@@ -691,7 +693,7 @@
             class:done={task.column_id === lastColId()}
             title="Mark done"
             aria-label="Mark done"
-            on:click|stopPropagation={() => markDone(task)}
+            onclick={(e) => { e.stopPropagation(); markDone(task); }}
           >
             {#if task.column_id === lastColId()}
               <svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6.5 5,9.5 10,3"/></svg>
@@ -750,7 +752,7 @@
               <div class="archived-row">
                 <span class="archived-title">{task.title}</span>
                 <span class="cell-status">{colName(task.column_id)}</span>
-                <button class="unarchive-btn" on:click={async () => {
+                <button class="unarchive-btn" onclick={async () => {
                   try {
                     await unarchiveTask(task._id!);
                     await reloadTasks();
@@ -775,7 +777,7 @@
 {#if undoMarkDone}
   <div class="undo-toast" in:toastIn out:toastOut>
     <span>Marked "{undoMarkDone.title}" done</span>
-    <button class="undo-btn" on:click={undoLastMarkDone}>Undo</button>
+    <button class="undo-btn" onclick={undoLastMarkDone}>Undo</button>
   </div>
 {/if}
 
@@ -784,8 +786,8 @@
     <CardDetail
       task={detailTask}
       project={detailProjectOverride ?? project}
-      on:close={async () => { detailTask = null; detailProjectOverride = null; await reloadTasks(); }}
-      on:openRelated={(e) => openRelatedTask(e.detail)}
+      onclose={async () => { detailTask = null; detailProjectOverride = null; await reloadTasks(); }}
+      onopenRelated={(v) => openRelatedTask(v)}
     />
   {/key}
 {/if}

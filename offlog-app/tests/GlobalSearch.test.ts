@@ -175,13 +175,13 @@ describe('GlobalSearch project notes', () => {
     searchAllTasks.mockResolvedValue([mkResult()]);
     searchProjectNotes.mockResolvedValue([{ project: PROJECT, body: 'the report is due' }]);
     const notes = vi.fn();
-    const { container } = render(GlobalSearch, { props: { commands: [] }, events: { notes } });
+    const { container } = render(GlobalSearch, { props: { commands: [], onnotes: notes } });
     await typeQuery(container, 'report');
     await waitFor(() => expect(rows(container)).toHaveLength(2));
     expect(rows(container)[1].textContent).toContain('the report is due');
     await fireEvent.keyDown(input(container), { key: 'ArrowDown' });
     await fireEvent.keyDown(input(container), { key: 'Enter' });
-    expect(notes.mock.calls[0][0].detail).toBe('project:1');
+    expect(notes.mock.calls[0][0]).toBe('project:1');
     expect(discardTop).not.toHaveBeenCalled();
   });
 });
@@ -230,7 +230,7 @@ describe('GlobalSearch keyboard navigation', () => {
   it('Enter opens the selected task result with its project', async () => {
     searchAllTasks.mockResolvedValue([mkResult({ _id: 'task:9' } as Partial<TaskDoc>), mkResult()]);
     const onOpen = vi.fn();
-    const { container } = render(GlobalSearch, { props: { commands: COMMANDS }, events: { open: onOpen } } as any);
+    const { container } = render(GlobalSearch, { props: { commands: COMMANDS, onopen: onOpen } } as any);
 
     await typeQuery(container, 'a');
     await waitFor(() => expect(rows(container)).toHaveLength(4));
@@ -238,14 +238,14 @@ describe('GlobalSearch keyboard navigation', () => {
     await fireEvent.keyDown(input(container), { key: 'Enter' });
 
     expect(onOpen).toHaveBeenCalledTimes(1);
-    const detail = onOpen.mock.calls[0][0].detail;
+    const detail = onOpen.mock.calls[0][0];
     expect(detail.task._id).toBe('task:1');
     expect(detail.project._id).toBe('project:1');
   });
 
   it('Escape closes the palette', async () => {
     const onClose = vi.fn();
-    const { container } = render(GlobalSearch, { props: { commands: COMMANDS }, events: { close: onClose } } as any);
+    const { container } = render(GlobalSearch, { props: { commands: COMMANDS, onclose: onClose } } as any);
 
     await fireEvent.keyDown(input(container), { key: 'Escape' });
 
@@ -254,7 +254,7 @@ describe('GlobalSearch keyboard navigation', () => {
 
   it('Escape closes the palette when focus is outside the search input', async () => {
     const onClose = vi.fn();
-    render(GlobalSearch, { props: { commands: COMMANDS }, events: { close: onClose } } as any);
+    render(GlobalSearch, { props: { commands: COMMANDS, onclose: onClose } } as any);
 
     await fireEvent.keyDown(document.body, { key: 'Escape' });
 
@@ -264,7 +264,7 @@ describe('GlobalSearch keyboard navigation', () => {
   it('Escape leaves the palette open while another layer sits on top of it', async () => {
     topLayer = false;
     const onClose = vi.fn();
-    const { container } = render(GlobalSearch, { props: { commands: COMMANDS }, events: { close: onClose } } as any);
+    const { container } = render(GlobalSearch, { props: { commands: COMMANDS, onclose: onClose } } as any);
 
     await fireEvent.keyDown(input(container), { key: 'Escape' });
     await new Promise(r => setTimeout(r, 400));
@@ -285,7 +285,7 @@ describe('GlobalSearch keyboard navigation', () => {
 describe('GlobalSearch close behaviour per row type', () => {
   it('an overlay-opening command discards the stack entry instead of going back', async () => {
     const onClose = vi.fn();
-    const { container } = render(GlobalSearch, { props: { commands: COMMANDS }, events: { close: onClose } } as any);
+    const { container } = render(GlobalSearch, { props: { commands: COMMANDS, onclose: onClose } } as any);
 
     await fireEvent.click(rows(container)[1]);
 
@@ -309,7 +309,7 @@ describe('GlobalSearch close behaviour per row type', () => {
     projects.set([]);
     searchAllTasks.mockResolvedValue([mkResult()]);
     const onOpen = vi.fn();
-    const { container } = render(GlobalSearch, { props: { commands: [] }, events: { open: onOpen } } as any);
+    const { container } = render(GlobalSearch, { props: { commands: [], onopen: onOpen } } as any);
 
     await typeQuery(container, 'report');
     await waitFor(() => expect(rows(container)).toHaveLength(1));

@@ -704,7 +704,7 @@ describe('SettingsPanel home', () => {
 
   it('opens a topic with its own line, and Back and Escape return to the tiles', async () => {
     const close = vi.fn();
-    const { container, getByText, getByLabelText } = render(SettingsPanel, { events: { close } } as any);
+    const { container, getByText, getByLabelText } = render(SettingsPanel, { props: { onclose: close } } as any);
     await fireEvent.click(tile(container, 'Sync'));
     getByText('Keep your devices in step.');
     await fireEvent.click(getByLabelText('Back to categories'));
@@ -721,7 +721,7 @@ describe('SettingsPanel home', () => {
   it('a topic opened directly steps back to the tiles on Escape, not out of Settings', async () => {
     await new Promise(r => setTimeout(r, 450));
     const close = vi.fn();
-    const { container, getByText } = render(SettingsPanel, { props: { initialCategory: 'sync' }, events: { close } } as any);
+    const { container, getByText } = render(SettingsPanel, { props: { initialCategory: 'sync', onclose: close } } as any);
     getByText('Keep your devices in step.');
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull());

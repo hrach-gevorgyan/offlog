@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { watch } from '../../watch.svelte';
   import Empty from '../Empty.svelte';
   import { PRIORITY_COLOR, PRIORITY_LABEL } from '../../constants';
   // Dense rows with a search field, a sort, Pinned first and Select. In
   // Select mode a floating bar changes status, priority or tags in bulk, and
   // archives or deletes under More.
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { onDestroy } from 'svelte';
   import { fly } from 'svelte/transition';
   import type { ProjectDoc, TaskDoc } from '../../types';
   import { holdModal } from '../../modalHold';
@@ -23,31 +24,43 @@
   import Sheet from '../Sheet.svelte';
   import Pick from '../task/Pick.svelte';
 
-  export let project: ProjectDoc;
-  // Already filtered, search included.
-  export let tasks: TaskDoc[];
-  export let search = '';
-  export let sort: Sort = 'Status';
-  // Whether any filter or search is narrowing ; picks the empty message.
-  export let filtered = false;
+  interface Props {
+    project: ProjectDoc;
+    // Already filtered, search included.
+    tasks: TaskDoc[];
+    search?: string;
+    sort?: Sort;
+    // Whether any filter or search is narrowing ; picks the empty message.
+    filtered?: boolean;
+    // The project's ⋯ menu opens the field; its × closes it.
+    searching?: boolean;
+    onopen?: (detail: TaskDoc) => void;
+    oncloseSearch?: () => void;
+  }
 
-  // The project's ⋯ menu opens the field; its × closes it.
-  export let searching = false;
-
-  const dispatch = createEventDispatcher<{ open: TaskDoc; closeSearch: void }>();
+  let {
+    project,
+    tasks,
+    search = $bindable(''),
+    sort = $bindable('Status'),
+    filtered = false,
+    searching = false,
+    onopen,
+    oncloseSearch
+  }: Props = $props();
 
   // Per device, shared with the desktop list's own toggle.
   const PINNED_KEY = 'offlog_list_pinned_first';
-  let pinnedFirst = false;
+  let pinnedFirst = $state(false);
   try { pinnedFirst = JSON.parse(localStorage.getItem(PINNED_KEY) ?? 'false') === true; } catch { /* default off */ }
   function togglePinned() {
     pinnedFirst = !pinnedFirst;
     try { localStorage.setItem(PINNED_KEY, JSON.stringify(pinnedFirst)); } catch { /* not kept */ }
   }
 
-  $: colIdx = Object.fromEntries(project.columns.map((c, i) => [c.id, i]));
-  $: lastCol = project.columns.at(-1)?.id;
-  $: finishable = canFinish(project);
+  let colIdx = $derived(Object.fromEntries(project.columns.map((c, i) => [c.id, i])));
+  let lastCol = $derived(project.columns.at(-1)?.id);
+  let finishable = $derived(canFinish(project));
   const byDue = (a: TaskDoc, b: TaskDoc) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || b.priority - a.priority;
   function cmp(s: Sort, a: TaskDoc, b: TaskDoc): number {
     if (s === 'Due') return byDue(a, b);
@@ -58,16 +71,16 @@
   const pinCmp = (on: boolean, a: TaskDoc, b: TaskDoc) => (on && !!b.pinned !== !!a.pinned ? (b.pinned ? 1 : -1) : 0);
   // Sorted by Status, rows sit under their status's heading (pinned first
   // within it), so a row needs no status label of its own.
-  $: groups = sort === 'Status'
+  let groups = $derived(sort === 'Status'
     ? project.columns
       .map(c => ({ id: c.id, name: c.name, rows: tasks.filter(t => shownColumnId(t, project.columns) === c.id).sort((a, b) => pinCmp(pinnedFirst, a, b) || cmp(sort, a, b)) }))
       .filter(g => g.rows.length)
-    : [{ id: '', name: '', rows: [...tasks].sort((a, b) => pinCmp(pinnedFirst, a, b) || cmp(sort, a, b)) }].filter(g => g.rows.length);
-  $: rows = groups.flatMap(g => g.rows);
+    : [{ id: '', name: '', rows: [...tasks].sort((a, b) => pinCmp(pinnedFirst, a, b) || cmp(sort, a, b)) }].filter(g => g.rows.length));
+  let rows = $derived(groups.flatMap(g => g.rows));
   const statusOf = (t: TaskDoc) => project.columns[colIdx[t.column_id]]?.name ?? '';
 
   // The check fills on the tap, before the write lands.
-  let pend: Record<string, boolean> = {};
+  let pend = $state.raw<Record<string, boolean>>({});
   async function finish(t: TaskDoc) {
     // One write per row at a time: a double tap would toggle twice.
     if (t._id in pend) return;
@@ -81,8 +94,8 @@
   // Select mode hides the Add button (modalOpen) so the bar has the bottom
   // edge, and owns a history entry so Android back leaves Select mode
   // rather than the project.
-  let selecting = false;
-  let selected = new Set<string>();
+  let selecting = $state(false);
+  let selected = $state.raw(new Set<string>());
   let release: (() => void) | undefined;
   let leaveSelect: (() => void) | null = null;
   export function startSelecting() {
@@ -122,7 +135,7 @@
   // so it is swallowed rather than unpicking it; the next press resets that.
   const HOLD_MS = 480;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
-  let held = false, hx = 0, hy = 0;
+  let held = $state(false), hx = 0, hy = 0;
   function holdDown(e: PointerEvent, id: string) {
     held = false; hx = e.clientX; hy = e.clientY;
     clearTimeout(holdTimer);
@@ -142,22 +155,22 @@
     clearTimeout(holdTimer);
     hold(id);
   }
-  function openRow(t: TaskDoc) { if (held) { held = false; return; } dispatch('open', t); }
+  function openRow(t: TaskDoc) { if (held) { held = false; return; } onopen?.(t); }
   function pickRow(id: string) { if (held) { held = false; return; } toggle(id); }
   onDestroy(() => clearTimeout(holdTimer));
 
   // A task filtered out of view leaves the selection, so a bulk change
   // never reaches a task nobody can see.
-  $: { const vis = new Set(rows.map(t => t._id)); if ([...selected].some(id => !vis.has(id))) selected = new Set([...selected].filter(id => vis.has(id))); }
-  $: allOn = rows.length > 0 && selected.size === rows.length;
+  watch(() => [rows, selected], () => { const vis = new Set(rows.map(t => t._id)); if ([...selected].some(id => !vis.has(id))) selected = new Set([...selected].filter(id => vis.has(id))); });
+  let allOn = $derived(rows.length > 0 && selected.size === rows.length);
 
-  let bulk: 'status' | 'prio' | 'tag' | 'more' | null = null;
-  let bulkSession = 0;
+  let bulk = $state.raw<'status' | 'prio' | 'tag' | 'more' | null>(null);
+  let bulkSession = $state(0);
   function openBulk(k: 'status' | 'prio' | 'tag' | 'more') { bulkSession++; bulk = k; }
 
   // The sort sheet; {#key} bumped on every open (Sheet rule).
-  let sorting = false, sortSession = 0;
-  let sortSheet: Sheet;
+  let sorting = $state(false), sortSession = $state(0);
+  let sortSheet = $state<Sheet>()!;
   export function openSort() { sortSession++; sorting = true; }
   function pickSort(v: string) { sort = v as Sort; sortSheet?.close(); }
   const focusNow = (node: HTMLInputElement) => { if (!search) node.focus({ preventScroll: true }); };
@@ -165,12 +178,12 @@
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && selecting && !bulk && !sorting) exitSelecting(); }
 </script>
 
-<svelte:window on:keydown={onKey} />
+<svelte:window onkeydown={onKey} />
 
 {#if searching}
   <div class="sfield">
     {@html I.search}<input bind:value={search} use:focusNow placeholder="Search tasks…" autocomplete="off" enterkeyhint="search" aria-label="Search tasks" />
-    <button class="sx" on:click={() => dispatch('closeSearch')} aria-label="Close search">{@html I.x}</button>
+    <button class="sx" onclick={() => oncloseSearch?.()} aria-label="Close search">{@html I.x}</button>
   </div>
 {/if}
 
@@ -182,7 +195,7 @@
       {@const pill = duePill(t.due_date, done, $today)}
       <div class="rw" in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}>
       {#if selecting}
-        <button class="row" class:done class:picked={selected.has(t._id)} role="checkbox" aria-checked={selected.has(t._id)} aria-label={t.title} on:pointerdown={() => (held = false)} on:click={() => pickRow(t._id)}>
+        <button class="row" class:done class:picked={selected.has(t._id)} role="checkbox" aria-checked={selected.has(t._id)} aria-label={t.title} onpointerdown={() => (held = false)} onclick={() => pickRow(t._id)}>
           <span class="box"></span>
           <span class="main">
             <span class="t">{t.title}</span>
@@ -192,9 +205,9 @@
         </button>
       {:else}
         <div class="row" class:done>
-          {#if finishable}<button class="chk" class:prio={t.priority >= 2 && !!PRIORITY_COLOR[t.priority]} style:--prio={t.priority >= 2 ? PRIORITY_COLOR[t.priority] ?? null : null} class:on={pend[t._id] ?? done} aria-label="{done ? 'Mark not done' : 'Finish'}: {t.title}" on:click={() => finish(t)}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
-          <button class="open" on:click={() => openRow(t)} on:pointerdown={e => holdDown(e, t._id)} on:pointermove={holdMove}
-            on:pointerup={holdCancel} on:pointercancel={holdCancel} on:pointerleave={holdCancel} on:contextmenu={e => context(e, t._id)}>
+          {#if finishable}<button class="chk" class:prio={t.priority >= 2 && !!PRIORITY_COLOR[t.priority]} style:--prio={t.priority >= 2 ? PRIORITY_COLOR[t.priority] ?? null : null} class:on={pend[t._id] ?? done} aria-label="{done ? 'Mark not done' : 'Finish'}: {t.title}" onclick={() => finish(t)}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
+          <button class="open" onclick={() => openRow(t)} onpointerdown={e => holdDown(e, t._id)} onpointermove={holdMove}
+            onpointerup={holdCancel} onpointercancel={holdCancel} onpointerleave={holdCancel} oncontextmenu={e => context(e, t._id)}>
             <span class="main">
               <span class="t">{t.title}{#if t.pinned}<span class="pin" aria-hidden="true">{@html I.pin}</span>{/if}{#if t.priority >= 2 && PRIORITY_LABEL[t.priority]}<span class="p-sr">, {PRIORITY_LABEL[t.priority].toLowerCase()} priority</span>{/if}{#if t.recurrence}<span class="rep" title="Repeats {t.recurrence}">{@html I.repeat}</span>{/if}</span>
               {#if !g.name}<span class="st">{statusOf(t)}</span>{/if}
@@ -212,29 +225,29 @@
 
 {#if selecting}
   <div class="bulkbar glass pop p-float" role="toolbar" aria-label="Selected tasks" in:fly={popIn} out:fly={popOut}>
-    <button class="x" aria-label="Exit selection" on:click={exitSelecting}>{@html I.x}</button>
+    <button class="x" aria-label="Exit selection" onclick={exitSelecting}>{@html I.x}</button>
     <b>{selected.size} <span class="p-sr">selected</span></b>
-    <button on:click={() => (selected = allOn ? new Set() : new Set(rows.map(t => t._id)))}>{allOn ? 'None' : 'All'}</button>
-    <button disabled={!selected.size} on:click={() => openBulk('status')}>Status</button>
-    <button disabled={!selected.size} on:click={() => openBulk('prio')}>Priority</button>
-    <button disabled={!selected.size} on:click={() => openBulk('tag')}>Tag</button>
-    <button class="x" disabled={!selected.size} on:click={() => openBulk('more')} aria-label="More for selected tasks">{@html I.more}</button>
+    <button onclick={() => (selected = allOn ? new Set() : new Set(rows.map(t => t._id)))}>{allOn ? 'None' : 'All'}</button>
+    <button disabled={!selected.size} onclick={() => openBulk('status')}>Status</button>
+    <button disabled={!selected.size} onclick={() => openBulk('prio')}>Priority</button>
+    <button disabled={!selected.size} onclick={() => openBulk('tag')}>Tag</button>
+    <button class="x" disabled={!selected.size} onclick={() => openBulk('more')} aria-label="More for selected tasks">{@html I.more}</button>
   </div>
 {/if}
 
 {#if bulk}
   {#key bulkSession}
     <BulkSheet kind={bulk} {project} tasks={rows.filter(t => selected.has(t._id))}
-      on:close={() => (bulk = null)} on:done={e => { if (e.detail.clear) selected = new Set(); }} />
+      onclose={() => (bulk = null)} ondone={(v) => { if (v.clear) selected = new Set(); }} />
   {/key}
 {/if}
 
 {#if sorting}
   {#key sortSession}
-    <Sheet bind:this={sortSheet} title="Sort by" on:close={() => (sorting = false)}>
-      <Pick options={SORTS.map(s => ({ value: s, label: s }))} current={sort} on:pick={e => pickSort(e.detail)} />
+    <Sheet bind:this={sortSheet} title="Sort by" onclose={() => (sorting = false)}>
+      <Pick options={SORTS.map(s => ({ value: s, label: s }))} current={sort} onpick={(v) => pickSort(v)} />
       <div class="p-group">
-        <button class="p-row" role="switch" aria-checked={pinnedFirst} on:click={togglePinned}><span class="p-k"><span>Pinned first</span></span><span class="p-sw" class:on={pinnedFirst}></span></button>
+        <button class="p-row" role="switch" aria-checked={pinnedFirst} onclick={togglePinned}><span class="p-k"><span>Pinned first</span></span><span class="p-sw" class:on={pinnedFirst}></span></button>
       </div>
     </Sheet>
   {/key}
