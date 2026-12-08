@@ -654,7 +654,7 @@
   watch(() => useTitleBar, () => document.body.classList.toggle('has-titlebar', useTitleBar));
   watch(() => $isPhone, () => { if (!$isPhone) loadDesktop(); });
   watch(() => locked, () => setStatusBarSuppressed(locked));
-  watch(() => [$isPhone, ready, initError, heroWhileLoading], () => { if ($isPhone && !ready && !initError && !heroWhileLoading) { heroWhileLoading = true; setStatusBarOnHero(true); } });
+  watch(() => [$isPhone, ready, initError, launchGone, heroWhileLoading], () => { if ($isPhone && !ready && !initError && !launchGone && !heroWhileLoading) { heroWhileLoading = true; setStatusBarOnHero(true); } });
   // The cover fades once something real is drawn under it: the app, the
   // first-launch page, or the startup error. A frame first, so it has painted.
   watch(() => [launchEnding, initError, showNamePrompt, Welcome, ready, $isPhone, PhoneApp, Desktop], () => {
