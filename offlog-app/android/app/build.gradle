@@ -80,6 +80,10 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core:$androidxCoreVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // Newer than the ones capacitor-zeroconf and the fingerprint plugin ask for.
+    // jmdns stays on 3.5: 3.6 fails to start on Android ("Error: null"), so no PC is found.
+    implementation "org.jmdns:jmdns:$jmdnsVersion"
+    implementation "androidx.biometric:biometric:$androidxBiometricVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
