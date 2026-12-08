@@ -19,7 +19,7 @@ export function pairingQrText(o: PairingOffer): string {
 
 // Home and office ranges, plus 100.64/10 (Tailscale). A code naming a public
 // address is refused, so a planted QR can't point pairing at the internet.
-function isLocalAddress(ip: string): boolean {
+export function isLocalAddress(ip: string): boolean {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
   if (!m) return false;
   const [a, b, c, d] = m.slice(1).map(Number);

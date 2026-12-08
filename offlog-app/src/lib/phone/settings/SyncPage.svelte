@@ -16,6 +16,7 @@
   import { discoveredHosts, isScanning, scanForHosts, stopScan, pairWithHost, pairFromQr, staleHostAlert, type DiscoveredHost } from '../../discovery';
   import { isPairingCodeComplete } from '../../pairingCode';
   import type { PairingOffer } from '../../pairingQr';
+  import { lanAllowed, checkLan, allowLanAndSync, syncsOverLan, LAN_WHY } from '../../localNetwork';
   import ScanCode from './ScanCode.svelte';
   import TopBar from '../TopBar.svelte';
   import Sheet from '../Sheet.svelte';
@@ -54,6 +55,7 @@
   syncState.listeners.add(onSyncChange);
   onDestroy(() => syncState.listeners.delete(onSyncChange));
   onDestroy(() => stopScan());
+  checkLan();
 
   // Every device syncs through the paired computer, so the card shows this
   // device's one link: here ↔ that computer.
@@ -62,10 +64,11 @@
   $: hubName = ownServer ? 'Your server' : host?.name || pairedName || 'Your computer';
   $: hubInText = ownServer ? 'your server' : pairedName || 'your computer';
   const here = isAndroid ? 'phone' : 'device';
-  type Card = { tone: 'ok' | 'idle' | 'bad' | 'attn'; title: string; text: string; act?: 'sync' | 'retry' | 'on' | 'connect' | 'conflicts' };
+  type Card = { tone: 'ok' | 'idle' | 'bad' | 'attn'; title: string; text: string; act?: 'sync' | 'retry' | 'on' | 'connect' | 'conflicts' | 'lan' };
   $: card = ((): Card => {
     if (!syncUrl) return { tone: 'idle', title: 'Sync with your computer', text: `Keep this ${here} and your computer in step over your own Wi-Fi. Nothing goes to the cloud.`, act: isAndroid ? 'connect' : undefined };
     if (!syncEnabled) return { tone: 'idle', title: 'Sync is off', text: `Everything stays on this ${here}.`, act: 'on' };
+    if (!$lanAllowed && syncsOverLan()) return { tone: 'bad', title: 'Sync needs your OK', text: `${LAN_WHY} Your changes are safe here until then.`, act: 'lan' };
     if ($staleHostAlert) return { tone: 'bad', title: `Can't find ${hubInText}`, text: `“${$staleHostAlert.name}” is on this network. Connect to it again.`, act: isAndroid ? 'connect' : undefined };
     if (syncStatus === 'syncing') return { tone: 'ok', title: 'Syncing…', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'First sync', act: 'sync' };
     if (syncStatus === 'offline') return { tone: 'idle', title: 'Offline', text: `Sync picks up again when this ${here} is back on your network.`, act: 'sync' };
@@ -267,6 +270,8 @@
     <button class="cbtn solid" on:click={toggleSyncEnabled}>Turn on sync</button>
   {:else if card.act === 'connect'}
     <button class="cbtn solid" on:click={openConnect}>Connect to my computer</button>
+  {:else if card.act === 'lan'}
+    <button class="cbtn solid" on:click={allowLanAndSync}>Allow</button>
   {:else if card.act === 'conflicts'}
     <button class="cbtn solid" on:click={openConflicts}>Review conflicts</button>
   {/if}

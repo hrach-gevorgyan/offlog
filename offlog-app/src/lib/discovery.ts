@@ -5,6 +5,7 @@ import { startSync, clearLocalSeedBeforeFirstPair, syncState } from './db';
 import { showError } from './store';
 import { normalizePairingCode } from './pairingCode';
 import type { PairingOffer } from './pairingQr';
+import { allowLan, LAN_REFUSED } from './localNetwork';
 
 // Device-side half of "no human ever types an IP": listens for the PC app's
 // `_offlog._tcp` mDNS broadcast and surfaces found hosts so Settings can
@@ -56,6 +57,11 @@ export async function scanForHosts(): Promise<void> {
   discoveredHosts.set([]);
   isScanning.set(true);
 
+  if (!(await allowLan())) {
+    isScanning.set(false);
+    showError(LAN_REFUSED);
+    return;
+  }
   // A failed start must clear isScanning, or Settings shows "Scanning" forever.
   try {
     await startWatch();
@@ -152,6 +158,7 @@ class HostUnreachableError extends Error {}
 // code.
 export async function pairWithHost(host: DiscoveredHost, code: string, timeoutMs?: number): Promise<void> {
   if (!host.pairingPort) throw new Error('This computer is running an older version of the Offlog desktop app — update it and try again.');
+  if (!(await allowLan())) throw new Error(LAN_REFUSED);
   const trimmedCode = normalizePairingCode(code);
   const nonce = crypto.getRandomValues(new Uint8Array(16));
   const proof = await deriveBits(trimmedCode, nonce, 'auth');

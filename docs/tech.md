@@ -821,6 +821,11 @@ use the installed app's data. Debug sets `create: false` on the window in
 Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-your-pc-pairing).
 
 - mDNS `_offlog._tcp` carries a uuid and pairing port, no credentials.
+- **Android 17** (the app targets it) blocks the local network until allowed
+  (`ACCESS_LOCAL_NETWORK`, shown as “Nearby devices”); connections just time
+  out. `localNetwork.ts` explains and asks: before pairing, at startup when
+  sync is on with a local address (weekly at most), and from the Sync card.
+  Its Java half is `LocalNetworkPlugin`.
 - The PC's QR carries the code plus its LAN addresses, so pairing works
   without mDNS; re-finding a PC whose address changed still needs mDNS. The
   phone scans with the WebView's camera (`getUserMedia`, which Capacitor

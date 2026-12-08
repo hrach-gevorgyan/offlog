@@ -360,9 +360,10 @@ Verified in the code:
   matching, never sent to a language model.
 - **Android's automatic cloud backup is off**, so app data isn't uploaded
   to your Google account.
-- **The Android app holds 12 permissions** (nine declared by Offlog,
-  three added by plugins): internet; three networking permissions to find
-  your PC on the Wi-Fi; notifications, exact alarms, restart-after-reboot
+- **The Android app holds 13 permissions** (ten declared by Offlog,
+  three added by plugins): internet; four networking permissions to find
+  and reach your PC on the Wi-Fi (Android 17 asks you about one, as “Nearby
+  devices”); notifications, exact alarms, restart-after-reboot
   and a wake lock for reminders; biometrics and the older fingerprint
   permission for optional App Lock; vibration for haptics; the camera, asked
   for only when you tap Scan to pair and read only by the app itself (no

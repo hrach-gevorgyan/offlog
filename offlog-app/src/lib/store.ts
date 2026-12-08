@@ -8,6 +8,7 @@ import {
 import { rescheduleAll, initNotificationListeners, checkPermission } from './notifications';
 import { initTauriSyncDefaults, checkForOtherHosts, watchSyncDataSetAside, initDeviceName, isNativePlatform, isTauri, syncsWithOwnSidecar, getDeviceId, getDeviceName, isSyncEnabled } from '../config';
 import { watchForStaleHost } from './discovery';
+import { offerLan, watchLan } from './localNetwork';
 import { runAutoBackupIfDue } from './autoBackup';
 import { updateTodayWidget } from './todayWidget';
 import { startFocusSync } from './focusSync';
@@ -127,6 +128,8 @@ export async function init() {
   // previous session instead of showing no badge until sync resumes.
   scanConflicts().catch(() => {});
   watchForStaleHost();
+  watchLan();
+  offerLan().catch(() => {});
   // Desktop-only (see config.ts's own comment) -- the Rust-side scan
   // finishes a few seconds after NyxDB itself boots, so this is polled
   // rather than checked once immediately after startSync() above.
