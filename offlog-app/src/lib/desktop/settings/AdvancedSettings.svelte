@@ -62,17 +62,24 @@
   }
 </script>
 
-              <div class="setting-group">
-                <div class="setting-section-title">Maintenance</div>
-                <button class="link-row link-row-compact" onclick={() => showMaintenanceModal = true}>
-                  <span class="link-row-text"><span class="link-row-title">Run maintenance</span><span class="link-row-hint">Checks your data for problems, repairs what it safely can, and clears old history.</span></span>
-                  <svg viewBox="0 0 8 14" width="7" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 7,7 1,13"/></svg>
-                </button>
-              </div>
-
               {#if isTauri}
                 <div class="setting-group">
-                  <div class="setting-section-title">Windows</div>
+                  <div class="setting-row">
+                    <span class="setting-label">Check for updates automatically</span>
+                    <button class="toggle-btn" class:on={autoUpdateCheckEnabled} onclick={toggleAutoUpdateCheck} aria-label="Toggle automatic update checks" role="switch" aria-checked={autoUpdateCheckEnabled}>
+                      <span class="toggle-knob"></span>
+                    </button>
+                  </div>
+                  <div class="setting-row">
+                    <span class="setting-label">Version {appVersion || '—'}</span>
+                    <button class="export-btn" onclick={onCheckForUpdate} disabled={updateChecking}>
+                      {updateChecking ? 'Checking…' : 'Check for updates'}
+                    </button>
+                  </div>
+                  {#if updateStatus}<p class="setting-hint compact-hint">{updateStatus}</p>{/if}
+                </div>
+                <div class="setting-group">
+                  <div class="setting-section-title">Shortcuts</div>
                   <div class="setting-row">
                     <span class="setting-label">Open Offlog with Ctrl+Alt+O from any app</span>
                     <button class="toggle-btn" class:on={globalShortcutEnabled} onclick={toggleGlobalShortcut} aria-label="Open Offlog with Ctrl+Alt+O from any app" role="switch" aria-checked={globalShortcutEnabled}>
@@ -87,22 +94,6 @@
                   </div>
                   <p class="setting-hint compact-hint">Turn one off if it types a letter on your keyboard (AltGr).</p>
                 </div>
-                <div class="setting-group">
-                  <div class="setting-section-title">Software updates</div>
-                  <div class="setting-row">
-                    <span class="setting-label">Check automatically in the background</span>
-                    <button class="toggle-btn" class:on={autoUpdateCheckEnabled} onclick={toggleAutoUpdateCheck} aria-label="Toggle automatic update checks" role="switch" aria-checked={autoUpdateCheckEnabled}>
-                      <span class="toggle-knob"></span>
-                    </button>
-                  </div>
-                  <div class="setting-row">
-                    <span class="setting-label">Version {appVersion || '—'}</span>
-                    <button class="export-btn" onclick={onCheckForUpdate} disabled={updateChecking}>
-                      {updateChecking ? 'Checking…' : 'Check for updates'}
-                    </button>
-                  </div>
-                  {#if updateStatus}<p class="setting-hint compact-hint">{updateStatus}</p>{/if}
-                </div>
               {:else if isNativePlatform()}
                 <div class="setting-group">
                   <div class="setting-section-title">About</div>
@@ -113,6 +104,13 @@
                   <p class="setting-hint">Updates on this platform come through the Play Store.</p>
                 </div>
               {/if}
+
+              <div class="setting-group">
+                <button class="link-row link-row-compact" onclick={() => showMaintenanceModal = true}>
+                  <span class="link-row-text"><span class="link-row-title">Check and repair</span><span class="link-row-hint">Finds problems in your data, fixes what it safely can, and clears old history.</span></span>
+                  <svg viewBox="0 0 8 14" width="7" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,1 7,7 1,13"/></svg>
+                </button>
+              </div>
 
               <div class="setting-group">
                 <div class="setting-section-title">Feedback</div>
@@ -129,8 +127,8 @@
 
               {#if syncEnabled}
                 <div class="setting-group">
-                  <div class="setting-section-title">Manual server connection (advanced)</div>
-                  <p class="setting-hint">Only if you run your own sync server. Pairing a device doesn't need this. A server you enter here instead of the built-in one receives your tasks readable, not end-to-end encrypted.</p>
+                  <div class="setting-section-title">Your own server</div>
+                  <p class="setting-hint">Only if you run one; connecting a phone doesn't need it. Your tasks reach it readable, not encrypted.</p>
                   <label class="field-label">
                     Server address
                     <input bind:value={syncUrl} placeholder="http://192.168.1.100:5984/offlog" />
@@ -146,11 +144,6 @@
                   {#if syncError && lastErrorAt}
                     <p class="setting-hint setting-hint-warn">Last error at {fmtLastSynced(lastErrorAt)}: {syncError}</p>
                   {/if}
-                </div>
-              {:else}
-                <div class="setting-group">
-                  <div class="setting-section-title">Manual server connection (advanced)</div>
-                  <p class="setting-hint">Turn on Sync to configure this.</p>
                 </div>
               {/if}
 

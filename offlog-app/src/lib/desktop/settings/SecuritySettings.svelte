@@ -76,40 +76,41 @@
   // typo becomes checkable is the moment Confirm PIN is at least as long
   // as New PIN (before that, of course it doesn't match yet).
   let confirmMismatch = $derived(confirmPin.length >= newPin.length && confirmPin.length > 0 && confirmPin !== newPin);
-  const PIN_INTRO = "Require a PIN to open Offlog. This is a screen lock, not encryption — it keeps a passer-by from casually opening the app, not a substitute for your device's own lock.";
+  const PIN_INTRO = "Asked for when Offlog opens. It isn't encryption, so keep this device's own lock on too.";
 </script>
 
+{#snippet pinForm()}
+                <label class="field-label">
+                  New PIN
+                  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} oninput={onNewPinInput} placeholder="4–8 digits" />
+                </label>
+                <label class="field-label">
+                  Confirm PIN
+                  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={confirmPin} oninput={onConfirmPinInput} placeholder="4–8 digits" />
+                </label>
+                {#if confirmMismatch && !pinError}<p class="setting-hint setting-hint-warn compact-hint">Doesn't match yet</p>{/if}
+                <label class="field-label">
+                  Hint (optional)
+                  <input type="text" maxlength="60" bind:value={pinHint} placeholder="A reminder only you'd understand" />
+                </label>
+                {#if pinError}<p class="setting-hint setting-hint-warn">{pinError}</p>{/if}
+                <div class="setting-row set-end">
+                  <button class="export-btn" onclick={() => showPinForm = false}>Cancel</button>
+                  <button class="export-btn" onclick={savePin} disabled={pinSaving}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
+                </div>
+{/snippet}
+
               <div class="setting-group">
-                <div class="setting-section-title">PIN lock</div>
                 {#if !appLockEnabled && !showPinForm}
                   <div class="setting-row">
-                    <p class="setting-hint pin-intro">{PIN_INTRO}</p>
+                    <span class="set-text"><span class="setting-label">PIN</span><span class="setting-hint">{PIN_INTRO}</span></span>
                     <button class="export-btn" onclick={openPinForm}>Set a PIN</button>
                   </div>
-                {:else}
-                  <p class="setting-hint">{PIN_INTRO}</p>
                 {/if}
 
                 {#if !appLockEnabled}
                   {#if showPinForm}
-                    <label class="field-label">
-                      New PIN
-                      <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} oninput={onNewPinInput} placeholder="4–8 digits" />
-                    </label>
-                    <label class="field-label">
-                      Confirm PIN
-                      <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={confirmPin} oninput={onConfirmPinInput} placeholder="4–8 digits" />
-                    </label>
-                    {#if confirmMismatch}<p class="setting-hint setting-hint-warn compact-hint">Doesn't match yet</p>{/if}
-                    <label class="field-label">
-                      Hint (optional)
-                      <input type="text" maxlength="60" bind:value={pinHint} placeholder="A reminder only you'd understand" />
-                    </label>
-                    {#if pinError}<p class="setting-hint setting-hint-warn">{pinError}</p>{/if}
-                    <div class="setting-row">
-                      <button class="export-btn" onclick={() => showPinForm = false}>Cancel</button>
-                      <button class="export-btn" onclick={savePin} disabled={pinSaving}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
-                    </div>
+                    {@render pinForm()}
                   {/if}
                 {:else if pinGateMode}
                   <ConfirmPinGate
@@ -123,42 +124,21 @@
                   />
                 {:else if !showPinForm}
                   <div class="setting-row">
-                    <span class="setting-label">PIN is set</span>
-                    <div class="setting-row">
-                      <button class="export-btn" onclick={() => pinGateMode = 'change'}>Change PIN</button>
-                      <button class="export-btn" onclick={() => pinGateMode = 'remove'}>Remove PIN</button>
-                    </div>
+                    <span class="set-text"><span class="setting-label">PIN is set</span><span class="setting-hint">{PIN_INTRO}</span></span>
+                    <button class="export-btn" onclick={() => pinGateMode = 'change'}>Change PIN</button>
+                    <button class="export-btn" onclick={() => pinGateMode = 'remove'}>Remove PIN</button>
                   </div>
                 {:else}
-                  <label class="field-label">
-                    New PIN
-                    <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} oninput={onNewPinInput} placeholder="4–8 digits" />
-                  </label>
-                  <label class="field-label">
-                    Confirm PIN
-                    <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={confirmPin} oninput={onConfirmPinInput} placeholder="4–8 digits" />
-                  </label>
-                  {#if confirmMismatch}<p class="setting-hint setting-hint-warn compact-hint">Doesn't match yet</p>{/if}
-                  <label class="field-label">
-                    Hint (optional)
-                    <input type="text" maxlength="60" bind:value={pinHint} placeholder="A reminder only you'd understand" />
-                  </label>
-                  {#if pinError}<p class="setting-hint setting-hint-warn">{pinError}</p>{/if}
-                  <div class="setting-row">
-                    <button class="export-btn" onclick={() => showPinForm = false}>Cancel</button>
-                    <button class="export-btn" onclick={savePin} disabled={pinSaving}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
-                  </div>
+                  {@render pinForm()}
                 {/if}
               </div>
 
               {#if appLockEnabled}
                 <div class="setting-group">
-                  <div class="setting-section-title">Lock after</div>
-                  <label class="field-label">
-                    Lock after this much idle/background time
-                    <CustomSelect options={LOCK_TIMEOUT_OPTIONS} bind:value={lockTimeoutStr} onchange={(v) => onLockTimeoutChange(v)} />
-                  </label>
-                  <p class="setting-hint">Also locks whenever Offlog is closed and reopened, regardless of this setting.</p>
+                  <div class="setting-row">
+                    <span class="set-text"><span class="setting-label">Lock again after</span><span class="setting-hint">Closing Offlog always locks it.</span></span>
+                    <div class="set-select"><CustomSelect options={LOCK_TIMEOUT_OPTIONS} bind:value={lockTimeoutStr} ariaLabel="Lock again after" onchange={(v) => onLockTimeoutChange(v)} /></div>
+                  </div>
                 </div>
               {/if}
 

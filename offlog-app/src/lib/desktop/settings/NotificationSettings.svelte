@@ -26,76 +26,59 @@
     quietHours,
     saveQuietHours
   }: Props = $props();
+
+  // A permission is only worth a card while something is missing.
+  let missing = $derived($permissionState !== 'granted' || (isAndroid && $exactAlarmState === 'denied'));
 </script>
 
               <div class="setting-group">
-                                <div class="setting-row">
-                  <span class="setting-label">{notificationsEnabled ? 'Task reminders enabled' : 'Task reminders off'}</span>
+                <div class="setting-row">
+                  <span class="set-text"><span class="setting-label">Task reminders</span><span class="setting-hint">{notificationsEnabled ? 'Turn off to keep Offlog silent.' : 'Offlog is silent. Your reminder times stay on the tasks.'}</span></span>
                   <button class="toggle-btn" class:on={notificationsEnabled} onclick={toggleNotificationsEnabled} aria-label="Toggle task reminders" role="switch" aria-checked={notificationsEnabled}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
-                <p class="setting-hint">Off means no reminders at all, whatever the system allows.</p>
               </div>
 
               {#if notificationsEnabled}
               <div class="reveal-wrap" in:slide={revealIn} out:slide={revealOut}>
-              <div class="setting-group">
-                <div class="setting-section-title">Permission</div>
-                <div class="setting-row">
-                  <span class="setting-label">
-                    {#if $permissionState === 'granted'}Enabled — task reminders will notify you
-                    {:else if $permissionState === 'denied'}Blocked — {isTauri ? 'allow notifications for Offlog in Windows Settings → Notifications' : 'allow notifications for this site in your browser settings'}
-                    {:else if $permissionState === 'unsupported'}Not supported in this browser
-                    {:else}Not enabled yet{/if}
-                  </span>
-                  {#if $permissionState !== 'granted' && $permissionState !== 'unsupported'}
-                    <button class="export-btn" onclick={() => requestPermission()}>Enable</button>
+              {#if missing}
+                <div class="setting-group">
+                  {#if $permissionState !== 'granted'}
+                    <div class="setting-row">
+                      <span class="set-text"><span class="setting-label">{$permissionState === 'denied' ? 'Notifications are blocked' : $permissionState === 'unsupported' ? 'Not supported in this browser' : 'Let reminders pop up'}</span>
+                        {#if $permissionState === 'denied'}<span class="setting-hint">{isTauri ? 'Allow Offlog in Windows Settings → Notifications.' : 'Allow them for this site in your browser settings.'}</span>{/if}</span>
+                      {#if $permissionState !== 'unsupported'}<button class="export-btn" onclick={() => requestPermission()}>{isTauri && $permissionState === 'denied' ? 'Check again' : 'Enable'}</button>{/if}
+                    </div>
+                  {/if}
+                  {#if isAndroid && $exactAlarmState === 'denied'}
+                    <div class="setting-row">
+                      <span class="set-text"><span class="setting-label">On the exact minute</span><span class="setting-hint">Without Android's "Alarms & reminders", they come a few minutes late.</span></span>
+                      <button class="export-btn" onclick={() => requestExactAlarmPermission()}>Enable</button>
+                    </div>
                   {/if}
                 </div>
-                {#if isAndroid}
-                  <div class="setting-row">
-                    <span class="setting-label">
-                      {#if $exactAlarmState === 'granted'}Precise timing enabled — reminders fire exactly on time
-                      {:else if $exactAlarmState === 'denied'}Not enabled — reminders may arrive a few minutes late
-                      {:else}Checking…{/if}
-                    </span>
-                    {#if $exactAlarmState === 'denied'}
-                      <button class="export-btn" onclick={() => requestExactAlarmPermission()}>Enable</button>
-                    {/if}
-                  </div>
-                  <p class="setting-hint">
-                    Android's "Alarms & reminders" permission. Without it, reminders still come, a few minutes late.
-                  </p>
-                {/if}
-              </div>
+              {/if}
 
               <div class="setting-group">
-                <div class="setting-section-title">Reminder timing</div>
-                <label class="field-label">
-                  Default "remind me on the due date" time
-                  <TimePicker value={defaultReminderTime} label="Default reminder time" onchange={saveDefaultReminderTime} />
-                </label>
-                <p class="setting-hint">For tasks set to remind on their due date.</p>
-              </div>
-
-              <div class="setting-group">
-                <div class="setting-section-title">Quiet hours</div>
                 <div class="setting-row">
-                  <span class="setting-label">Delay reminders until quiet hours end</span>
+                  <span class="set-text"><span class="setting-label">Default time</span><span class="setting-hint">When a reminder follows a task's due date.</span></span>
+                  <TimePicker value={defaultReminderTime} label="Default reminder time" onchange={saveDefaultReminderTime} />
+                </div>
+                <div class="setting-row">
+                  <span class="set-text"><span class="setting-label">Quiet hours</span><span class="setting-hint">Reminders wait until they end.</span></span>
                   <button class="toggle-btn" class:on={quietHours.enabled} onclick={() => saveQuietHours({ enabled: !quietHours.enabled })} aria-label="Toggle quiet hours" role="switch" aria-checked={quietHours.enabled}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
                 {#if quietHours.enabled}
                   <div class="setting-row" in:slide={revealIn} out:slide={revealOut}>
-                    <span class="setting-label">From</span>
+                    <span class="set-text"><span class="setting-label">From</span></span>
                     <TimePicker value={quietHours.start} label="Quiet hours start" placement="up" onchange={(v) => saveQuietHours({ start: v })} />
-                    <span class="setting-label">to</span>
+                    <span class="setting-hint">to</span>
                     <TimePicker value={quietHours.end} label="Quiet hours end" placement="up" onchange={(v) => saveQuietHours({ end: v })} />
                   </div>
                 {/if}
-                <p class="setting-hint">Reminders due in this window wait until it ends.</p>
               </div>
               </div>
               {/if}

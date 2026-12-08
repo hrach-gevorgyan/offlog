@@ -58,8 +58,40 @@
   ].filter(Boolean).join(' · ') : '');
 </script>
 
+              {#if isNativePlatform() || isTauriCheck()}
               <div class="setting-group">
-                <div class="setting-section-title">Storage</div>
+                <div class="setting-row">
+                  <span class="set-text"><span class="setting-label">Back up automatically</span><span class="setting-hint">A copy on this device every day{lastAutoBackupAt ? `, last at ${fmtLastSynced(lastAutoBackupAt)}` : ''}.</span></span>
+                  <button class="toggle-btn" class:on={autoBackupEnabled} onclick={toggleAutoBackup} aria-label="Toggle automatic backups" role="switch" aria-checked={autoBackupEnabled}>
+                    <span class="toggle-knob"></span>
+                  </button>
+                </div>
+                {#each autoBackups as b (b.name)}
+                  <div class="setting-row">
+                    <span class="set-text"><span class="setting-label">{fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))}</span><span class="setting-hint">{formatAttachmentSize(b.bytes)}</span></span>
+                    <button class="export-btn" onclick={() => openAutoBackup(b)} disabled={importBusy} aria-label="Restore the copy from {fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))}">Restore…</button>
+                  </div>
+                {/each}
+              </div>
+              {/if}
+
+              <div class="setting-group">
+                <div class="setting-row">
+                  <span class="set-text"><span class="setting-label">Back up now</span><span class="setting-hint">A file to keep anywhere.</span></span>
+                  <div class="set-select"><CustomSelect options={backupScopeOptions} bind:value={backupScope} /></div>
+                  <button class="export-btn" onclick={doBackup}>Back up</button>
+                </div>
+                <div class="setting-row">
+                  <span class="set-text"><span class="setting-label">Restore</span><span class="setting-hint">{importStatus || 'From a backup file. You see what is inside first.'}</span></span>
+                  <button class="export-btn" onclick={handleImport} disabled={importBusy}>Choose backup file</button>
+                </div>
+                <div class="setting-row">
+                  <span class="set-text"><span class="setting-label">Spreadsheet</span><span class="setting-hint">Every task as a CSV. It can't be restored.</span></span>
+                  <button class="export-btn" onclick={doExportCSV}>Export CSV</button>
+                </div>
+              </div>
+
+              <div class="setting-group">
                 <div class="storage-summary">
                   {#if !storageAvailable}
                     <span class="storage-headline">Storage info not available in this browser</span>
@@ -77,49 +109,4 @@
                     space on this device — once storage is truly full, new changes would stop saving.
                   </p>
                 {/if}
-              </div>
-
-              {#if isNativePlatform() || isTauriCheck()}
-              <div class="setting-group">
-                <div class="setting-section-title">Automatic backups</div>
-                <div class="setting-row">
-                  <span class="setting-label">Back up automatically</span>
-                  <button class="toggle-btn" class:on={autoBackupEnabled} onclick={toggleAutoBackup} aria-label="Toggle automatic backups" role="switch" aria-checked={autoBackupEnabled}>
-                    <span class="toggle-knob"></span>
-                  </button>
-                </div>
-                <p class="setting-hint">
-                  Saves a copy on this device every day{lastAutoBackupAt ? `, last at ${fmtLastSynced(lastAutoBackupAt)}` : ''}.
-                  For a copy to keep somewhere else, use Back up below.
-                </p>
-                {#each autoBackups as b (b.name)}
-                  <div class="setting-row">
-                    <span class="setting-label">Daily copy, {fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))} <span class="storage-info">· {formatAttachmentSize(b.bytes)}</span></span>
-                    <button class="export-btn" onclick={() => openAutoBackup(b)} disabled={importBusy} aria-label="Restore the copy from {fmtDay(new Date(b.at), { weekday: true })}, {fmtTime(new Date(b.at))}">Restore…</button>
-                  </div>
-                {/each}
-              </div>
-              {/if}
-
-              <div class="setting-group">
-                <div class="setting-section-title">Back up</div>
-                <p class="setting-hint">Everything, or just one project — either can be restored later.</p>
-                <div class="setting-row">
-                  <div class="project-export-select">
-                    <CustomSelect options={backupScopeOptions} bind:value={backupScope} />
-                  </div>
-                  <button class="export-btn" onclick={doBackup}>Back up</button>
-                </div>
-                <div class="setting-row">
-                  <span class="storage-info">Every task, one row, for a spreadsheet (one-way, can't be restored)</span>
-                  <button class="export-btn" onclick={doExportCSV}>Export CSV</button>
-                </div>
-              </div>
-
-              <div class="setting-group">
-                <div class="setting-section-title">Restore</div>
-                <div class="setting-row">
-                  <span class="storage-info">{importStatus || 'Restore from a backup file'}</span>
-                  <button class="export-btn" onclick={handleImport} disabled={importBusy}>Choose backup file</button>
-                </div>
               </div>

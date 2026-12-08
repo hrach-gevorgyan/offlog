@@ -80,5 +80,6 @@
 <style>
   .time-picker { display: flex; align-items: center; gap: 4px; }
   .time-picker :global(.custom-select) { width: 66px; }
+  .time-picker :global(.custom-select:nth-of-type(n + 3)) { width: 76px; } /* AM or PM */
   .time-sep { color: var(--faint); font-weight: 600; }
 </style>

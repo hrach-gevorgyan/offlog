@@ -87,20 +87,19 @@
   .gate-message { font-size: var(--fs-s); color: var(--muted); line-height: 1.45; margin: 0 0 10px; }
   .gate-label {
     display: flex; flex-direction: column; gap: .35rem;
-    font-family: var(--mono); font-size: var(--fs-xs); letter-spacing: .06em;
-    text-transform: uppercase; color: var(--faint);
+    font-size: var(--fs-s); font-weight: 600; color: var(--muted);
   }
   .gate-label input {
-    padding: .5rem .6rem; border: 1px solid transparent; border-radius: var(--radius-sm);
-    background: var(--field-bg); color: var(--text); font-size: var(--fs-l);
+    padding: .5rem .9rem; border: 1px solid var(--glass-edge); border-radius: 999px;
+    background: none; color: var(--text); font: inherit; font-size: var(--fs-m); font-weight: 400;
   }
   .gate-label input:focus { outline: none; border-color: var(--accent); }
   .gate-error { font-size: var(--fs-s); color: var(--danger); margin: 8px 0 0; }
-  .gate-row { display: flex; gap: 8px; margin-top: 12px; }
+  .gate-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   .gate-btn {
-    padding: .35rem .8rem; border-radius: var(--radius-sm);
-    border: 1px solid transparent; cursor: pointer;
-    background: var(--field-bg); color: var(--text); font-size: var(--fs-s); font-weight: 500;
+    padding: .4rem .95rem; border-radius: 999px;
+    border: 1px solid var(--glass-edge); cursor: pointer;
+    background: none; color: var(--text); font: inherit; font-size: var(--fs-s); font-weight: 600;
     white-space: nowrap;
   }
   .gate-btn:hover:not(:disabled) { background: var(--hover); }

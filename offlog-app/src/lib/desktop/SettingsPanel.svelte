@@ -442,11 +442,15 @@
   // in the onMount below rather than blocking component init.
   let credentialUser = $state('');
   let credentialPass = $state('');
+  // As stored, so Save & restart sync shows only once something differs.
+  let savedUser = $state(''), savedPass = $state('');
+  let serverEdited = $derived(syncUrl !== getSyncUrl() || credentialUser !== savedUser || credentialPass !== savedPass);
   onMount(async () => {
     // A secure-storage read can fail on a platform quirk; leave the fields
     // empty rather than letting the rejection escape unhandled.
     try {
       ({ user: credentialUser, pass: credentialPass } = await getSyncCredentials());
+      [savedUser, savedPass] = [credentialUser, credentialPass];
     } catch { /* seeded empty above */ }
   });
   let deviceName = $state.raw(getDeviceName());
@@ -523,6 +527,7 @@
       // password field — so a later "Save & restart sync" overwrites the
       // just-paired credentials with the old ones.
       ({ user: credentialUser, pass: credentialPass } = await getSyncCredentials());
+      [savedUser, savedPass] = [credentialUser, credentialPass];
       selectedHost = null;
       pairingCode = '';
       pairSuccessName = pairedName;
@@ -1266,7 +1271,7 @@
     </div>
 
     <div class="settings-actions">
-      {#if activeCategory === 'advanced' && syncEnabled}
+      {#if activeCategory === 'advanced' && syncEnabled && serverEdited}
         <!-- The only tab with anything actually buffered -- see
              saveSettings()'s comment below. -->
         <button onclick={() => requestClose()}>Cancel</button>
@@ -1789,6 +1794,10 @@
     font-size: var(--fs-s); font-weight: 600; color: var(--faint); margin-bottom: .05rem;
   }
   .setting-row, .detail-content :global(.setting-row) { display: flex; align-items: center; gap: .75rem; }
+  /* The one shape of a setting: its name and a line on the left, its control on the right. */
+  .detail-content :global(.set-text) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .detail-content :global(.set-select) { flex: 0 0 190px; min-width: 0; }
+  .detail-content :global(.set-end) { justify-content: flex-end; }
   .setting-hint, .detail-content :global(.setting-hint) { margin: 0; font-size: var(--fs-xs); color: var(--faint); line-height: 1.5; }
   /* Pulls a status line up against the row it reports on, instead of
      sitting a full group-gap away as if it were a separate setting. */
@@ -1816,11 +1825,10 @@
      demoted to a small mono detail line underneath, not the first thing
      a non-technical person sees. */
   .detail-content :global(.storage-summary) { display: flex; flex-direction: column; gap: 2px; }
-  .detail-content :global(.storage-headline) { font-size: var(--fs-l); color: var(--text); font-weight: 500; }
+  .detail-content :global(.storage-headline) { font-size: var(--fs-m); color: var(--text); font-weight: 500; }
   .detail-content :global(.storage-headline-warn) { color: var(--danger); }
   .detail-content :global(.storage-detail) { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); }
 
-  .detail-content :global(.project-export-select) { flex: 1; min-width: 0; }
 
   /* Shared primary-action style for the main CTA inside a modal (Connect,
      Import, Run Maintenance) — consistent accent treatment instead of
@@ -1910,7 +1918,6 @@
   .detail-content :global(.link-row-hint) { font-size: var(--fs-xs); color: var(--faint); line-height: 1.5; }
   .detail-content :global(.link-row:has(.link-row-text) + .link-row:has(.link-row-text)) { position: relative; }
   .detail-content :global(.link-row:has(.link-row-text) + .link-row:has(.link-row-text)::before) { content: ''; position: absolute; top: 0; left: .5rem; right: .5rem; height: 1px; background: var(--line); }
-  .detail-content :global(.setting-hint.pin-intro) { flex: 1; }
   .detail-content :global(.link-row .nav-badge) { flex-shrink: 0; }
 
   .conflict-item {
@@ -2017,7 +2024,7 @@
   }
   .mini-modal-close:hover { background: var(--hover); color: var(--text); }
   .mini-modal-body {
-    flex: 1; overflow-y: auto; padding: 1.1rem;
+    flex: 1; overflow-y: auto; padding: .1rem 1.1rem 1.1rem;
     display: flex; flex-direction: column; gap: .75rem;
   }
   /* The app deliberately produces several similarly-named backups on the
@@ -2046,7 +2053,9 @@
     font-size: var(--fs-m); color: var(--text); text-transform: none; letter-spacing: normal;
     font-family: 'Hanken Grotesk', sans-serif; cursor: pointer;
   }
-  .recovery-ack-row input[type=checkbox] { accent-color: var(--accent); cursor: pointer; width: 15px; height: 15px; margin: 0; }
+  .recovery-ack-row input[type=checkbox] { appearance: none; flex-shrink: 0; cursor: pointer; width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--check-ring); border-radius: 6px; display: grid; place-items: center; }
+  .recovery-ack-row input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+  .recovery-ack-row input[type=checkbox]:checked::after { content: ''; width: 9px; height: 5px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
   .pair-steps { margin: 0 auto .5rem; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: .45rem; font-size: var(--fs-m); color: var(--muted); }
   .pair-steps li { counter-increment: s; display: grid; grid-template-columns: 1.5rem 1fr; gap: .6rem; align-items: baseline; }
   .pair-steps li::before { content: counter(s); height: 1.5rem; line-height: 1.5rem; border-radius: 50%; text-align: center; font-size: var(--fs-s); font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
