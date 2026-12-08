@@ -27,10 +27,10 @@ doesn't make obvious.
 | UI / build | Svelte 5 + TypeScript, Vite 8; CSS custom properties, no framework |
 | Local database | PouchDB 9 (IndexedDB in the browser; CouchDB replication protocol) |
 | Sync server | Optional, self-hosted, any CouchDB-protocol server (CouchDB or NyxDB) |
-| Android | Capacitor 8, same `dist/` in a WebView |
+| Android | Capacitor 9 (Android 8 and newer), same `dist/` in a WebView |
 | Windows | Tauri 2 (`offlog-desktop/`), same `dist/`, embeds a NyxDB sync host |
 | Notifications | `@capacitor/local-notifications` / Web Notification API / `tauri-winrt-notification` |
-| Android plugins | `capacitor-native-biometric` (opt-in, with the PIN), `@capacitor/privacy-screen` (opt-in, blocks screenshots), `capacitor-zeroconf` (mDNS), other `@capacitor/*` (see `package.json`) |
+| Android plugins | `@capgo/capacitor-native-biometric` (opt-in, with the PIN), `@capacitor/privacy-screen` (opt-in, blocks screenshots), `capacitor-zeroconf` (mDNS), other `@capacitor/*` (see `package.json`) |
 | Notes editor | CodeMirror 6 (`@codemirror/*`, `@lezer/markdown`), `shared/MarkdownEditor.svelte` |
 | Font | Hanken Grotesk only |
 
@@ -682,6 +682,12 @@ stays running in an open tab, plus a load-time catch-up for the last 24 h
 ## Mobile (Android)
 
 Notification icons, build steps and the no-Gradle rule: CLAUDE.md.
+
+**Release builds are shrunk by R8** (44% smaller), debug builds aren't, so a
+class it wrongly removes fails only in a release: test there after adding a
+plugin. Names are kept (`-dontobfuscate`), so stack traces stay readable.
+`scripts/patch-capacitor-app.js` also patches capacitor-zeroconf's build file
+for the Android Gradle plugin 9.
 
 - **System font size**: `fontScale` is in MainActivity's `configChanges`
   (no activity recreate, which would lose the open screen);

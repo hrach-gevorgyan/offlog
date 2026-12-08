@@ -62,10 +62,10 @@
     if (biometricBusy) return;
     biometricBusy = true;
     try {
-      const { NativeBiometric } = await import('capacitor-native-biometric');
+      const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
       const available = await NativeBiometric.isAvailable();
       if (!available.isAvailable) return;
-      await NativeBiometric.verifyIdentity({ reason: 'Unlock Offlog', title: 'Unlock Offlog' });
+      await NativeBiometric.verifyIdentity({ maxAttempts: 5, reason: 'Unlock Offlog', title: 'Unlock Offlog' });
       unlock();
     } catch {
       // Cancelled, failed, or lockout — fall through to the PIN screen.

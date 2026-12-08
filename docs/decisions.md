@@ -306,15 +306,13 @@ when the PIN is set; a confirm-and-clear "Forgot PIN" would make the lock
 meaningless.
 
 ### Biometric unlock sits alongside the PIN, never replaces it
-Android-only, opt-in (`capacitor-native-biometric`). Only the PIN can set,
+Android-only, opt-in (`@capgo/capacitor-native-biometric`). Only the PIN can set,
 change or remove the lock or drive recovery. Enabling requires a real
 successful prompt; a failed attempt falls through to the PIN.
 
 ### Sync password is encrypted with each platform's real primitive
 A key stored beside the ciphertext in localStorage is theater. Android uses
-the plugin's Keystore-backed AES-GCM (its fixed IV is safe only for a
-single value, so the username is packed in with the password; security.md
-§2). Desktop uses DPAPI. Plain web stays in localStorage,
+the plugin's Keystore-backed AES-GCM. Desktop uses DPAPI. Plain web stays in localStorage,
 accepted for a dev surface. Accepted too: the embedded host's admin
 password and sync key sit in plain text in `sync-host.json`, readable by
 that Windows user, as local servers usually keep theirs. Weighed

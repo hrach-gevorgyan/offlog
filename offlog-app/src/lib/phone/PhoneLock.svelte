@@ -88,10 +88,10 @@
     if (biometricBusy) return;
     biometricBusy = true;
     try {
-      const { NativeBiometric } = await import('capacitor-native-biometric');
+      const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
       const available = await NativeBiometric.isAvailable();
       if (!available.isAvailable) return;
-      await NativeBiometric.verifyIdentity({ reason: 'Unlock Offlog', title: 'Unlock Offlog' });
+      await NativeBiometric.verifyIdentity({ maxAttempts: 5, reason: 'Unlock Offlog', title: 'Unlock Offlog' });
       unlock();
     } catch { /* cancelled or failed: the keypad stays */ } finally {
       biometricBusy = false;

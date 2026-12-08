@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# jmdns (capacitor-zeroconf) logs through slf4j and works without a logger.
+-dontwarn org.slf4j.impl.StaticLoggerBinder
+
+# The source is public; readable stack traces are worth more than short names.
+-dontobfuscate

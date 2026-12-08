@@ -7,7 +7,6 @@ android {
   }
 }
 
-apply from: "../capacitor-cordova-android-plugins/cordova.variables.gradle"
 dependencies {
     implementation project(':capacitor-app')
     implementation project(':capacitor-app-launcher')
@@ -19,7 +18,7 @@ dependencies {
     implementation project(':capacitor-privacy-screen')
     implementation project(':capacitor-share')
     implementation project(':capacitor-status-bar')
-    implementation project(':capacitor-native-biometric')
+    implementation project(':capgo-capacitor-native-biometric')
     implementation project(':capacitor-zeroconf')
 
 }

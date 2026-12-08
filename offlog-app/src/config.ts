@@ -188,7 +188,7 @@ const DEFAULT_SYNC_PASS = envPass ?? '';
 //     store_sync_secret/get_sync_secret commands (secure_storage.rs) --
 //     tied to the current Windows user account, transparent, no prompt.
 //   - Android: Keystore-backed, via the already-installed
-//     capacitor-native-biometric plugin's setCredentials/getCredentials
+//     @capgo/capacitor-native-biometric plugin's setCredentials/getCredentials
 //     (AES/GCM, unlockedDeviceRequired -- no biometric prompt needed at
 //     sync time, just requires the device to have been unlocked since
 //     boot).
@@ -201,9 +201,9 @@ const DEFAULT_SYNC_PASS = envPass ?? '';
 const LEGACY_SYNC_USER_KEY = 'offlog_sync_user';
 const LEGACY_SYNC_PASS_KEY = 'offlog_sync_pass';
 const BIOMETRIC_SYNC_SERVER = 'offlog-sync';
-// The plugin encrypts username and password under one key and one fixed IV,
-// so a guessable username gives away as many characters of the password. Its
-// username is always empty; both values travel in the password, secret first.
+// Until 7.5 username and password were encrypted under one key and one fixed
+// IV, so the guessable username gave away as many characters of the password.
+// An entry with no username, both values in the password, was written since.
 const packSecret = (user: string, pass: string) => `${pass}\n${user}`;
 function unpackSecret(secret: string): { user: string; pass: string } {
   const at = secret.lastIndexOf('\n');
@@ -242,7 +242,7 @@ export async function getSyncCredentials(): Promise<{ user: string; pass: string
 
   if (isNativePlatform()) {
     try {
-      const { NativeBiometric } = await import('capacitor-native-biometric');
+      const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
       const creds = await NativeBiometric.getCredentials({ server: BIOMETRIC_SYNC_SERVER });
       if (!creds.username) return unpackSecret(creds.password);
       // Stored before packSecret: move it over; the old form still reads if that fails.
@@ -270,7 +270,7 @@ export async function setSyncCredentials(user: string, pass: string): Promise<vo
     return;
   }
   if (isNativePlatform()) {
-    const { NativeBiometric } = await import('capacitor-native-biometric');
+    const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
     nativeSecretSaved = true;
     await NativeBiometric.setCredentials({ username: '', password: packSecret(user, pass), server: BIOMETRIC_SYNC_SERVER });
     return;

@@ -54,7 +54,7 @@ describe('sync credentials on Android', () => {
   let gate: Promise<void> | null = null;
   const load = async () => {
     vi.resetModules();
-    vi.doMock('capacitor-native-biometric', () => ({
+    vi.doMock('@capgo/capacitor-native-biometric', () => ({
       NativeBiometric: {
         setCredentials,
         getCredentials: async ({ server }: { server: string }) => {
@@ -78,7 +78,7 @@ describe('sync credentials on Android', () => {
   });
   afterEach(() => {
     delete window.Capacitor;
-    vi.doUnmock('capacitor-native-biometric');
+    vi.doUnmock('@capgo/capacitor-native-biometric');
     vi.resetModules();
   });
 

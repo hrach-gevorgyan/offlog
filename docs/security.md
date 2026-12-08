@@ -102,12 +102,12 @@ change on one side fails loudly instead of breaking pairing.
   copied to another PC or account it's unreadable. No prompt, no master
   password.
 - **Android:** AES/GCM under a non-exportable **Android Keystore** key, via
-  the `capacitor-native-biometric` plugin, usable only while the device is
-  unlocked; no fingerprint prompt at sync time. The plugin uses a fixed IV
-  (nonce), so a second, guessable value under the same key would give part
-  of the password away; Offlog therefore stores exactly one value, with the
-  username inside it after the password. An entry from an older version is
-  re-stored that way the first time the app syncs.
+  the `@capgo/capacitor-native-biometric` plugin, usable only while the
+  device is unlocked (except on Android 12 to 14, whose bugs with that the
+  plugin avoids); no fingerprint prompt at sync time. Every save uses a fresh
+  random IV. Until 7.5 an older plugin used a fixed one, which let someone
+  who could read the app's private storage recover the first six of the
+  password's 24 characters; the first sync after updating re-stores it.
 - **Plain web browser:** `localStorage`, unencrypted — a development and
   testing surface, not how the app is meant to be used (section 13).
   Encrypting it ourselves would be theater, since code that can read the
@@ -496,9 +496,6 @@ reasoning) — so you can judge whether Offlog fits your situation.
   PC stores in plain text (section 2). With it, someone can store junk,
   delete what's on the server or hold back updates; your devices refuse
   what they didn't write, and their own copies stay intact.
-- **The Android credential store uses a fixed IV**, inherited from the
-  plugin. With a single stored value (section 2) it reveals nothing unless
-  someone copies the storage both before and after the password changes.
 - **Offlog has never had a third-party security audit.** It's a one-person project; the
   measures above are real and deliberate but not independently reviewed.
 - **One dependency advisory is accepted**: a flaw in a Linux graphics
