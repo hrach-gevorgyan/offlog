@@ -42,7 +42,8 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 rand = "0.10"
-ureq = "3"
+# Loopback http only (sync_host.rs): no TLS, so it stays out of the updater's rustls features.
+ureq = { version = "3.6", default-features = false }
 mdns-sd = "0.22"
 tiny_http = "0.12"
 # Pairing-handshake hardening (pairing.rs): the pairing code is now used
