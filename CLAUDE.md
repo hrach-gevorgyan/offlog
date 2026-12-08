@@ -34,7 +34,7 @@ paywall ever) are in decisions.md — check it before reopening one.
 
 ## Commands
 
-From `offlog-app/` (Node 22+): `npm run dev` (localhost:5173), `npm run build` (→ dist/,
+From `offlog-app/` (Node 24+): `npm run dev` (localhost:5173), `npm run build` (→ dist/,
 warning-free), `npm run check` (svelte-check + tsc), `npm test` (vitest), `npx cap sync android`
 (after build; run freely). Windows dev box: POSIX-safe scripts; ignore LF→CRLF warnings.
 

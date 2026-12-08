@@ -5,8 +5,8 @@ description = "Offlog, a task manager that stays on your PC"
 authors = ["Offlog"]
 license = "MIT"
 repository = "https://github.com/hrach-gevorgyan/offlog"
-edition = "2021"
-rust-version = "1.77.2"
+edition = "2024"
+rust-version = "1.100"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -70,3 +70,7 @@ windows = { version = "0.62", features = ["Win32_Security_Cryptography", "Win32_
 # Used only by debug_capture.rs (debug builds), though compiled into every
 # build; must stay the version wry already uses.
 webview2-com = "0.39"
+
+# tauri-plugin-single-instance is used in release builds only (lib.rs).
+[lints.cargo]
+unused_dependencies = "allow"

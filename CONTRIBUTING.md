@@ -22,7 +22,7 @@ The only planned work is what [docs/roadmap.md](docs/roadmap.md) lists.
 
 ## Setup
 
-Node.js 22+ (CI uses 22).
+Node.js 24+ (CI uses 26).
 
 ```bash
 cd offlog-app
