@@ -418,7 +418,7 @@
   .col-tasks {
     display: flex; flex-direction: column; gap: 32px;
     position: sticky; top: 0; align-self: start;
-    max-height: 100cqh; overflow-y: auto; scrollbar-width: thin;
+    max-height: 100cqh; overflow-y: auto;
   }
 
   .section { display: flex; flex-direction: column; }
