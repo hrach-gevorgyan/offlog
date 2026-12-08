@@ -1,3 +1,4 @@
+import { PRIORITY_LABEL } from '../constants';
 import { fmtDay, fmtTime, dayOf } from '../utils';
 
 // How the Resolve conflicts screen shows a field's value, on both shells.
@@ -10,9 +11,12 @@ import { fmtDay, fmtTime, dayOf } from '../utils';
 export function fmtConflictValue(field: string, v: unknown, fieldNames: Record<string, string>, statusNames: Record<string, string> = {}, placeNames: Record<string, string> = {}): string {
   if (v === undefined || v === null || v === '') return '—';
 
-  if (field === 'due_date' && typeof v === 'string') return fmtDay(dayOf(v), { weekday: true });
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if (field === 'priority') return PRIORITY_LABEL[v as number] ?? String(v);
+  if (field === 'attachments' && Array.isArray(v)) return v.map(a => (a as { filename?: string })?.filename ?? '?').join(', ') || '—';
+  if ((field === 'due_date' || field === 'last_done') && typeof v === 'string') return fmtDay(dayOf(v), { weekday: true });
   // Stored in UTC; shown on the local calendar and clock, like everywhere else.
-  if (field === 'reminder_at' && typeof v === 'string' && !isNaN(Date.parse(v))) {
+  if ((field === 'reminder_at' || field === 'snoozed_from') && typeof v === 'string' && !isNaN(Date.parse(v))) {
     const d = new Date(v);
     return `${fmtDay(d, { weekday: true })} ${fmtTime(d)}`;
   }
@@ -59,6 +63,8 @@ const CONFLICT_FIELD_LABELS: Record<string, string> = {
   column_id: 'Status', project_id: 'Project', space_id: 'Space', checklist: 'Checklist', custom_values: 'Fields',
   related: 'Related', blocked_by: 'Blocked by', pinned: 'Pinned',
   archived: 'Archived', deleted: 'In Recycle bin', position: 'Order',
+  attachments: 'Attachments', recurrence: 'Repeats', recurrenceInterval: 'Repeats every', recurrenceWeekdaysOnly: 'Weekdays only',
+  repeat_day: 'Repeats on day', remindOnDue: 'Remind on due date', snoozed_from: 'Snoozed from', last_done: 'Last done',
   columns: 'Statuses', color: 'Color', icon: 'Icon', default_view: 'Default view',
 };
 export const conflictFieldLabel = (f: string) => CONFLICT_FIELD_LABELS[f] ?? f;

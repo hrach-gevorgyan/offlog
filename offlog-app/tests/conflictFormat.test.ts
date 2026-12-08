@@ -13,6 +13,13 @@ describe('fmtConflictValue', () => {
     expect(out).not.toContain('T');
   });
 
+  it('names files, priority and yes/no, never raw data', () => {
+    expect(fmtConflictValue('attachments', [{ key: 'att:1', filename: 'a.pdf' }, { key: 'att:2', filename: 'b.png' }], {})).toBe('a.pdf, b.png');
+    expect(fmtConflictValue('priority', 3, {})).toBe('High');
+    expect(fmtConflictValue('pinned', false, {})).toBe('No');
+    expect(conflictFieldLabel('attachments')).toBe('Attachments');
+  });
+
   it('names custom fields and statuses', () => {
     expect(fmtConflictValue('custom_values', { 'field:a': 3 }, { 'field:a': 'Budget' })).toBe('Budget: 3');
     expect(fmtConflictValue('columns', [{ name: 'To do' }, { name: 'Done' }], {})).toBe('To do → Done');
