@@ -237,7 +237,8 @@ mod tests {
     fn refuses_a_folder_it_may_not_write_to_and_leaves_no_trace() {
         let new = env::temp_dir().join(format!("offlog-write-test-{}", std::process::id()));
         assert!(writable(&new) && !new.exists());
-        assert!(!writable(Path::new(r"C:\Windows\System32\Offlog")));
+        // Inside a file: no one may, not even the administrator CI runs as.
+        assert!(!writable(&env::current_exe().unwrap().join("Offlog")));
         assert!(!writable(Path::new(r"Q:\no such drive\Offlog")));
     }
 

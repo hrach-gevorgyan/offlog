@@ -48,7 +48,7 @@ jobs:
       # moment, so installing Java afterwards leaves it analyzing with a
       # different toolchain than the build uses and it sees no source.
       # Only the Gradle compile belongs between init and analyze.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version: '22'
           cache: 'npm'
