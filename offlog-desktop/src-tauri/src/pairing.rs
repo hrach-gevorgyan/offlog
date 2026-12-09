@@ -97,7 +97,7 @@ impl PairingState {
     /// held across the AES-GCM work).
     fn try_consume(&self, nonce: &[u8], proof: &[u8]) -> Option<String> {
         let mut pending = self.lock();
-        let Some(p) = pending.as_mut() else { return None };
+        let p = pending.as_mut()?;
         if p.expires_at <= Instant::now() {
             *pending = None;
             return None;

@@ -68,10 +68,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
         }
         WM_NCLBUTTONUP => {
             let pressed = std::mem::replace(&mut STATE.lock().unwrap_or_else(|e| e.into_inner()).1, false);
-            if pressed {
-                if let Ok(parent) = unsafe { GetParent(hwnd) } {
-                    let _ = unsafe { ShowWindow(parent, if IsZoomed(parent).as_bool() { SW_RESTORE } else { SW_MAXIMIZE }) };
-                }
+            if pressed
+                && let Ok(parent) = unsafe { GetParent(hwnd) }
+            {
+                let _ = unsafe { ShowWindow(parent, if IsZoomed(parent).as_bool() { SW_RESTORE } else { SW_MAXIMIZE }) };
             }
             LRESULT(0)
         }

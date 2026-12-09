@@ -472,7 +472,7 @@ fn prune_set_aside(parent: &Path, name: &str) {
             e.path().is_dir().then(|| (secs, e.path()))
         })
         .collect();
-    aside.sort_by(|a, b| b.0.cmp(&a.0));
+    aside.sort_by_key(|a| std::cmp::Reverse(a.0));
     for (_, old) in aside.into_iter().skip(KEEP_SET_ASIDE) {
         if let Err(e) = fs::remove_dir_all(&old) {
             log::warn!("sync_host: could not remove the old set-aside folder {}: {e}", old.display());

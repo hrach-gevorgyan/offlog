@@ -94,7 +94,7 @@ pub fn install(o: &Options, setup: &Path) -> Result<(), String> {
     let ok = c.status().map_err(|_| "Could not start the installer. Please try again.")?.success();
     if !ok || !o.dir.join(exe_name()).exists() { return Err("Offlog could not be installed. Close it if it is open, then please try again.".into()); }
     if o.fresh {
-        if !o.desktop && !had_lnk { if let Some(p) = lnk { let _ = fs::remove_file(p); } }
+        if !o.desktop && !had_lnk && let Some(p) = lnk { let _ = fs::remove_file(p); }
         if o.startup { let _ = set_startup(&o.dir); }
         let _ = set_quick(o.quick);
     }

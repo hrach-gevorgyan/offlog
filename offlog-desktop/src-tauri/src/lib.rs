@@ -301,11 +301,11 @@ fn show_main_window(app: tauri::AppHandle) {
 // show_main_window, so a login start can't swallow it.
 #[tauri::command]
 fn show_main_window_at_start(app: tauri::AppHandle) {
-    if !LAUNCHED_HIDDEN.load(Ordering::SeqCst) {
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.show();
-            let _ = w.set_focus();
-        }
+    if !LAUNCHED_HIDDEN.load(Ordering::SeqCst)
+        && let Some(w) = app.get_webview_window("main")
+    {
+        let _ = w.show();
+        let _ = w.set_focus();
     }
 }
 
@@ -331,7 +331,7 @@ fn shortcut_off_path(app: &tauri::AppHandle, quick: bool) -> Option<std::path::P
 // On only when wanted and actually held: another app can own Ctrl+Alt+O, and
 // the switch must not claim a hotkey that does nothing.
 fn get_global_shortcut_enabled(app: tauri::AppHandle, quick: bool) -> bool {
-    shortcut_off_path(&app, quick).map_or(true, |p| !p.exists()) && app.global_shortcut().is_registered(shortcut_key(quick))
+    shortcut_off_path(&app, quick).is_none_or(|p| !p.exists()) && app.global_shortcut().is_registered(shortcut_key(quick))
 }
 
 #[tauri::command]
@@ -532,10 +532,10 @@ fn start_pairing_and_discovery(app_handle: &tauri::AppHandle, info: &sync_host::
     if !others.is_empty() {
         log::warn!("discovery: {} other Offlog host(s) detected on this network", others.len());
     }
-    if let Some(state) = app_handle.try_state::<DetectedOtherHosts>() {
-        if let Ok(mut guard) = state.0.lock() {
-            *guard = others;
-        }
+    if let Some(state) = app_handle.try_state::<DetectedOtherHosts>()
+        && let Ok(mut guard) = state.0.lock()
+    {
+        *guard = others;
     }
     let pairing_state = Arc::new(pairing::PairingState::new(info.clone()));
     match pairing::spawn_server(pairing_state.clone(), uuid.clone(), app_handle.clone()) {
@@ -597,9 +597,8 @@ fn supervise_nyxdb(
                 Ok(to) => {
                     log::error!("sync_host: NyxDB can't open its data; moved it to {} and starting fresh, devices upload again on their next sync", to.display());
                     let path = to.display().to_string();
-                    if let Some(state) = app_handle.try_state::<SyncDataSetAside>() {
-                        if let Ok(mut guard) = state.0.lock() { *guard = Some(path.clone()); }
-                    }
+                    if let Some(state) = app_handle.try_state::<SyncDataSetAside>()
+                        && let Ok(mut guard) = state.0.lock() { *guard = Some(path.clone()); }
                     let _ = app_handle.emit("sync-data-set-aside", path);
                 }
                 Err(e) => log::error!("sync_host: NyxDB can't open its data, and moving it aside failed: {e}"),
@@ -1015,10 +1014,10 @@ pub fn run() {
             // whether the key is held, which nothing has done yet.
             for quick in [false, true] {
                 let key = shortcut_key(quick);
-                if shortcut_off_path(app.handle(), quick).map_or(true, |p| !p.exists()) {
-                    if let Err(e) = app.global_shortcut().register(key) {
-                        log::warn!("global shortcut {key} unavailable (already bound by another app?): {e}");
-                    }
+                if shortcut_off_path(app.handle(), quick).is_none_or(|p| !p.exists())
+                    && let Err(e) = app.global_shortcut().register(key)
+                {
+                    log::warn!("global shortcut {key} unavailable (already bound by another app?): {e}");
                 }
             }
 
