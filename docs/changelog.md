@@ -17,6 +17,18 @@ exceeds 10 releases, move the oldest into the archive.
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Bundled NyxDB v0.2.0** (was v0.1.8; tag commit `99db2f23`). Its store moves from sled to
+  SQLite (`<data>/nyxdb.sqlite`). The first start on an existing PC store copies it to SQLite,
+  checks every entry and keeps the old files as `<data>/sled-backup`; an interrupted upgrade
+  resumes on the next start. The HTTP API, replication protocol and environment variables are
+  unchanged and devices keep their checkpoints, so nothing syncs again from scratch.
+  `fetch-nyxdb-win.ps1` pins the new tag and commit; both workflows' cache keys move to
+  `nyxdb-win-v0.2.0-crtstatic`.
+
 ## [7.3.0] — 2026-12-07
 
 Moving tasks between projects (issue #76), project notes, Android sharing and

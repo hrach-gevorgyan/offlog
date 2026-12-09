@@ -8,7 +8,7 @@
 // rev 1 there.
 //
 // Then attachments: bytes and Content-Type must survive the sidecar being
-// restarted on the same data folder (NyxDB v0.1.8 keeps attachment bytes as
+// restarted on the same data folder (NyxDB since v0.1.8 keeps attachment bytes as
 // files under <data>/att/), read both raw over HTTP and by a fresh replica.
 //
 // Usage: node edit-replication.js [path\to\nyxdb.exe]

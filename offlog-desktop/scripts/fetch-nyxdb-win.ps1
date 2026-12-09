@@ -24,8 +24,8 @@
 
 $ErrorActionPreference = "Stop"
 
-$Ref = "v0.1.8"
-$Commit = "f73ba27d18a2cd6a82ec379dd61fa5b9c4ed423f"
+$Ref = "v0.2.0"
+$Commit = "99db2f23162775d8a7e9326303eef20c2d4f2df5"
 $RepoUrl = "https://github.com/hrach-gevorgyan/nyxdb.git"
 # Tag plus build flavour. Changing how the binary is built must change this
 # too, or an old vendor folder / CI cache keeps the old binary. Keep the CI

@@ -789,7 +789,8 @@ back to `vendor/nyxdb-win`.
 - Database creation, pairing server and mDNS wait until NyxDB accepts
   connections: after 20 s the thread keeps retrying (1 s → 30 s backoff)
   while the process lives.
-- **Data folder** (sled + `att/<db>/<sha256>`): NyxDB sweeps it itself;
+- **Data folder** (`nyxdb.sqlite` + `att/<db>/<sha256>`; a store from NyxDB before v0.2.0 is
+  upgraded on first start and its old sled files kept as `sled-backup/`): NyxDB sweeps it itself;
   Offlog never deletes inside it while NyxDB runs.
 
 **Supervision** (`supervise_nyxdb()` in `lib.rs`, every 5 s):
