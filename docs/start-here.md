@@ -65,7 +65,10 @@ Why each piece was chosen: [decisions.md](decisions.md). How it works inside:
 | I want to change… | Look in |
 |---|---|
 | A color, in light or dark | `offlog-app/src/app.css` (tokens only; components never hold colors) |
-| Something on the Board, List, Agenda or Focus | `src/lib/desktop/` (`KanbanBoard`, `ListView`, `AgendaView`, `FocusView`) and their phone twins in `src/lib/phone/` |
+| Something on the Board or List | `src/lib/desktop/KanbanBoard.svelte` with its pieces in `desktop/kanban/` (drag and drop in `boardDrag.svelte.ts`); `ListView.svelte` with `desktop/listview/`. Phone twins in `src/lib/phone/project/` |
+| Agenda, Focus or Dashboard | `src/lib/desktop/` (`AgendaView`, `FocusView`, `DashboardView`) and their phone twins in `src/lib/phone/` |
+| The sidebar on PC | `src/lib/desktop/Sidebar.svelte` with its pieces in `desktop/sidebar/` |
+| Keyboard shortcuts, deep links, startup, the lock gate | `src/lib/app/` (`shortcuts.ts`, `deepLinks.ts`, `startup.ts`, `lockGate.svelte.ts`); `App.svelte` only wires them up |
 | The task window on PC | `src/lib/desktop/CardDetail.svelte`, its sections in `desktop/carddetail/` |
 | The task screen on the phone | `src/lib/phone/TaskScreen.svelte`, its sheets in `phone/task/` |
 | A Settings page | PC: `src/lib/desktop/settings/` (one file per page and popup). Phone: `src/lib/phone/settings/` |
@@ -74,7 +77,7 @@ Why each piece was chosen: [decisions.md](decisions.md). How it works inside:
 | Pairing a phone with the PC | `desktop/settings/ConnectDeviceModal.svelte`, `phone/settings/SyncPage.svelte`, and `pairing.rs` in the PC app |
 | Reminders | `src/lib/notifications.ts` |
 | Saved preferences | `src/config.ts` |
-| The Windows app itself | `offlog-desktop/src-tauri/` (Rust). The installer window is `offlog-desktop/setup/` |
+| The Windows app itself | `offlog-desktop/src-tauri/src/`: `lib.rs` starts it; one file per job (`window.rs`, `tray.rs`, `sidecar.rs` for the sync server, `open_external.rs` …). The installer window is `offlog-desktop/setup/` |
 | Android-only behavior, widgets | `offlog-app/android/` |
 | The website | `site/` |
 | A release | `offlog-app/scripts/version.js`, through `npm run release:prepare` (CLAUDE.md's Release section) |

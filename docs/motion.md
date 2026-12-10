@@ -126,7 +126,7 @@ delay. Never both at full opacity.
   (sveltejs/svelte#6642). Any new crossfading region needs **its own** grid wrapper;
   `grid-row`/`grid-column` are inert in a flex column.
 - **Key only what changed.** Keying a whole branch on the project id remounts every child
-  (`KanbanBoard` runs four `onMount` DB loads) and blinks unchanged controls. Key the title or the
+  (`KanbanBoard` runs three `onMount` DB loads) and blinks unchanged controls. Key the title or the
   body, not the header.
 
 ### Swapping markup that can't be tweened
