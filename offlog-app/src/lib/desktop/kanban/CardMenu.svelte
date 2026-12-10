@@ -69,12 +69,6 @@
 </div>
 
 <style>
-  /* Hover-revealed controls need another way in. By input, not width: a
-     tablet gets these desktop views at full width and has no hover. */
-  @media (hover: none) {
-    .card-menu-trigger { opacity: .55; }
-  }
-
   .card-menu-wrap { position: absolute; top: 9px; right: 9px; transition: transform var(--dur) var(--ease); }
   .card-menu-trigger {
     display: flex; align-items: center; justify-content: center;
@@ -108,4 +102,10 @@
   .card-menu-item-danger { color: var(--danger); }
   .card-menu-item-danger svg { color: var(--danger); }
   .card-menu-item-danger:hover { background: var(--overdue-bg); }
+  /* Hover-revealed controls need another way in. By input, not width: a
+     tablet gets these desktop views at full width and has no hover. Last on
+     purpose: at equal specificity this must follow the opacity: 0 rule. */
+  @media (hover: none) {
+    .card-menu-trigger { opacity: .55; }
+  }
 </style>

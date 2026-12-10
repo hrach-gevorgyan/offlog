@@ -426,3 +426,37 @@ it('a status dropped on another status\'s cards moves it', async () => {
   await fireEvent.drop(container.querySelectorAll('.card-list')[1], { dataTransfer: data });
   await vi.waitFor(() => expect(reorderColumns).toHaveBeenCalled());
 });
+
+describe('dragging a card', () => {
+  it('fades the card while it is dragged and clears the fade after the drop', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const data = { effectAllowed: '', setData() {}, types: [] };
+    const card = () => container.querySelector('.card')!;
+    await fireEvent.dragStart(card(), { dataTransfer: data });
+    await tick();
+    expect(card().classList.contains('dragging')).toBe(true);
+    await fireEvent.drop(container.querySelectorAll('.card-list')[1], { dataTransfer: data });
+    await vi.waitFor(() => expect(updateTask).toHaveBeenCalled());
+    await tick();
+    expect(card().classList.contains('dragging')).toBe(false);
+  });
+
+  it('clears the fade when a drag is canceled', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const data = { effectAllowed: '', setData() {}, types: [] };
+    const card = () => container.querySelector('.card')!;
+    await fireEvent.dragStart(card(), { dataTransfer: data });
+    await fireEvent.dragEnd(card(), { dataTransfer: data });
+    await tick();
+    expect(card().classList.contains('dragging')).toBe(false);
+  });
+});
+
+// jsdom applies no media queries, so this guards the source order instead:
+// an equal-specificity (hover: none) rule only wins after opacity: 0.
+it.each(['CardMenu', 'ColumnHeader'])('%s keeps its controls visible on touch screens', async (name) => {
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const css = readFileSync(resolve(__dirname, `../src/lib/desktop/kanban/${name}.svelte`), 'utf8').split('<style>')[1];
+  expect(css.indexOf('@media (hover: none)')).toBeGreaterThan(css.lastIndexOf('opacity: 0;'));
+});

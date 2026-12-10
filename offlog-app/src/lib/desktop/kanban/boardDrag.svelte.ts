@@ -41,7 +41,8 @@ const TOUCH_DRAG_WATCHDOG_MS = 15_000;
 /** The Board's drag and drop: cards and statuses by mouse, cards by touch. */
 export class BoardDrag {
   // ── Card drag ──
-  private dragTask: TaskDoc | null = null;
+  // Reactive so the dragged card fades while dragging and clears on drop.
+  private dragTask = $state.raw<TaskDoc | null>(null);
   overColId = $state<string | null>(null);
   overIndex = $state<number | null>(null);   // insert-before index within column
 
@@ -50,7 +51,7 @@ export class BoardDrag {
   overCol = $state<string | null>(null);
 
   // ── Touch drag ──
-  private touchTask: TaskDoc | null = null;
+  private touchTask = $state.raw<TaskDoc | null>(null);
   touchGhost = $state.raw<HTMLElement | null>(null);
   private touchOffX = 0;
   private touchOffY = 0;

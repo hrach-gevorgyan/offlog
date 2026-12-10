@@ -49,12 +49,6 @@
 <span class="col-count">{count}</span>
 
 <style>
-  /* Hover-revealed controls need another way in. By input, not width: a
-     tablet gets these desktop views at full width and has no hover. */
-  @media (hover: none) {
-    .col-rename, .col-archive, .col-remove { opacity: .55; }
-  }
-
   .col-name { font-weight: 600; font-size: var(--fs-l); color: var(--text); letter-spacing: -.005em; }
   .col-header-spacer { flex: 1; }
   /* min-width so 1- vs. 2-digit counts don't shift the column name's
@@ -84,4 +78,10 @@
   .col-archive:hover { color: var(--accent); background: var(--hover); }
   .col-remove:hover { color: var(--danger); background: var(--hover); }
   .col-rename:focus-visible, .col-archive:focus-visible, .col-remove:focus-visible { opacity: 1; }
+  /* Hover-revealed controls need another way in. By input, not width: a
+     tablet gets these desktop views at full width and has no hover. Last on
+     purpose: at equal specificity this must follow the opacity: 0 rule. */
+  @media (hover: none) {
+    .col-rename, .col-archive, .col-remove { opacity: .55; }
+  }
 </style>
