@@ -1040,6 +1040,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{is_web_link, safe_attachment_name, prune_open_copies};
+    use super::{is_reserved_device, shortcut_key, window_state_flags, PairingOffer, GLOBAL_SHORTCUT, QUICK_SHORTCUT};
 
     #[test]
     fn attachment_names_lose_direction_marks_and_every_device_name() {
@@ -1095,5 +1096,41 @@ mod tests {
             assert!(!is_web_link(bad), "{bad:?} must be refused");
         }
         assert!(!is_web_link(&format!("https://{}", "a".repeat(2050))));
+    }
+
+    #[test]
+    fn restored_window_state_never_carries_visibility_or_the_native_frame() {
+        use tauri_plugin_window_state::StateFlags;
+        let flags = window_state_flags();
+        assert!(!flags.contains(StateFlags::VISIBLE));
+        assert!(!flags.contains(StateFlags::DECORATIONS));
+        assert!(flags.contains(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED));
+    }
+
+    #[test]
+    fn each_switch_owns_its_own_shortcut() {
+        assert_eq!(shortcut_key(false), GLOBAL_SHORTCUT);
+        assert_eq!(shortcut_key(true), QUICK_SHORTCUT);
+        assert_ne!(GLOBAL_SHORTCUT, QUICK_SHORTCUT);
+    }
+
+    #[test]
+    fn device_names_are_matched_like_win32_does() {
+        for name in ["con", "Prn", "AUX ", "nul", "COM0", "lpt9", "conin$", "COM\u{00B2}"] {
+            assert!(is_reserved_device(name), "{name:?} is a device");
+        }
+        for name in ["", "CO", "COM", "COM10", "LPTX", "CONSOLE", " CON"] {
+            assert!(!is_reserved_device(name), "{name:?} is not a device");
+        }
+    }
+
+    // The pairing screen and its QR read these exact keys (offlog-app pairingQr.ts).
+    #[test]
+    fn the_pairing_offer_serializes_with_the_keys_the_app_reads() {
+        let offer = PairingOffer { code: "ABCDE12345".into(), name: "PC".into(), port: 5985, addresses: vec!["192.168.1.2".into()] };
+        assert_eq!(
+            serde_json::to_value(offer).unwrap(),
+            serde_json::json!({ "code": "ABCDE12345", "name": "PC", "port": 5985, "addresses": ["192.168.1.2"] })
+        );
     }
 }

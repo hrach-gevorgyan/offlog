@@ -55,7 +55,7 @@ export async function downloadBlob(content: string, mime: string, filename: stri
     const { writeTextFile } = await import('@tauri-apps/plugin-fs');
     const { documentDir, join } = await import('@tauri-apps/api/path');
     const ext = filename.split('.').pop() ?? 'txt';
-    const defaultPath = await join(await documentDir(), filename).catch(() => filename);
+    const defaultPath = await documentDir().then(dir => join(dir, filename)).catch(() => filename);
     const path = await save({
       defaultPath,
       filters: [{ name: ext.toUpperCase(), extensions: [ext] }],

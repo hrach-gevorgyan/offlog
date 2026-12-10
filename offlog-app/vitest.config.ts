@@ -20,5 +20,11 @@ export default defineConfig({
     environmentOptions: { jsdom: { url: 'http://localhost/' } },
     setupFiles: ['./tests/setup.ts'],
     globals: true,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,svelte}'],
+      exclude: ['src/**/*.d.ts', 'src/lib/types.ts', 'src/lib/demoSeed.ts'],
+      reporter: ['text', 'json-summary'],
+    },
   },
 });

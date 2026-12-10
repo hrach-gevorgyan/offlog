@@ -796,4 +796,89 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         assert!(missing.is_empty(), "lost after the stop: {missing:?}");
     }
+
+    #[test]
+    fn the_basic_auth_encoder_matches_standard_base64() {
+        for s in ["", "f", "fo", "foo", "foob", "fooba", "foobar", "offlog:p4ss/w+rd=", "ü✓"] {
+            assert_eq!(base64_encode(s), BASE64.encode(s.as_bytes()), "{s:?}");
+        }
+        assert_eq!(base64_encode("offlog:secret"), "b2ZmbG9nOnNlY3JldA==");
+    }
+
+    #[test]
+    fn generated_secrets_have_the_promised_shape() {
+        let key = BASE64.decode(random_key()).unwrap();
+        assert_eq!(key.len(), 32);
+        assert_ne!(random_key(), random_key());
+        let pw = random_string(24);
+        assert_eq!(pw.len(), 24);
+        assert!(pw.chars().all(|c| c.is_ascii_alphanumeric()));
+        assert_ne!(random_string(24), pw);
+    }
+
+    #[test]
+    fn a_corrupt_file_is_renamed_beside_itself() {
+        let p = Path::new(r"C:\data\sync-host.json");
+        let q = quarantine_path(p);
+        assert_eq!(q.parent(), p.parent());
+        let name = q.file_name().unwrap().to_string_lossy().into_owned();
+        let secs = name.strip_prefix("sync-host.json.bad-").expect(&name);
+        assert!(secs.parse::<u64>().unwrap() > 1_600_000_000);
+    }
+
+    #[test]
+    fn atomic_writes_create_the_folder_replace_the_file_and_leave_no_temp() {
+        let dir = temp_dir("atomic");
+        let path = dir.join("nested").join("info.json");
+        write_atomically(&path, b"one").unwrap();
+        write_atomically(&path, b"two").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"two");
+        assert_eq!(entries(&dir.join("nested")), ["info.json"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_bundled_nyxdb_wins_and_a_debug_build_falls_back_to_vendor() {
+        let dir = temp_dir("binary");
+        fs::create_dir_all(dir.join("nyxdb")).unwrap();
+        fs::write(dir.join("nyxdb").join("nyxdb.exe"), b"").unwrap();
+        assert_eq!(nyxdb_binary_path(Some(dir.clone())), dir.join("nyxdb").join("nyxdb.exe"));
+        let vendor = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("vendor").join("nyxdb-win").join("nyxdb.exe");
+        assert_eq!(nyxdb_binary_path(None), vendor);
+        // Tests are debug builds: a missing bundled copy falls back.
+        assert_eq!(nyxdb_binary_path(Some(dir.join("missing"))), vendor);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_normal_exit_between_damaged_ones_resets_the_count() {
+        let mut d = DamagedStore::default();
+        assert!(!d.record_exit(Some(EXIT_DAMAGED_STORE)));
+        assert!(!d.record_exit(Some(0)));
+        assert!(!d.record_exit(Some(EXIT_DAMAGED_STORE)));
+        assert!(!d.record_exit(None));
+        assert!(!d.record_exit(Some(EXIT_DAMAGED_STORE)));
+        assert!(d.record_exit(Some(EXIT_DAMAGED_STORE)));
+    }
+
+    #[test]
+    fn pruning_set_aside_folders_ignores_other_names_and_files() {
+        let dir = temp_dir("prune-other");
+        for n in ["nyxdb-data.damaged-1", "nyxdb-data.damaged-2", "nyxdb-data.damaged-3", "nyxdb-data.damaged-x", "other.damaged-0"] {
+            fs::create_dir_all(dir.join(n)).unwrap();
+        }
+        fs::write(dir.join("nyxdb-data.damaged-0"), b"file").unwrap();
+        prune_set_aside(&dir, "nyxdb-data");
+        assert_eq!(entries(&dir), ["nyxdb-data.damaged-0", "nyxdb-data.damaged-2", "nyxdb-data.damaged-3", "nyxdb-data.damaged-x", "other.damaged-0"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_sync_host_file_round_trips_and_an_old_one_reads_without_a_key() {
+        let info = SyncHostInfo { port: 1234, user: "offlog".into(), password: "pw".into(), key: "k".into() };
+        let back: SyncHostInfo = serde_json::from_slice(&serde_json::to_vec(&info).unwrap()).unwrap();
+        assert_eq!((back.port, back.user.as_str(), back.password.as_str(), back.key.as_str()), (1234, "offlog", "pw", "k"));
+        let old: SyncHostInfo = serde_json::from_str(r#"{"port":1,"user":"u","password":"p"}"#).unwrap();
+        assert_eq!(old.key, "");
+    }
 }

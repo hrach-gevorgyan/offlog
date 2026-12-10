@@ -98,6 +98,11 @@ fn ensure_overlay(parent: HWND) -> Option<HWND> {
     }
 }
 
+// CSS pixels of the page to the window's physical pixels.
+fn physical_rect(x: f64, y: f64, width: f64, height: f64, scale: f64) -> (i32, i32, i32, i32) {
+    ((x * scale).round() as i32, (y * scale).round() as i32, (width * scale).round() as i32, (height * scale).round() as i32)
+}
+
 // x/y/width/height in CSS pixels of the page, which fills the client area.
 #[tauri::command]
 pub fn set_snap_overlay(app: AppHandle, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
@@ -105,7 +110,7 @@ pub fn set_snap_overlay(app: AppHandle, x: f64, y: f64, width: f64, height: f64)
     let window = app.get_webview_window("main").ok_or("no main window")?;
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let parent = window.hwnd().map_err(|e| e.to_string())?;
-    let (px, py, pw, ph) = ((x * scale).round() as i32, (y * scale).round() as i32, (width * scale).round() as i32, (height * scale).round() as i32);
+    let (px, py, pw, ph) = physical_rect(x, y, width, height, scale);
     let parent_raw = parent.0 as isize;
     app.run_on_main_thread(move || {
         let parent = HWND(parent_raw as *mut _);
@@ -116,4 +121,16 @@ pub fn set_snap_overlay(app: AppHandle, x: f64, y: f64, width: f64, height: f64)
             }
         }
     }).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::physical_rect;
+
+    #[test]
+    fn the_overlay_rect_scales_css_pixels_to_the_window_and_rounds() {
+        assert_eq!(physical_rect(10.0, 0.0, 46.0, 32.0, 1.0), (10, 0, 46, 32));
+        assert_eq!(physical_rect(10.0, 0.0, 46.0, 32.0, 1.5), (15, 0, 69, 48));
+        assert_eq!(physical_rect(100.4, 0.6, 45.5, 31.5, 1.25), (126, 1, 57, 39));
+    }
 }

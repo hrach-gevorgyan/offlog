@@ -19,16 +19,19 @@ fn request_file() -> PathBuf {
     std::env::temp_dir().join("offlog-debug-capture.req")
 }
 
+// The request file holds the output path; blank means no request.
+fn capture_target(request: &str) -> Option<String> {
+    let out = request.trim();
+    (!out.is_empty()).then(|| out.to_string())
+}
+
 pub fn start(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(500));
         let req = request_file();
         let Ok(out) = std::fs::read_to_string(&req) else { continue };
         let _ = std::fs::remove_file(&req);
-        let out = out.trim().to_string();
-        if out.is_empty() {
-            continue;
-        }
+        let Some(out) = capture_target(&out) else { continue };
         let Some(window) = app.get_webview_window("main") else { continue };
         let _ = window.with_webview(move |wv| unsafe {
             let Ok(core) = wv.controller().CoreWebView2() else { return };
@@ -49,4 +52,16 @@ pub fn start(app: AppHandle) {
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::capture_target;
+
+    #[test]
+    fn a_blank_request_takes_no_picture() {
+        assert_eq!(capture_target(""), None);
+        assert_eq!(capture_target("  \r\n"), None);
+        assert_eq!(capture_target(" C:\\tmp\\shot.png\r\n").as_deref(), Some("C:\\tmp\\shot.png"));
+    }
 }

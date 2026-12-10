@@ -79,11 +79,8 @@ pub fn advertise(port: u16, server_uuid: &str, device_name: &str, pairing_port: 
         }
     };
 
-    let hostname = format!("{}.local.", device_name.replace(' ', "-"));
-    let mut properties = std::collections::HashMap::new();
-    properties.insert("uuid".to_string(), server_uuid.to_string());
-    properties.insert("name".to_string(), device_name.to_string());
-    properties.insert("pairing_port".to_string(), pairing_port.to_string());
+    let hostname = mdns_hostname(device_name);
+    let properties = txt_properties(server_uuid, device_name, pairing_port);
 
     let instance_name = device_name.to_string();
     let service = match ServiceInfo::new(
@@ -111,6 +108,19 @@ pub fn advertise(port: u16, server_uuid: &str, device_name: &str, pairing_port: 
             None
         }
     }
+}
+
+fn mdns_hostname(device_name: &str) -> String {
+    format!("{}.local.", device_name.replace(' ', "-"))
+}
+
+// Everything the broadcast carries; nothing secret may ever be added here.
+fn txt_properties(server_uuid: &str, device_name: &str, pairing_port: u16) -> std::collections::HashMap<String, String> {
+    let mut properties = std::collections::HashMap::new();
+    properties.insert("uuid".to_string(), server_uuid.to_string());
+    properties.insert("name".to_string(), device_name.to_string());
+    properties.insert("pairing_port".to_string(), pairing_port.to_string());
+    properties
 }
 
 /// This PC's IPv4 addresses a phone could reach it at, the one its traffic
@@ -144,6 +154,7 @@ fn order_addresses(main: Option<std::net::IpAddr>, all: Vec<std::net::IpAddr>) -
 #[cfg(test)]
 mod tests {
     use super::order_addresses;
+    use super::{mdns_hostname, txt_properties};
 
     #[test]
     fn the_pairing_qr_lists_reachable_addresses_main_one_first() {
@@ -152,5 +163,22 @@ mod tests {
         assert_eq!(order_addresses(Some(ip("192.168.1.20")), all), ["192.168.1.20", "172.20.0.1", "100.100.1.1"]);
         assert!(order_addresses(None, vec![ip("127.0.0.1")]).is_empty());
         assert_eq!(order_addresses(None, (1..9).map(|n| ip(&format!("10.0.0.{n}"))).collect()).len(), 4);
+    }
+
+    #[test]
+    fn the_broadcast_carries_only_uuid_name_and_pairing_port() {
+        let txt = txt_properties("u-1", "Desk PC", 5985);
+        let mut keys: Vec<&str> = txt.keys().map(String::as_str).collect();
+        keys.sort();
+        assert_eq!(keys, ["name", "pairing_port", "uuid"]);
+        assert_eq!(txt["uuid"], "u-1");
+        assert_eq!(txt["name"], "Desk PC");
+        assert_eq!(txt["pairing_port"], "5985");
+    }
+
+    #[test]
+    fn the_mdns_hostname_has_no_spaces() {
+        assert_eq!(mdns_hostname("Desk PC 2"), "Desk-PC-2.local.");
+        assert_eq!(mdns_hostname("DESKTOP-AB12"), "DESKTOP-AB12.local.");
     }
 }
