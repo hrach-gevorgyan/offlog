@@ -1,0 +1,295 @@
+import type { Column, ProjectDoc, TaskDoc } from '../../types';
+import { updateTask, computeGroupDropPosition, reorderColumns } from '../../db';
+import { reloadTasks, showError } from '../../store';
+import { confirmAction } from '../../confirm';
+import { hapticDragStart, hapticDragDrop } from '../../haptics';
+
+interface BoardDragHost {
+  project: () => ProjectDoc;
+  /** The cards a status shows, filters applied. */
+  tasksIn: (colId: string) => TaskDoc[];
+  /** What a status really holds, filters aside. */
+  heldBy: (colId: string) => number;
+  /** A reorder was saved. */
+  onreordered: (updated: ProjectDoc) => void;
+}
+
+// Edge auto-scroll for touch drags. `.board`'s overflow-x:auto only
+// responds to a real scroll gesture, which a single-finger drag
+// (already busy carrying the card) can't also perform — without this,
+// an off-screen column is unreachable on mobile. Nudges
+// `.board.scrollLeft` a fixed amount per touchmove event while the
+// finger sits within EDGE_ZONE px of either edge; touchmove already
+// fires many times a second during a drag, so no rAF loop is needed.
+const EDGE_ZONE = 60;
+// Keep this small: touchmove fires at up to ~60Hz during a drag, so a
+// larger step compounds into a fast, hard-to-control scroll.
+const EDGE_SCROLL_SPEED = 6;
+
+// Touch and mouse drag must track entirely separate task references:
+// the desktop HTML5 dragstart/dragover/drop path guards on `dragTask`
+// (`if (!dragTask) return`), and if a touch sequence writing into that
+// same variable ends without onTouchEnd/onTouchCancel firing (the OS
+// can swallow both when it takes over the gesture mid-drag), `dragTask`
+// stays non-null forever with no touch listener left watching it —
+// drag-and-drop then silently stops committing until a module reload.
+// `isDragging()` below is the only thing that needs to know about both.
+// A watchdog (touchDragWatchdog) force-clears touch state if a drag has
+// been "active" implausibly long, as a second line of defense.
+const TOUCH_DRAG_WATCHDOG_MS = 15_000;
+
+/** The Board's drag and drop: cards and statuses by mouse, cards by touch. */
+export class BoardDrag {
+  // ── Card drag ──
+  private dragTask: TaskDoc | null = null;
+  overColId = $state<string | null>(null);
+  overIndex = $state<number | null>(null);   // insert-before index within column
+
+  // ── Status drag (reorder) ──
+  dragCol = $state<string | null>(null);
+  overCol = $state<string | null>(null);
+
+  // ── Touch drag ──
+  private touchTask: TaskDoc | null = null;
+  touchGhost = $state.raw<HTMLElement | null>(null);
+  private touchOffX = 0;
+  private touchOffY = 0;
+  boardEl = $state.raw<HTMLElement | null>(null);
+  private touchDragWatchdog: ReturnType<typeof setTimeout> | null = null;
+
+  private host: BoardDragHost;
+  constructor(host: BoardDragHost) { this.host = host; }
+
+  isDragging(task: TaskDoc): boolean {
+    return this.dragTask?._id === task._id || this.touchTask?._id === task._id;
+  }
+
+  onCardDragStart = (e: DragEvent, task: TaskDoc) => {
+    this.dragTask = task;
+    (e.dataTransfer as DataTransfer).effectAllowed = 'move';
+    e.stopPropagation();   // don't let column header's drag fire
+    hapticDragStart();
+  };
+
+  onCardListDragOver = (e: DragEvent, colId: string) => {
+    if (!this.dragTask) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.overColId = colId;
+    this.overIndex = null;  // drop at end
+  };
+
+  onCardDragOver = (e: DragEvent, colId: string, idx: number) => {
+    if (!this.dragTask) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.overColId = colId;
+    this.overIndex = idx;
+  };
+
+  onCardListDrop = async (e: DragEvent, colId: string) => {
+    if (!this.dragTask) return; // a dragged status: the column's own drop
+    e.preventDefault();
+    e.stopPropagation();
+
+    const colTasks = this.host.tasksIn(colId);
+    const newPos = computeGroupDropPosition(colTasks, this.overIndex, this.dragTask);
+
+    try {
+      await updateTask(this.dragTask._id!, { column_id: colId, position: newPos });
+      await reloadTasks();
+      hapticDragDrop();
+    } catch {
+      showError('Could not move task. Please try again.');
+    }
+    this.dragTask = null;
+    this.overColId = null;
+    this.overIndex = null;
+  };
+
+  onCardDragEnd = () => {
+    this.dragTask = null;
+    this.overColId = null;
+    this.overIndex = null;
+  };
+
+  onColHeaderDragStart = (e: DragEvent, colId: string) => {
+    this.dragCol = colId;
+    (e.dataTransfer as DataTransfer).effectAllowed = 'move';
+  };
+
+  onColDragOver = (e: DragEvent, colId: string) => {
+    if (!this.dragCol || this.dragCol === colId) return;
+    e.preventDefault();
+    this.overCol = colId;
+  };
+
+  onColDragEnd = () => { this.dragCol = null; this.overCol = null; };
+
+  onColDrop = async (e: DragEvent, targetColId: string) => {
+    e.preventDefault();
+    if (!this.dragCol || this.dragCol === targetColId) return;
+    const project = this.host.project();
+    const cols: Column[] = [...project.columns];
+    const fromIdx = cols.findIndex(c => c.id === this.dragCol);
+    const toIdx   = cols.findIndex(c => c.id === targetColId);
+    const [moved] = cols.splice(fromIdx, 1);
+    cols.splice(toIdx, 0, moved);
+    // "Done" is positional — the LAST status is what counts as complete
+    // (db.ts). So a drag that changes which status sits last silently
+    // redefines done-ness in both directions at once: everything in the
+    // new last column becomes done (dropping off Agenda/Dashboard/Focus
+    // and cancelling its reminders), and everything in the old last
+    // column comes back as not-done, possibly as a pile of overdue. So
+    // confirm — but only when the last position actually changes.
+    const oldLast = project.columns.at(-1);
+    const newLast = cols.at(-1);
+    if (oldLast && newLast && oldLast.id !== newLast.id) {
+      const nowDone = this.host.heldBy(newLast.id);
+      const nowUndone = this.host.heldBy(oldLast.id);
+      const ok = await confirmAction(
+        `"${newLast.name}" would become the last status, which is what counts as done. ` +
+        `${nowDone} task${nowDone === 1 ? '' : 's'} in it will be treated as complete, and ${nowUndone} in "${oldLast.name}" will go back to not-done.`,
+        { confirmLabel: 'Reorder' },
+      );
+      if (!ok) { this.dragCol = null; this.overCol = null; return; }
+    }
+    try {
+      const updated = await reorderColumns(project._id, cols);
+      this.host.onreordered(updated);
+    } catch {
+      showError('Could not reorder statuses. Please try again.');
+    }
+    this.dragCol = null;
+    this.overCol = null;
+  };
+
+  onTouchStart = (e: TouchEvent, task: TaskDoc, el: HTMLElement) => {
+    this.touchTask = task;
+    if (this.touchDragWatchdog) clearTimeout(this.touchDragWatchdog);
+    this.touchDragWatchdog = setTimeout(() => {
+      this.removeGhost();
+      this.resetTouchDragState();
+    }, TOUCH_DRAG_WATCHDOG_MS);
+    const touch = e.touches[0];
+    const rect = el.getBoundingClientRect();
+    this.touchOffX = touch.clientX - rect.left;
+    this.touchOffY = touch.clientY - rect.top;
+    const ghost = el.cloneNode(true) as HTMLElement;
+    this.touchGhost = ghost;
+    ghost.style.cssText = `position:fixed;pointer-events:none;z-index:9999;width:${rect.width}px;opacity:.8;box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:var(--r-l);left:${rect.left}px;top:${rect.top}px;transition:none;transform:rotate(1.5deg);`;
+    document.body.appendChild(ghost);
+    hapticDragStart();
+  };
+
+  onTouchMove = (e: TouchEvent) => {
+    const ghost = this.touchGhost;
+    if (!this.touchTask || !ghost) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    ghost.style.left = (touch.clientX - this.touchOffX) + 'px';
+    ghost.style.top  = (touch.clientY - this.touchOffY) + 'px';
+
+    const boardEl = this.boardEl;
+    if (boardEl) {
+      const boardRect = boardEl.getBoundingClientRect();
+      if (touch.clientX < boardRect.left + EDGE_ZONE) {
+        boardEl.scrollLeft -= EDGE_SCROLL_SPEED;
+      } else if (touch.clientX > boardRect.right - EDGE_ZONE) {
+        boardEl.scrollLeft += EDGE_SCROLL_SPEED;
+      }
+    }
+
+    ghost.style.display = 'none';
+    const target = document.elementFromPoint(touch.clientX, touch.clientY);
+    ghost.style.display = '';
+    if (!target) return;
+    const cardEl  = target.closest('[data-task-idx]') as HTMLElement | null;
+    const listEl  = target.closest('[data-col-id]')  as HTMLElement | null;
+    if (cardEl && listEl) {
+      this.overColId  = listEl.getAttribute('data-col-id');
+      this.overIndex  = parseInt(cardEl.getAttribute('data-task-idx') ?? '0');
+    } else if (listEl) {
+      this.overColId  = listEl.getAttribute('data-col-id');
+      this.overIndex  = null;
+    }
+  };
+
+  private removeGhost() {
+    if (this.touchGhost) { this.touchGhost.remove(); this.touchGhost = null; }
+  }
+
+  private resetTouchDragState() {
+    if (this.touchDragWatchdog) { clearTimeout(this.touchDragWatchdog); this.touchDragWatchdog = null; }
+    this.touchTask = null;
+    this.overColId = null;
+    this.overIndex = null;
+  }
+
+  onTouchEnd = async () => {
+    this.removeGhost();
+    if (!this.touchTask) return;
+    const colId = this.overColId;
+    if (colId) {
+      const colTasks = this.host.tasksIn(colId);
+      const newPos = computeGroupDropPosition(colTasks, this.overIndex, this.touchTask);
+      try {
+        await updateTask(this.touchTask._id!, { column_id: colId, position: newPos });
+        await reloadTasks();
+        hapticDragDrop();
+      } catch {
+        showError('Could not move task. Please try again.');
+      }
+    }
+    this.resetTouchDragState();
+  };
+
+  // 'touchcancel' must be handled alongside 'touchend': the OS fires it
+  // instead when a system gesture, notification-shade pull, or app
+  // backgrounding interrupts the sequence, and leaving it unwired orphans
+  // the drag ghost on screen permanently. A cancel means the gesture was
+  // aborted, not completed — clean up state without committing whatever
+  // column it happened to be over.
+  onTouchCancel = () => {
+    this.removeGhost();
+    this.resetTouchDragState();
+  };
+
+  // touchGhost is appended straight to document.body (it must render
+  // above the whole app, not just the Board's stacking context), so
+  // it lives OUTSIDE Svelte's tree: unmounting the Board never
+  // touches it, and navigating away mid-drag would leave it behind.
+  // Hence this capture-phase document-level listener, which clears any
+  // still-active touch drag on ANY touchend/touchcancel anywhere, not
+  // just ones `.board` receives. Touch events are spec'd to keep
+  // targeting the original element for the whole gesture, so it is
+  // normally a no-op duplicate of onTouchEnd/onTouchCancel — it only
+  // matters when the OS drops the board-level handlers for a gesture.
+  private onDocumentTouchEnd = () => {
+    // Deferred, not immediate: this fires in the capture phase, which
+    // runs BEFORE `.board`'s own target/bubble-phase touchend/touchcancel
+    // handler in the same event dispatch — resetting synchronously here
+    // would wipe overColId/touchTask out from under a perfectly
+    // normal drop before onTouchEnd gets to read them. Deferring lets the
+    // normal handler run first; this then only acts if touchTask is STILL
+    // set, i.e. genuinely orphaned.
+    setTimeout(() => {
+      if (!this.touchTask) return;
+      this.removeGhost();
+      this.resetTouchDragState();
+    }, 0);
+  };
+
+  /** For onMount: listens for orphaned touch ends; the returned cleanup also
+      drops a ghost still on screen. */
+  attach() {
+    document.addEventListener('touchend', this.onDocumentTouchEnd, true);
+    document.addEventListener('touchcancel', this.onDocumentTouchEnd, true);
+    return () => {
+      document.removeEventListener('touchend', this.onDocumentTouchEnd, true);
+      document.removeEventListener('touchcancel', this.onDocumentTouchEnd, true);
+      this.removeGhost();
+      if (this.touchDragWatchdog) clearTimeout(this.touchDragWatchdog);
+    };
+  }
+}

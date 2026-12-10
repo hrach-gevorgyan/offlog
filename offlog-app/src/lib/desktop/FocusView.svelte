@@ -516,7 +516,7 @@
   .task-title.done { text-decoration: line-through; color: var(--muted); }
 
   /* Select-for-commitment checkbox -- deliberately the *filled* checkbox
-     language (like ListView's bulk-select .row-check), not the plain
+     language (like the List's bulk-select .row-check in listview/RowCheck), not the plain
      border-only "done" checkbox style used elsewhere: this one means
      "chosen", not "complete". Absolutely positioned in the note's own
      top-right corner rather than inline with the footer's badges, whose

@@ -138,7 +138,7 @@ the rest are listed by name.
 
 ```
 src/
-  App.svelte          Root: view routing, shortcuts, undo toasts, lock gate, deep links
+  App.svelte          Root: picks the shell, hosts the views, overlays and lock gate; logic in lib/app/
   app.css             All color tokens (light + dark)
   config.ts           Settings in localStorage + secure sync credentials
   quickadd.ts         Entry of quickadd.html, the Windows Quick Add window
@@ -182,6 +182,14 @@ src/
     types, utils, theme, motion, modalHold, focusTrap, notifications, autoBackup,
     attachments, today, undoToast, tagColors, spaceIcons, constants .ts
 
+    app/              The root's pieces; only App.svelte imports them
+      startup.ts          The startup sequence, in its load-bearing order
+      router.svelte.ts    Which desktop view shows; saves and restores it per session
+      lockGate.svelte.ts  App lock's idle and background timers
+      deepLinks.ts        Widget and share links (com.offlog.app://…), both shells
+      shortcuts.ts, backButton.ts, undoDelete.ts   Window keys, Android Back, Undo after a delete
+      ProjectHeader, ShortcutsPanel, Toasts, UpdateBanner, StartScreen, QuickAddFab .svelte
+
     shared/           Pieces both shells use
       iconPaths.ts        The one icon set: one shape per meaning, never redrawn per shell
       privacyPoints.ts    The short privacy page + policy URLs; change with privacy.md
@@ -203,7 +211,15 @@ src/
           CustomFieldsBlock, ExtrasSection, FieldRows, LinkedBlock, RepeatReminderBlock, StatusPills, TagsField)
       SettingsPanel.svelte + settings/  SettingsHome, a *Settings.svelte per category (categories.ts),
           five *Modal.svelte, state classes (*.svelte.ts; see below the map)
-      Sidebar, DashboardView, FocusView, KanbanBoard, ListView, AgendaView, FilterBar,
+      Sidebar.svelte + sidebar/  ProjectTree (spaces, the rename editor; owns the form rules under
+          `.tree-section`), ProjectRow, NewProjectForm,
+          SidebarFooter (History/Recycle bin/Settings/sync buttons), projectOrder.ts
+      KanbanBoard.svelte + kanban/  ColumnGap, ColumnHeader, CardList, BoardCard, CardMenu .svelte;
+          boardDrag.svelte.ts (card, status and touch drag), cardActions.ts (a card's ⋯ actions)
+      ListView.svelte + listview/  ListToolbar (search, Archived, View menu), BulkBar, ListHead (sort,
+          column drag), ListRowCells (one row's cells; the keyed row and its flip stay in ListView),
+          RowCheck; pure listSort.ts and listColumns.ts (tests/listSort.test.ts)
+      DashboardView, FocusView, AgendaView, FilterBar,
       TimeTravelView, QuickAdd, QuickAddForm, QuickAddWindow, GlobalSearch, TrashView,
       SpaceManager, TagManager, CustomFieldManager, ArchivedProjectsManager, CustomSelect
       (replaces every <select>), CalendarPicker, TimePicker, ConfirmDialog, NamePrompt,
@@ -222,8 +238,13 @@ src/
       project/ quickadd/ task/ settings/ agenda/   Per-screen sheets, pages, helpers
 ```
 
-Windows Rust (`offlog-desktop/src-tauri/src/`): `lib.rs` (tray, window,
-supervision, commands), `sync_host.rs`, `pairing.rs`, `discovery.rs`,
+Windows Rust (`offlog-desktop/src-tauri/src/`): `lib.rs` (plugin setup,
+`setup()`, the command list), `window.rs` (show/hide, saved state, close to
+tray), `tray.rs` (tray menu, login entry), `shortcuts.rs` (global hotkeys),
+`quick_add.rs` (Quick Add window), `notifications.rs` (reminder toasts),
+`open_external.rs` (links and attachments), `sidecar.rs` (NyxDB start,
+supervision, teardown), `sync_commands.rs` (device name, sync info and
+password, pairing offer), `sync_host.rs`, `pairing.rs`, `discovery.rs`,
 `snap_layout.rs`, `debug_capture.rs`, `secure_storage.rs` (DPAPI-encrypted
 sync password), `main.rs`.
 
@@ -236,7 +257,9 @@ ConnectDevice, ImportPreview, Maintenance, RecoveryCode) stay mounted while
 Settings is open and show themselves. A tab's state and handlers live
 in a `settings/*.svelte.ts` class (displayPrefs, appLockSettings,
 backupSettings, syncStatus, advancedTools, lazyModal); a task's staged
-attachments in `carddetail/attachmentDraft.svelte.ts`.
+attachments in `carddetail/attachmentDraft.svelte.ts`. `KanbanBoard` owns the inline forms' shared rules (`.col-name-input`, `.quick-add-actions`, `.add-btn`) under
+`.board`, and `.col-header`'s hover reveal; `CardList` owns `.card-slot`, whose hover lifts the card and
+its menu button. The Board's drag state is one `BoardDrag` (`kanban/boardDrag.svelte.ts`).
 
 ## Data Model
 
@@ -714,7 +737,7 @@ build file for Android Gradle plugin 9.
   (no activity recreate, which would lose the open screen);
   `onConfigurationChanged` rescales WebView text zoom.
 - **Touch drag on the desktop Board** (tablets get desktop views): HTML5 drag
-  doesn't fire on touch, so `KanbanBoard.svelte` uses touch events +
+  doesn't fire on touch, so `kanban/boardDrag.svelte.ts` uses touch events +
   `document.elementFromPoint`.
 - **Status bar** (CLAUDE.md, Android gotchas; needs `viewport-fit=cover`).
   The phone has one background, `--wash` (app.css): a tint under the clock
@@ -819,7 +842,7 @@ falls back to `vendor/nyxdb-win`.
   itself; Offlog never deletes inside it while NyxDB runs. NyxDB upgrades an
   old sled store on first start and keeps those files as `sled-backup/`.
 
-**Supervision** (`supervise_nyxdb()` in `lib.rs`, every 5 s):
+**Supervision** (`supervise_nyxdb()` in `sidecar.rs`, every 5 s):
 
 - An exit respawns NyxDB with the same settings in the original Job
   (`respawn_nyxdb()`). `RestartPolicy`: doubling to 60 s; a burst within
@@ -898,7 +921,7 @@ Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-
   (`browse_for_others` → `get_detected_other_hosts`); Settings → Sync warns
   (`checkForOtherHosts()`, `otherHostsDetected`).
 
-**Tray-resident** (`lib.rs`). Closing hides; Quit is only in the tray (Show
+**Tray-resident** (`window.rs`, `tray.rs`). Closing hides; Quit is only in the tray (Show
 Offlog / Quick Add / Settings / Start on login / Quit), with the same NyxDB
 cleanup. `bring_to_front()` toggles `always_on_top` because a bare
 `set_focus()` from a background thread hits Windows' foreground lock.
@@ -909,7 +932,7 @@ cleanup. `bring_to_front()` toggles `always_on_top` because a bare
   `markUpdateRelaunch` makes the post-update start show the window. The
   tray checkmark is re-read from the registry each time.
 - **Window placement** (tauri-plugin-window-state) never restores
-  visibility. The plugin saves only on normal exit, so lib.rs also saves on
+  visibility. The plugin saves only on normal exit, so `window.rs` also saves on
   close-to-tray, Quit and before an update.
 - **Global shortcuts**: `Ctrl+Alt+O` brings the window back on Dashboard,
   `Ctrl+Alt+N` opens Quick Add's small window. Each is skipped if its file

@@ -2,23 +2,17 @@
   import { watch } from '../watch.svelte';
   import { ICON } from '../shared/iconPaths';
   import { soften } from '../tagColors';
-  import { spaces, projects, activeSpaceId, activeProjectId, showError } from '../store';
-  import {
-    createProject, createProjectFromTemplate, deleteProject, updateProject, syncState,
-    getStorageBreakdown, type StorageBreakdown, subscribe as subscribeDb,
-    findProjectsByName,
-  } from '../db';
-  import { confirmAction } from '../confirm';
-  import { staleHostAlert } from '../discovery';
-  import { fmtLastSynced } from '../utils';
+  import { spaces, projects, activeSpaceId, activeProjectId } from '../store';
   // An older version kept which spaces were expanded here; nothing reads it now.
   try { localStorage.removeItem('offlog_sidebar_expanded_spaces'); } catch { /* storage unavailable */ }
-  import { isNativePlatform, getSyncUrl } from '../../config';
   import type { ProjectDoc } from '../types';
-  import CustomSelect from './CustomSelect.svelte';
   import { getSpaceIconSvg } from '../spaceIcons';
   import { prefersReducedMotion } from '../theme';
   import { portal } from './portal';
+  import { LazyModal } from './settings/lazyModal.svelte';
+  import ProjectTree from './sidebar/ProjectTree.svelte';
+  import SidebarFooter from './sidebar/SidebarFooter.svelte';
+  import { projectsForSpace } from './sidebar/projectOrder';
 
   import { onMount, onDestroy, tick, untrack } from 'svelte';
 
@@ -184,65 +178,16 @@
   // (see modalStack.ts), not set `open = false` directly
   // here, which would desync the pushed history entry from what's visible.
 
-  let showTimeTravel = $state(false);
-  let showSettings = $state(false);
-  let syncStatus = $state.raw(syncState.status);
-  let lastSynced = $state.raw(syncState.lastSynced);
-  let syncError = $state.raw(syncState.error);
-  let retryCount = $state.raw(syncState.retryCount);
-  let conflictCount = $state.raw(syncState.conflictCount);
-  let newProjectName = $state('');
-  let addingProjectFor = $state<string | null>(null);
-  // Duplicate-name nudge — never blocks creation, just a hint dismissed
-  // by typing something else. Checked
-  // on every keystroke rather than debounced: findProjectsByName() is a
-  // single in-memory array scan (getProjects() is already cached-cheap
-  // at this app's scale), not worth debouncing.
-  let duplicateProjectHint = $state('');
-  async function checkProjectNameDuplicate(name: string) {
-    const trimmed = name.trim();
-    if (!trimmed) { duplicateProjectHint = ''; return; }
-    const matches = await findProjectsByName(trimmed);
-    if (!matches.length) { duplicateProjectHint = ''; return; }
-    const spaceNames = matches.map(p => $spaces.find(s => s._id === p.space_id)?.name ?? 'another space');
-    duplicateProjectHint = `A project named "${trimmed}" already exists in ${[...new Set(spaceNames)].join(', ')}.`;
-  }
-  // Template mode is a separate explicit step (not folded into the
-  // blur-to-submit input above) — the template CustomSelect's own click
-  // would otherwise blur the name input and prematurely submit a blank
-  // project before the user picks a template.
-  let templateMode = $state(false);
-  let templateProjectId = $state('');
-  let copyOpenTasks = $state(false);
-
-  // TimeTravelView/TrashView/SettingsPanel are full separate screens only
-  // opened from these buttons — loading them as dynamic imports keeps them
-  // out of the main bundle.
-  //
-  // Each has an *active* flag, not just the showX boolean the {#if} reads.
-  // active goes true the instant the button is clicked and only goes false
-  // once the component has actually finished closing (its onclose ran,
-  // meaning modalStack's popstate round-trip resolved) -- opening is
-  // refused entirely while active is true, even though showX itself would
-  // briefly go false-then-true-again under rapid clicking. Without this,
-  // clicking the button again while a close is still in flight (its
-  // history.back() hasn't resolved yet) could mount a second instance
-  // before Svelte finished tearing down the first: two overlapping
-  // scrim/panel elements briefly coexist, and if the stale one intercepts
-  // a later click (document.querySelector always finds the first match),
-  // its own requestClose() fires an extra history.back() beyond what the
-  // live instance needed -- draining real browser history faster than
-  // legitimate opens replenish it. Once history bottoms out, back() stops
-  // firing popstate at all (browsers silently no-op there), and the
-  // instance still waiting on that never-arriving popstate is stuck open
-  // forever with no working close control — a lingering opacity:0 scrim +
-  // panel that neither Escape, a scrim click, nor a manual history.back()
-  // can dismiss. Refusing to open a second instance until the first is
-  // fully gone makes that overlap impossible rather than trying to
-  // reconcile it afterwards.
-  let TimeTravelViewComp = $state.raw<typeof import('./TimeTravelView.svelte').default | null>(null);
-  let timeTravelActive = false;
-  let timeTravelSession = $state(0);
+  // History, Recycle bin and Settings are full separate screens only opened
+  // from the footer (or App.svelte's shortcuts), loaded on first open to keep
+  // them out of the main bundle. LazyModal refuses a second open until the
+  // first instance has fully closed: two overlapping instances would each
+  // pop history, and the one left waiting on a popstate that never comes is
+  // stuck open with no working close control.
+  const timeTravel = new LazyModal(async () => (await import('./TimeTravelView.svelte')).default, 'Could not open History. Please try again.');
+  const trash = new LazyModal(async () => (await import('./TrashView.svelte')).default, 'Could not open the Recycle bin. Please try again.');
+  const settings = new LazyModal(async () => (await import('./SettingsPanel.svelte')).default, 'Could not open Settings. Please try again.');
+  let settingsInitialCategory = $state.raw<'sync' | null>(null);
   // export, not just a plain top-level function: App.svelte calls these
   // via sidebarRef.openTimeTravel()/openTrash()/openSettings() (bound
   // through bind:this for the keyboard-shortcut/command-palette paths,
@@ -252,120 +197,12 @@
   // openTimeTravel is undefined and calling it throws, caught nowhere,
   // so Ctrl+K's "Open History"/"Open Settings"/"Open Recycle bin" would
   // silently do nothing.
-  export async function openTimeTravel() {
-    if (timeTravelActive) return;
-    timeTravelActive = true;
-    try {
-      if (!TimeTravelViewComp) TimeTravelViewComp = (await import('./TimeTravelView.svelte')).default;
-      timeTravelSession++;
-      showTimeTravel = true;
-    } catch (e) {
-      timeTravelActive = false;
-      showError('Could not open History. Please try again.');
-    }
-  }
-  function onTimeTravelClosed() { showTimeTravel = false; timeTravelActive = false; }
-
-  let showTrash = $state(false);
-  let TrashViewComp = $state.raw<typeof import('./TrashView.svelte').default | null>(null);
-  let trashActive = false;
-  let trashSession = $state(0);
-  export async function openTrash() {
-    if (trashActive) return;
-    trashActive = true;
-    try {
-      if (!TrashViewComp) TrashViewComp = (await import('./TrashView.svelte')).default;
-      trashSession++;
-      showTrash = true;
-    } catch (e) {
-      trashActive = false;
-      showError('Could not open the Recycle bin. Please try again.');
-    }
-  }
-  function onTrashClosed() { showTrash = false; trashActive = false; }
-
-  let SettingsPanelComp = $state.raw<typeof import('./SettingsPanel.svelte').default | null>(null);
-  let settingsActive = false;
-  let settingsSession = $state(0);
-  let settingsInitialCategory = $state.raw<'sync' | null>(null);
+  export function openTimeTravel() { return timeTravel.open(); }
+  export function openTrash() { return trash.open(); }
   export async function openSettings(initialCategory: 'sync' | null = null) {
-    if (settingsActive) return;
-    settingsActive = true;
-    try {
-      if (!SettingsPanelComp) SettingsPanelComp = (await import('./SettingsPanel.svelte')).default;
-      settingsInitialCategory = initialCategory;
-      settingsSession++;
-      showSettings = true;
-    } catch (e) {
-      settingsActive = false;
-      showError('Could not open Settings. Please try again.');
-    }
-  }
-  function onSettingsClosed() { showSettings = false; settingsActive = false; }
-
-  // Storage breakdown — just for the "Deleted N" count badge in the bottom
-  // nav row. Kept live (not just loaded when Settings opens) so the badge
-  // stays accurate as tasks get deleted/restored anywhere in the app.
-  // SettingsPanel loads its own copy for the Data tab — cheap query, not
-  // worth threading through props/events to share one instance.
-  let breakdown = $state.raw<StorageBreakdown | null>(null);
-  async function loadBreakdown() { breakdown = await getStorageBreakdown(); }
-  onMount(() => {
-    loadBreakdown();
-    return subscribeDb(() => { loadBreakdown(); });
-  });
-
-  // A mobile-only user who has never paired a PC host structurally can't
-  // sync yet -- there's no URL to retry against, so the sync button would
-  // be a silent no-op. Scoped to native/Android only: desktop web's
-  // DEFAULT_SYNC_URL always resolves to a real, potentially-working
-  // loopback address even before any explicit setup (see config.ts), so
-  // "no URL configured yet" isn't a meaningful signal there the way it
-  // is on native. Re-checked on every sync-state change (not just once)
-  // so the button switches back the moment pairing succeeds and
-  // startSync() fires its first status update.
-  let syncNotConfigured = $state.raw(isNativePlatform() && !getSyncUrl());
-
-  function onSyncChange() {
-    syncStatus = syncState.status;
-    lastSynced = syncState.lastSynced;
-    syncError = syncState.error;
-    retryCount = syncState.retryCount;
-    conflictCount = syncState.conflictCount;
-    syncNotConfigured = isNativePlatform() && !getSyncUrl();
-  }
-  syncState.listeners.add(onSyncChange);
-  onDestroy(() => syncState.listeners.delete(onSyncChange));
-
-  // Sync status is icon-only in the footer -- the full message lives in
-  // this tooltip; only the icon's own glow (see .icon-btn-sync.* below)
-  // is visible without hovering.
-  let syncTooltip = $derived($staleHostAlert
-    ? `Paired host not found — a different Offlog host ("${$staleHostAlert.name}") is on this network. Re-pair from Settings → Sync.`
-    : syncStatus === 'offline' ? 'Offline — will retry when back online'
-    : syncStatus === 'syncing' ? 'Syncing…'
-    : syncStatus === 'error' ? (syncError ?? 'Sync error') + (retryCount > 1 ? ` (retry ${retryCount})` : '')
-    : lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'Not synced yet');
-
-  // Status color for the sync icon: green synced, red error, accent
-  // syncing, amber conflicts. Mutually exclusive by construction (a
-  // single derived value, not several independently-toggled classes) so
-  // there's never ambiguity about which color wins when more than one
-  // condition is true at once -- most urgent first: an
-  // actual error beats "in progress", which beats a conflict needing
-  // attention, which beats plain offline, which beats the default
-  // all-clear green.
-  let syncGlowState = $derived(syncStatus === 'error' ? 'error'
-    : syncStatus === 'syncing' ? 'syncing'
-    : conflictCount > 0 || $staleHostAlert ? 'conflict'
-    : syncStatus === 'offline' ? 'offline'
-    : 'synced');
-
-  // Pinned projects float to the top, same convention as
-  // TaskDoc.pinned elsewhere in the app — otherwise stable in whatever
-  // order getProjects() already returns (by position).
-  function projectsForSpace(spaceId: string, all: ProjectDoc[]): ProjectDoc[] {
-    return all.filter(p => p.space_id === spaceId).sort((a, b) => (!!b.pinned) === (!!a.pinned) ? 0 : b.pinned ? 1 : -1);
+    if (settings.active) return;
+    settingsInitialCategory = initialCategory;
+    await settings.open();
   }
 
   // Spaces + Projects are one collapsible tree, not two flat lists.
@@ -400,99 +237,6 @@
     activeProjectId.set(project._id);
     onnavigate?.();
   }
-
-  // A project's name and space are edited in place, on its own row.
-  let editingProjectId = $state<string | null>(null);
-  let editName = $state(''), editSpace = $state('');
-  function startEditProject(p: ProjectDoc) { editingProjectId = p._id; editName = p.name; editSpace = p.space_id; }
-  // Same nudge as creating: a rename can make a duplicate just as easily.
-  let editDupHint = $state(''), editDupSeq = 0;
-  async function checkEditDuplicate(id: string, name: string, current: string) {
-    const n = name.trim(), mine = ++editDupSeq;
-    if (!n || n === current) { editDupHint = ''; return; }
-    try {
-      const matches = await findProjectsByName(n, id);
-      if (mine !== editDupSeq) return;
-      const where = [...new Set(matches.map(p => $spaces.find(s => s._id === p.space_id)?.name ?? 'another space'))];
-      editDupHint = matches.length ? `A project named "${n}" already exists in ${where.join(', ')}.` : '';
-    } catch { editDupHint = ''; }
-  }
-  let editingProject = $derived($projects.find(p => p._id === editingProjectId));
-  watch(() => [editingProject, editName], () => { if (editingProject) checkEditDuplicate(editingProject._id, editName, editingProject.name); else editDupHint = ''; });
-  async function saveEditProject(p: ProjectDoc) {
-    const name = editName.trim();
-    if (!name) return;
-    const changes: Partial<ProjectDoc> = {};
-    if (name !== p.name) changes.name = name;
-    if (editSpace !== p.space_id) {
-      changes.space_id = editSpace;
-      // Last in its new space, where a person looks for something just moved.
-      changes.position = Math.max(0, ...$projects.filter(x => x.space_id === editSpace).map(x => x.position ?? 0)) + 1;
-    }
-    editingProjectId = null;
-    if (!Object.keys(changes).length) return;
-    try {
-      await updateProject(p._id, changes);
-      if (changes.space_id && $activeProjectId === p._id) activeSpaceId.set(editSpace);
-    } catch {
-      showError('Could not update project. Please try again.');
-    }
-  }
-
-  async function toggleProjectPin(project: ProjectDoc) {
-    try {
-      await updateProject(project._id, { pinned: !project.pinned });
-    } catch {
-      showError('Could not update project. Please try again.');
-    }
-  }
-
-  // Escape's keydown handler calls closeAddProject(), but Escape also
-  // blurs the input in some browsers, and blur fires its own
-  // doAddProject() independently -- whichever runs first, the other still
-  // runs after, so "Escape to cancel" would still create the project.
-  // Set synchronously in the Escape handler before closeAddProject()
-  // runs, and checked by the blur handler, so a cancel always wins.
-  let cancellingAddProject = $state(false);
-
-  async function doAddProject(spaceId: string) {
-    if (cancellingAddProject) return;
-    const name = newProjectName.trim();
-    if (!name) { closeAddProject(); return; }
-    if (templateMode && !templateProjectId) return; // Create button is disabled for this case too; belt and suspenders
-    try {
-      if (templateMode) {
-        await createProjectFromTemplate(spaceId, name, templateProjectId, copyOpenTasks);
-      } else {
-        await createProject(spaceId, name);
-      }
-      newProjectName = '';
-    } catch {
-      showError('Could not create project. Please try again.');
-    }
-    closeAddProject();
-  }
-
-  function closeAddProject() {
-    duplicateProjectHint = '';
-    addingProjectFor = null;
-    templateMode = false;
-    templateProjectId = '';
-    copyOpenTasks = false;
-  }
-
-  async function doDeleteProject(id: string, name: string) {
-    if (!(await confirmAction(`Delete project "${name}" and all its tasks? This can't be undone.`, { danger: true, confirmLabel: 'Delete' }))) return;
-    try {
-      await deleteProject(id);
-      if ($activeProjectId === id) activeProjectId.set('');
-    } catch {
-      showError('Could not delete project. Please try again.');
-    }
-  }
-
-  // Per-space icon choice — see spaceIcons.ts for the picker options, the
-  // legacy per-id fallback (pre-existing databases), and the default.
 </script>
 
 <svelte:window onmousemove={onResizeMove} onmouseup={onResizeEnd} />
@@ -593,171 +337,13 @@
       {/each}
     </div>
   {:else}
-  <div class="tree-section">
-    {#each $spaces as space (space._id)}
-      {@const spaceOpen = expandedSpaces.has(space._id)}
-      {@const spProjects = projectsForSpace(space._id, $projects)}
-      <div class="space-group">
-        <button class="space-header" class:active={$activeSpaceId === space._id} onclick={() => toggleSpaceExpand(space._id)} aria-expanded={spaceOpen}>
-          <svg class="space-chevron" class:open={spaceOpen} viewBox="0 0 10 10" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="2,1 7,5 2,9"/>
-          </svg>
-          <!-- Deliberately a lighter fill than the collapsed rail's
-               space-icon-only: that one needs more contrast against the
-               bare rail, this one only has to distinguish spaces by
-               color without adding visual noise to the tree. -->
-          <span class="space-icon" style="color:color-mix(in srgb, {soften(space.color)} 60%, var(--muted)); background:color-mix(in srgb, var(--text) 5%, transparent)">
-            {@html getSpaceIconSvg(space)}
-          </span>
-          <span class="space-name">{space.name}</span>
-        </button>
-
-        {#if spaceOpen}
-          <div class="space-projects">
-            {#each spProjects as project (project._id)}
-              {#if editingProjectId === project._id}
-              <div class="new-project-form edit-project-form">
-                <!-- svelte-ignore a11y_autofocus -->
-                <input autofocus class="new-project-input" bind:value={editName} aria-label="Project name" enterkeyhint="done"
-                  onkeydown={(e) => { if (e.key === 'Enter') saveEditProject(project); if (e.key === 'Escape') { e.stopPropagation(); editingProjectId = null; } }} />
-                {#if editDupHint}<p class="dup-name-hint">{editDupHint}</p>{/if}
-                {#if $spaces.length > 1}
-                  <CustomSelect options={$spaces.map(sp => ({ value: sp._id, label: sp.name }))} bind:value={editSpace} />
-                {/if}
-                <div class="template-actions">
-                  <button type="button" onclick={() => (editingProjectId = null)}>Cancel</button>
-                  <button type="button" class="template-create-btn" disabled={!editName.trim()} onclick={() => saveEditProject(project)}>Save</button>
-                </div>
-              </div>
-              {:else}
-              <div class="project-row" class:active={onProject(project._id)} class:is-selected={onProject(project._id)}>
-                <button class="project-btn" aria-current={onProject(project._id) ? 'page' : undefined} onclick={() => goToProject(project)}>
-                  {project.name}
-                </button>
-                <!-- Laid over the row's right edge, not beside the name: hidden
-                     buttons that kept their width made every long name wrap. -->
-                <div class="proj-actions">
-                  <button class="proj-pin-btn proj-edit-btn" title="Rename or move project" aria-label="Rename or move {project.name}" onclick={(e) => { e.stopPropagation(); startEditProject(project); }}>
-                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.pen}</svg>
-                  </button>
-                  <button
-                    class="proj-pin-btn"
-                    class:pinned={project.pinned}
-                    title={project.pinned ? 'Unpin project' : 'Pin project'}
-                    aria-label="{project.pinned ? 'Unpin' : 'Pin'} {project.name}"
-                    onclick={(e) => { e.stopPropagation(); toggleProjectPin(project); }}
-                  >
-                    <svg viewBox="0 0 24 24" width="12" height="12" fill={project.pinned ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.pin}</svg>
-                  </button>
-                  <button class="proj-delete-btn" title="Delete project" aria-label="Delete project {project.name}" onclick={() => doDeleteProject(project._id, project.name)}>×</button>
-                </div>
-                {#if project.pinned}
-                  <span class="proj-pinned-mark" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.pin}</svg>
-                  </span>
-                {/if}
-              </div>
-              {/if}
-            {/each}
-
-            {#if addingProjectFor === space._id}
-              <div class="new-project-form">
-                <!-- svelte-ignore a11y_autofocus -->
-                <input autofocus class="new-project-input" bind:value={newProjectName}
-                  placeholder="Project name…"
-                  enterkeyhint="done"
-                  oninput={() => checkProjectNameDuplicate(newProjectName)}
-                  onkeydown={(e) => { if (e.key === 'Enter') doAddProject(space._id); if (e.key === 'Escape') { cancellingAddProject = true; closeAddProject(); } }}
-                  onblur={() => { if (!templateMode) doAddProject(space._id); }}
-                  onfocus={(e) => {
-                    // The on-screen keyboard can leave this input scrolled
-                    // out of view within the narrow sidebar drawer,
-                    // especially in landscape where the keyboard eats a much
-                    // bigger share of the already-short viewport. Delayed
-                    // past one frame so this runs
-                    // after adjustResize has actually finished shrinking the
-                    // layout viewport -- scrolling immediately on focus races
-                    // that resize and can measure the pre-keyboard geometry.
-                    const el = e.currentTarget as HTMLElement;
-                    setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
-                  }}
-                />
-                {#if duplicateProjectHint}<p class="dup-name-hint">{duplicateProjectHint}</p>{/if}
-                {#if !templateMode}
-                  {#if $projects.length > 0}
-                    <!-- mousedown|preventDefault: clicking this must not blur the name
-                         input first — a plain click blurs (submitting a blank project
-                         via the input's blur) before this button's click even
-                         fires, since blur precedes click in the browser's event order. -->
-                    <button type="button" class="template-toggle" onmousedown={(e) => e.preventDefault()} onclick={() => templateMode = true}>Copy from a project…</button>
-                  {/if}
-                {:else}
-                  <CustomSelect
-                    options={$projects.map(p => ({ value: p._id, label: p.name }))}
-                    bind:value={templateProjectId}
-                    placeholder="Choose a project…"
-                  />
-                  <label class="template-checkbox">
-                    <input type="checkbox" bind:checked={copyOpenTasks} />
-                    Also copy its open tasks
-                  </label>
-                  <div class="template-actions">
-                    <button type="button" onmousedown={(e) => e.preventDefault()} onclick={closeAddProject}>Cancel</button>
-                    <button type="button" class="template-create-btn" disabled={!templateProjectId} onmousedown={(e) => e.preventDefault()} onclick={() => doAddProject(space._id)}>Create</button>
-                  </div>
-                {/if}
-              </div>
-            {:else}
-              <button class="add-project-btn" onclick={() => { addingProjectFor = space._id; newProjectName = ''; cancellingAddProject = false; }}>+ New project</button>
-            {/if}
-          </div>
-        {/if}
-      </div>
-    {/each}
-  </div>
+  <ProjectTree {expandedSpaces} isCurrent={onProject} ontoggle={toggleSpaceExpand} onopen={goToProject} />
   {/if}
 
-  <div class="bottom" class:in-bar={inBar} use:portal={titleBarRight}>
-    <!-- Icon-only, one row, no text labels -- title attrs carry the
-         label via tooltip, same pattern as the collapsed rail. The
-         tooltip is the only place syncTooltip and the deleted count
-         show, so they must stay folded into the title text below. -->
-    <div class="bottom-row" class:bottom-row-collapsed={effectiveCollapsed && !inBar}>
-      <button class="icon-btn" class:glass-chip={!inBar} onclick={() => { openTimeTravel(); onnavigate?.(); }} title="History" aria-label="History">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.history}</svg>
-      </button>
-      <button class="icon-btn" class:glass-chip={!inBar} onclick={() => { openTrash(); onnavigate?.(); }} title="Recycle bin{breakdown && breakdown.deletedTasks > 0 ? ` (${breakdown.deletedTasks})` : ''}" aria-label="Recycle bin{breakdown && breakdown.deletedTasks > 0 ? `, ${breakdown.deletedTasks} item${breakdown.deletedTasks === 1 ? '' : 's'}` : ''}">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
-      </button>
-      <button class="icon-btn" class:glass-chip={!inBar} onclick={() => { openSettings(); onnavigate?.(); }} title="Settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.gear}</svg>
-      </button>
-      {#if !syncNotConfigured}
-        <!-- A device that's never been paired has no status and no
-             action worth a standing button, so the row stays a compact 3
-             buttons rather than a 4th saying "not set up yet". Sync setup
-             happens via the post-first-run invite (NamePrompt.svelte) or
-             Settings → Sync, never a permanent footer slot.
-             Clicking opens Settings' Sync category rather than syncing
-             directly; "Sync now" lives inside that panel. -->
-        <button
-          class="icon-btn icon-btn-sync"
-          class:glass-chip={!inBar}
-          class:sync-synced={syncGlowState === 'synced'}
-          class:sync-syncing={syncGlowState === 'syncing'}
-          class:sync-error={syncGlowState === 'error'}
-          class:sync-conflict={syncGlowState === 'conflict'}
-          class:sync-offline={syncGlowState === 'offline'}
-          onclick={() => { openSettings('sync'); onnavigate?.(); }}
-          title={syncTooltip}
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.sync}</svg>
-          {#if conflictCount > 0}<span class="conflict-badge">{conflictCount}</span>{/if}
-          {#if $staleHostAlert}<span class="conflict-badge stale-host-badge">!</span>{/if}
-        </button>
-      {/if}
-    </div>
-  </div>
+  <SidebarFooter {inBar} collapsed={effectiveCollapsed} target={titleBarRight}
+    onhistory={() => { openTimeTravel(); onnavigate?.(); }}
+    ontrash={() => { openTrash(); onnavigate?.(); }}
+    onsettings={(category) => { openSettings(category); onnavigate?.(); }} />
 
   {#if !effectiveCollapsed}
     <!-- Drag-to-resize. Hidden entirely on mobile via the media query
@@ -768,34 +354,34 @@
   {/if}
 </aside>
 
-{#if showTimeTravel && TimeTravelViewComp}
-  <!-- {#key}, not just the showTimeTravel boolean: without it, a fast
+{#if timeTravel.show && timeTravel.comp}
+  <!-- {#key}, not just the show flag: without it, a fast
        close-then-reopen can land while Svelte's outro transition for the
        previous show is still in flight, and Svelte *reverses* that outro
        into a fresh intro on the SAME component instance instead of
-       destroying and recreating it. timeTravelActive above doesn't cover
+       destroying and recreating it. LazyModal's active flag doesn't cover
        this: it only stops a second *attempt* from starting, not Svelte
        reviving the still-alive instance. A revived instance never
        re-runs its own closeOnBack() call (that only happens once, at
        component setup) -- its `requestClose` is the original, already
        spent one, and no new stack entry exists for it either: nothing
-       can ever close it again. timeTravelSession increments on every
+       can ever close it again. session increments on every
        real open, forcing Svelte to always fully tear down and remount
        rather than ever reuse a mid-transition instance. -->
-  {#key timeTravelSession}
-    <TimeTravelViewComp onclose={onTimeTravelClosed} />
+  {#key timeTravel.session}
+    <timeTravel.comp onclose={timeTravel.closed} />
   {/key}
 {/if}
 
-{#if showTrash && TrashViewComp}
-  {#key trashSession}
-    <TrashViewComp onclose={onTrashClosed} />
+{#if trash.show && trash.comp}
+  {#key trash.session}
+    <trash.comp onclose={trash.closed} />
   {/key}
 {/if}
 
-{#if showSettings && SettingsPanelComp}
-  {#key settingsSession}
-    <SettingsPanelComp initialCategory={settingsInitialCategory} onclose={onSettingsClosed} />
+{#if settings.show && settings.comp}
+  {#key settings.session}
+    <settings.comp initialCategory={settingsInitialCategory} onclose={settings.closed} />
   {/key}
 {/if}
 
@@ -957,7 +543,7 @@
   }
   .sidebar.swapping .sidebar-top,
   .sidebar.swapping .primary-nav,
-  .sidebar.swapping .tree-section,
+  .sidebar.swapping :global(.tree-section),
   .sidebar.swapping .tree-section-collapsed { opacity: 0; }
   .space-icon-only {
     width: 32px; height: 32px; flex-shrink: 0;
@@ -1031,231 +617,16 @@
      full sidebar, so the collapsed divider is a short centered tick. */
   .sidebar.collapsed .spaces-divider { width: 20px; margin: .5rem auto; }
 
-  /* Spaces + Projects are one collapsible tree: each space is a
-     collapsible group and its projects nest directly underneath, rather
-     than a second separately-labeled list below a divider. */
-  .tree-section {
-    display: flex; flex-direction: column; gap: .05rem; padding-top: .3rem;
-    flex: 1; min-height: 90px; overflow-y: auto;
-    /* Room inside the scroll clip for the selected row's glow. */
-    padding-inline: 6px; margin-inline: -6px;
-  }
-  .space-group { display: flex; flex-direction: column; margin-bottom: .05rem; }
-  .space-header {
-    display: flex; align-items: center; gap: .5rem;
-    background: none; border: none; cursor: pointer;
-    padding: .4rem .5rem; border-radius: var(--radius-sm);
-    color: var(--muted); text-align: left; width: 100%;
-    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
-  }
-  .space-header:hover { background: var(--hover); color: var(--text); box-shadow: var(--elev-1); }
-  /* Active space is marked by color plus weight, with no fill, border or
-     new color: the same color bump :hover gets, made permanent. Color
-     alone is too subtle to spot at a glance, hence .space-name's 700
-     weight as a second cue. */
-  .space-header.active { color: var(--text); }
-  .space-header.active .space-name { font-weight: 600; }
-  .space-chevron { flex-shrink: 0; color: var(--faint); transition: transform var(--dur-small) var(--ease-standard), color var(--dur-hover) var(--ease-hover); }
-  .space-chevron.open { transform: rotate(90deg); }
-  .space-icon {
-    width: 22px; height: 22px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-    border-radius: var(--r-s);
-  }
-  .space-icon :global(svg) { width: 13px; height: 13px; }
-  .space-name { font-size: var(--fs-m); font-weight: 500; flex: 1; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .space-projects {
-    display: flex; flex-direction: column; gap: .02rem;
-    padding: .1rem 0 .3rem 1.55rem;
-  }
-
-  /* opacity 0 at rest: these reveal on row hover, as in most list UIs. A
-     pinned project still shows its pin permanently via .pinned below,
-     since that state is meaningful without hovering. The (hover: none)
-     query further down shows them on touch screens. */
-  .proj-pin-btn {
-    background: none; border: none; cursor: pointer; padding: .15rem .35rem;
-    color: var(--faint); display: flex; align-items: center; border-radius: 4px;
-    opacity: 0; transition: opacity var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
-    flex-shrink: 0;
-  }
-  .project-row:hover .proj-pin-btn { opacity: .8; }
-  .proj-pin-btn:hover { opacity: 1; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  .proj-pin-btn.pinned { opacity: 1; color: var(--accent); }
-  .proj-pin-btn:focus-visible, .proj-delete-btn:focus-visible { opacity: 1; }
-
-  .project-row {
-    display: flex; align-items: center; position: relative;
-    border-radius: var(--radius-sm);
-    padding-right: .3rem;
-    transition: background var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
-  }
-  .project-row:hover, .project-row:focus-within { background: var(--hover); box-shadow: var(--elev-1); }
-  .proj-actions {
-    position: absolute; top: 0; bottom: 0; right: 0;
-    display: flex; align-items: center; padding: 0 .3rem;
-    visibility: hidden;
-  }
-  /* The name fades out under the buttons rather than sitting behind a box. */
-  .project-row:hover .project-btn, .project-row:focus-within .project-btn {
-    mask-image: linear-gradient(to right, black calc(100% - 92px), transparent calc(100% - 70px));
-  }
-  .project-row:hover .proj-actions, .project-row:focus-within .proj-actions { visibility: visible; }
-  .proj-pinned-mark { display: flex; color: var(--accent); padding: 0 .35rem; flex-shrink: 0; }
-  .project-row:hover .proj-pinned-mark, .project-row:focus-within .proj-pinned-mark { visibility: hidden; }
-  .project-row.active, .project-row.active:hover { background: var(--sel-fill); box-shadow: none; }
-
-  .project-btn {
-    flex: 1; background: none; border: none; cursor: pointer;
-    padding: .38rem .55rem; color: var(--muted); font-size: var(--fs-m);
-    text-align: left; transition: color var(--dur-hover) var(--ease-hover);
-  }
-  .project-row.active .project-btn { color: var(--text); font-weight: 600; }
-  .project-row:hover .project-btn { color: var(--text); }
-
-  .proj-delete-btn {
-    background: none; border: none; cursor: pointer;
-    color: var(--faint); font-size: var(--fs-xl); padding: .15rem .35rem;
-    border-radius: 4px;
-    opacity: 0; transition: opacity var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
-    line-height: 1;
-  }
-  .project-row:hover .proj-delete-btn { opacity: 1; }
-  .proj-delete-btn:hover { color: var(--danger); opacity: 1; background: color-mix(in srgb, var(--danger) 12%, transparent); }
-
-  .new-project-form { display: flex; flex-direction: column; gap: 6px; }
-  .edit-project-form { padding: 4px 0 6px; }
-  .new-project-input {
-    padding: .35rem .55rem; font-size: var(--fs-m);
-    border: 1.5px solid var(--accent); border-radius: var(--radius-sm);
-    background: var(--surface); color: var(--text); width: 100%;
-  }
-  .new-project-input:focus { outline: none; }
-  .dup-name-hint { font-size: var(--fs-xs); color: var(--due-soon-ink); margin: 0; line-height: 1.3; }
-
-  .template-toggle {
-    background: none; border: none; cursor: pointer;
-    color: var(--faint); font-size: var(--fs-s); text-align: left; padding: 0 .1rem;
-    transition: color var(--dur-hover) var(--ease-hover);
-  }
-  .template-toggle:hover { color: var(--accent); }
-  .template-checkbox {
-    display: flex; align-items: center; gap: 6px;
-    font-size: var(--fs-s); color: var(--muted); cursor: pointer; padding: 0 .1rem;
-  }
-  .template-actions { display: flex; gap: 6px; justify-content: flex-end; }
-  .template-actions button {
-    padding: .3rem .6rem; font-size: var(--fs-s); border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer;
-  }
-  .template-create-btn {
-    background: var(--text); color: var(--bg); border-color: var(--text);
-  }
-  .template-create-btn:disabled { opacity: .5; cursor: default; }
-
-  /* Accent-colored, not --faint/--muted: anything dimmer blends into the
-     project rows above, which are --muted themselves. An accent "+ Add"
-     CTA marks an action to take, unlike the neutral fills used elsewhere
-     in this tree to mark passive "current state". */
-  .add-project-btn {
-    background: none; border: none; cursor: pointer;
-    color: var(--faint); font-size: var(--fs-m); font-weight: 500; text-align: left;
-    padding: .4rem .55rem; transition: color var(--dur-hover) var(--ease-hover);
-  }
-  .add-project-btn:hover { color: var(--text); }
-
-  /* Bottom */
-  .bottom {
-    margin-top: auto; display: flex; flex-direction: column; gap: .3rem;
-    padding-top: .6rem; border-top: 1px solid var(--border);
-  }
   /* Same "make dividers bit small" fix as .spaces-divider above, applied
      to the footer's separator -- a full-width border-top is swapped for
      a short centered tick (via ::before, since a <border> itself can't be
      shortened without cutting the flex item's own width). */
-  .sidebar.collapsed .bottom {
+  .sidebar.collapsed :global(.bottom) {
     border-top: none; position: relative;
   }
-  .sidebar.collapsed .bottom::before {
+  .sidebar.collapsed :global(.bottom::before) {
     content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
     width: 20px; height: 1px; background: var(--border);
-  }
-
-  /* One flex row, icon-only -- text labels wrap/truncate unreadably in a
-     ~200px row, so tooltips (title attr) carry them.
-     justify-content:center, not flex:1-per-button: the sync button is
-     conditional, and a centered fixed-size group handles 3 or 4 buttons
-     identically, where flex:1 would size buttons by how many there
-     are. */
-  /* In the title bar: bare icons, no divider or chip boxes. */
-  .bottom.in-bar { margin-top: 0; padding-top: 0; border-top: none; height: 100%; justify-content: center; }
-  .bottom.in-bar .bottom-row { gap: .35rem; }
-  .bottom.in-bar .icon-btn {
-    width: 30px; height: 30px; background: none; border: 1px solid transparent;
-    border-radius: 999px; color: var(--faint);
-  }
-  .bottom.in-bar .icon-btn svg { width: 15px; height: 15px; opacity: 1; }
-  .bottom.in-bar .icon-btn:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
-
-  .bottom-row { display: flex; justify-content: center; gap: .4rem; }
-  /* Wider gap for the horizontal (expanded) row only. Scoped with :not()
-     rather than bumping the shared .bottom-row gap, so the collapsed
-     rail's vertical stack keeps the same .4rem gap as the other collapsed
-     icon groups (nav/spaces) above it. */
-  .bottom-row:not(.bottom-row-collapsed) { gap: .85rem; }
-  .bottom-row.bottom-row-collapsed { flex-direction: column; align-items: center; }
-  /* Same box as the collapsed rail's icons: the footer is icon-only in
-     both modes, so it must not change appearance with collapse state. */
-  .icon-btn {
-    width: 33px; height: 33px; padding: 0; flex-shrink: 0;
-    min-width: 0; position: relative;
-    display: flex; align-items: center; justify-content: center;
-    /* Fill, edge and highlight from .glass-chip (app.css). */
-    border-radius: var(--r-m); cursor: pointer;
-    color: var(--muted);
-    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
-  }
-  .icon-btn svg { flex-shrink: 0; opacity: .85; }
-  .icon-btn:hover { color: var(--text); border-color: var(--glass-edge-hover); }
-
-  /* No glow or border tint, and the icon color itself is blended toward
-     var(--muted) (the button's default): full-strength semantic colors
-     read as too loud for a status that's visible at rest all the time,
-     not just on a rare error. Same semantic tokens as everywhere else in
-     this app (green
-     success / red danger / amber due-soon for conflicts / the app's own
-     indigo accent standing in for "syncing now" blue). syncGlowState
-     (script) is a single mutually-exclusive value, so exactly one of
-     these ever applies -- no cascade ambiguity about which status should
-     win when several are true at once (e.g. syncing while a conflict
-     also exists). */
-  .icon-btn-sync.sync-synced { color: color-mix(in srgb, var(--success) 55%, var(--muted)); }
-  .icon-btn-sync.sync-syncing { color: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
-  .icon-btn-sync.sync-error { color: color-mix(in srgb, var(--danger) 55%, var(--muted)); }
-  .icon-btn-sync.sync-conflict { color: color-mix(in srgb, var(--due-soon-ink) 55%, var(--muted)); }
-  .icon-btn-sync.sync-offline { color: var(--faint); }
-  .conflict-badge {
-    /* Absolutely positioned as a corner overlay on the icon: the footer
-       is icon-only, so there's no inline label row for this to sit next
-       to. The sidebar-bg border punches a "cutout" ring so the badge
-       doesn't blend into the button underneath. */
-    position: absolute; top: -3px; right: -3px;
-    /* --on-accent, not hardcoded #fff — the background is
-       --due-soon-ink, a light amber in dark mode where #fff drops to
-       1.67:1. --on-accent's white/dark-text split fits this token's
-       per-theme lightness. */
-    color: var(--on-accent); font-family: var(--mono); font-size: var(--fs-2xs); font-weight: 700;
-    min-width: 13px; height: 13px; border-radius: 999px; padding: 0 3px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border: 1.5px solid var(--sidebar-bg);
-    background: var(--due-soon-ink);
-  }
-  @media (hover: none) {
-    .proj-delete-btn { opacity: .7; }
-    .proj-pin-btn:not(.pinned) { opacity: .7; }
-    /* No hover to reveal the overlay: the buttons sit inline instead. */
-    .proj-actions { position: static; visibility: visible; padding: 0; }
-    .project-row .project-btn { mask-image: none; }
-    .proj-pinned-mark { display: none; }
   }
 
   /* Short viewports (landscape phone) — tighten spacing so the project
@@ -1263,6 +634,5 @@
      landscape window, where it is otherwise unreadable. */
   @media (max-height: 480px) {
     .sidebar { padding-top: .7rem; padding-bottom: .7rem; gap: .2rem; }
-    .bottom { padding-top: .5rem; gap: .3rem; }
   }
 </style>

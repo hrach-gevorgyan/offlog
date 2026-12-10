@@ -83,7 +83,7 @@ Not covered here: clean-checkout builds (CI) and incremental Android builds (own
   `Function` or an unguarded property lookup.
 - [ ] **`localStorage`** — nothing sensitive beyond documented tradeoffs.
 - [ ] **`src-tauri/` unsafe** — exactly five kinds (count kinds, not occurrences):
-  `TerminateJobObject` FFI in `lib.rs`; console calls in `sync_host.rs`'s `stop_gracefully`;
+  `TerminateJobObject` FFI in `sidecar.rs`; console calls in `sync_host.rs`'s `stop_gracefully`;
   DPAPI in `secure_storage.rs`; `ShellExecuteW` in `open_web_link` (only `is_web_link`-checked
   http(s)) and `open_attachment` (only the temp copy it just wrote, name through
   `safe_attachment_name`; any file type by design, decisions.md); the overlay window in

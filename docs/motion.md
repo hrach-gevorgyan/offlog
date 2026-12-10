@@ -28,7 +28,7 @@ menu from its button), that one thing replaced another (crossfade), that a press
 
 Never animate:
 
-- **Anything being dragged.** `.card.dragging` (KanbanBoard), `.sidebar.resizing` and
+- **Anything being dragged.** `.card.dragging` (kanban/CardList), `.sidebar.resizing` and
   `.psheet.dragging` set `transition: none`.
 - **Anything in lockstep with something un-animatable.** `.status-bar-fill`'s background switches
   in the same tick as the Android icon style and `<meta theme-color>` (`theme.ts`).
@@ -53,8 +53,8 @@ Never animate:
 `motion.ts` mirrors the curves as `easeStandard`, `easeDecelerate`, `easeAccelerate`.
 
 `--dur` (`.26s`) and `--ease` are legacy aliases; don't use them in new code. Remaining users:
-KanbanBoard's `.card` and `.card-menu-wrap`, and SettingsPanel's height animation (a literal
-`.28s` set from JavaScript, which escapes Reduce Motion).
+the Board's `.card` and `.card-menu-wrap` (kanban/BoardCard, kanban/CardMenu), and SettingsPanel's
+height animation (a literal `.28s` set from JavaScript, which escapes Reduce Motion).
 
 ## Enter and exit
 
@@ -85,7 +85,7 @@ entering values**:
 | Dialog, self-centered (`top/left:50%` + `translate(-50%,-50%)`) | `dialogIn`/`dialogOut` | Offset baked into every frame (Svelte's `scale` would overwrite it). 200/150ms, decelerate/accelerate, scale 0.94→1 in, 1→0.96 out. |
 | Dialog centered by a flex wrapper | `centredIn`/`centredOut` | Same timings, no offset correction. |
 | Scrim | `scrimIn`/`scrimOut`, 200/150ms, `easeStandard` **both ways** | A dim is a state change. Pure-black rgba (`.scrim` `.45`, phone sheets `.38`), the one sanctioned literal color. |
-| Popover, menu, dropdown | `popIn`/`popOut` | `y: 4`, 150/113ms. Used by `CustomSelect`, `CalendarPicker`, `FilterBar`, `carddetail/ActionsMenu`, `KanbanBoard`, `SpaceManager`, phone `project/ListPane.svelte`. A ticked checkbox's check scales in at `--dur-small --ease-standard`; box fill and edge use the hover pair. |
+| Popover, menu, dropdown | `popIn`/`popOut` | `y: 4`, 150/113ms. Used by `CustomSelect`, `CalendarPicker`, `FilterBar`, `carddetail/ActionsMenu`, `kanban/CardMenu`, `SpaceManager`, phone `project/ListPane.svelte`. A ticked checkbox's check scales in at `--dur-small --ease-standard`; box fill and edge use the hover pair. |
 | Inline form (add task, add status, "+" between statuses) | `formIn`/`formOut` | Grows from 0.95 in place, 150/113ms. |
 | Disclosure opening in place | `transition:slide` with `revealIn`/`revealOut` | `slide` measures height; the preset carries only timing. |
 | Toast | `toastIn`/`toastOut` | Rise 12px in, drop 8px out, 200/150ms. Centered with `left:50%; translateX(-50%)`, offset baked in. |

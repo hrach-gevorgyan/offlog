@@ -394,12 +394,14 @@ start.
 - **Memory-unsafe code is limited to a few Windows calls**, each a handful
   of lines:
   - stopping the sync server (a Ctrl+Break sent only to it, then ending
-    its Job Object; the latter also by a debug-only reset);
-  - Windows' encryption facility, DPAPI (section 2);
+    its Job Object; the latter also by a debug-only reset) (`sync_host.rs`,
+    `sidecar.rs`);
+  - Windows' encryption facility, DPAPI (section 2) (`secure_storage.rs`);
   - opening a note's link in your browser, only after the `http(s)` check
-    in section 6 (a test holds it to that);
-  - opening an attachment copy (section 8), only the file just written;
-  - rounding the window's corners on Windows 11;
+    in section 6 (a test holds it to that) (`open_external.rs`);
+  - opening an attachment copy (section 8), only the file just written
+    (`open_external.rs`);
+  - rounding the window's corners on Windows 11 (`quick_add.rs`);
   - the invisible window over the maximize button for Windows 11 snap
     layouts (`snap_layout.rs`; takes only a position and size).
 
