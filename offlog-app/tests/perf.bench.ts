@@ -1,4 +1,4 @@
-import { bench, describe } from 'vitest';
+import { describe, test } from 'vitest';
 import db, {
   createSpace, createProject, getDashboardData, getTasksForProject,
   searchAllTasks, invalidateTaskCache,
@@ -17,6 +17,10 @@ import db, {
 // searchAllTasks() (Global Search, re-run on every keystroke in the real
 // app). Actual Svelte component render time isn't measurable yet — that's
 // blocked on component test infrastructure.
+// Vitest 5 runs a benchmark inside a test, through the test context's bench.
+const bench = (name: string, fn: () => Promise<void>) =>
+  test(name, async ({ bench: b }) => { await b(name, fn).run(); });
+
 const TASK_COUNT = 3000; // mid-point of a realistic 1,000–5,000 estimate
 const PROJECT_COUNT = 8;
 

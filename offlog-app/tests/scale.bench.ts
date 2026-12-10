@@ -1,4 +1,4 @@
-import { bench, describe } from 'vitest';
+import { describe, test } from 'vitest';
 import db, {
   createSpace, createProject, invalidateTaskCache,
   getDashboardData, getTasksForProject, searchAllTasks, getAllTasksDue,
@@ -45,6 +45,10 @@ import db, {
 //
 //   npm run bench                    all sizes
 //   SCALE_MAX=50000 npm run bench    push it until something breaks
+
+// Vitest 5 runs a benchmark inside a test, through the test context's bench.
+const bench = (name: string, fn: () => Promise<void>) =>
+  test(name, async ({ bench: b }) => { await b(name, fn).run(); });
 
 const MAX = Number(process.env.SCALE_MAX ?? 20000);
 const SIZES = [1000, 5000, 20000, 50000, 100000].filter(n => n <= MAX);
