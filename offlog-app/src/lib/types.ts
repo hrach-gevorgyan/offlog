@@ -69,7 +69,7 @@ export interface ProjectDoc {
 }
 
 // A List/Board filter saved by name, shared by both apps. Each one is its own
-// meta:filter: doc (db/entities.ts), never a field on the project: a filter
+// meta:filter: doc (db/entities/projectMeta.ts), never a field on the project: a filter
 // save must not collide with another device's status or name edit.
 // The field names are the ones the filters had in localStorage, so a saved
 // filter moves out of it unchanged.

@@ -1,0 +1,160 @@
+import { get } from 'svelte/store';
+import db, { importJSON, analyzeImport, exportProjectDocs, exportTasksCSV, getStorageBreakdown, type StorageBreakdown, type ImportedDoc } from '../../db';
+import { isAutoBackupEnabled, setAutoBackupEnabled, getLastAutoBackupAt, getAutoBackupUsage, listAutoBackups, readAutoBackup, type AutoBackupFile } from '../../autoBackup';
+import { downloadBlob, formatStorageEstimate, parseBackup, restoreSummary, backupFileName, pickBackupFile } from '../../shared/settingsHelpers';
+import { showError, projects } from '../../store';
+import { fmtLastSynced, localDateStr } from '../../utils';
+
+// The Backup & restore tab: storage figures, backing up, and the guided
+// restore (ImportPreviewModal shows its preview). Methods are arrow fields:
+// the tab receives them as plain callbacks.
+export class BackupSettings {
+  breakdown = $state.raw<StorageBreakdown | null>(null);
+  // Kept backups are not in navigator.storage's estimate -- they live outside
+  // IndexedDB -- so without this the storage section can call the data "tiny"
+  // while several times that sits in the backup folder.
+  backupUsage = $state.raw<{ count: number; bytes: number } | null>(null);
+  loadBreakdown = async () => {
+    // Fires unawaited on open and on every single subscribeDb() change
+    // event -- during active sync that can be rapid-fire, so a real query
+    // failure here must not become an unhandled rejection (main.ts's
+    // crash-net toast) on every one of them.
+    try {
+      this.breakdown = await getStorageBreakdown();
+      this.backupUsage = await getAutoBackupUsage();
+    } catch {
+      showError('Could not load storage usage. Please try again.');
+    }
+  };
+
+  // Explain what the quota number actually means (a browser-assigned ceiling based
+  // on free disk space, not an Offlog-imposed limit — most users have never
+  // seen this number before), and only actually warn once usage is close
+  // enough to it to matter. At personal-task-list scale this essentially
+  // never fires — PouchDB/IndexedDB storage for one person's tasks is tiny
+  // relative to typical quotas — so the default state stays a plain, quiet
+  // fact rather than a constant nag.
+  storageInfo = $state('');
+  storagePercent = $state(0);
+  storageAvailable = $state(true);
+  loadStorage = async () => {
+    // Fires unawaited on open -- a rejecting estimate() (some
+    // WebView/sandboxed contexts refuse it) must not become an unhandled
+    // rejection, same reasoning as loadBreakdown() above.
+    try {
+      if (navigator.storage?.estimate) {
+        const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+        ({ info: this.storageInfo, percent: this.storagePercent } = formatStorageEstimate(usage, quota));
+        this.storageAvailable = true;
+      } else { this.storageInfo = 'Not available'; this.storageAvailable = false; }
+    } catch {
+      this.storageInfo = 'Not available'; this.storageAvailable = false;
+    }
+  };
+
+  // Guided import: parse + preview counts before writing anything,
+  // instead of importing the instant a file is picked. `pendingImportDocs`
+  // holds the parsed array between "file chosen" and "user confirms."
+  importStatus = $state('');
+  pendingImportDocs: ImportedDoc[] | null = null;
+  importPreview = $state.raw<{ toCreate: number; toSkip: number; byType: Record<string, number> } | null>(null);
+  // Backup filenames already carry the scope/date by convention (doBackup()
+  // below writes `offlog-<name>-<date>.json`) -- showing the picked file's
+  // own name and last-modified time is the only way this preview screen
+  // can confirm "yes, this is the file you meant," given the app happily
+  // produces several similarly-named backups on the same device (today's
+  // auto-backup vs. last week's manual export).
+  importFileName = $state('');
+  importFileModified = $state('');
+
+  handleImport = () => {
+    if (this.importBusy) return;
+    pickBackupFile(this.previewBackup, message => {
+      this.importStatus = message;
+      setTimeout(() => { this.importStatus = ''; }, 4000);
+    });
+  };
+
+  private previewBackup = (docs: ImportedDoc[], name: string, modifiedIso: string) => {
+    this.pendingImportDocs = docs;
+    this.importPreview = analyzeImport(docs);
+    this.importFileName = name;
+    this.importFileModified = modifiedIso ? fmtLastSynced(modifiedIso) : '';
+  };
+
+  // The daily safety copies kept on this device, newest first; one opens in
+  // the same preview as a picked file.
+  autoBackups = $state.raw<AutoBackupFile[]>([]);
+  openAutoBackup = async (b: AutoBackupFile) => {
+    if (this.importBusy) return;
+    try {
+      this.previewBackup(parseBackup(await readAutoBackup(b.name)), 'Daily safety copy', b.at);
+    } catch (e) {
+      this.importStatus = e instanceof Error && e.message.startsWith('That') ? e.message : 'Could not open that backup. Please try again.';
+      setTimeout(() => { this.importStatus = ''; }, 4000);
+    }
+  };
+
+  cancelImport = () => { this.pendingImportDocs = null; this.importPreview = null; this.importFileName = ''; this.importFileModified = ''; };
+
+  // Closing the preview modal doesn't wait on importJSON() -- it's fire-
+  // and-forget from here so the UI doesn't hang on a big restore. Without
+  // this flag, "Choose backup file" stayed clickable underneath while that
+  // import was still running, letting a second one start concurrently.
+  importBusy = $state(false);
+  confirmImport = async () => {
+    if (!this.pendingImportDocs) return;
+    const docs = this.pendingImportDocs;
+    this.pendingImportDocs = null; this.importPreview = null; this.importFileName = ''; this.importFileModified = '';
+    this.importBusy = true;
+    try {
+      this.importStatus = 'Importing…';
+      const { ok, skipped } = await importJSON(docs);
+      this.importStatus = restoreSummary(ok, skipped);
+    } catch {
+      this.importStatus = 'Could not import. Please try again.';
+      showError('Could not import. Please try again.');
+    }
+    // The outcome stays until the next restore: a timed-out line was easy to miss.
+    this.importBusy = false;
+  };
+
+  // Two groups: "Back up" (scope — everything vs one project — is a
+  // single control, not implied by which button you tap) and "Restore".
+  // CSV stays a separate, clearly-labeled one-way export: it isn't
+  // round-trippable, so it doesn't belong in the Back up / Restore pair.
+  autoBackupEnabled = $state.raw(isAutoBackupEnabled());
+  lastAutoBackupAt = getLastAutoBackupAt();
+  toggleAutoBackup = () => {
+    this.autoBackupEnabled = !this.autoBackupEnabled;
+    setAutoBackupEnabled(this.autoBackupEnabled);
+  };
+
+  backupScope = $state(''); // '' = everything
+  doBackup = async () => {
+    try {
+      const docs = this.backupScope
+        ? await exportProjectDocs(this.backupScope)
+        // attachments inlined as base64 rather than left as stubs -- see
+        // autoBackup.ts's collectBackupJson() for why a stub makes the
+        // whole restore fail, not just lose the file.
+        : (await db.allDocs({ include_docs: true, attachments: true, binary: false })).rows.map(r => r.doc).filter(d => !!d && !d._id.startsWith('_'));
+      await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', backupFileName(this.backupScope, get(projects)));
+    } catch {
+      showError('Could not back up. Please try again.');
+    }
+  };
+
+  doExportCSV = async () => {
+    try {
+      const csv = await exportTasksCSV();
+      await downloadBlob(csv, 'text/csv', `offlog-tasks-${localDateStr(new Date())}.csv`);
+    } catch {
+      showError('Could not export CSV. Please try again.');
+    }
+  };
+
+  constructor() {
+    listAutoBackups().then(l => (this.autoBackups = l), () => {});
+  }
+}

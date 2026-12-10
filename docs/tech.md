@@ -130,7 +130,21 @@ src/
   main.ts, vite-env.d.ts
 
   lib/
-    db.ts             Barrel over db/ (modules described in CLAUDE.md)
+    db.ts             Barrel over db/; import order is in CLAUDE.md
+    db/
+      core.ts             PouchDB instance, task cache, write queue, logChange, positions, log reads
+      entities/           Entity CRUD; index.ts re-exports the public names only
+        tasks.ts            Task reads, createTask, updateTask (done check, recurrence reset), move, archive
+        taskLinks.ts        "Related" links and "Blocked by"
+        taskAttachments.ts  Attachments in the task doc's _attachments
+        trash.ts            Undo of a delete, Recycle bin, permanent deletion
+        projects.ts         Project reads, create, edit, status-list changes; never imports tasks.ts
+        projectCascade.ts   Project operations that rewrite its tasks (template, delete, archive, remove status)
+        projectMeta.ts      Saved filters and project notes (meta:filter:, meta:note:)
+        spaces.ts, customFields.ts, syncHost.ts, focus.ts (meta:focus + Focus picker)
+        seed.ts             First-run seed, wipeAndReseed, clearing an untouched seed before pairing
+        tombstone.ts        tombstone(): the bare purge revision
+      sync.ts, encryptedFetch.ts, tags.ts, stats.ts, maintenance.ts
     store.ts          The only reactive state layer
     watch.svelte.ts   watch(deps, body): runs body before paint when deps change
     touch.ts          nonpassive(): a touch listener that may preventDefault()
@@ -182,8 +196,16 @@ src/
       project/ quickadd/ task/ settings/ agenda/   Per-screen sheets, pages, helpers
 ```
 
-`CardDetail` and `SettingsPanel` own their children's class rules as
-`:global()` under a wrapper (CLAUDE.md, "Splitting a component's markup").
+`CardDetail` and `SettingsPanel` own the class rules several children share as
+`:global()` under a wrapper of theirs (`.detail-content`, `.settings-modals`;
+ExtrasSection owns `.extras-panel` for the More details blocks); a rule only
+one child uses lives in that child (CLAUDE.md, "Splitting a component's
+markup"). Settings' modals (ConnectDeviceModal, ConflictsModal,
+MaintenanceModal, ImportPreviewModal, RecoveryCodeModal) stay mounted while
+Settings is open and show themselves. A tab's state and handlers live in a
+`settings/*.svelte.ts` class (displayPrefs, appLockSettings, backupSettings,
+syncStatus, advancedTools, lazyModal); a task's staged attachments in
+`carddetail/attachmentDraft.svelte.ts`.
 
 ---
 
@@ -319,7 +341,7 @@ steps; a running step always finishes.
   `auto_compaction`, so the pass is only for older databases. It is costly
   (walks the feed from seq 0) and can starve the main thread for minutes.
 - Every purge writes a bare `{_id, _rev, _deleted: true}` tombstone
-  (`tombstone()` in `entities.ts`); a deleted revision that keeps fields
+  (`tombstone()` in `db/entities/tombstone.ts`); a deleted revision that keeps fields
   keeps attachment digests alive and replicates the deleted content.
 
 **Automatic backup** (`autoBackup.ts`). At most every ~20 h, the same JSON as
@@ -373,6 +395,8 @@ Test conventions: CLAUDE.md's Testing section.
   (Node's shadows jsdom's), `Element.animate`, `matchMedia`, `scrollIntoView`.
 - `npm run bench` (`perf.bench.ts`, `scale.bench.ts`) is not a CI gate;
   `perfGuard.test.ts` is.
+- `npm run coverage` (`@vitest/coverage-v8`) prints per-file line/branch
+  coverage of `src/` and writes `coverage/` (gitignored); not a CI gate.
 
 ### CI (`.github/workflows/`)
 

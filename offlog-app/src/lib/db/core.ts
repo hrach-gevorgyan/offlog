@@ -185,7 +185,7 @@ export function computeGroupDropPosition<T extends { _id?: string; position: num
 }
 
 
-// The starter columns a fresh install seeds with. Shared: entities.ts seeds
+// The starter columns a fresh install seeds with. Shared: entities/seed.ts seeds
 // them, sync.ts's pristine-default check compares against them, and
 // maintenance.ts falls back to them for an imported project with no columns.
 export const DEFAULT_COLS = [

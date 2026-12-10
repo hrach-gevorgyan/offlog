@@ -49,7 +49,7 @@ export function localDateStr(d: Date): string {
 // `interval` multiplies the step -- every N days/weeks/months, defaulting to
 // 1. `weekdaysOnly` only applies to daily: it skips forward past a landed-on
 // Saturday/Sunday to the following Monday. Pure date math (no DB access),
-// shared by db/entities.ts's real recurrence advance and by
+// shared by db/entities/tasks.ts's real recurrence advance and by
 // RepeatReminderBlock's "next occurrence" preview -- both need the exact
 // same month-clamping behaviour or the preview would lie about what saving
 // actually produces.

@@ -1,4 +1,4 @@
-// Saved List/Board filters: their own meta:filter: docs (db/entities.ts), so
+// Saved List/Board filters: their own meta:filter: docs (db/entities/projectMeta.ts), so
 // they sync and go into backups without ever writing the project doc. Both
 // apps read and write them only through here.
 import { getSavedFilterRecords, putSavedFilterRecord } from '../db';

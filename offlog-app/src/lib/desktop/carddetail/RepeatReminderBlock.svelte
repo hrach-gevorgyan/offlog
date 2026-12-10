@@ -48,7 +48,7 @@
 
   // What the current controls actually resolve to, computed with the exact
   // same recurrence math a real save uses (advanceDate, shared with
-  // db/entities.ts) -- a hand-rolled preview formula would drift from real
+  // db/entities/tasks.ts) -- a hand-rolled preview formula would drift from real
   // behaviour the moment either one changed without the other.
   let nextOccurrence = $derived(due_date && recurrenceStr
     ? advanceDate(due_date, recurrenceStr as 'daily' | 'weekly' | 'monthly', Number(recurrenceIntervalStr) || 1, recurrenceWeekdaysOnly, due_date === task.due_date ? task.repeat_day : undefined)
