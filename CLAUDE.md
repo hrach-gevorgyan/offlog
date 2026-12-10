@@ -16,6 +16,7 @@ Read the one your change touches and update it in the same session.
 
 | file | read before |
 |---|---|
+| [docs/start-here.md](docs/start-here.md) | first day on the project |
 | [docs/tech.md](docs/tech.md) | architecture, data model, sync internals, Android behavior |
 | [docs/decisions.md](docs/decisions.md) | any "why not X" or scope/direction question |
 | [docs/decisions.md](docs/decisions.md) ("How a visual change is decided", "Both shells share one look") | any screen or visual change |
@@ -102,7 +103,9 @@ Dependencies run one way: `core` ← `entities` ← {`sync`, `tags`, `stats`}, `
 `tests/db.test.ts` covers `db.ts` on `pouchdb-adapter-memory`. Components with real logic get a
 `@testing-library/svelte` test against mocked `db`/`store`/`config`: render, `fireEvent`, assert
 the write's exact arguments. Presentational children are covered through their parents.
-`layout.test.ts` enforces the `desktop/` import rule and no Windows-only code in `phone/`.
+`layout.test.ts` enforces the `desktop/` import rule and no Windows-only code in `phone/`;
+`rules.test.ts` enforces color literals, `db.find` limits, `:focus` outlines, `svelte-ignore`
+categories, UI wording, comment history, tsc escape hatches and `closeOnBack()` keys.
 
 1. **Judge a run by exit code, not summary** — `npx vitest run; echo $?`.
 2. **A test that survives a mutation asserts nothing.** Break the source, see it fail, revert.

@@ -1,7 +1,6 @@
-/* C9 — self-hosted, not Google Fonts' CDN. This app's whole promise is
-   local-first/offline/zero-telemetry; loading fonts from Google on every
-   launch was both a functional gap (no fonts on an offline first load)
-   and a privacy leak (Google sees every user's IP on every launch).
+/* Self-hosted, never Google Fonts' CDN. This app's whole promise is
+   local-first/offline/zero-telemetry; a font CDN would leave an offline
+   first load without fonts and show Google every user's IP on every launch.
    Hanken Grotesk ships as one variable font (400-700 in a single file,
    confirmed via Google's own css2 API returning an identical file hash
    across all four weight requests) — one @font-face with a weight range.
@@ -230,7 +229,7 @@ body.dark {
   --overdue-ink: #ea7f8c;
 }
 
-/* B11: high contrast — raises border/text contrast ratios only (not the
+/* High contrast: raises border/text contrast ratios only (not the
    meaning colors --accent/--danger/--success), layered on top of whichever
    of light/dark is active. Same token-driven approach as the base palette. */
 body.high-contrast {
@@ -285,11 +284,9 @@ body.statusbar-hero .status-bar-fill { box-shadow: 0 1px 0 var(--statusbar-fill)
    A hover or pressed tint is the element's OWN ink at low alpha, composited
    over whatever ground the element happens to sit on.
 
-   It used to be an absolute colour, and that could not work: --hover was
-   #eceef2 and --col-bg is #eceef2, so hovering anything on a Kanban column
-   in light mode changed literally nothing. KanbanBoard.svelte carried a
-   comment about it and worked around it locally rather than fixing the token.
-   A derived tint cannot be zero on any ground.
+   Never an absolute color: one that equals a ground (a Kanban column's
+   --col-bg, say) makes hover invisible there. A derived tint cannot be
+   zero on any ground.
 
    Declared on `body`, never on :root. A custom property is substituted using
    the values computed where it is DECLARED, and theme.ts toggles .dark /
@@ -504,10 +501,8 @@ a { -webkit-tap-highlight-color: transparent; }
 [role="listbox"]:focus-visible, [role="tabpanel"]:focus-visible,
 [tabindex="-1"]:focus-visible { outline: none; }
 
-/* shared modal scrim — B51: fade in/out is a per-usage Svelte
-   `transition:fade` now (every consumer needs its own {#if}-driven
-   mount/unmount to animate on close, which a shared CSS `animation:`
-   can't do — it only ever played once, on mount). */
+/* Shared modal scrim. Its fade is each consumer's own `transition:fade`
+   on an {#if}: a shared CSS `animation:` plays only on mount, never on close. */
 .scrim {
   position: fixed; inset: 0;
   background: rgba(0,0,0,.45);
