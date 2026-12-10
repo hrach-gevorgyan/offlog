@@ -9,10 +9,9 @@ labels: enhancement
 
 **Why isn't an existing feature enough?**
 
-Before filing: Offlog is deliberately scoped — no accounts, no hosted
-sync backend, no automation/integration engine, no paid tier ever. Check
-[docs/decisions.md](../../docs/decisions.md) (manifesto + closed decisions)
-first; some "why doesn't it do X" questions are already closed there
-rather than gaps.
+**How would you expect it to work?** (optional)
 
-**Proposed behavior** (optional — how you'd expect it to work)
+Before filing: Offlog is deliberately small. No accounts, no hosted sync,
+no automation or integrations, no paid tier ever. Some "why doesn't it do
+X" questions are already settled in
+[docs/decisions.md](https://github.com/hrach-gevorgyan/offlog/blob/main/docs/decisions.md).

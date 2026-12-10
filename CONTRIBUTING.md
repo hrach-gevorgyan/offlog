@@ -1,13 +1,12 @@
 # Contributing to Offlog
 
-Offlog is a single-maintainer, local-first task manager. Before proposing
-anything about accounts, a hosted backend, iOS or a paywall, read
-[docs/decisions.md](docs/decisions.md): those questions are closed, with
-reasons.
+New here? Read [docs/start-here.md](docs/start-here.md) first: a one-hour
+map of the code. [CLAUDE.md](CLAUDE.md) holds every rule (layers, database
+invariants, theming, accessibility, wording), for humans and AI assistants
+alike. This file covers setup and sending a change.
 
-**[CLAUDE.md](CLAUDE.md) is the real contributor guide** (architecture,
-database invariants, theming, accessibility, release), written for humans
-and AI assistants alike. This file covers only sending a change.
+Accounts, a hosted backend, iOS and a paywall are closed questions, with
+reasons, in [docs/decisions.md](docs/decisions.md).
 
 ## What to send
 
@@ -16,13 +15,12 @@ The only planned work is what [docs/roadmap.md](docs/roadmap.md) lists.
 - **Bug reports from real use**: the most valuable thing, and the main way
   the app changes.
 - **Feature ideas**: open an issue before writing code. The bar is "does
-  daily use actually demand this", and you'll get a yes or no before
-  spending time on it.
+  daily use actually demand this", and you'll get a yes or no first.
 - **Fixes, simplifications and code review**: welcome, no issue needed.
 
 ## Setup
 
-Node.js 24+ (CI uses 26).
+Node.js 24 or newer (CI uses 26).
 
 ```bash
 cd offlog-app
@@ -30,15 +28,32 @@ npm ci
 npm run dev             # http://localhost:5173
 ```
 
-Sync is optional. The `.env.local` sync config and the desktop
-(`offlog-desktop/`, Tauri) steps are in the
-[README](README.md#build-from-source).
+The app works fully offline. To test sync against a server in dev, create
+`offlog-app/.env.local` (git-ignored, read only by `npm run dev`):
 
-All app code is in `offlog-app/src/`: the engine (`db.ts`, `store.ts`,
-`utils.ts` …) at the `src/lib/` root, desktop UI in `src/lib/desktop/`, the
-phone shell in `src/lib/phone/`, shared pieces in `src/lib/shared/`.
-`phone/` and `shared/` never import from `desktop/` (`tests/layout.test.ts`
-enforces it).
+```
+VITE_SYNC_URL=http://192.168.x.x:5984/offlog
+VITE_SYNC_USER=youruser
+VITE_SYNC_PASS=yourpass
+```
+
+**Android** needs [Android Studio](https://developer.android.com/studio).
+Run `npm run build`, then `npx cap sync android`, and build in Android
+Studio. Never run a Gradle or APK build from the command line.
+
+**Windows** needs [Rust](https://rustup.rs/),
+[Tauri's prerequisites](https://tauri.app/start/prerequisites/) and
+`cargo install tauri-cli`. `offlog-desktop/` wraps `offlog-app/dist`
+unchanged:
+
+```bash
+cd offlog-app && npm run build
+cd ../offlog-desktop
+powershell -ExecutionPolicy Bypass -File scripts/fetch-nyxdb-win.ps1   # once
+cargo tauri dev
+```
+
+More in [docs/tech.md](docs/tech.md#desktop-tauri).
 
 ## Before opening a PR
 
@@ -50,26 +65,23 @@ npm test                 # vitest, passing
 ```
 
 Judge each by its exit code: vitest can print "passed" and still exit 1 on
-an unhandled rejection. If the change touches UI, check it in the browser
-in light **and** dark mode.
+an unhandled rejection. If the change touches UI, check it in light **and**
+dark mode, on the desktop layout and at phone width.
 
 If it touches build tooling (TypeScript, Vite, Capacitor, Tauri), also run
 `npx cap sync android` after the build. `ci.yml` covers only build,
-type-check and tests; CodeQL runs `cap sync` only when the lockfile or
-`android/` changes, and the release workflow only at release.
+type-check and tests.
 
-If it touches `offlog-desktop/`:
+If it touches `offlog-desktop/`, from `offlog-desktop/src-tauri/`:
 
 ```bash
-cd offlog-desktop
-cargo build --manifest-path src-tauri/Cargo.toml   # zero warnings
-cargo clippy --manifest-path src-tauri/Cargo.toml  # zero warnings
+cargo test
+cargo clippy --all-targets   # zero warnings
 ```
 
 A good PR:
 
-- follows CLAUDE.md's layer rules, database invariants, theming,
-  accessibility and Style sections (most returned PRs break one of these);
+- follows CLAUDE.md's rules (most returned PRs break one);
 - ships new logic with a test you proved works by breaking the code,
   seeing *that* test fail, and reverting;
 - updates any doc in `docs/` it affects, in the same PR.
@@ -84,10 +96,5 @@ Security issues: **no public issue**, see [SECURITY.md](SECURITY.md).
 
 ## Forking
 
-Forking is a supported outcome if your needs differ from this app's narrow
-scope. Point an AI coding assistant at the repo, have it read `CLAUDE.md`
-and `docs/`, and describe what you want; that's how this project was built.
-
-The MIT license covers the **code only**. The Offlog name, icon, wordmark
-and tagline are reserved; see [docs/brand.md](docs/brand.md) §10 before
-naming your fork.
+Forks are welcome under MIT, but the Offlog name, icon and tagline are
+reserved: read [docs/brand.md](docs/brand.md) §10 before naming yours.

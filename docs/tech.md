@@ -1,12 +1,12 @@
 # Offlog — Technical Documentation
 
-Reference for how Offlog is built and laid out, and the parts the code
-doesn't make obvious.
+How Offlog is built and laid out, and the parts the code doesn't make
+obvious.
 
 > Conventions and invariants: [CLAUDE.md](../CLAUDE.md) ·
 > Planned work: [roadmap.md](roadmap.md) ·
 > Why choices were made: [decisions.md](decisions.md) ·
-> Version history: [changelog.md](changelog.md) ·
+> Version history: [changelog.md](changelog.md) (don't duplicate it here or in README.md) ·
 > Pitch: [README.md](../README.md)
 
 **Contents:** [Stack](#stack) · [Architecture](#architecture) ·
@@ -14,11 +14,9 @@ doesn't make obvious.
 [Performance & Reliability](#performance--reliability) ·
 [Testing & Dev Workflows](#testing--dev-workflows) ·
 [How Sync Works](#how-sync-works) · [Theme System](#theme-system) ·
-[View Persistence](#view-persistence) · [Notifications](#notifications) · [Mobile (Android)](#mobile-android) ·
-[Desktop (Tauri)](#desktop-tauri) · [Website (offlog.io)](#website-offlogio) ·
-[Version History](#version-history)
-
----
+[View Persistence](#view-persistence) · [Notifications](#notifications) ·
+[Mobile (Android)](#mobile-android) · [Desktop (Tauri)](#desktop-tauri) ·
+[Website (offlog.io)](#website-offlogio)
 
 ## Stack
 
@@ -39,8 +37,6 @@ checking via `svelte-check --tsgo`; plain `typescript` stays on 6.x for
 svelte-check's peer range. Both ship a `tsc` and hoist order decides which
 lands in `.bin/`, so `npm run check` calls TypeScript 7 by explicit path.
 
----
-
 ## Architecture
 
 ```mermaid
@@ -51,17 +47,41 @@ flowchart LR
 ```
 
 Layer rules are in CLAUDE.md. All devices replicate through one server
-database: `offlog`, or `offlog-e-…` with a sync key (How Sync Works).
+database: `offlog`, or `offlog-e-…` with a sync key (see How Sync Works).
 
 - **Chunks.** Each shell is its own dynamic chunk: `phone/PhoneApp.svelte`
   on a phone, `desktop/desktopViews.ts` everywhere else. App.svelte awaits
   the desktop chunk before `ready` (the Tauri window never shows a half-built
   UI) and must reference those components only through it; a static import
   pulls them back into the main bundle.
-- **`public/pouchdb.js`** is PouchDB's `dist/pouchdb.min.js`; copy that file
-  on an upgrade, not the unminified one.
+- **`public/pouchdb.js`** is PouchDB's `dist/pouchdb.min.js`; on an upgrade
+  copy that file, not the unminified one.
 - **Search** (`searchAllTasks()`): archived tasks of active projects come
   last; those of archived projects never. A leading `#` searches tags only.
+- **Focus** ranks with `shared/focusRank.ts` on both shells.
+- **Agenda month dots** follow Settings → Display → Calendar dots
+  (`offlog_calendar_dots`, per device, `priority` by default): priority or
+  the task's space color, through `shared/calendarDots.ts` on both shells.
+  Desktop day-cell title chips get the space dot too.
+- **Overdue** has Move all to today and Complete all on both shells (phone
+  Overdue screen, desktop Agenda's Overdue group), one implementation in
+  `shared/overdueActions.ts`. Move skips repeating tasks (their due date
+  anchors the next repeat); Complete moves each task to its last status like
+  ticking it (one-status projects skipped). Each offers one Undo for exactly
+  the tasks written.
+
+### Dates (`utils.ts`, `today.ts`)
+
+- `fmtDay` is the one UI date style ("Wed 30 Sep", year only when not this
+  year); phone `shortDate()` (`phone/format.ts`) matches it.
+- All date-only logic goes through `localDateStr()`. Never
+  `toISOString().slice(0, 10)` for a calendar day: it shifts to UTC.
+- **Day rollover.** Views stay mounted across midnight, so anything labeled
+  or grouped by "today" reads the `today` store, never a date captured at
+  mount. The store re-arms a timeout to local midnight (calendar fields, so
+  DST days work) and re-checks on `visibilitychange`, `focus` and `resume`,
+  since timers stall in sleep. Templates pass `$today` into the due helpers'
+  optional `today` argument; query-driven screens reload via `onNewDay()`.
 
 ### Phone shell
 
@@ -69,27 +89,17 @@ database: `offlog`, or `offlog-e-…` with a sync key (How Sync Works).
 never in the Tauri window: four tabs (Home, Today, Agenda, Search), each a
 stack of screens.
 
-- **Landscape** (`(orientation: landscape) and (max-height: 500px)`): both
-  ends keep the same margin, clear of the camera hole (`--side`); pages keep
-  one column, at most 760px (`--p-col`), sheets 600px. The Board alone uses
-  the width: its statuses sit side by side (`phone/sideways.ts`).
-- **Note editor chunk.** CodeMirror (~0.5 MB) is a third chunk, prefetched
-  1.5 s after mount (`phone/noteEditor.ts`). Nothing on the phone path may
-  import `MarkdownEditor.svelte` statically.
+- **Screens.** Only the top screen is mounted; state it wants back lives on
+  its stack entry via `nav.memo()`. Spaces, tags and Fields are managed in
+  `phone/settings/organize/`, never the desktop manager overlays.
 - **Back.** Every pushed screen owns one `modalStack` history entry (LIFO
-  with overlays). At Home's root it calls `CapApp.minimizeApp()`, never
-  `exitApp()` (cold start next time). With nothing open on Home, Back goes
-  to the system (`toggleBackButtonHandler`; Android 13+, never under App
-  Lock) for predictive back. `scripts/patch-capacitor-app.js` (postinstall)
-  wraps the plugin's switch in `runOnUiThread` until upstream does. Trust
+  with overlays). At Home's root Back calls `CapApp.minimizeApp()`, never
+  `exitApp()` (that means a cold start next time). With nothing open on
+  Home, Back goes to the system (`toggleBackButtonHandler`; Android 13+,
+  never under App Lock) for predictive back. `scripts/patch-capacitor-app.js`
+  (postinstall) wraps the plugin's switch in `runOnUiThread`. Trust
   `openLayers` over `canGoBack`: Chrome hides history entries pushed without
   a gesture.
-- **Screens.** Only the top screen is mounted; state it wants back lives on
-  its stack entry via `nav.memo()`. Dates show via `phone/format.ts`
-  `shortDate()`. Spaces, tags and Fields are managed in
-  `phone/settings/organize/`, never the desktop manager overlays.
-- **Board/List** is per device (`offlog_phone_view_<projectId>`, first open
-  follows `default_view`); the phone never writes the synced `default_view`.
 - **Routing.** Widget and notification jumps use `nav.navigate()`, which
   waits for `closeAll()`'s history jump before pushing. Widget deep links
   (`com.offlog.app://focus|quickadd|dashboard|agenda|project`) arrive via
@@ -97,36 +107,41 @@ stack of screens.
   is queued until the shell has mounted. Android's Share menu (`ACTION_SEND`,
   text only) comes the same way: `MainActivity` rewrites it as
   `com.offlog.app://share`, and `share.ts` makes the Quick Add draft.
-- **Undo.** Reversible actions act at once with an Undo snackbar; confirms
-  only for deleting a project, deleting for good, emptying the bin, clearing
-  History. A second Undo merges into a live one. A write with no Undo of its
-  own (field edit, step tick, Focus picks) calls `nav.sealUndo()`, so no
-  Undo can reach past it and revert it. "Move all to today" skips repeating
-  tasks (their due date anchors the next repeat).
-- **Rows.** Cross-project rows (`TaskCard`) finish through the project
-  list's `toggleDone`, so haptic, snackbar and Undo match; holding one opens
+- **Board/List** is per device (`offlog_phone_view_<projectId>`; first open
+  follows `default_view`). The phone never writes the synced `default_view`.
+- **Undo.** Reversible actions act at once with an Undo snackbar. Confirms
+  only for deleting a project, deleting for good, emptying the bin and
+  clearing History. A second Undo merges into a live one. A write with no
+  Undo of its own (field edit, step tick, Focus picks) calls
+  `nav.sealUndo()`, so no Undo can reach past it and revert it.
+- **Rows.** Cross-project rows (`TaskCard`) finish through the project list's
+  `toggleDone`, so haptic, snackbar and Undo match; holding one opens
   `CardMenuSheet` via `TaskMenu`.
-- **Sheets** are `Sheet.svelte` (`closeOnBack` consumer, z-index 650);
-  confirms are `ConfirmSheet.svelte` (raised, 700). `ConfirmDialog` is
-  desktop-only.
-- **Styles.** `phone.css`, scoped under `.phone-shell`/`.psheet`. Grid
-  tokens: `--p-edge` 16px, `--p-in` 16px, `--p-lead` 34px; gaps
-  `--p-gap-s/m/l` 8/16/24. Screen-only margins use
-  `:not(:where(.psheet .x))` so a component's own rule wins; the `.i` icon
-  rule stays at two classes.
-- Focus ranks with `shared/focusRank.ts`, the same scoring as desktop.
-
----
+- **Sheets** are `Sheet.svelte` (`closeOnBack` consumer, z-index 650),
+  confirms `ConfirmSheet.svelte` (raised, 700); `ConfirmDialog` is desktop-only.
+- **Landscape** (`(orientation: landscape) and (max-height: 500px)`): both
+  ends keep the same margin, clear of the camera hole (`--side`); pages keep
+  one column, at most 760px (`--p-col`), sheets 600px. Only the Board uses
+  the width: its statuses sit side by side (`phone/sideways.ts`).
+- **Note editor chunk.** CodeMirror (~0.5 MB) is a third chunk, prefetched
+  1.5 s after mount (`phone/noteEditor.ts`). Nothing on the phone path may
+  import `MarkdownEditor.svelte` statically.
+- **Styles.** `phone.css`, scoped under `.phone-shell`/`.psheet`. Grid tokens:
+  `--p-edge` 16px, `--p-in` 16px, `--p-lead` 34px; gaps `--p-gap-s/m/l`
+  8/16/24. Screen-only margins use `:not(:where(.psheet .x))` so a
+  component's own rule wins; the `.i` icon rule stays at two classes.
 
 ## Source File Map
 
-Paths relative to `offlog-app/`. Only files with a rule attached get a note.
+Paths relative to `offlog-app/`. A note marks files with a rule attached;
+the rest are listed by name.
 
 ```
 src/
-  App.svelte          Root: view routing, shortcuts, undo toasts, lock gate
+  App.svelte          Root: view routing, shortcuts, undo toasts, lock gate, deep links
   app.css             All color tokens (light + dark)
   config.ts           Settings in localStorage + secure sync credentials
+  quickadd.ts         Entry of quickadd.html, the Windows Quick Add window
   main.ts, vite-env.d.ts
 
   lib/
@@ -141,9 +156,10 @@ src/
         projects.ts         Project reads, create, edit, status-list changes; never imports tasks.ts
         projectCascade.ts   Project operations that rewrite its tasks (template, delete, archive, remove status)
         projectMeta.ts      Saved filters and project notes (meta:filter:, meta:note:)
-        spaces.ts, customFields.ts, syncHost.ts, focus.ts (meta:focus + Focus picker)
+        focus.ts            meta:focus and the Focus picker
         seed.ts             First-run seed, wipeAndReseed, clearing an untouched seed before pairing
         tombstone.ts        tombstone(): the bare purge revision
+        spaces.ts, customFields.ts, syncHost.ts
       sync.ts, encryptedFetch.ts, tags.ts, stats.ts, maintenance.ts
     store.ts          The only reactive state layer
     watch.svelte.ts   watch(deps, body): runs body before paint when deps change
@@ -154,15 +170,17 @@ src/
     lockThrottle.ts   Wrong-PIN count and pause, in localStorage (a restart resets neither)
     confirm.ts        confirmAction(): desktop ConfirmDialog or phone ConfirmSheet answers
     discovery.ts, pairingCode.ts   mDNS discovery, pairing handshake and code entry
-    pairingQr.ts                   what the pairing QR holds (drawn with `qr`, read with `jsqr`; `qr`'s own reader misses tilted codes)
+    pairingQr.ts      What the pairing QR holds (drawn with `qr`, read with `jsqr`; `qr`'s own reader misses tilted codes)
     focusLock.ts      The day's Focus commitment, as this device's views read it
     focusSync.ts      Shares it between devices through the meta:focus doc
+    quickCreate.ts    Quick Add's form result → task; shared by the panel and the Windows window
     logFormat.ts      log: docs → plain English for History; isRealDiff()
     nlpParse.ts       parseQuickAdd(): local regex parsing, no network
     haptics.ts        Single gate for every haptic call
     demoSeed.ts       Demo workspace for `npm run build:demo`; compiled out otherwise
-    types, utils, theme, motion, focusTrap, notifications, autoBackup, attachments,
-    today, undoToast, tagColors, spaceIcons, launch, constants .ts
+    Android-only: localNetwork, focusCard, todayWidget, share, launch .ts
+    types, utils, theme, motion, modalHold, focusTrap, notifications, autoBackup,
+    attachments, today, undoToast, tagColors, spaceIcons, constants .ts
 
     shared/           Pieces both shells use
       iconPaths.ts        The one icon set: one shape per meaning, never redrawn per shell
@@ -170,21 +188,27 @@ src/
       savedFilters.ts     The only access path to saved filters (meta:filter:)
       markdownLiveView.ts linkUrlAt() opens http(s) only
       ProjectNote.svelte  A project's note: load, autosave, follow other devices
-      MarkdownEditor, AppearanceSettings, TaskHistoryPanel .svelte; focusRank, mark,
-      conflictFormat, conflictPrompt, shareFile, settingsHelpers, taskHelpers .ts
+      MarkdownEditor, AppearanceSettings, TaskHistoryPanel .svelte; calendarDots,
+      conflictFormat, conflictPrompt, focusRank, mark, overdueActions, parsedSegments,
+      projectGroups, settingsHelpers, shareFile, stepOrder, taskHelpers .ts
 
     desktop/          Desktop only; the phone path never imports from here
       desktopViews.ts     The views as one chunk; imported dynamically only
       TitleBar.svelte     Windows app only; portal.ts moves sidebar parts into it
+      nativeFeel.ts       Windows app only: keeps browser habits (reload etc.) out of it
       openWebLink.ts      On Windows via the open_web_link command (http(s) only)
       AppLock.svelte      PIN lock; Escape must not dismiss it
       ConfirmPinGate.svelte  Proves the current PIN before changing or removing it
-      CardDetail.svelte + carddetail/, SettingsPanel.svelte + settings/
+      CardDetail.svelte + carddetail/  one .svelte per block (ActionsMenu, AttachmentsBlock, ChecklistBlock,
+          CustomFieldsBlock, ExtrasSection, FieldRows, LinkedBlock, RepeatReminderBlock, StatusPills, TagsField)
+      SettingsPanel.svelte + settings/  SettingsHome, a *Settings.svelte per category (categories.ts),
+          five *Modal.svelte, state classes (*.svelte.ts; see below the map)
       Sidebar, DashboardView, FocusView, KanbanBoard, ListView, AgendaView, FilterBar,
-      TimeTravelView, QuickAdd + QuickAddForm, QuickAddWindow (+ quickWindow.ts), GlobalSearch, TrashView, SpaceManager, TagManager,
-      CustomFieldManager, ArchivedProjectsManager, CustomSelect (replaces every
-      <select>), CalendarPicker, TimePicker, ConfirmDialog, NamePrompt, UpdateModal,
-      PinStar, NotesPanel .svelte; commands.ts, updateChecker.ts
+      TimeTravelView, QuickAdd, QuickAddForm, QuickAddWindow, GlobalSearch, TrashView,
+      SpaceManager, TagManager, CustomFieldManager, ArchivedProjectsManager, CustomSelect
+      (replaces every <select>), CalendarPicker, TimePicker, ConfirmDialog, NamePrompt,
+      UpdateModal, PinStar, NotesPanel, PairingQr, OpenFileNotice, PrintSheet .svelte;
+      commands, openNotice, printGroups, quickWindow, updateChecker .ts
 
     phone/            Phone shell; own chunk
       PhoneApp.svelte     Tabs, stacks, nav bar, +, snackbar, keyboard handling
@@ -193,21 +217,26 @@ src/
                           setting behaves as on desktop
       One .svelte per screen/sheet (Home, TaskScreen, …); PhoneLock, Welcome, Sheet,
       ConfirmSheet, TaskCard, TaskMenu, TopBar, Wheel, TimeWheels, Month; phone.css
+      Helpers: format, icons, livingHero, noteEditor, sideways, fabScroll, holdTip,
+      presets, rowMotion, openLink .ts
       project/ quickadd/ task/ settings/ agenda/   Per-screen sheets, pages, helpers
 ```
 
-`CardDetail` and `SettingsPanel` own the class rules several children share as
-`:global()` under a wrapper of theirs (`.detail-content`, `.settings-modals`;
-ExtrasSection owns `.extras-panel` for the More details blocks); a rule only
-one child uses lives in that child (CLAUDE.md, "Splitting a component's
-markup"). Settings' modals (ConnectDeviceModal, ConflictsModal,
-MaintenanceModal, ImportPreviewModal, RecoveryCodeModal) stay mounted while
-Settings is open and show themselves. A tab's state and handlers live in a
-`settings/*.svelte.ts` class (displayPrefs, appLockSettings, backupSettings,
-syncStatus, advancedTools, lazyModal); a task's staged attachments in
-`carddetail/attachmentDraft.svelte.ts`.
+Windows Rust (`offlog-desktop/src-tauri/src/`): `lib.rs` (tray, window,
+supervision, commands), `sync_host.rs`, `pairing.rs`, `discovery.rs`,
+`snap_layout.rs`, `debug_capture.rs`, `secure_storage.rs` (DPAPI-encrypted
+sync password), `main.rs`.
 
----
+**Split components.** `CardDetail` and `SettingsPanel` own the class rules
+several children share, as `:global()` under a wrapper of theirs
+(`.detail-content`, `.settings-modals`; ExtrasSection owns `.extras-panel`
+for the More details blocks). A rule only one child uses lives in that child
+(CLAUDE.md, "Splitting markup into children"). Settings' modals (Conflicts,
+ConnectDevice, ImportPreview, Maintenance, RecoveryCode) stay mounted while
+Settings is open and show themselves. A tab's state and handlers live
+in a `settings/*.svelte.ts` class (displayPrefs, appLockSettings,
+backupSettings, syncStatus, advancedTools, lazyModal); a task's staged
+attachments in `carddetail/attachmentDraft.svelte.ts`.
 
 ## Data Model
 
@@ -219,8 +248,12 @@ One PouchDB database, `offlog`. The `_id` prefix is the document type.
 | `project:` | ProjectDoc | `space_id`, `name`, `columns[]`, `default_view`, `archived` |
 | `task:` | TaskDoc | `project_id`, `column_id`, `title`, `body`, `priority`, `due_date`, `tags`, `deleted`, `archived` |
 | `log:` | LogDoc | `ts`, `source`, `source_id`, `ref`, `action`, then `field`/`from`/`to` or `diffs` |
-| `meta:` | `meta:custom_fields` (field definitions), `meta:sync-host` (hosting PC's name), `meta:filter:<projectId>:<name>` (one saved filter each), `meta:note:<projectId>` (a project's note), `meta:focus` (today's Focus picks; a conflict settles itself, the later pick wins) | `fields[]`; `device_id`, `name`; `project_id`, `name`, `deleted`, filter fields; `project_id`, `body`; `date`, `taskIds[]` |
 | `tag:` | Tag color override | `tag`, `color` |
+| `meta:custom_fields` | Field definitions | `fields[]` |
+| `meta:sync-host` | Hosting PC's name | `device_id`, `name` |
+| `meta:filter:<projectId>:<name>` | One saved filter | `project_id`, `name`, `deleted`, filter fields |
+| `meta:note:<projectId>` | A project's note | `project_id`, `body` |
+| `meta:focus` | Today's Focus picks; a conflict settles itself, the later pick wins | `date`, `taskIds[]` |
 
 ### Rules
 
@@ -229,17 +262,15 @@ ordering, `column_id` and the prefixes. In addition:
 
 - **Missing status.** A task whose status was removed elsewhere shows under
   the first status (`shownColumnId`) until Repair or a move.
-- **Recycle bin** retention clears tasks binned over 3 months ago
-  (`TASK_RETENTION_MONTHS`).
-- **`meta:sync-host`** is written only when the host's name changes, with no
-  History entry.
-- **Saved filters** are their own docs (a filter save can't collide with a
-  status edit). Deleting sets `deleted: true`, so an old
-  `offlog_saved_filters_<id>` localStorage copy can't bring it back;
+- **Recycle bin** clears tasks binned over 3 months ago (`TASK_RETENTION_MONTHS`).
+- **`meta:sync-host`** is written only when the host's name changes, no History.
+- **Saved filters** are their own docs, so a filter save can't collide with
+  a status edit. Deleting sets `deleted: true`, so an old
+  `offlog_saved_filters_<id>` localStorage copy can't bring it back.
   `deleteProject` removes them.
-- **Project notes** are their own doc too, for the same reason. A read that
-  fails must surface, never count as empty: an empty note would be saved over
-  the real one. `deleteProject` removes it; archiving keeps it.
+- **Project notes** are their own doc for the same reason. A read that fails
+  must surface, never count as empty: an empty note would be saved over the
+  real one. `deleteProject` removes it; archiving keeps it.
 - **Archive.** Archiving a project archives its open tasks with
   `archivedWithProject: true`; un-archiving restores exactly those.
 - **History** is best-effort, excerpted, kept 6 months
@@ -248,14 +279,13 @@ ordering, `column_id` and the prefixes. In addition:
   name only) and the action still resolves. Strings over 120 characters in
   `from`/`to`/`diffs` are stored as 120 characters + `…` and flagged
   `changed: true`; readers must use `isRealDiff()`, not compare excerpts.
-  Older entries may hold full bodies, so views always show a notes change as
+  Some entries hold full bodies, so views always show a notes change as
   "Notes updated", never its text.
-- **Priority** is `1` low, `2` medium, `3` high. **Pinned** always sorts to
-  the top.
+- **Priority** is `1` low, `2` medium, `3` high. **Pinned** sorts to the top.
 - **Source** is the writing device's name, for History (default: the
-  device's own, set by `initDeviceName()` before sync starts). Writes read
-  it fresh via `currentSource()`; caching it at import stamps the default
-  and misses renames.
+  device's own, set by `initDeviceName()` before sync starts). Writes read it
+  fresh via `currentSource()`; caching it at import stamps the default and
+  misses renames.
 
 ### Fields with behavior attached
 
@@ -263,22 +293,22 @@ ordering, `column_id` and the prefixes. In addition:
   task per series. Finishing moves it back to the first status with the due
   date advanced from the *original* date, computed from the task as edited in
   that save. `repeat_day` brings a monthly task back to its own day after a
-  short month, `snoozed_from` keeps a Snooze or Tomorrow out of the next reminder, and
-  `last_done` tells Focus it was finished today. Undo restores everything in
-  `COMPLETION_FIELDS`, not just the status.
+  short month; `snoozed_from` keeps a Snooze or Tomorrow out of the next
+  reminder; `last_done` tells Focus it was finished today. Undo restores
+  everything in `COMPLETION_FIELDS`, not just the status.
 - **Attachments.** Bytes live in the task's `_attachments`, so they
   replicate with it; `TaskAttachment` holds metadata only, and its `key` is
   not the filename (two files can share one). 10 MB per file, 10 per task.
   Photos are downscaled to ~1600px and re-encoded as JPEG; PNG stays PNG,
   downscaled only when larger, else kept byte for byte.
-  - Opening: Android shares from cache. On desktop the file name opens it
-    (`open_attachment`: copy to `<app cache>/open-attachments/<random>/`,
-    ShellExecute; copies older than an hour cleared at each open, all at
-    start-up, `-dev` folder for debug builds; first use asks once through
-    `OpenFileNotice` (`askOpenFile()`, mounted at the App root), flag
-    `offlog_attachment_open_notice_off`) and Save a copy (save dialog). A blob
-    `<a download>` works only in a browser.
-  - Android shares go through `shareViaCache()`: one `cache/share/` folder,
+  - **Desktop open.** Clicking the file name runs `open_attachment`: copy to
+    `<app cache>/open-attachments/<random>/` and ShellExecute it. Copies
+    older than an hour are cleared at each open, all of them at start-up;
+    debug builds use a `-dev` folder. First use asks once through
+    `OpenFileNotice` (`askOpenFile()`, mounted at the App root; flag
+    `offlog_attachment_open_notice_off`). Save a copy uses the save dialog.
+    A blob `<a download>` works only in a browser.
+  - **Android** shares through `shareViaCache()`: one `cache/share/` folder,
     emptied before each share, so at most the latest shared file stays
     (deleting right after the share would break apps that read later).
   - The filename can arrive over sync or from an edited backup, so
@@ -288,11 +318,9 @@ ordering, `column_id` and the prefixes. In addition:
   added from; the reverse is computed at read time (PouchDB can't write two
   docs atomically).
 - **Blocked by** (`blocked_by[]`): directional (the desktop shows both kinds
-  in one Linked tasks block); a blocker's done-ness uses the
-  positional rule, so it can't drift. A deleted blocker, or one in an archived
-  project, no longer blocks.
-
----
+  in one Linked tasks block). A blocker's done-ness uses the positional rule,
+  so it can't drift. A deleted blocker, or one in an archived project, no
+  longer blocks.
 
 ## Performance & Reliability
 
@@ -303,20 +331,26 @@ Scale-sensitive read paths: `getDashboardData()`, `getTasksForProject()`,
   `getLogsForTask()`: logs aren't cached and a scan grows with the changelog
   (5 ms vs 5.4 s at 100,000 logs). `getTasksForProject()` filters the task
   cache instead (<1 ms; a Mango index would rebuild on first use, 116 s at
-  20,000 tasks). Leave `_design/idx-type-project` (older builds, never
-  queried) in place: design docs replicate, so deleting it would ping-pong.
+  20,000 tasks). Leave `_design/idx-type-project` (created by older builds,
+  never queried) in place: design docs replicate, so deleting it would
+  ping-pong.
 - **Task cache.** `getAllTasksRaw()` caches the full task scan for search,
   dashboard, agenda and tag autocomplete. Each invalidation bumps a
   generation; a reload marks the cache current only if none landed while it
   read.
 - **Change feed.** `subscribe()` shares one live feed (opened with the first
-  subscriber, closed with the last). Cache invalidates per change;
+  subscriber, closed with the last). The cache invalidates per change;
   subscribers fire once per 50 ms quiet period. A dead feed restarts after
   2 s and notifies everyone (the gap's changes were never delivered).
 
 **Integrity check** (`checkIntegrity()`, ten issue types; list in
 `db/maintenance.ts`).
 
+- It reads every doc except `log:` in two `allDocs` range scans
+  (`conflictBearingRows()`, `db/sync.ts`). Don't narrow it to a per-prefix
+  allowlist: the conflict pass shares those rows and would miss conflicts the
+  sync badge counts (e.g. `meta:custom_fields`). `log:` ids have a random
+  suffix, so they can't conflict.
 - Repairs of a reference to something missing are skipped while sync is
   running or has never completed (`WAITS_FOR_SYNC`): the doc may not have
   arrived yet.
@@ -327,25 +361,21 @@ Scale-sensitive read paths: `getDashboardData()`, `getTasksForProject()`,
   conflicts.
 - Repair has no undo, so it asks first via `MaintOptions.confirmRepair` (a
   callback, since db/ never imports UI).
-- `checkIntegrity()` reads every doc except `log:` in two `allDocs` range
-  scans (`conflictBearingRows()`, `db/sync.ts`). Don't narrow it to a
-  per-prefix allowlist: the conflict pass shares those rows and would miss
-  conflicts the sync badge counts (e.g. `meta:custom_fields`). `log:` ids
-  have a random suffix, so they can't conflict.
 
-**Maintenance run.** `runMaintenanceSteps()`: check → repair → prune history
-→ prune trash → compact, via `onStep`. `isCancelled` is polled between
-steps; a running step always finishes.
+**Maintenance run.** `runMaintenanceSteps()`: check → repair → prune
+history → prune trash → compact, reported via `onStep`. `isCancelled` is polled between steps; a
+running step always finishes.
 
 - Compaction runs once per database ever (`offlog_compacted`): the db uses
-  `auto_compaction`, so the pass is only for older databases. It is costly
-  (walks the feed from seq 0) and can starve the main thread for minutes.
+  `auto_compaction`, so the pass only matters for databases created without
+  it. It is costly (walks the feed from seq 0) and can starve the main
+  thread for minutes.
 - Every purge writes a bare `{_id, _rev, _deleted: true}` tombstone
-  (`tombstone()` in `db/entities/tombstone.ts`); a deleted revision that keeps fields
-  keeps attachment digests alive and replicates the deleted content.
+  (`tombstone()`, `db/entities/tombstone.ts`). A deleted revision that keeps
+  fields keeps attachment digests alive and replicates the deleted content.
 
-**Automatic backup** (`autoBackup.ts`). At most every ~20 h, the same JSON as
-a manual export, to app-private storage (desktop
+**Automatic backup** (`autoBackup.ts`). At most every ~20 h, the same JSON
+as a manual export goes to app-private storage (desktop
 `appDataDir()/auto-backups/`, Android `Directory.Data`; none on web). Newest
 7 kept. Plain unencrypted JSON, on-device, never uploaded.
 
@@ -354,7 +384,7 @@ a manual export, to app-private storage (desktop
 - It reads through the app's own `db`: a second `PouchDB('offlog')` shares
   the IndexedDB connection, and closing it breaks the app until restart.
 - `readAutoBackup()` takes only a name matching the copies' pattern, never a
-  path; the Windows app may read text files only inside
+  path. The Windows app may read text files only inside
   `$APPDATA/auto-backups` and `$APPDATA/auto-backups-dev`
   (`fs:allow-read-text-file`). Debug builds use `auto-backups-dev` so the
   rotation can't push out the installed app's copies.
@@ -371,45 +401,29 @@ a manual export, to app-private storage (desktop
   edited file and would hard-delete across devices). Attachments over
   `ATTACHMENT_MAX_BYTES` or past `ATTACHMENT_MAX_PER_TASK` are dropped.
 
-### Shared utilities (`utils.ts`)
-
-- `fmtDay` is the one UI date style ("Wed 30 Sep", year only when not this
-  year); phone `shortDate()` matches it.
-- All date-only logic goes through `localDateStr()`. Never
-  `toISOString().slice(0, 10)` for a calendar day — it shifts to UTC.
-- **Day rollover (`today.ts`).** Views stay mounted across midnight, so
-  anything labeled or grouped by "today" reads the `today` store, never a
-  date captured at mount. It re-arms a timeout to local midnight (calendar
-  fields, so DST days work) and re-checks on `visibilitychange`, `focus` and
-  `resume`, since timers stall in sleep. Templates pass `$today` into the due
-  helpers' optional `today` argument; query-driven screens reload via
-  `onNewDay()`.
-
----
-
 ## Testing & Dev Workflows
 
-Test conventions: CLAUDE.md's Testing section.
+Test conventions: CLAUDE.md's Testing section. From `offlog-app/`:
 
-- `tests/setup.ts` shims the `PouchDB` global, an in-memory `localStorage`
-  (Node's shadows jsdom's), `Element.animate`, `matchMedia`, `scrollIntoView`.
-- `npm run bench` (`perf.bench.ts`, `scale.bench.ts`) is not a CI gate;
-  `perfGuard.test.ts` is.
-- `npm run coverage` (`@vitest/coverage-v8`) prints per-file line/branch
-  coverage of `src/` and writes `coverage/` (gitignored); not a CI gate.
+| Command | What it is |
+|---|---|
+| `npm test` | vitest; `tests/setup.ts` shims the `PouchDB` global, an in-memory `localStorage` (Node's shadows jsdom's), `Element.animate`, `matchMedia`, `scrollIntoView` |
+| `npm run bench` | `perf.bench.ts`, `scale.bench.ts`; not a CI gate (`perfGuard.test.ts` is) |
+| `npm run coverage` | `@vitest/coverage-v8`: per-file line/branch coverage of `src/`, writes `coverage/` (gitignored); not a CI gate |
 
 ### CI (`.github/workflows/`)
+
+Jobs that set up Node use Node 26. All but `release.yml` cancel superseded
+runs on the same ref.
 
 | Workflow | Runs on | Does |
 |---|---|---|
 | `ci.yml` | `offlog-app/**` | version check, type-check, zero-warning build (`svelte.config.js` makes warnings errors under `CI`), tests |
-| `desktop-ci.yml` | `src-tauri/**`, NyxDB fetch script, `scripts/phase0-repro/**`, the sync-encryption files, `package-lock.json` (not all of `offlog-desktop/**`, on purpose) | edit-replication check and encrypted-sync e2e against real NyxDB, then release `cargo build` |
+| `desktop-ci.yml` | `src-tauri/**`, `setup/**`, NyxDB fetch script, `scripts/phase0-repro/**`, the sync-encryption files, `package-lock.json` (deliberately not all of `offlog-desktop/**`) | edit-replication check and encrypted-sync e2e against real NyxDB, release `cargo build`, then the Setup window's `cargo test` |
 | `codeql.yml` | any non-docs change + weekly | JS/TS, Rust, Actions; build-mode `none` |
-| `codeql-android.yml` | `android/**`, `capacitor.config.ts`, `package-lock.json` + weekly | Java/Kotlin via `compileDebugJavaWithJavac --no-build-cache` (a cached compile runs no javac); JDK must install *before* CodeQL init, or the extractor sees nothing. `node_modules` excluded in `.github/codeql/codeql-config.yml` |
-| `release.yml` | `vX.Y.Z` tag | version/type/tests first; then APK (refuses without the release keystore; never debug-signed) and, after the encrypted-sync e2e and an updater-key check, the Windows installers; all to a draft Release |
+| `codeql-android.yml` | `android/**`, `capacitor.config.ts`, `package-lock.json` + weekly | Java/Kotlin via `compileDebugJavaWithJavac --no-build-cache` (a cached compile runs no javac). The JDK must install *before* CodeQL init, or the extractor sees nothing. `node_modules` excluded in `.github/codeql/codeql-config.yml` |
+| `release.yml` | `vX.Y.Z` tag | version/type/tests first; then the APK (refuses without the release keystore; never debug-signed) and, after the encrypted-sync e2e and an updater-key check, the Windows installers; all to a draft Release |
 | `pages.yml`, `release-published.yml` | see Website | |
-
-All but `release.yml` cancel superseded runs on the same ref.
 
 ### Windows distribution
 
@@ -417,25 +431,25 @@ All but `release.yml` cancel superseded runs on the same ref.
   Why: decisions.md ("Windows code signing"); winget plan: roadmap.md.
 - The **updater** has its own signing key (generated once, stored only as a
   GitHub Actions secret), unrelated to code signing.
-- It reads `releases/latest/download/latest.json`: a draft is invisible to
-  it, and for a few minutes after publishing GitHub's redirect may still
-  point at the previous tag (propagation, not caching; no throttle in
-  `checkForUpdate()`).
+- The updater reads `releases/latest/download/latest.json`. A draft is
+  invisible to it, and for a few minutes after publishing GitHub's redirect
+  may still point at the previous tag (propagation, not caching; no throttle
+  in `checkForUpdate()`).
 
 ### Generating test data
 
-All seed scripts run in the DevTools console.
+Seed scripts (`offlog-app/scripts/`) run in the DevTools console.
 
-- **`scripts/seed-scenario.js`**: every feature, random messy content.
-- **`scripts/seed-demo.js`**: deterministic demo data for screenshots
-  (`WIPE_EXISTING` defaults to `false`).
-- **`npm run build:demo`** (`VITE_DEMO_DATA=1`): a fresh install fills itself
-  with the demo workspace; debug APKs come from it.
-- **`scripts/seed-full.js`**: every feature to **exact** counts (`TARGET`
-  block). `WIPE_EXISTING` defaults to **true**. Never serve it from
-  `public/`: writing there (or running build/vitest) with the dev server up
-  reloads the page mid-run.
-- **Smaller**: write to `new PouchDB('offlog')` (`column.id`, never the
+| Source | Gives | Wipes first (`WIPE_EXISTING`) |
+|---|---|---|
+| `seed-scenario.js` | every feature, random messy content | no |
+| `seed-demo.js` | deterministic demo data for screenshots | no |
+| `seed-full.js` | every feature to **exact** counts (`TARGET` block) | **yes** |
+| `npm run build:demo` | a fresh install fills itself with the demo workspace (`demoSeed.ts`, `VITE_DEMO_DATA=1` via `.env.demo`); debug APKs come from it | — |
+
+- Never serve `seed-full.js` from `public/`: writing there (or running
+  build/vitest) with the dev server up reloads the page mid-run.
+- **Smaller sets**: write to `new PouchDB('offlog')` (`column.id`, never the
   column object), then reload.
 
 ### Resetting to a fresh state
@@ -446,26 +460,27 @@ Do this after any real test round.
   only). `-IncludeRelease` also wipes the installed app's host config, NyxDB
   data and log; only when confirmed disposable.
 - **Web**: `new PouchDB('offlog').destroy().then(() => localStorage.clear())`,
-  then reload. PouchDB alone leaves `offlog_seeded` and a zero-spaces state
-  no real install has.
+  then reload. Destroying PouchDB alone leaves `offlog_seeded` and a
+  zero-spaces state no real install has.
 - **Android**: `adb shell pm clear com.offlog.app.debug`, or reinstall.
 - **Automatic backups** live outside PouchDB and survive `destroy()`.
 
 ### Debugging sync discovery
 
 `offlog-desktop/mdns-browse/` (`npm install && node browse.js`) prints the
-`_offlog._tcp` hosts it sees: separates a discovery problem from a pairing or
-replication one.
-
----
+`_offlog._tcp` hosts it sees. It separates a discovery problem from a
+pairing or replication one.
 
 ## How Sync Works
 
 Every device holds a full copy; the optional server is just another copy.
 `startSync()` opens live bidirectional replication; remote changes fire
 `.changes()` and `store.ts` reloads. On Android, `resume` restarts sync
-(`syncOnResume()`): a long background grows PouchDB's backoff to 5–10
-minutes with no `offline` event.
+(`syncOnResume()`): a long time in the background grows PouchDB's backoff to
+5–10 minutes with no `offline` event.
+
+**Sync state** (`syncState`): `lastSynced` persists; offline is its own
+status, not an error; `describeSyncError()` makes errors readable.
 
 **Conflicts.** Both revisions survive; PouchDB picks a deterministic winner
 and the loser stays a live branch until each losing revision is removed.
@@ -478,60 +493,56 @@ and the loser stays a live branch until each losing revision is removed.
   statuses go before the chosen side's last (`mergeColumns`) and extra
   fields are kept, since tasks use them. A status deleted on one side can
   come back; nothing is lost.
+- **Phantom conflicts** (made by NyxDB before v0.1.7; decisions.md):
+  `removePhantomConflicts()` runs once per device and removes a losing leaf
+  only if the server's history of the shown version lists it; marked done
+  (`offlog_phantom_cleanup_v1`) only after every conflicting doc is checked.
 
 **End-to-end encryption.** With a sync key (`offlog_sync_key`, 32 bytes,
-base64, from the PC), the remote PouchDB gets `fetch: encryptedFetch(...)`
-and the database is `encryptedDbName(key)` (`offlog-e-` + 16 hex of SHA-256
-of the key, same in `sync_host.rs`); without one, the readable `offlog`
-(older PC or hand-set server).
+base64, from the PC), the remote PouchDB gets `fetch: encryptedFetch(...)` and the database is
+`encryptedDbName(key)` (`offlog-e-` + 16 hex of SHA-256 of the key, same in
+`sync_host.rs`). Without a key it is the readable `offlog` (a hand-set
+server or a PC without a key).
 
-- The fetch rewrites `_bulk_docs`, `_revs_diff`, `_bulk_get`, `_changes`,
-  `_all_docs` and single-doc/attachment reads, and seals `_local/`
-  checkpoints (`sealLocal`; one that won't open reads as 404, so comparison
-  restarts). `_design/` docs are encrypted like any other. Only the server
-  root (its uuid feeds the replication id) and the database's info and
-  create request pass through. Docs are sealed one at a time.
-- `syncCrypto.ts` derives five keys by HKDF:
+- **What the fetch covers.** It rewrites `_bulk_docs`, `_revs_diff`,
+  `_bulk_get`, `_changes`, `_all_docs` and single-doc/attachment reads, and
+  seals `_local/` checkpoints (`sealLocal`; one that won't open reads as
+  404, so comparison restarts). `_design/` docs are encrypted like any
+  other. Only the server root (its uuid feeds the replication id) and the
+  database's info and create request pass through. Docs are sealed one at a
+  time.
+- **Keys.** `syncCrypto.ts` derives five keys by HKDF, among them:
   - **ids**: `x:` + base64url(iv ‖ AES-GCM(id)), iv = HMAC(id)[0..12].
     Deterministic, so revisions match and any device can reverse a server
     id; only the exact spelling opens (a loose twin would alias a real doc).
   - **documents**: `{_id, _rev, _deleted?, _revisions?, _attachments?, e}`,
-    `e` sealing `{i: id, d: body, a: {name: {content_type, digest}}, r: _revisions}`;
+    `e` sealing `{i: id, d: body, a: {name: {content_type, digest}}, r: _revisions}`.
     AAD binds server id, rev and deleted flag; the sealed history must end
     in that rev and replaces the server's; server attachment names must be
     exactly the sealed ones.
   - **attachments**: 2-byte type length, content type, bytes, under their
-    own key, AAD = server id + name, IV = HMAC of all that (same content
-    seals to the same bytes, so NyxDB dedupes); stored as
+    own key; AAD = server id + name, IV = HMAC of all that (same content
+    seals to the same bytes, so NyxDB dedupes). Stored as
     `application/octet-stream`, returned with the real type.
-- What doesn't open is dropped before the replicator and counted once per
-  server revision in `syncState.rejected` (Settings → Sync; reset per
-  remote).
-- **Fails closed:** a request outside its database, an unhandled endpoint, a
+- **Rejected docs.** What doesn't open is dropped before the replicator and
+  counted once per server revision in `syncState.rejected` (Settings → Sync;
+  reset per remote).
+- **Fails closed.** A request outside its database, an unhandled endpoint, a
   filtered `_changes` or keyed `_all_docs`, or any write other than
   `_bulk_docs` with `new_edits: false` and checkpoint PUTs is refused.
   `remote()` refuses an `offlog-e-` address without a key.
-- Desktop: `initTauriSyncDefaults()` takes the key from `get_sync_info`.
+- **Desktop.** `initTauriSyncDefaults()` takes the key from `get_sync_info`.
   Moving off a `/offlog` URL sets `offlog_plain_server_to_retire`;
   `retirePlainServer()` (after a settled sync, from `markSynced`) pulls that
-  database in, unchecked, destroys it and clears the flag. An older app
-  can't recreate it, since pairing requires protocol `v: 3` (`pairing.rs`
-  `PAIRING_VERSION`, 426 otherwise).
-- A phone gets the key in the pairing reply; `clearPairedHost()` (Own
+  database in, unchecked, destroys it and clears the flag. An app without
+  encryption can't recreate it, since pairing requires protocol `v: 3`
+  (`pairing.rs` `PAIRING_VERSION`, 426 otherwise).
+- **Phone.** It gets the key in the pairing reply. `clearPairedHost()` (Own
   server, a hand-typed desktop URL) drops it, so a hand-set server syncs
   readable.
-- `tests/encryptedSync.e2e.test.ts` runs two devices through real NyxDB and
-  reads the server raw (Desktop CI, release.yml; skips without the binary).
-
-**Phantom conflicts** (NyxDB before v0.1.7; decisions.md).
-`removePhantomConflicts()` runs once per device and removes a losing leaf
-only if the server's history of the shown version lists it; marked done
-(`offlog_phantom_cleanup_v1`) only after every conflicting doc was checked.
-
-**Sync state** (`syncState`): `lastSynced` persists; offline is its own
-status, not an error; `describeSyncError()` makes errors readable.
-
----
+- **Test.** `tests/encryptedSync.e2e.test.ts` runs two devices through real
+  NyxDB and reads the server raw (Desktop CI, release.yml; skips without the
+  binary).
 
 ## Theme System
 
@@ -590,7 +601,7 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 | `--fs-2xs` … `--fs-t` | 10 / 11 / 12.5 / 13.5 / 15 / 17 / 20px | same | desktop and shared-component type scale (phone screens use `--p-fs-*`) |
 | `--elev-1` / `-2` / `-3` | 1–3px soft / 12px soft / 32px 14% (+ `-up`, `-side`) | 1px `--text` 7% edge + darker | the only shadows: resting / floating chrome / overlays. Phone `--p-shadow` = `--elev-1`. Only knobs, scroll fades, the drag ghost and scrims keep their own |
 
-**Fluid glass** (`.glass`, `.is-selected` in app.css):
+### Fluid glass (`.glass`, `.is-selected` in app.css)
 
 - **Where.** Floating chrome (bars, menus, drop-downs, sheets, toasts, view
   headers) and, on desktop, the sidebar, home cards, Board columns and
@@ -601,8 +612,8 @@ low has no hue (`--border-strong`), so green keeps meaning done.
   Settings → Reduce transparency (`body.reduce-transparency`; Android feeds
   the media query nothing) objects. Also solid inside other glass (except
   `.glass-inner`) and under High contrast (2px edge). Never glass on forms
-  or over a scrim (turns muddy): palette, dialogs and phone sheets
-  stay solid (`.glass.solid`). Quick add is the exception: frosted, over a
+  or over a scrim (it turns muddy): palette, dialogs and phone sheets stay
+  solid (`.glass.solid`). Quick add is the exception: frosted, over a
   lighter scrim.
 - **Blur gotchas.** A parent with `opacity`, `filter` or `clip-path` confines
   the blur. A blurred element contains its `position: fixed` descendants and
@@ -617,10 +628,10 @@ low has no hue (`--border-strong`), so green keeps meaning done.
   accent; otherwise accent marks state and wayfinding. No dashed lines.
 - **Phone floating glass** (tab menu, +, toast, select bar) is
   `.glass.pop.p-float` (`phone.css`); scrollers pad their end from
-  `--menu-end`. The select bar takes the menu's place. A chosen pill's fill is
-  `--p-on`.
+  `--menu-end`. The select bar takes the menu's place. A chosen pill's fill
+  is `--p-on`.
 
-Other theme facts:
+### Other theme facts
 
 - Saturated colors are muted (OKLCH chroma ×0.8, every text pair still AA).
   Space and tag colors are stored as picked and muted at render by `soften()`
@@ -636,31 +647,17 @@ Other theme facts:
 - `SettingsPanel` is a DOM *sibling* of the sidebar; neither inherits tokens
   from the other.
 
----
-
 ## View Persistence
 
 Desktop: last view in `sessionStorage` `offlog_view` (`{ view, projectId,
 mode }`); active space/project ids in `localStorage`. The phone always opens
 on Home.
 
-Agenda month dots follow Settings → Display → Calendar dots
-(`offlog_calendar_dots`, per device, `priority` by default): priority or
-the task's space color, through `shared/calendarDots.ts` on both shells.
-Desktop day-cell title chips get the space dot too.
-
-Overdue has Move all to today and Complete all on both shells (the phone's
-Overdue screen, the desktop Agenda's Overdue group), one implementation in
-`shared/overdueActions.ts`: Move skips repeating tasks, Complete moves each
-task to its last status like ticking it (one-status projects skipped), and
-each offers one Undo for exactly the tasks written.
-
----
-
 ## Notifications
 
 `notifications.ts` imports `db.ts`, never the reverse. `reminder_at` is an
-absolute ISO instant, independent of `due_date`.
+absolute ISO instant, independent of `due_date`. Permission is requested
+lazily, never on load.
 
 - **Cancel all, reschedule.** `rescheduleAll()` runs from `store.ts`'s
   `reload()` (after every mutation and sync change), cancels everything and
@@ -670,51 +667,49 @@ absolute ISO instant, independent of `due_date`.
   staggered, on every platform. Android re-arms by when a reminder rings, not
   by `reminder_at`, and leaves an alarm due in the last 15 minutes alone: it
   may only be late, and the plugin lists rung ones as pending too.
-- **Firing never writes to the task.** Desktop and web remember shown
-  reminders in `offlog_fired_reminders` (localStorage, `id:reminder_at`,
-  last 500). Clearing `reminder_at` would sync and cancel the phone's alarm,
-  and offline clears would conflict. A fired reminder is cleared by catch-up
-  once 24 hours old, except on a repeating task, whose next reminder comes
-  from it. Permission is requested lazily, never on load.
+- **Firing never writes to the task.** Clearing `reminder_at` would sync and
+  cancel the phone's alarm, and offline clears would conflict. Desktop and
+  web remember shown reminders in `offlog_fired_reminders` (localStorage,
+  `id:reminder_at`, last 500). Catch-up clears a fired reminder once 24 hours
+  old, except on a repeating task, whose next reminder comes from it.
 
-**Android** schedules through `AlarmManager`, so reminders fire with the app
-closed. Task ids hash to 32-bit ints. Needs `POST_NOTIFICATIONS`,
+| Platform | How reminders fire |
+|---|---|
+| Android | `AlarmManager`, so they fire with the app closed (details below) |
+| Windows | JS `setTimeout` timers in the tray app plus the web's 24-hour catch-up, re-armed hourly; nothing fires after Quit |
+| Web | Best-effort, no push backend: `setTimeout` only while the tab stays open, plus a load-time catch-up for the last 24 h (`CATCH_UP_WINDOW_MS`); older missed reminders are cleared |
+
+**Android.** Task ids hash to 32-bit ints. Needs `POST_NOTIFICATIONS`,
 `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`. The plugin's `schedule()`
 asks for missing grants itself, so Offlog gates both:
 
 - Exact alarms are requested only while `exactAlarmState` is `granted`
-  (else it opens "Alarms & reminders" every launch). Without it, reminders
-  are inexact and `exactAlarmNudge` prompts the user.
+  (else it opens "Alarms & reminders" every launch). Without the grant,
+  reminders are inexact and `exactAlarmNudge` prompts the user.
 - `scheduleNative()` schedules nothing until `POST_NOTIFICATIONS` is granted;
   it is asked at the first reminder the user sets, never at launch. A fresh
   install's "not asked" reads `default`, not `denied`.
 - `recheckGrants()` on every resume reschedules if the exact-alarm grant
   changed.
 
-**Windows**: JS `setTimeout` timers in the tray app plus the web's 24-hour
-catch-up, re-armed hourly; nothing fires after Quit. At fire time
-`check_desktop_notification_setting` reads Windows' per-app switch (off:
-the reminder is kept, permission reads denied). Toasts come from
-`send_task_notification` (Reminder scenario); actions return as
-`notification-action`. No COM activator, so a toast acted on after Quit does
-nothing. AUMID `com.offlog.app`, registered by the Start-menu shortcut.
-
-**Web** is best-effort, no push backend: `setTimeout` only while the app
-stays running in an open tab, plus a load-time catch-up for the last 24 h
-(`CATCH_UP_WINDOW_MS`); older missed reminders are cleared.
-
----
+**Windows.** At fire time `check_desktop_notification_setting` reads
+Windows' per-app switch (off: the reminder is kept, permission reads
+denied). Toasts come from `send_task_notification` (Reminder scenario);
+actions return as `notification-action`. There is no COM activator, so a
+toast acted on after Quit does nothing. AUMID `com.offlog.app`, registered
+by the Start-menu shortcut.
 
 ## Mobile (Android)
 
 Notification icons, build steps and the no-Gradle rule: CLAUDE.md.
 
-**Release builds are shrunk by R8** (44% smaller), debug builds aren't, so a
-class it wrongly removes fails only in a release: test there after adding a
-plugin. Names are kept (`-dontobfuscate`), so stack traces stay readable.
-`scripts/patch-capacitor-app.js` also patches capacitor-zeroconf's build file
-for the Android Gradle plugin 9.
+**Release builds are shrunk by R8** (44% smaller); debug builds aren't, so a
+class R8 wrongly removes fails only in a release. Test a release build after
+adding a plugin. Names are kept (`-dontobfuscate`), so stack traces stay
+readable. `scripts/patch-capacitor-app.js` also patches capacitor-zeroconf's
+build file for Android Gradle plugin 9.
 
+- **Breakpoints** 900/768/600/440px.
 - **System font size**: `fontScale` is in MainActivity's `configChanges`
   (no activity recreate, which would lose the open screen);
   `onConfigurationChanged` rescales WebView text zoom.
@@ -723,56 +718,56 @@ for the Android Gradle plugin 9.
   `document.elementFromPoint`.
 - **Status bar** (CLAUDE.md, Android gotchas; needs `viewport-fit=cover`).
   The phone has one background, `--wash` (app.css): a tint under the clock
-  easing into `--bg`. The strip, screens and sticky bars all paint it from the
-  same point, so no seam shows; never give a bar its own fill or edge. Screens
-  claim the strip via `claimStatusBar()` (theme.ts): Home and TopBar claim the
-  glow (`body.statusbar-glow`), Welcome plain (`null`). The newest live claim wins; releasing hands it back. The class
-  changes only after the native icon style lands. `setStatusBarOnHero()` is
-  only for the loading screen. Tints drop under App Lock
-  (`setStatusBarSuppressed`) and on a 0px strip (`stripVisible()`). The strip
-  (z-index 299) sits under every scrim.
+  easing into `--bg`. The strip, screens and sticky bars all paint it from
+  the same point, so no seam shows; never give a bar its own fill or edge.
+  Screens claim the strip via `claimStatusBar()` (theme.ts): Home and TopBar
+  the glow (`body.statusbar-glow`), Welcome plain (`null`). The newest live
+  claim wins; releasing hands it back. The class changes only after the
+  native icon style lands. `setStatusBarOnHero()` is only for the loading
+  screen. Tints drop under App Lock (`setStatusBarSuppressed`) and on a 0px
+  strip (`stripVisible()`). The strip (z-index 299) sits under every scrim.
 - **Keyboard** (`adjustResize`): PhoneApp hides the nav bar and + while a
   text field is focused and the visual viewport is >150px shorter than its
   tallest at this width (and not pinch-zoomed).
-- **Quick add panels vs keyboard** never share the screen; refocusing the
+- **Quick add panels vs keyboard** never share the screen. Refocusing the
   title must happen inside the tap (Android raises the keyboard only for
   gesture focus). Panels take the last measured keyboard height
   (`quickadd/memory.ts`).
 - **Quick add parse feedback**: the input has transparent text over an
   `aria-hidden` mirror tinting `parseQuickAdd()`'s `spans`; both must share
-  font, line-height and padding; the mirror sizes the field as text wraps. "Keep
-  as text" inserts the parser's `\` escape.
+  font, line-height and padding, and the mirror sizes the field as text
+  wraps. "Keep as text" inserts the parser's `\` escape.
 - **Home-screen widget** (`OffologWidgetProvider.java`,
   `res/xml/offlog_widget_info.xml`): "Quick actions" (Focus, Quick Add,
   Home). PendingIntent changes need re-adding (CLAUDE.md).
-- **Today widget** (`TodayWidgetProvider.java`): how many are left today, how
-  many overdue, and the first tasks (an empty day shows the next one's). Every store reload sends the open dated
-  tasks of the next month through `todayWidget.ts` and `TodayWidgetPlugin`
-  to private storage; the widget sorts them by day itself, so it turns over
-  at midnight with the app closed. A change made on another device shows
-  once the phone's app has synced it.
-- **Focus on the lock screen** (`FocusCard.java`, `focusCard.ts`): an ongoing
-  notification, on Android 16+ a Live Update with a status bar chip. Off by
-  default (Settings, Notifications); on, it comes up with the day's picks. Ends
-  when all are done, at midnight, or for the day on Stop or a swipe. Done is kept in private storage until `focusCard.ts` writes it
+- **Today widget** (`TodayWidgetProvider.java`): how many tasks are left
+  today, how many are overdue, and the first tasks (an empty day shows the
+  next day's). Every store reload sends the open dated tasks of the next
+  month through `todayWidget.ts` and `TodayWidgetPlugin` to private storage.
+  The widget sorts them by day itself, so it turns over at midnight with the
+  app closed. A change made on another device shows once the phone's app has
+  synced it.
+- **Focus on the lock screen** (`FocusCard.java`, `focusCard.ts`): an
+  ongoing notification; on Android 16+ a Live Update with a status bar chip.
+  Off by default (Settings, Notifications); when on, it comes up with the
+  day's picks. It ends when all are done, at midnight, or for the day on Stop
+  or a swipe. Done is kept in private storage until `focusCard.ts` writes it
   to the database: at once while the app is alive, else on the next open.
   With App Lock on it carries no titles and no Done.
-- Breakpoints 900/768/600/440px.
-
----
 
 ## Desktop (Tauri)
 
 `offlog-desktop/`'s `frontendDist` is `offlog-app/dist`; the only new code
 is Rust.
 
-**No bounce.** `overscroll-behavior: none` (app.css) and `ElasticOverscroll` in
-`additionalBrowserArgs` (tauri.conf.json) stop the page bouncing past its end.
-That setting replaces Tauri's own switches, so the line repeats them.
-
-**Print.** Ctrl+P or the header button prints the open project's open tasks, as
-its view filters them: `PrintSheet.svelte` replaces the app on paper and calls
-`window.print()`. Not on Android, whose WebView cannot print.
+- **No bounce.** `overscroll-behavior: none` (app.css) and
+  `ElasticOverscroll` in `additionalBrowserArgs` (tauri.conf.json) stop the
+  page bouncing past its end. That setting replaces Tauri's own switches, so
+  the line repeats them.
+- **Print.** Ctrl+P or the header button prints the open project's open
+  tasks, as its view filters them: `PrintSheet.svelte` replaces the app on
+  paper and calls `window.print()`. Not on Android, whose WebView cannot
+  print.
 
 **Title bar.** No native frame (`decorations: false`);
 `window_state_flags()` never saves or restores `DECORATIONS`.
@@ -782,7 +777,7 @@ never). Full-height panels start at `--chrome-top`.
 
 - **Snap layouts** need `WM_NCHITTEST` → `HTMAXBUTTON`, which WebView2 never
   receives, so `snap_layout.rs` lays an invisible child window over the HTML
-  maximize button; it must stay `WS_CHILD | WS_CLIPSIBLINGS` with no
+  maximize button. It must stay `WS_CHILD | WS_CLIPSIBLINGS` with no
   extended styles. TitleBar reports the button rect on every resize and
   scale change (a monitor move fires no page resize).
 - In System theme `theme.ts` calls `setTheme(null)`: a forced window theme
@@ -791,31 +786,38 @@ never). Full-height panels start at `--chrome-top`.
   into `%TEMP%\offlog-debug-capture.req` renders the page via WebView2
   `CapturePreview` to that PNG. Page pixels only; never capture the screen.
 
-**Embedded sync host** (`sync_host.rs`). First launch generates a random
-port, admin password and 32-byte sync key, saves them to
-`app_data_dir()/sync-host.json`, and spawns
+### Embedded sync host (`sync_host.rs`)
+
+First launch generates a random port, admin password and 32-byte sync key,
+saves them to `app_data_dir()/sync-host.json`, and spawns
 [NyxDB](https://github.com/hrach-gevorgyan/nyxdb) configured only by env
 vars. A Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) kills it on every
 exit path, crashes included. `scripts/fetch-nyxdb-win.ps1` builds it from a
-pinned tag (`$Ref`), checked against its commit id, `--locked`; not
-committed. An installed app runs only its bundled copy; only debug falls
-back to `vendor/nyxdb-win`.
+pinned tag (`$Ref`), checked against its commit id, `--locked`; the binary
+is not committed. An installed app runs only its bundled copy; only debug
+falls back to `vendor/nyxdb-win`.
 
-- `sync-host.json` is the host's identity; regenerating it breaks every
-  paired phone. Written via temp file + rename. Unparseable → renamed
-  `.bad-<unix-secs>` before a new identity; unreadable → session-only
-  identity, file left alone.
-- A pre-key file gains a key once, with a new password, so phones without
-  the key stop syncing rather than write readable docs. `ensure_database`
-  creates the key-named database (`encrypted_db_name`), so a new key starts
-  empty and the app re-uploads; nothing is wiped under a running
-  replication. Old-key databases (ciphertext only) stay.
-- Database creation, pairing server and mDNS wait until NyxDB accepts
-  connections: after 20 s the thread keeps retrying (1 s → 30 s backoff)
-  while the process lives.
-- **Data folder** (`nyxdb.sqlite` + `att/<db>/<sha256>`; a store from NyxDB before v0.2.0 is
-  upgraded on first start and its old sled files kept as `sled-backup/`): NyxDB sweeps it itself;
-  Offlog never deletes inside it while NyxDB runs.
+- **Identity.** `sync-host.json` is the host's identity; regenerating it
+  breaks every paired phone. Written via temp file + rename. Unparseable →
+  renamed `.bad-<unix-secs>` before a new identity; unreadable →
+  session-only identity, file left alone.
+- **Adding a key.** A file without a key gains one once, with a new
+  password, so phones without the key stop syncing rather than write
+  readable docs. `ensure_database` creates the key-named database
+  (`encrypted_db_name`), so a new key starts empty and the app re-uploads;
+  nothing is wiped under a running replication. Old-key databases
+  (ciphertext only) stay.
+- **Port** is drawn once from Windows' dynamic range and saved.
+  `ensure_port_usable()` moves to a fresh port (same password) when another
+  program holds it. `initTauriSyncDefaults()` re-reads URL and credentials
+  every start.
+- **Readiness** is NyxDB's welcome document (`fetch_uuid`), never a bare TCP
+  accept, so a foreign listener never gets the password. Database creation,
+  pairing server and mDNS wait for it; after 20 s the thread keeps retrying
+  (1 s → 30 s backoff) while the process lives.
+- **Data folder** (`nyxdb.sqlite` + `att/<db>/<sha256>`): NyxDB sweeps it
+  itself; Offlog never deletes inside it while NyxDB runs. NyxDB upgrades an
+  old sled store on first start and keeps those files as `sled-backup/`.
 
 **Supervision** (`supervise_nyxdb()` in `lib.rs`, every 5 s):
 
@@ -824,13 +826,28 @@ back to `vendor/nyxdb-win`.
   `CRASH_WINDOW` pauses for `REST_AFTER_CRASH_BURST`, then starts over.
 - Pairing server and mDNS start once per session. A ready restart emits
   `sync-host-restarted` → `syncNow()` (as does waking from sleep).
-- **Damaged store**: exit code 3 twice in a row → the data dir (with `att/`) is renamed
-  `<name>.damaged-<unix-secs>`, NyxDB starts fresh and devices re-upload;
-  Settings → Sync shows where. Newest two set-asides kept.
+- **Damaged store**: exit code 3 twice in a row → the data dir (with `att/`)
+  is renamed `<name>.damaged-<unix-secs>`, NyxDB starts fresh and devices
+  re-upload; Settings → Sync shows where. Newest two set-asides kept.
 - **Teardown** (`terminate_nyxdb()`, debug `reset_sync_data`) sets
   `NYXDB_STOPPING`, re-checked under the `NyxdbProcess` lock, so a quit
   isn't a crash. It sends Ctrl+Break (NyxDB has its own process group),
   waits 1.5 s, then kills the Job.
+
+**Sync URL default:**
+
+| Platform | Default |
+|---|---|
+| Android | `''` |
+| Desktop web | `127.0.0.1:5984` (hand-installed server) |
+| Tauri | resolved at boot by `initTauriSyncDefaults()` before `startSync()`; the sidecar uses a random port, so skipping it hits whatever listens on 5984 |
+
+**Firewall.** NyxDB listens on `0.0.0.0`; pairing and mDNS run in
+Offlog.exe. First start prompts for `nyxdb.exe` and `Offlog.exe`; the
+per-user install can't add rules, and after Cancel Windows won't ask again.
+Pairing errors and the phone's "Can't reach" card name the firewall; fix via
+Windows Security › Firewall & network protection › Allow an app through
+firewall, for both.
 
 **Debug vs release on one machine.** Same identifier, same app-data folders;
 per-build files split on `debug_assertions`. Release names must never
@@ -850,12 +867,13 @@ Both load `tauri.localhost`, so without the WebView2 split a dev run would
 use the installed app's data. Debug sets `create: false` on the window in
 `run()` and builds it in `setup()` with `.data_directory(...)`.
 
-**Discovery and pairing** (`discovery.rs`, `pairing.rs`, `discovery.ts`).
+### Discovery and pairing (`discovery.rs`, `pairing.rs`, `discovery.ts`)
+
 Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-your-pc-pairing).
 
 - mDNS `_offlog._tcp` carries a uuid and pairing port, no credentials.
 - **Android 17** (the app targets it) blocks the local network until allowed
-  (`ACCESS_LOCAL_NETWORK`, shown as “Nearby devices”); connections just time
+  (`ACCESS_LOCAL_NETWORK`, shown as "Nearby devices"); connections just time
   out. `localNetwork.ts` explains and asks: before pairing, at startup when
   sync is on with a local address (weekly at most), and from the Sync card.
   Its Java half is `LocalNetworkPlugin`.
@@ -864,8 +882,8 @@ Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-
   phone scans with the WebView's camera (`getUserMedia`, which Capacitor
   turns into Android's permission question) and decodes in JS.
 - Pairing is a separate single-endpoint HTTP server. The PC shows a
-  10-character code (Crockford base32; phone ignores case and dashes, reads
-  O/I/L as 0/1), single-use, valid 5 minutes. The phone posts a
+  10-character code (Crockford base32; the phone ignores case and dashes,
+  reads O/I/L as 0/1), single-use, valid 5 minutes. The phone posts a
   PBKDF2-derived proof (never the code) and gets the credentials and sync
   key back AES-256-GCM-encrypted under a key derived the same way. No fixed
   username/password constants.
@@ -879,27 +897,6 @@ Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-
 - Before advertising, the PC browses 1.5 s for other hosts
   (`browse_for_others` → `get_detected_other_hosts`); Settings → Sync warns
   (`checkForOtherHosts()`, `otherHostsDetected`).
-
-**Sync URL default, three-way:**
-
-| Platform | Default |
-|---|---|
-| Android | `''` |
-| Desktop web | `127.0.0.1:5984` (hand-installed server) |
-| Tauri | resolved at boot by `initTauriSyncDefaults()` before `startSync()`; the sidecar uses a random port, so skipping it hits whatever listens on 5984 |
-
-**Sync host port** is drawn once from Windows' dynamic range and saved.
-`ensure_port_usable()` moves to a fresh port (same password) when another
-program holds it. Readiness is NyxDB's welcome document (`fetch_uuid`),
-never a bare TCP accept, so a foreign listener never gets the password.
-`initTauriSyncDefaults()` re-reads URL and credentials every start.
-
-**Firewall.** NyxDB listens on `0.0.0.0`; pairing and mDNS run in
-Offlog.exe. First start prompts for `nyxdb.exe` and `Offlog.exe`; the
-per-user install can't add rules, and after Cancel Windows won't ask again.
-Pairing errors and the phone's "Can't reach" card name the firewall; fix via
-Windows Security › Firewall & network protection › Allow an app through
-firewall, for both.
 
 **Tray-resident** (`lib.rs`). Closing hides; Quit is only in the tray (Show
 Offlog / Quick Add / Settings / Start on login / Quit), with the same NyxDB
@@ -919,12 +916,13 @@ cleanup. `bring_to_front()` toggles `always_on_top` because a bare
   (`global-shortcut-off`, `quick-add-shortcut-off`) exists in the config
   folder (Settings › Advanced › Windows, `set_global_shortcut_enabled`),
   since AltGr arrives as Ctrl+Alt and would swallow e.g. Polish "ó".
-- **Quick Add window** (`quickadd.html`, label `quickadd`): made on first use,
-  then kept hidden. Windows' acrylic glass, always its form's height.
-  It has no database and only event and theme permissions: the main window's page
-  (`quickWindow.ts`, alive in the tray) sends it the projects and creates the
-  task it sends back. Behind App Lock it never opens; the main window does.
-  WebView2 arguments must match the main window's, and window-state skips it.
+- **Quick Add window** (`quickadd.html`, label `quickadd`): made on first
+  use, then kept hidden; Windows' acrylic glass, always its form's height.
+  It has no database and only event and theme permissions: the main
+  window's page (`quickWindow.ts`, alive in the tray) sends it the projects
+  and creates the task it sends back. Behind App Lock it never opens; the
+  main window does. WebView2 arguments must match the main window's, and
+  window-state skips it.
 
 **Content Security Policy.** Desktop: `tauri.conf.json`; web and Android:
 `vite.config.ts`'s `cspPlugin` (build only). Rule-by-rule rationale:
@@ -932,23 +930,26 @@ security.md §5. `connect-src` needs `http://*:* https://*:*` (bare
 `http://*` is port 80 only; sync targets use random ports); `style-src`
 keeps `'unsafe-inline'` for per-space color attributes.
 
-**Installer.** Two files per release: `Offlog_X_Setup.exe`, the download,
-and Tauri's NSIS `Offlog_X_x64-setup.exe`, which the updater installs.
+### Installer
 
-- Setup (`offlog-desktop/setup/`, a wry window of its own crate) is one HTML
-  page (`ui.html`, opened in a browser it only pretends) over `engine.rs`,
-  which runs the NSIS installer packed behind it (`scripts/pack-setup.cjs`)
-  with `/S`. No links leave it; release notes and license are built in.
+Two files per release: `Offlog_X_Setup.exe`, the download, and Tauri's NSIS
+`Offlog_X_x64-setup.exe`, which the updater installs.
+
+- **Setup** (`offlog-desktop/setup/`, a wry window in its own crate) is one
+  HTML page (`ui.html`, in a window that only looks like a browser) over
+  `engine.rs`, which runs the NSIS installer packed behind it
+  (`scripts/pack-setup.cjs`) with `/S`. No links leave it; release notes and
+  license are built in.
 - A bare copy is bundled into the app (`tauri.setup.conf.json`, release
   only) and is what Windows' Uninstall opens (`NSIS_HOOK_POSTINSTALL`).
-  Without WebView2 both fall back to NSIS's own pages, below.
-- Build with `node scripts/build-setup.cjs --test <folder>`, never by hand: a
-  window rebuilt alone leaves the old one as the uninstaller. `--test` makes
-  `OfflogSetupTest`, which shares nothing with the real Offlog; never test
-  under the real name. `engine.rs`'s ignored test does the whole round trip.
+  Without WebView2 both fall back to NSIS's own pages.
+- Build with `node scripts/build-setup.cjs --test <folder>`, never by hand:
+  a window rebuilt alone leaves the old one as the uninstaller. `--test`
+  makes `OfflogSetupTest`, which shares nothing with the real Offlog; never
+  test under the real name. `engine.rs`'s ignored test does the whole round
+  trip.
 
-The NSIS pages:
-
+**NSIS pages:**
 
 - `sidebarImage`: 24-bit uncompressed BMP (NSIS requires it) from
   `generate-installer-art.cjs`, at 1.5x (246x471). **No `headerImage`**:
@@ -957,8 +958,8 @@ The NSIS pages:
   undefined); `installer-english.nsh` replaces Tauri's English strings,
   including the uninstaller's delete-data checkbox (it removes tasks,
   backups and settings under `%APPDATA%` and `%LOCALAPPDATA%\com.offlog.app`
-  and must say so). Diff it against the bundler's new `English.nsh` after
-  an upgrade; it must carry every key.
+  and must say so). After a bundler upgrade, diff it against the new
+  `English.nsh`; it must carry every key.
 
 ```bash
 cd offlog-app && npm run build
@@ -969,8 +970,6 @@ cargo tauri build
 
 Local test installers: `CARGO_PROFILE_RELEASE_INCREMENTAL=true` (~3 min →
 <30 s rebuild). Never in CI.
-
----
 
 ## Website (offlog.io)
 
@@ -998,7 +997,3 @@ script.
   the APK keeps that name; `site/img/qr-apk.svg` encodes the same URL.
 - Preview: `offlog-site` in `.claude/launch.json` (port 4200). offlog.co is
   a registrar redirect, not a second site.
-
-## Version History
-
-See [changelog.md](changelog.md). Don't duplicate it here or in README.md.

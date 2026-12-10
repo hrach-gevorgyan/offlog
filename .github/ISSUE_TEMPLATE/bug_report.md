@@ -5,12 +5,9 @@ title: ""
 labels: bug
 ---
 
-**Platform**: Web / Android / Windows desktop (Tauri)
-**Version**: (Android: Settings → Advanced → About; Windows: Settings → Advanced; web: the commit you built from)
+**App and version**: Windows / Android / web build, version (Settings → Advanced; web: the commit you built from)
 
-**What happened**
-
-**What you expected to happen**
+**What happened, and what you expected**
 
 **Steps to reproduce**
 1.
@@ -19,4 +16,4 @@ labels: bug
 
 **Screenshots** (if it's visual)
 
-**Anything else** — sync on or offline-only, dark/light theme, phone or desktop layout, etc.
+**Anything else**: sync on or off, light or dark theme, phone or desktop layout

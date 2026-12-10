@@ -18,25 +18,29 @@ sync, per-user accounts. This section says *why* and *what*; *when* is
 
 ## About this document
 
-Settled choices, so nobody re-litigates them. CLAUDE.md says *what the
-rules are*; this file says *why*. Each entry: the decision, what was chosen
-and the main reason, and "Reopen only if …" where that helps. No stories;
-history lives in git and [archive/history.md](archive/history.md).
+Settled choices, so nobody reopens them. CLAUDE.md says *what the rules
+are*; this file says *why*. Each entry: the decision as its heading, the
+main reason below it, and "Reopen only if …" where one exists. History
+lives in git and [archive/history.md](archive/history.md).
 
 **A new question is decided the day it comes up.** It becomes roadmap work
 (needed and doable now), a one-entry decision here, or it is dropped. There
 is no Open Questions list and no "later" list, here or in roadmap.md.
+
+**Sections:** [Storage & sync](#storage--sync) · [Distribution & business model](#distribution--business-model) ·
+[UI](#ui) · [Data model](#data-model) · [Security](#security) · [Mobile / Android](#mobile--android) ·
+[Process](#process). Closed choices most often reopened: PouchDB as a UMD global, the
+CouchDB-protocol server, soft-delete only, positional "done", no F-Droid or iOS, no paywall ever.
 
 ---
 
 ## Storage & sync
 
 ### Scale work waits for a threshold, not a schedule
-`perfGuard.test.ts` already covers 400 tasks across 8 projects (counting
-round-trips), and Settings → Backup & restore shows the live counts.
-Optimizing further would be guessing. Re-measure only when there are more
-than 400 active tasks, more than ~5,000 `log:` docs after the 6-month
-prune, or attachments past a few tens of MB.
+`perfGuard.test.ts` covers 400 tasks across 8 projects (counting
+round-trips), and Settings → Backup & restore shows live counts; optimizing
+further would be guessing. Re-measure only past 400 active tasks, ~5,000
+`log:` docs after the 6-month prune, or attachments past a few tens of MB.
 
 ### PouchDB as a UMD global, not ESM
 `index.html` loads `public/pouchdb.js`; `db/core.ts` registers
@@ -52,37 +56,37 @@ embeds NyxDB, and a manual sync target can be real CouchDB.
 
 ### NyxDB as the embedded sync host, not real CouchDB
 [NyxDB](https://github.com/hrach-gevorgyan/nyxdb), the owner's Rust
-reimplementation of the protocol, is a drop-in with no app changes and cut
+implementation of the protocol, is a drop-in with no app changes and cuts
 the installer from about 53 MB to 5 MB. Requires NyxDB 0.1.7 or later:
-older versions never returned `_revisions`, so every edit of a synced doc
-became a phantom conflict (`phase0-repro/edit-replication.js` guards this
+older versions don't return `_revisions`, so every edit of a synced doc
+becomes a phantom conflict (`phase0-repro/edit-replication.js` guards this
 in Desktop CI). Keep NyxDB's release-build logging on.
 
 ### Mesh sync: closed for good
-Peer-to-peer replication itself works; Android is the obstacle, four ways:
-a phone can't host in the background (service caps, permanent
-notification), only while the screen is on in the foreground, it gets
-SIGKILL with no clean-shutdown hook, and a background job can't read the
-WebView's IndexedDB. So phone-to-phone sync without a PC cannot work.
-Reopen only if all four blockers are gone, not one. Two desktops each
-holding everything is possible but not built: it still needs some PC on.
+Peer-to-peer replication works; Android blocks it four ways: a phone can't
+host in the background (service caps, permanent notification), only in the
+foreground with the screen on; it gets SIGKILL with no clean-shutdown hook;
+and a background job can't read the WebView's IndexedDB. So phone-to-phone
+sync without a PC cannot work. Two desktops each holding everything is
+possible but not built: it still needs some PC on.
+Reopen only if all four blockers are gone, not one.
 
 ### Remote access over the user's own VPN: not pursued
-A Tailscale or WireGuard address would need no relay of ours, but it is
-still away-from-home sync, which the manifesto excludes, and asks every
-user to run a VPN. Reopen only if daily use needs it.
+A Tailscale or WireGuard address needs no relay of ours, but it is still
+away-from-home sync, which the manifesto excludes, and asks every user to
+run a VPN. Reopen only if daily use needs it.
 
 ### Conflicts: show every version and let the person pick
 Conflicts are rare (a week of one-sided changes through the real
 replicator produced zero), so the screen is a finished safety net: every
 version, the fields that differ, which is newest, confirm before
 discarding. No three-way merge (replication never transfers the common
-ancestor, and History is user-clearable), no field-level "merge both",
-no automatic resolution beyond identical seed defaults
+ancestor, and History is user-clearable), no field-level "merge both", no
+automatic resolution beyond identical seed defaults
 (`autoResolvePristineDefaultConflicts()`). "Newest" trusts each device's
 clock; the label says so.
 
-### Delete is soft for tasks and permanent for projects, on purpose
+### Delete is soft for tasks and permanent for projects
 A deleted task goes to the Recycle bin for three months, attachments kept.
 A deleted project is hard-removed with its tasks, and its confirm says so:
 a soft-deleted project would leave a hidden tree of tasks. A restored task
@@ -92,10 +96,10 @@ project is. Ids of a permanently deleted task left in `related` /
 
 ### Attachments live on the task doc, with no format allowlist
 Bytes ride PouchDB's `_attachments` on the task, so they sync and back up
-with no second database to fall out of step. Offlog itself never runs a
-file, and any file can be renamed, so an extension allowlist protects nothing; only HEIC/HEIF is refused,
-since the webview can't decode it for downscaling. Caps: 10 MB per file,
-10 per task, stated before you hit them.
+with no second database to fall out of step. Offlog never runs a file, and
+any file can be renamed, so an extension allowlist protects nothing; only
+HEIC/HEIF is refused, since the webview can't decode it for downscaling.
+Caps: 10 MB per file, 10 per task, stated before you hit them.
 
 ### Opening an attachment is platform work
 A blob `<a download>` works only in a browser: Android writes to cache and
@@ -107,10 +111,10 @@ field; the phone saves each change at once.
 ### Desktop Open hands any file to Windows, at the user's risk
 Open writes a temp copy and lets Windows open it in its default app, every
 type included: a personal app, the user's own files. The first Open shows a
-notice with "Don't ask again" (per PC). No allowlist, no read-only copy, no
-download mark: they would only get in the user's way. Edits made in the
-other app stay in the temp copy, which is cleared later, and the notice says
-so; Save a copy is for keeping one.
+notice with "Don't ask again" (per PC). No allowlist, read-only copy or
+download mark: they would only get in the way. Edits made in the other app
+stay in the temp copy, which is cleared later, and the notice says so; Save
+a copy is for keeping one.
 
 ### Backups inline attachments
 Every backup is a full snapshot with attachments as base64, so the backup
@@ -123,27 +127,27 @@ completing offline compute the same date. A task missed for five weeks
 therefore comes back still overdue; edit the date or use Skip. Completion
 resets the checklist and returns the card to the first status in place.
 
-### What survives weeks of running, and how it is kept that way
-The desktop app lives in the tray for weeks, so anything periodic (pruning,
-backups) runs on an hourly timer with its own "is it due" check, never only
-at start. `fullReload()` reads the change sequence before the documents so
-the cache never silently misses a write. Reminders past setTimeout's
-~24.8-day ceiling are re-armed by later reloads and housekeeping. Bulk
-writes (first-pair sync, restore) block the UI; accepted, no worker.
+### Periodic work runs on an hourly timer, never only at start
+The desktop app lives in the tray for weeks, so pruning and backups run
+hourly with their own "is it due" check. `fullReload()` reads the change
+sequence before the documents so the cache never silently misses a write.
+Reminders past setTimeout's ~24.8-day ceiling are re-armed by later reloads
+and housekeeping. Bulk writes (first-pair sync, restore) block the UI;
+accepted, no worker.
 
 ---
 
 ## Distribution & business model
 
-### PWA support dropped entirely, not patched further
+### PWA support dropped entirely
 It caused stale icons and wasn't earning its complexity; `main.ts`
 unregisters leftover service workers, and the PC app is Tauri. Consequence:
 the web build needs the network to start, though its data works offline.
 
-### No business model, and never paywalled or ad-supported
+### No business model; never paywalled or ad-supported
 A personal tool, free and open source permanently. If real outside need
-ever appears, a donation link is the right scale; anything sold could only
-be a separate convenience layer, never a gate on the app.
+appears, a donation link is the right scale; anything sold could only be a
+separate convenience layer, never a gate on the app.
 
 ### Brand (name/icon/tagline) reserved separately from the MIT code license
 MIT covers the code, not the name, icon or tagline
@@ -152,17 +156,17 @@ brand isn't given away by implication. Forking, including commercially, is
 fully allowed under a new name.
 
 ### Windows code signing: not pursued, paid or free
-A yearly certificate fee to hand out free software is rejected outright.
-SignPath's free program declined us for low visibility; no reapplication.
-The free route is winget (roadmap.md); until then Windows shows a
-first-install warning. Desktop updates are signature-verified separately.
+A yearly certificate fee to hand out free software is rejected. SignPath's
+free program declined Offlog for low visibility; no reapplication. The free
+route is winget (roadmap.md); until then Windows shows a first-install
+warning. Desktop updates are signature-verified separately.
 
 ### The installer is a window of our own over Tauri's NSIS one
-NSIS's pages can't be restyled past a 2000s wizard. Replacing NSIS itself
-would risk updates and uninstalls that work, so Setup only runs it silently.
-Costs about 1 MB.
+NSIS's pages can't be restyled past a 2000s wizard, and replacing NSIS
+itself would risk updates and uninstalls that work, so Setup runs it
+silently. Costs about 1 MB.
 
-### Tauri, not Electron, for the PC standalone app
+### Tauri, not Electron, for the PC app
 Prototyped end to end: Tauri wraps the existing build unmodified, runs the
 sync server as a child process, advertises over mDNS, and ships a far
 smaller installer.
@@ -177,19 +181,18 @@ on a real iPhone, not by building a native app.
 
 ## UI
 
-### List and Table merged into one view, Table-shaped
-One view with Table's grid and plain colored due-date text, plus List's
-interactions. Don't bring back a separate Table view or pill due badges in
-the desktop grid. Focus is a different job, not a re-split.
+### List and Table are one view, Table-shaped
+Table's grid and plain colored due-date text, with List's interactions.
+Don't bring back a separate Table view or pill due badges in the desktop
+grid. Focus is a different job, not a re-split.
 
 ### The phone gets its own shell; the desktop keeps its layout
 Phone-sized screens get `src/lib/phone/` (Android navigation, full-screen
-task screen, bottom sheets) over the same stores; the desktop layout stays.
-Don't re-propose dotted row lines or a task's facts under its title instead
-of form rows.
+task screen, bottom sheets) over the same stores. Don't re-propose dotted
+row lines or a task's facts under its title instead of form rows.
 
 ### How a visual change is decided
-Whole-screen directions kept failing. So: collect the owner's references
+Whole-screen redesigns don't land, so: collect the owner's references
 first; decide one element at a time from 4–6 small variations side by side;
 build it in the real app with realistic data and judge it on the phone;
 keep the structure, change the character (no navigation changes unless
@@ -204,33 +207,31 @@ the phone. Don't re-propose a sticky-note card, a narrower Board column, or
 a close × on Settings. Tokens: tech.md.
 
 ### The phone's tab menu is a floating glass pill, bottom middle, both ways up
-
-Sideways, the camera hole is always at the left or right end, so a side menu
-either collides with it or leaves an empty strip; both were built and rejected,
-as were icons in the title line. Bottom middle clears it on every phone and is
-the same upright.
+Sideways, the camera hole sits at the left or right end, so a side menu
+either collides with it or leaves an empty strip; both, and icons in the
+title line, were built and rejected. Bottom middle clears it on every phone
+and matches upright.
 
 ### Calendar sync (.ics), live-subscribe or one-shot export: declined
 A live feed works only while the host PC is on and reachable, and Android
 can't host it; a one-shot export serves too rare a case. Reopen only for a
 real recurring use.
 
-### Quick Add's NLP parsing is local regex, not an LLM call
+### Quick Add's natural-language parsing is local regex, not an LLM call
 Sending every keystroke of a task title to a network service is a privacy
 leak for a job regex does. Ambiguous phrasing stays plain text rather than
 being guessed.
 
 ### Notes use CodeMirror 6, not a home-made editor or Write/Preview tabs
-Live Markdown in one box needs a real editor; a home-made
-`contenteditable` is where cursor, undo, IME and paste bugs come from. It
-is the largest dependency (~485 KB), so it loads only when a note opens.
-If it ever has to go, the fallback is Write/Preview tabs, not another
-editor.
+Live Markdown in one box needs a real editor; a home-made `contenteditable`
+is where cursor, undo, IME and paste bugs come from. It is the largest
+dependency (~485 KB), so it loads only when a note opens. If it ever has to
+go, the fallback is Write/Preview tabs, not another editor.
 
 ### Settings: per-tab controls apply live; Save is Advanced-only
 Desktop Settings tabs write on click; only Advanced, while Sync is on,
 buffers its fields behind Cancel and "Save & restart sync". Other tabs show
-**Done**: don't remove it because it saves nothing. Phone Settings has no
+**Done**: keep it even though it saves nothing. Phone Settings has no
 footer. Escape in PIN entry backs out of PIN entry only.
 
 ---
@@ -238,11 +239,11 @@ footer. Escape in PIN entry backs out of PIN entry only.
 ## Data model
 
 ### "Done" is positional (last status), not a boolean field
-It is just "which status", which the Board already shows. A `done`
-boolean would need a migration touching every view and adds a second truth
-that can disagree after a sync.
+It is just "which status", which the Board already shows. A `done` boolean
+would need a migration touching every view and adds a second truth that can
+disagree after a sync.
 
-### Soft-delete only, never `db.remove()` for tasks (except admin paths)
+### Soft-delete only for tasks, never `db.remove()` (except admin paths)
 A hard delete that hasn't replicated yet comes back from an offline device
 as a create; a soft delete replicates for free. The exceptions are closed:
 `deleteProject`, `wipeAndReseed`, the Recycle bin's
@@ -258,35 +259,31 @@ first), a tag color (a display override), History (`clearLogs`,
 filters.
 
 ### Calendar events (items that never need completing): not built
-Asked for by a user: appointments, classes and birthdays that show in the
-Agenda without a checkbox and never turn overdue. Every item in Offlog is a
-task and "done" is positional, so an item that can't be done touches
-overdue, Dashboard, Focus, stats and the Board on both shells. Weighed again
-2026-12-05: an "Event" flag would need handling in ~23 files that compute
-overdue and ~20 that compute done, and would split the app's one idea
-(everything is a task) in two. "Auto-complete at end of day" was rejected
-too: two devices completing the same task on their own make sync conflicts.
-Reopen only if many users ask.
+Every item is a task and "done" is positional, so an item that can't be
+done touches overdue, Dashboard, Focus, stats and the Board on both shells:
+an "Event" flag means ~23 files that compute overdue and ~20 that compute
+done, and splits the app's one idea (everything is a task) in two.
+"Auto-complete at end of day" is rejected too: two devices completing the
+same task on their own make sync conflicts. Reopen only if many users ask.
 
 ### Project notes: one per project, text only
-
-A project has one free-text note, opened by a button (a side panel on Windows,
-a full screen from the project's ⋯ menu on the phone) so it takes no room on the board. It is its own
-doc, not a field on the project, so typing cannot conflict with a status edit
-on another device. No files and no list of notes: those belong to tasks. The
-button's icon is dark once something is written and pale while empty; a dot on
-it was rejected.
+Opened by a button (a side panel on Windows, a full screen from the
+project's ⋯ menu on the phone), so it takes no room on the board. It is its
+own doc, not a project field, so typing can't conflict with a status edit
+on another device. No files and no list of notes: those belong to tasks.
+The button's icon is dark once something is written and pale while empty;
+not a dot.
 
 ### Sub-projects: not built
 Nesting touches the data model, every project picker and the sidebar at
 once. Reopen only if daily use demands it.
 
 ### Moving a task to another project: the status is a fixed guess
-Statuses are per project, so a move has to guess: same status name, else
-done stays done and the rest go to the first status. A repeating task is
-never left done, since reaching the last status is what advances it.
-Everything else comes along, field values included. It lives in the task's
-⋯ menu on both shells, not as a row in the task window: moving is rare.
+Statuses are per project, so a move guesses: same status name, else done
+stays done and the rest go to the first status. A repeating task is never
+left done, since reaching the last status is what advances it. Everything
+else comes along, field values included. It lives in the task's ⋯ menu on
+both shells, not as a row in the task window: moving is rare.
 
 ### Task linking: non-directional, forward-only, links survive delete
 `related` is non-directional; dependency is the separate `blocked_by`.
@@ -306,26 +303,26 @@ when the PIN is set; a confirm-and-clear "Forgot PIN" would make the lock
 meaningless.
 
 ### Biometric unlock sits alongside the PIN, never replaces it
-Android-only, opt-in (`@capgo/capacitor-native-biometric`). Only the PIN can set,
-change or remove the lock or drive recovery. Enabling requires a real
-successful prompt; a failed attempt falls through to the PIN.
+Android-only, opt-in (`@capgo/capacitor-native-biometric`). Only the PIN
+can set, change or remove the lock or drive recovery. Enabling requires a
+real successful prompt; a failed attempt falls through to the PIN.
 
 ### Sync password is encrypted with each platform's real primitive
 A key stored beside the ciphertext in localStorage is theater. Android uses
-the plugin's Keystore-backed AES-GCM. Desktop uses DPAPI. Plain web stays in localStorage,
-accepted for a dev surface. Accepted too: the embedded host's admin
-password and sync key sit in plain text in `sync-host.json`, readable by
-that Windows user, as local servers usually keep theirs. Weighed
-2026-12-05: DPAPI-wrapping it would not stop anyone who can read the tasks
+the plugin's Keystore-backed AES-GCM, desktop uses DPAPI, and plain web
+stays in localStorage, accepted for a dev surface. Also accepted: the
+embedded host's admin password and sync key sit in plain text in
+`sync-host.json`, readable by that Windows user, as local servers usually
+keep theirs. DPAPI-wrapping it wouldn't stop anyone who can read the tasks
 beside it, and an older install would fail to read the file and force every
 phone to pair again. The PC's login and disk encryption are the protection.
 
 ### Cleartext HTTP is allowed app-wide on Android, and LAN sync has no TLS
 A certificate for a changing private address can only be self-signed, and
 trusting it is more attack surface than the plaintext it replaces on the
-user's own LAN. The config allows cleartext globally because an allowlist
-breaks silently when the host's IP changes. Reopen only if sync ever
-crosses a network the user doesn't control.
+user's own LAN. Cleartext is allowed globally because an allowlist breaks
+silently when the host's IP changes. Reopen only if sync ever crosses a
+network the user doesn't control.
 
 ### Pairing handshake is encrypted, not just the code
 Pairing runs over HTTP, so `pairing.rs` and `discovery.ts` derive a proof
@@ -342,7 +339,7 @@ and bodies are bound to id, revision, deleted flag and attachments, so
 forged or altered docs fail to open. It lives in `db/encryptedFetch.ts`, so
 everything else sees plain docs. Accepted: the server still sees counts,
 sizes, timing and revision trees, revision hashes can confirm a guessed
-item (security.md §3), withholding can't be prevented, and the switch cost
+item (security.md §3), withholding can't be prevented, and switching cost
 one re-pair per phone.
 
 ### CodeQL findings inside bundled Capacitor plugin source: dismiss manually
@@ -369,10 +366,9 @@ against "no implicit cloud", and break fresh reinstalls. Accepted: Android
 hash; it needs the old phone unlocked.
 
 ### An official `@capacitor/*` plugin's mechanism beats a custom native bridge event
-A hand-rolled bridge event for the Quick Add widget fired before the
-WebView listened and was lost on every cold start; `@capacitor/app`'s
-launch-URL listener already handles that. Check for an official plugin
-before writing bridge Java.
+A hand-rolled bridge event fires before the WebView listens and is lost on
+cold start; `@capacitor/app`'s launch-URL listener already handles that.
+Check for an official plugin before writing bridge Java.
 
 ---
 
@@ -384,10 +380,10 @@ usually in the tip commit), verify by grepping every remaining blob, and
 check `git config --list --local` afterwards.
 
 ### TypeScript 7 is allowed, with `cap sync android` as a required gate
-A loader bug once let TS 7 pass every local check while breaking
-`cap sync android`. Any Capacitor or TypeScript upgrade is verified by
-diffing the generated `android/app/src/main/assets/capacitor.config.json`
-against `capacitor.config.ts`, including
+TS 7 can pass every local check while breaking `cap sync android`. Verify
+any Capacitor or TypeScript upgrade by diffing the generated
+`android/app/src/main/assets/capacitor.config.json` against
+`capacitor.config.ts`, including
 `plugins.LocalNotifications.smallIcon`/`iconColor`. Correct values are the
 bar, not an exit code.
 
@@ -398,13 +394,13 @@ MAJOR. MINOR is a user-visible capability, PATCH a fix. `versionCode` is
 `MAJOR*10000 + MINOR*100 + PATCH`, fixed for good since Play rejects a
 decrease; `scripts/version.js` enforces it.
 
-### CLAUDE.md invariants get written in the same commit as the bug that caused them
+### CLAUDE.md invariants are written in the same commit as the bug that caused them
 So a one-time fix becomes memory every later session has. No exceptions.
 
 ### The roadmap is short on purpose: only real daily use adds work
-Sprint pace would end in abandonment, not a finished product. roadmap.md
-holds only what is needed and doable now; every other question is decided
-the day it comes up or dropped. An empty roadmap is the mission succeeding.
+Sprint pace ends in abandonment, not a finished product. roadmap.md holds
+only what is needed and doable now; every other question is decided the
+day it comes up or dropped. An empty roadmap is the mission succeeding.
 
 ### `reset-dev-env.ps1 -IncludeRelease` is a real data-loss risk, not routine
 It wipes the installed app's real data. Only for confirmed-disposable data,

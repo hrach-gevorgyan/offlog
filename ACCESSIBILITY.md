@@ -21,8 +21,9 @@ you build yourself.
 - Everything clickable is a real button, so Tab reaches it.
 - Keyboard focus always shows a visible ring.
 - Escape closes every window, panel and menu.
-- On the Board, a card's menu has "Move to" for changing status without
+- On the Board, a task's menu has "Move to" for changing status without
   dragging.
+- A task's steps move up and down with Alt+↑/↓ on both apps.
 
 **Screen readers**
 - Icon-only buttons have a spoken label.
@@ -39,8 +40,6 @@ you build yourself.
 
 - **Reordering statuses on Windows needs a mouse drag.** On Android, each
   status's menu has Move up and Move down.
-- **A task's steps can't be reordered on Windows.** On Android, hold and
-  drag a step, or use Alt+↑/↓ from a keyboard.
 - **Not yet tested end to end with a screen reader** (NVDA, Narrator or
   TalkBack). The labels are there, but real use may show gaps.
 

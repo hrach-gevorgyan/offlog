@@ -20,29 +20,21 @@ stays empty until real use puts something there.
 
 - **C3, Play Store listing.** Release signing is in CI; the privacy policy
   is [privacy.md](privacy.md). Waiting on Google's identity verification
-  and review. Before submitting, redo the listing screenshots (git-ignored
-  `brand kit/`, 2:1 for Play): the current set predates the Fluid look.
-  Then in the Play Console: a closed test with 12 testers for 14 days (new
-  personal accounts), Data safety ("no data collected", matching
-  privacy.md), the content-rating questionnaire, and trader status. The
-  app itself passed a Play policy check on 2026-12-01; nothing to change.
+  and review. Before submitting, redo the listing screenshots in the Fluid
+  look (git-ignored `brand kit/`, 2:1 for Play). Then in the Play Console:
+  a closed test with 12 testers for 14 days (new personal accounts), Data
+  safety ("no data collected", matching privacy.md), the content-rating
+  questionnaire, and trader status. The app itself passes Play policy as is.
 
 ## Ours to do
 
-- **Finish a task on the Today widget.** A tick beside each task; today a
-  tap only opens it. The widget can't reach the database: note it and let
+- **Finish a task on the Today widget.** A tick beside each task; a tap now
+  only opens it. The widget can't reach the database: note it and let
   the app finish it, as the Focus card does (`FocusCard.java`).
 - **Share photos to Offlog.** A picture shared from any app becomes a task
-  with it attached; today only text is accepted.
+  with it attached; only text is accepted now.
 - **Themed app icon.** A monochrome launcher layer, so Android 13+ can give
   the icon the wallpaper's colors.
-- **Pair by QR code (7.5).** The PC shows a QR beside the pairing code,
-  holding the code and the PC's address, so it also works where the phone
-  can't find the PC by itself. The phone gets a Scan button inside pairing;
-  typing the code stays. Same handshake, nothing new in the crypto. Scanned
-  in the app, not through a link, so no web page can start a pairing.
-  Pictures first. Adds the camera permission, asked only on Scan: update
-  security.md, privacy.md and the Play Data safety answers with it.
 - **Windows without the SmartScreen warning, at no cost, via winget**
   (`winget install Offlog`; decisions.md, "Windows code signing"). Check
   winget's current terms first. Installers it downloads carry no download

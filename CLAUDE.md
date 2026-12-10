@@ -7,8 +7,8 @@ Svelte 5 + TypeScript + PouchDB, wrapped by Tauri (Windows) and Capacitor (Andro
 `offlog-desktop/` sits beside `offlog-app/` and wraps `offlog-app/dist` unmodified. On phone-sized
 screens (never the Tauri window) `App.svelte` renders `src/lib/phone/` instead of
 `src/lib/desktop/`; both read `store.ts`. Shared screen pieces live in `src/lib/shared/`, the
-engine (db, store, utils, theme …) at `src/lib/`. The phone never imports from `desktop/` — move
-the piece to `shared/`.
+engine (db, store, utils, theme …) at `src/lib/`. Nothing in `phone/` or `shared/` imports from
+`desktop/`; move the piece to `shared/` instead.
 
 ## Docs
 
@@ -35,9 +35,9 @@ paywall ever) are in decisions.md — check it before reopening one.
 
 ## Commands
 
-From `offlog-app/` (Node 24+): `npm run dev` (localhost:5173), `npm run build` (→ dist/,
-warning-free), `npm run check` (svelte-check + tsc), `npm test` (vitest), `npx cap sync android`
-(after build; run freely). Windows dev box: POSIX-safe scripts; ignore LF→CRLF warnings.
+From `offlog-app/` (Node 24+; CI uses 26): `npm run dev` (localhost:5173), `npm run build` (→ dist/,
+warning-free), `npm run check` (svelte-check + tsc), `npm test` (vitest), `npm run coverage`,
+`npx cap sync android` (after build; run freely). Windows dev box: POSIX-safe scripts; ignore LF→CRLF warnings.
 
 **Never run a Gradle or APK build, even to verify Android changes.** Run `cap sync`, check the
 code, and say a Studio rebuild is needed.
@@ -65,18 +65,18 @@ into each child — `:global(button)` restyles nested components' buttons. Verif
 every element's computed styles before and after; identical DOM proves nothing.
 
 **A pure type change must emit byte-identical JavaScript.** Hash build assets before and after
-(content-hash stripped from filenames). No `as unknown as X`, `@ts-expect-error`, or runtime
-guards to satisfy tsc.
+(content-hash stripped from filenames). No `as unknown as X`, `@ts-expect-error`, `@ts-ignore` or
+runtime guards to satisfy tsc.
 
 ## Database invariants (db.ts)
 
-`db.ts` is a barrel over `src/lib/db/` (layout in tech.md). **Always import from `./db`**; only a
-test needing a private internal (`getAllTasksRaw`, `encryptedFetch`) imports a module directly.
-Dependencies run one way: `core` ← `entities` ← {`sync`, `tags`, `stats`}, `sync` ←
-`maintenance`, `encryptedFetch` ← `sync`.
+`db.ts` is a barrel over `src/lib/db/` (`entities/` is a folder with its own `index.ts`; layout in
+tech.md). **Always import from `./db`**; only a test needing a private internal (`getAllTasksRaw`,
+`encryptedFetch`) imports a module directly. Dependencies run one way: `core` ← `entities` ←
+{`sync`, `tags`, `stats`}, `sync` ← `maintenance`, `encryptedFetch` ← `sync`.
 
 - **PouchDB is a UMD global** (`public/pouchdb.js`), core-only; plugins need `PouchDB.plugin(...)`.
-- `db.find()` **silently defaults to 25 results** — always pass `limit`.
+- `db.find()` **silently defaults to 25 results**; always pass `limit`.
 - **Soft delete only** for tasks (`deleted: true`). The only hard deletes: `deleteProject`,
   `wipeAndReseed`, `deleteForever`/`emptyTrash`, `pruneOldDeletedTasks`,
   `clearLocalSeedBeforeFirstPair`. Never add another. Removable non-task docs: see decisions.md.
@@ -92,7 +92,7 @@ Dependencies run one way: `core` ← `entities` ← {`sync`, `tags`, `stats`}, `
 - **`column_id` is a string id** — `p.columns[i].id`, never `p.columns[i]`, or the task vanishes
   from the Board while staying a valid doc.
 - **With a sync key, the server is reached only through `encryptedFetch`** (`remote()` in
-  `sync.ts`) — extend it, never route around it. Sole exception: `retirePlainServer()` pulls the
+  `db/sync.ts`) — extend it, never route around it. Sole exception: `retirePlainServer()` pulls the
   old readable db once and destroys it, never writing to it.
 - **Conflicts live on `row.doc._conflicts`**, never `row.value.conflicts`;
   `allDocs({conflicts:true})` needs `include_docs: true`. Resolve with `db.remove(id, rev)` for
@@ -100,12 +100,12 @@ Dependencies run one way: `core` ← `entities` ← {`sync`, `tags`, `stats`}, `
 
 ## Testing
 
-`tests/db.test.ts` covers `db.ts` on `pouchdb-adapter-memory`. Components with real logic get a
-`@testing-library/svelte` test against mocked `db`/`store`/`config`: render, `fireEvent`, assert
-the write's exact arguments. Presentational children are covered through their parents.
-`layout.test.ts` enforces the `desktop/` import rule and no Windows-only code in `phone/`;
-`rules.test.ts` enforces color literals, `db.find` limits, `:focus` outlines, `svelte-ignore`
-categories, UI wording, comment history, tsc escape hatches and `closeOnBack()` keys.
+Tests live in `offlog-app/tests/`. `db.test.ts` covers `db.ts` on `pouchdb-adapter-memory`.
+Components with real logic get a `@testing-library/svelte` test against mocked `db`/`store`/`config`:
+render, `fireEvent`, assert the write's exact arguments; presentational children are covered
+through their parents. `layout.test.ts` enforces the `desktop/` import rule and no Windows-only
+code in `phone/`; `rules.test.ts` enforces this file's color, `db.find`, `:focus`, `svelte-ignore`,
+wording, comment, tsc-escape-hatch and `closeOnBack()` rules.
 
 1. **Judge a run by exit code, not summary** — `npx vitest run; echo $?`.
 2. **A test that survives a mutation asserts nothing.** Break the source, see it fail, revert.
@@ -120,10 +120,10 @@ store inside the factory and import it back.
 ## Theming
 
 - **All colors are CSS custom properties** in `src/app.css` (`:root` light, `body.dark` dark);
-  token table in tech.md, motion tokens in motion.md.
+  token table in tech.md, motion tokens in motion.md. A new semantic color gets a token in **both**
+  blocks plus the tech.md table.
 - **Never hardcode hex/rgba in a component**, except pure-black shadows and scrims. Tints:
   `color-mix(in srgb, var(--token) X%, transparent)`.
-- A new semantic color gets a token in **both** blocks plus the tech.md table.
 - Brand (accent/hero) color changes also reach: `capacitor.config.ts` (`iconColor`,
   `android.backgroundColor`); `android/.../res/values/colors.xml` (`colorPrimary`, `colorAccent`,
   `splashBg` = `--hero-base`, `colorWidget*`) and `values-night/colors.xml` (`splashBg`,

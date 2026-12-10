@@ -43,7 +43,7 @@ Words to reach for: plain, direct, calm, honest, unhurried, small, personal.
   "seamless sync").
 - **"No account, no cloud, no subscription" is the selling point**, not a
   caveat at the end of a sentence.
-- **Limitations get the real reason**, as README's Install section does.
+- **Limitations get the real reason**, as README's Get it section does.
 - **Short sentences.** A sentence that needs a semicolon is two sentences.
 - Public copy follows the same naming, spelling and error rules as the app
   (§8).
@@ -143,7 +143,7 @@ Today, a task). Retake them, and the site's, after any visible change
 
 - Feature names are plain nouns, the same on both apps: Board, List,
   Agenda, Focus, Quick Add, History, Recycle bin, Fields, the Android
-  "Quick actions" widget. Phone tabs: Home, Today, Agenda, Search. Desktop
+  "Quick actions" and "Today" widgets. Phone tabs: Home, Today, Agenda, Search. Desktop
   overview: Dashboard.
 - A task is never a card ("Add task", not "Add card"; Quick Add is the
   feature, "Add task" is what its buttons say). A task's stage is its
