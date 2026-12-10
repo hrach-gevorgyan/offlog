@@ -507,7 +507,7 @@
       <div class="p-group">
         <div class="p-row still">
           <span class="ri">{@html I.info}</span>
-          <span class="p-k"><span>Version</span>{#if isNativePlatform()}<span class="p-sub">Updates come through the Play Store</span>{/if}</span>
+          <span class="p-k"><span>Version</span>{#if isNativePlatform()}<span class="p-sub">Updates through Google Play: coming soon</span>{/if}</span>
           <span class="p-v">{appVersion || '—'}</span>
         </div>
         <button class="p-row" onclick={() => push({ k: 'set', page: 'privacy' })}>
