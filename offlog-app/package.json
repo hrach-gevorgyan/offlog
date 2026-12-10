@@ -15,7 +15,7 @@
     "version:check": "node scripts/version.js check",
     "version:set": "node scripts/version.js set",
     "release:prepare": "node scripts/version.js prepare",
-    "bench": "vitest bench",
+    "bench": "vitest bench --reporter=verbose",
     "postinstall": "node scripts/patch-capacitor-app.js"
   },
   "devDependencies": {
@@ -51,12 +51,6 @@
     "@capacitor/share": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
     "@capgo/capacitor-native-biometric": "^9.0.0",
-    "@codemirror/commands": "^6.11.1",
-    "@codemirror/lang-markdown": "^6.5.3",
-    "@codemirror/language": "^6.12.4",
-    "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.2",
-    "@lezer/markdown": "^1.8.3",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",

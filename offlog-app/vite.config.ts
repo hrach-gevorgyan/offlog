@@ -43,10 +43,6 @@ function cspPlugin(): Plugin {
 export default defineConfig({
   plugins: [svelte(), launchCoverPlugin(), cspPlugin()],
   base: './',
-  // The largest chunk is MarkdownEditor's, which is CodeMirror itself, about
-  // 500 kB and loaded only when a note editor opens; splitting it saves
-  // nothing. The limit sits just above it, so any other chunk this big still
-  // warns.
   // quickadd.html is Quick Add's small window in the Windows app.
-  build: { chunkSizeWarningLimit: 560, rollupOptions: { input: ['index.html', 'quickadd.html'] } },
+  build: { rollupOptions: { input: ['index.html', 'quickadd.html'] } },
 })

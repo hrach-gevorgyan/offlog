@@ -37,5 +37,5 @@
     transition: color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
   }
   .close:hover { color: var(--text); background: var(--hover); }
-  .notes-panel :global(.project-note .cm-content) { padding: 4px 18px 18px; }
+  .notes-panel :global(.project-note .md-content) { padding: 4px 18px 18px; }
 </style>

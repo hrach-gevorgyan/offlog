@@ -29,7 +29,7 @@ obvious.
 | Windows | Tauri 2 (`offlog-desktop/`), same `dist/`, embeds a NyxDB sync host |
 | Notifications | `@capacitor/local-notifications` / Web Notification API / `tauri-winrt-notification` |
 | Android plugins | `@capgo/capacitor-native-biometric` (opt-in, with the PIN), `@capacitor/privacy-screen` (opt-in, blocks screenshots), `capacitor-zeroconf` (mDNS), other `@capacitor/*` (see `package.json`) |
-| Notes editor | CodeMirror 6 (`@codemirror/*`, `@lezer/markdown`), `shared/MarkdownEditor.svelte` |
+| Notes editor | Home-made live Markdown, no library: `shared/MarkdownEditor.svelte` + `markdownLive.ts`, `editorCaret.ts`, `editHistory.ts` |
 | Font | Hanken Grotesk only |
 
 **Two TypeScripts.** `@typescript/native` (TypeScript 7) does the real
@@ -123,7 +123,7 @@ stack of screens.
   ends keep the same margin, clear of the camera hole (`--side`); pages keep
   one column, at most 760px (`--p-col`), sheets 600px. Only the Board uses
   the width: its statuses sit side by side (`phone/sideways.ts`).
-- **Note editor chunk.** CodeMirror (~0.5 MB) is a third chunk, prefetched
+- **Note editor chunk.** The note editor (~13 KB) is a third chunk, prefetched
   1.5 s after mount (`phone/noteEditor.ts`). Nothing on the phone path may
   import `MarkdownEditor.svelte` statically.
 - **Styles.** `phone.css`, scoped under `.phone-shell`/`.psheet`. Grid tokens:
@@ -194,9 +194,12 @@ src/
       iconPaths.ts        The one icon set: one shape per meaning, never redrawn per shell
       privacyPoints.ts    The short privacy page + policy URLs; change with privacy.md
       savedFilters.ts     The only access path to saved filters (meta:filter:)
-      markdownLiveView.ts linkUrlAt() opens http(s) only
+      MarkdownEditor.svelte  The note editor: a plain-text model shown in a contenteditable
+      markdownLive.ts     Lines to escaped HTML (the Markdown subset), Enter's list continuation
+      editorCaret.ts      Text offset <-> DOM position; reads back what the browser typed
+      editHistory.ts      The editor's undo/redo, typing grouped by word and pause
       ProjectNote.svelte  A project's note: load, autosave, follow other devices
-      MarkdownEditor, AppearanceSettings, TaskHistoryPanel .svelte; calendarDots,
+      AppearanceSettings, TaskHistoryPanel .svelte; calendarDots,
       conflictFormat, conflictPrompt, focusRank, mark, overdueActions, parsedSegments,
       projectGroups, settingsHelpers, shareFile, stepOrder, taskHelpers .ts
 

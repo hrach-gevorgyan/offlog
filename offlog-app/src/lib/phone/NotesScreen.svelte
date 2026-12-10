@@ -30,8 +30,5 @@
 <style>
   .notes { min-height: 100%; display: flex; flex-direction: column; }
   .notes :global(.project-note), .notes :global(.project-note .md-editor) { min-height: auto; }
-  .notes :global(.project-note .cm-editor) { flex: 1; height: auto; }
-  .notes :global(.project-note .cm-scroller) { flex: 1; height: auto; align-items: stretch !important; }
-  .notes :global(.project-note .md-editor) { display: flex; flex-direction: column; }
-  .notes :global(.project-note .cm-content) { font-size: var(--p-fs-m); padding: 4px 2px 12px; }
+  .notes :global(.project-note .md-content) { min-height: auto; overflow-y: visible; font-size: var(--p-fs-m); padding: 4px 2px 12px; }
 </style>

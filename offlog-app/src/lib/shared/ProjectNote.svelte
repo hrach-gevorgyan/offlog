@@ -78,7 +78,5 @@
   /* The whole area is the editor, so a click anywhere in it starts typing. */
   .project-note { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .project-note :global(.md-editor), .project-note:focus-within :global(.md-editor) { flex: 1; min-height: 0; border: 0; border-radius: 0; background: none; }
-  .project-note :global(.cm-editor) { display: flex; flex-direction: column; }
-  .project-note :global(.cm-scroller) { flex: 1; min-height: 0; overflow-y: auto; }
-  .project-note :global(.cm-content) { min-height: 100%; box-sizing: border-box; }
+  .project-note :global(.md-content) { min-height: 0; overflow-y: auto; }
 </style>

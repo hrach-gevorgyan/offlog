@@ -238,12 +238,15 @@ real builds only; the development server needs looser rules.
 ## 6. Text from another device is treated as untrusted
 
 Of the app's many HTML-rendering spots, almost all show fixed built-in
-icons. Exactly three render real text: two search-result lists and the
-release notes in the desktop update dialog. All three escape the text
-**first**, then add highlighting.
+icons. Exactly four render real text: two search-result lists, the
+release notes in the desktop update dialog, and the notes editor. All four
+escape the text **first**, then add highlighting.
 
-**Task notes never become HTML.** The notes editor styles text in place,
-so there is no sanitizer to get wrong.
+**Notes are drawn from escaped text, never parsed as HTML.** The notes
+editor turns each line into spans with fixed class names around escaped
+text (`shared/markdownLive.ts`); the Markdown marks stay visible as typed,
+so there is no sanitizer to get wrong. Its only attribute with note text
+is a link's escaped `http(s)` address.
 
 **Example.** A task named `<script>steal()</script>` shows in search as
 that literal text. If it somehow got through, the CSP (section 5) would

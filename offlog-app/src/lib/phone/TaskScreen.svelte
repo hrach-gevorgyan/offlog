@@ -667,7 +667,7 @@
   .note :global(.md-editor), div.note:focus-within :global(.md-editor) { border: 0; border-radius: 0; background: none; min-height: 0; }
   /* .note doubled: the editor loads later and its own .md-editor padding
      would otherwise win, pushing the note off the title's text line. */
-  .note.note :global(.cm-content) { font-size: var(--p-fs-m); padding: 4px 0; }
+  .note.note :global(.md-content) { font-size: var(--p-fs-m); padding: 4px 0; }
   /* 5px padding: room inside the scroll clip for the selected glow. */
   /* The desktop task window's status pills: no track around them. */
   .stbar { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -10px 11px; padding: 5px 10px; scroll-behavior: smooth; }

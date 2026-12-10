@@ -161,14 +161,14 @@ describe('Project notes panel', () => {
     await fireEvent.input(doc.querySelector('.search-input')!, { target: { value: 'wifi 1234' } });
     await waitFor(() => expect(doc.querySelector('.result-match-hint')?.textContent).toContain('wifi 1234'));
     await fireEvent.click(doc.querySelector('.result-match-hint')!.closest('.result-row')!);
-    await waitFor(() => expect(container.querySelector('.notes-panel .cm-content')?.textContent).toContain('wifi 1234'));
+    await waitFor(() => expect(container.querySelector('.notes-panel .md-content')?.textContent).toContain('wifi 1234'));
     const btn = container.querySelector('.notes-btn') as HTMLElement;
     await waitFor(() => expect(btn.classList.contains('has')).toBe(true));
     await waitFor(() => expect(doc.querySelector('.search-panel')).toBeNull(), { timeout: 3000 });
     // Escape in something else that has focus is not for the panel.
     await fireEvent.keyDown(container.querySelector('.view-btn')!, { key: 'Escape' });
     expect(container.querySelector('.notes-panel')).toBeTruthy();
-    await fireEvent.keyDown(container.querySelector('.notes-panel .cm-content')!, { key: 'Escape' });
+    await fireEvent.keyDown(container.querySelector('.notes-panel .md-content')!, { key: 'Escape' });
     await waitFor(() => expect(container.querySelector('.notes-panel')).toBeNull());
     await fireEvent.click(btn);
     await waitFor(() => expect(container.querySelector('.notes-panel')).toBeTruthy());

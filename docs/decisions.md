@@ -222,11 +222,20 @@ Sending every keystroke of a task title to a network service is a privacy
 leak for a job regex does. Ambiguous phrasing stays plain text rather than
 being guessed.
 
-### Notes use CodeMirror 6, not a home-made editor or Write/Preview tabs
-Live Markdown in one box needs a real editor; a home-made `contenteditable`
-is where cursor, undo, IME and paste bugs come from. It is the largest
-dependency (~485 KB), so it loads only when a note opens. If it ever has to
-go, the fallback is Write/Preview tabs, not another editor.
+### Notes use a small home-made live editor, not CodeMirror
+CodeMirror was about a third of a first start's download (503 KB raw,
+175 KB gzip) for one text box; the home-made editor is about 13 KB. The
+known `contenteditable` traps are kept out by design: the text is a plain
+string and the box only shows it (`plaintext-only`, so pastes and drops
+bring no markup; anything else the browser builds is read back as text);
+the browser types natively, then changed lines are redrawn and the cursor
+put back by text offset; nothing is redrawn during an IME composition
+(Android keyboards compose every word); Enter, paste, copy and undo/redo
+are handled by the editor, with its own undo history. Watch for: caret or
+text loss with a new Android keyboard or WebView, typing lag in very long
+notes (every line is in the DOM; 2,000 lines cost ~12 ms a key on a fast
+PC), and Markdown beyond the documented subset. If it fails, the fallback
+is Write/Preview tabs, not another editor library.
 
 ### Settings: per-tab controls apply live; Save is Advanced-only
 Desktop Settings tabs write on click; only Advanced, while Sync is on,

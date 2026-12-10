@@ -63,7 +63,7 @@ import { switchTab, push, stack, toast } from '../src/lib/phone/nav';
 import { dateFromToday } from '../src/lib/shared/taskHelpers';
 import { shortDate } from '../src/lib/phone/format';
 import type { Writable } from 'svelte/store';
-import { EditorView } from '@codemirror/view';
+import { editorEl, typeAtEnd } from './editorDriver';
 
 const project = {
   _id: 'project:p', type: 'project', space_id: 'space:s', name: 'House', position: 0, default_view: 'kanban',
@@ -563,9 +563,8 @@ describe('phone TaskScreen', () => {
     const ttl = r.getByLabelText('Title') as HTMLTextAreaElement;
     await fireEvent.focus(ttl);
     await fireEvent.input(ttl, { target: { value: 'Order grey tiles' } });
-    const cm = await waitFor(() => { const el = document.querySelector('.cm-editor'); if (!el) throw new Error('no editor'); return el as HTMLElement; });
-    const view = EditorView.findFromDOM(cm)!;
-    view.dispatch({ changes: { from: 0, insert: 'Grey, matte' } });
+    const ed = await waitFor(() => editorEl());
+    typeAtEnd(ed, 'Grey, matte');
     await new Promise(res => setTimeout(res, 50));
     expect(db.updateTask).not.toHaveBeenCalled();
     r.unmount();
@@ -794,8 +793,8 @@ describe('phone TaskScreen', () => {
     it('note', async () => {
       const r = await open();
       db.updateTask.mockRejectedValue(new Error('boom'));
-      const cm = await waitFor(() => { const el = document.querySelector('.cm-editor'); if (!el) throw new Error('no editor'); return el as HTMLElement; });
-      EditorView.findFromDOM(cm)!.dispatch({ changes: { from: 0, insert: 'Grey, matte' } });
+      const ed = await waitFor(() => editorEl());
+      typeAtEnd(ed, 'Grey, matte');
       r.unmount();
       expect(db.updateTask).toHaveBeenCalledWith('task:t', { body: 'Grey, matte' });
       await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not save the note. Please try again.'));

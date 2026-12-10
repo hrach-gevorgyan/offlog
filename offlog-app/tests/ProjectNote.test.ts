@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/svelte';
-import { EditorView } from '@codemirror/view';
 
 const getProjectNote = vi.fn();
 const putProjectNote = vi.fn();
@@ -15,15 +14,16 @@ vi.mock('../src/lib/store', () => ({ showError: vi.fn() }));
 import ProjectNote from '../src/lib/shared/ProjectNote.svelte';
 import MarkdownEditor from '../src/lib/shared/MarkdownEditor.svelte';
 import { showError } from '../src/lib/store';
+import { editorEl, editorText, typeAtEnd } from './editorDriver';
 
 async function open(text: string) {
   getProjectNote.mockResolvedValue(text);
   const r = render(ProjectNote, { projectId: 'project:p', editor: MarkdownEditor, onLink: () => {} });
-  await waitFor(() => expect(r.container.querySelector('.cm-editor')).toBeTruthy());
-  const view = EditorView.findFromDOM(r.container.querySelector('.cm-editor') as HTMLElement)!;
-  const type = async (t: string) => { view.dispatch({ changes: { from: view.state.doc.length, insert: t } }); await Promise.resolve(); };
+  await waitFor(() => expect(r.container.querySelector('.md-content')).toBeTruthy());
+  const el = editorEl(r.container);
+  const type = async (t: string) => { typeAtEnd(el, t); await Promise.resolve(); };
   const blur = () => r.container.querySelector('.project-note')!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-  return { ...r, view, type, blur, text: () => view.state.doc.toString() };
+  return { ...r, el, type, blur, text: () => editorText(el) };
 }
 const settle = () => new Promise(r => setTimeout(r, 20));
 
@@ -68,7 +68,7 @@ describe('ProjectNote', () => {
     getProjectNote.mockRejectedValue(new Error('db'));
     const { container, unmount } = render(ProjectNote, { projectId: 'project:p', editor: MarkdownEditor, onLink: () => {} });
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not open the notes. Please try again.'));
-    expect(container.querySelector('.cm-editor')).toBeNull();
+    expect(container.querySelector('.md-content')).toBeNull();
     unmount();
     expect(putProjectNote).not.toHaveBeenCalled();
   });
