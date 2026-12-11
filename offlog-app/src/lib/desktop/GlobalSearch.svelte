@@ -7,7 +7,7 @@
   import { projects } from '../store';
   import type { TaskDoc, ProjectDoc } from '../types';
   import type { Command } from './commands';
-  import { PRIORITY_LABEL } from '../constants';
+  import { PRIORITY_LABEL, SEARCH_RESULT_LIMIT, searchCapNote } from '../constants';
   import { ICON } from '../shared/iconPaths';
   import { closeOnBack, discardTop, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
@@ -51,7 +51,10 @@
   });
 
   let query = $state('');
-  let results = $state<(TaskDoc & { project_name: string; matchedIn: TaskSearchMatch })[]>([]);
+  let results = $state.raw<(TaskDoc & { project_name: string; matchedIn: TaskSearchMatch })[]>([]);
+  // Only the first SEARCH_RESULT_LIMIT ranked matches are rows; the keyboard
+  // index runs over these, never the hidden rest.
+  let shown = $derived(results.slice(0, SEARCH_RESULT_LIMIT));
   let notes = $state.raw<{ project: ProjectDoc; body: string }[]>([]);
   let searching = $state(false);
   let inputEl = $state<HTMLInputElement>()!;
@@ -64,7 +67,7 @@
     : commands.filter(c => !c.onlyWhenSearched));
   // Commands, task results and project notes share one keyboard-navigable
   // index, in that order.
-  let combinedLength = $derived(matchingCommands.length + results.length + notes.length);
+  let combinedLength = $derived(matchingCommands.length + shown.length + notes.length);
 
   let debounce: ReturnType<typeof setTimeout> | undefined;
   watch(() => query, () => {
@@ -127,9 +130,9 @@
 
   function selectAt(i: number) {
     if (i < matchingCommands.length) runCommand(matchingCommands[i]);
-    else if (results[i - matchingCommands.length]) openResult(results[i - matchingCommands.length]);
+    else if (shown[i - matchingCommands.length]) openResult(shown[i - matchingCommands.length]);
     else {
-      const n = notes[i - matchingCommands.length - results.length];
+      const n = notes[i - matchingCommands.length - shown.length];
       if (n) openNotes(n.project._id);
     }
   }
@@ -236,9 +239,9 @@
       {/each}
     {/if}
 
-    {#if results.length > 0}
+    {#if shown.length > 0}
       {#if matchingCommands.length > 0}<div class="section-label">Tasks</div>{/if}
-      {#each results as r, ri (r._id)}
+      {#each shown as r, ri (r._id)}
         {@const i = matchingCommands.length + ri}
         {@const sn = hit(r, query.trim().toLowerCase())}
         <div
@@ -267,12 +270,13 @@
           </div>
         </div>
       {/each}
+      {#if results.length > shown.length}<div class="cap-note">{searchCapNote(results.length)}</div>{/if}
     {/if}
 
     {#if notes.length > 0}
       <div class="section-label">Project notes</div>
       {#each notes as n, ni (n.project._id)}
-        {@const i = matchingCommands.length + results.length + ni}
+        {@const i = matchingCommands.length + shown.length + ni}
         {@const sn = snippetAround(n.body, query.trim().toLowerCase())}
         <div
           class="result-row"
@@ -370,6 +374,8 @@
   .result-row.selected .result-proj, .result-row.selected .result-tags { color: var(--muted); }
   .result-due { font-size: var(--fs-xs); color: var(--muted); }
   .result-due.overdue { color: var(--danger); }
+
+  .cap-note { padding: 8px 12px 4px; font-size: var(--fs-xs); color: var(--muted); }
 
   .hint { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 24px 16px; text-align: center; color: var(--faint); font-size: var(--fs-m); }
   /* Styled as a terminal empty state, matching every other view's, so it

@@ -2009,9 +2009,9 @@ describe('retention pruning', () => {
   });
 });
 
-// Smoke test: the app's real bootstrap path (store.ts's init()) does
-// initIndexes() + seedIfEmpty() on a database that's usually empty on first
-// launch. Exercising the same sequence headless catches anything that would
+// Smoke test: the app's real bootstrap path runs seedIfEmpty() (store.ts's
+// init()) and initIndexes() (once the first screen is up) on a database
+// that's usually empty on first launch. Exercising the same sequence headless catches anything that would
 // otherwise only surface as a blank/broken screen on a brand-new install.
 describe('bootstrap (seedIfEmpty smoke test)', () => {
   it('seeds three default spaces and a Draft project into an empty database', async () => {

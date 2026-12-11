@@ -1,7 +1,7 @@
-import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
+import { describe, expect, it, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import db, {
   invalidateTaskCache, getDashboardData, getTasksForProject,
-  searchAllTasks, getLogsForTask, getAllTasksDue,
+  searchAllTasks, getLogsForTask, getAllTasksDue, initIndexes,
 } from '../src/lib/db';
 import type { ProjectDoc, SpaceDoc, TaskDoc } from '../src/lib/types';
 import { getAllTasksRaw } from '../src/lib/db/core';
@@ -62,6 +62,10 @@ async function seed(taskCount: number) {
   await db.bulkDocs(docs as never);
   invalidateTaskCache();
 }
+
+// pouchdb-find is registered by initIndexes(), not at import; find() must
+// exist before it can be spied on.
+beforeAll(async () => { await initIndexes(); });
 
 beforeEach(async () => {
   await wipe();

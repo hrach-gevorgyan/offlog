@@ -16,7 +16,8 @@ vi.mock('../src/lib/db', () => ({
   getProjects: () => m.getProjects(),
   getTasksForProject: (id: string) => m.getTasksForProject(id),
   seedIfEmpty: async () => { m.order.push('seed'); },
-  initIndexes: async () => { m.order.push('indexes'); },
+  // Never settles: startup must not wait for the History index.
+  initIndexes: () => { m.order.push('indexes'); return new Promise<void>(() => {}); },
   startSync: () => { m.order.push('startSync'); return m.startSync(); },
   subscribe: (cb: () => void) => { m.subscribeCb = cb; },
   maybePruneOldLogs: () => {}, maybePruneOldDeletedTasks: () => {},
@@ -131,6 +132,17 @@ describe('init and the change feed', () => {
     expect(at('deviceName')).toBeLessThan(at('startSync'));
     expect(get(store.projects)).toEqual([{ _id: 'project:1', name: 'One' }]);
     expect(get(store.spaces)).toEqual([{ _id: 'space:a' }]);
+  });
+
+  it('finishes without building the History index, which starts later when idle', async () => {
+    await store.init();
+    expect(m.order).not.toContain('indexes');
+    expect(get(store.projects)).toEqual([{ _id: 'project:1', name: 'One' }]);
+    vi.useFakeTimers();
+    store.buildIndexesWhenIdle();
+    expect(m.order).not.toContain('indexes');
+    vi.advanceTimersByTime(1500);
+    expect(m.order).toContain('indexes');
   });
 
   it('a burst of change events reloads once', async () => {

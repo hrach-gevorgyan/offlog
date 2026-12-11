@@ -186,6 +186,44 @@ describe('GlobalSearch project notes', () => {
   });
 });
 
+describe('GlobalSearch result cap', () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => mkResult({ _id: `task:${i}`, title: `Report ${i}` }));
+
+  it('150 matches: the first 100 in rank order, then a line with the total', async () => {
+    searchAllTasks.mockResolvedValue(many(150));
+    const { container } = render(GlobalSearch, { props: { commands: [] } });
+    await typeQuery(container, 'report');
+    await waitFor(() => expect(rows(container)).toHaveLength(100));
+    expect(rows(container)[0].textContent).toContain('Report 0');
+    expect(rows(container)[99].textContent).toContain('Report 99');
+    expect(container.querySelector('.cap-note')?.textContent).toBe('Showing 100 of 150 — keep typing to narrow it down');
+  });
+
+  it('no count line at or under the cap', async () => {
+    searchAllTasks.mockResolvedValue(many(100));
+    const { container } = render(GlobalSearch, { props: { commands: [] } });
+    await typeQuery(container, 'report');
+    await waitFor(() => expect(rows(container)).toHaveLength(100));
+    expect(container.querySelector('.cap-note')).toBeNull();
+  });
+
+  it('the arrow keys step from the 100th task straight to the notes below it', async () => {
+    const onnotes = vi.fn();
+    searchAllTasks.mockResolvedValue(many(150));
+    searchProjectNotes.mockResolvedValue([{ project: PROJECT, body: 'report notes' }]);
+    const { container } = render(GlobalSearch, { props: { commands: [], onnotes } });
+    await typeQuery(container, 'report');
+    await waitFor(() => expect(rows(container)).toHaveLength(101));
+    for (let i = 0; i < 99; i++) await fireEvent.keyDown(input(container), { key: 'ArrowDown' });
+    expect(selectedRow(container).textContent).toContain('Report 99');
+    await fireEvent.keyDown(input(container), { key: 'ArrowDown' });
+    await fireEvent.keyDown(input(container), { key: 'ArrowDown' }); // clamps on the last row
+    expect(selectedRow(container).textContent).toContain('Test Project');
+    await fireEvent.keyDown(input(container), { key: 'Enter' });
+    expect(onnotes).toHaveBeenCalledWith('project:1');
+  });
+});
+
 describe('GlobalSearch keyboard navigation', () => {
   it('ArrowDown/ArrowUp move through commands and task results as one list', async () => {
     searchAllTasks.mockResolvedValue([mkResult()]);

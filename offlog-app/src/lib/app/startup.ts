@@ -2,7 +2,7 @@
 // reason sits beside it.
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { init } from '../store';
+import { init, buildIndexesWhenIdle } from '../store';
 import { subscribeUndo } from '../db';
 import { applyTheme, watchSystemTheme } from '../theme';
 import { isPhone } from '../phone/nav';
@@ -45,6 +45,7 @@ export async function startApp(s: Startup): Promise<void> {
   // screen and the first desktop frame is the finished UI.
   if (!get(isPhone)) await s.loadDesktop();
   s.ready();
+  buildIndexesWhenIdle();
   await revealTauriWindow();
   // Asked once, ever (marked right away, not only on save); after `ready`, so
   // it layers over a usable UI instead of gating it.

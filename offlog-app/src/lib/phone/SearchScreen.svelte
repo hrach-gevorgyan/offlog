@@ -9,6 +9,7 @@
   import { I } from './icons';
   import { soften } from '../tagColors';
   import { snippetAround } from '../utils';
+  import { SEARCH_RESULT_LIMIT, searchCapNote } from '../constants';
   import TopBar from './TopBar.svelte';
   import TaskCard from './TaskCard.svelte';
   import TaskMenu from './TaskMenu.svelte';
@@ -99,7 +100,7 @@
   {/if}
   {#if results.length}
     <div class="p-sec" role="heading" aria-level="2">Tasks</div>
-    {#each results.slice(0, limit) as t, i (t._id)}
+    {#each results.slice(0, Math.min(limit, SEARCH_RESULT_LIMIT)) as t, i (t._id)}
       {@const sn = snippet(t, ql)}
       {#if t.archived && !results[i - 1]?.archived}<div class="p-sec" role="heading" aria-level="2">Archived</div>{/if}
       <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}>
@@ -107,7 +108,8 @@
           note={sn ? { pre: sn[0], hit: sn[1], post: sn[2] } : WHERE[t.matchedIn] ? { pre: `Matched in ${WHERE[t.matchedIn]}` } : null} />
       </div>
     {/each}
-    {#if results.length > limit}<button class="p-tbtn more" onclick={() => (limit += 40)}>Show {Math.min(40, results.length - limit)} more</button>{/if}
+    {#if limit < SEARCH_RESULT_LIMIT && results.length > limit}<button class="p-tbtn more" onclick={() => (limit += 40)}>Show {Math.min(40, results.length - limit, SEARCH_RESULT_LIMIT - limit)} more</button>
+    {:else if limit >= SEARCH_RESULT_LIMIT && results.length > SEARCH_RESULT_LIMIT}<p class="cap-note">{searchCapNote(results.length)}</p>{/if}
   {:else if !matchedProjects.length && !notes.length}
     <Empty title={`No matches for "${echo}"`} text="Archived projects aren't searched." />
   {/if}
@@ -122,6 +124,7 @@
   .field input { flex: 1; border: 0; outline: none; background: none; font: inherit; font-size: var(--p-fs-l); color: var(--text); min-width: 0; }
   .field:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
   .more { display: block; margin: 4px auto 0; }
+  .cap-note { margin: 8px var(--p-in) 0; text-align: center; font-size: var(--p-fs-s); color: var(--muted); }
   .clr { margin: -8px -6px -8px 0; flex-shrink: 0; }
   .lbl mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 3px; }
   .lbl small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: var(--p-fs-s); color: var(--faint); }

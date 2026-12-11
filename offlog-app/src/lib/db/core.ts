@@ -1,9 +1,9 @@
 // PouchDB core is loaded as a UMD global via index.html <script src="/pouchdb.js">.
 // That bundle is core-only: pouchdb-find must be registered as a plugin on the
-// global constructor, or createIndex() no-ops and find() throws.
+// global constructor (initIndexes() does it), or createIndex() and find() are
+// missing.
 /// <reference types="pouchdb" />
 /// <reference types="pouchdb-find" />
-import PouchDBFind from 'pouchdb-find';
 import { getDeviceName, getDeviceId } from '../../config';
 import type { TaskDoc, Source } from '../types';
 
@@ -14,8 +14,6 @@ import type { TaskDoc, Source } from '../types';
 // Several members below are exported only so the sibling modules can reach
 // them; ../db.ts's barrel deliberately does not re-export those, keeping the
 // public surface of './db' exactly what it was before the split.
-
-PouchDB.plugin(PouchDBFind);
 
 // Read at every write, never cached at import: the device's real name
 // arrives after start-up (initDeviceName) and a rename in Settings applies
@@ -39,22 +37,34 @@ export const db = new PouchDB('offlog', { auto_compaction: true });
 // design docs replicate, so deleting it here would ping-pong with any device
 // still on an older version. Nothing queries it, and an unqueried Mango index
 // is never rebuilt.
+// Never awaited at startup: createIndex() ends with a query that brings the
+// index up to date, which after a big first sync means processing every doc
+// written since the last start. The store builds it once the first screen is
+// up; getLogsForTask() awaits it itself. pouchdb-find is fetched here, not
+// at import, so it stays out of the startup bundle.
+// Concurrent callers share one promise. It never rejects: on failure it
+// resolves (callers fall back to allDocs) and forgets itself, so the next
+// call tries again.
 let _indexesReady: Promise<void> | null = null;
+let _findRegistered = false;
 export function initIndexes(): Promise<void> {
   if (_indexesReady) return _indexesReady;
-  _indexesReady = (async () => {
-    try {
-      // `ddoc` names the design doc the index lives in -- a real pouchdb-find
-      // option missing from @types/pouchdb-find's CreateIndexOptions, hence
-      // the cast. Don't drop it: without an explicit ddoc each index gets its
-      // own generated design doc, slower to query and churnier on replication.
-      await db.createIndex({ index: { fields: ['type', 'ref'] }, ddoc: 'idx-type-ref' } as PouchDB.Find.CreateIndexOptions);
-    } catch {
-      // Index creation failing (e.g. unsupported adapter) shouldn't break
-      // the app — queries fall back to their allDocs equivalents, just slower.
-    }
-  })();
-  return _indexesReady;
+  const ready: Promise<void> = buildIndexes().catch(() => {
+    if (_indexesReady === ready) _indexesReady = null;
+  });
+  _indexesReady = ready;
+  return ready;
+}
+async function buildIndexes(): Promise<void> {
+  if (!_findRegistered) {
+    PouchDB.plugin((await import('pouchdb-find')).default);
+    _findRegistered = true;
+  }
+  // `ddoc` names the design doc the index lives in -- a real pouchdb-find
+  // option missing from @types/pouchdb-find's CreateIndexOptions, hence
+  // the cast. Don't drop it: without an explicit ddoc each index gets its
+  // own generated design doc, slower to query and churnier on replication.
+  await db.createIndex({ index: { fields: ['type', 'ref'] }, ddoc: 'idx-type-ref' } as PouchDB.Find.CreateIndexOptions);
 }
 
 // ── In-memory task cache ──────────────────────────────────────────────────────

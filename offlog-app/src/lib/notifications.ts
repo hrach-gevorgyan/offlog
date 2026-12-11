@@ -153,7 +153,7 @@ export async function requestPermission(): Promise<PermissionState> {
       const state = displayState(res.display);
       permissionState.set(state);
       // Reminders wait for the grant (see scheduleNative); arm them now.
-      if (state === 'granted') rescheduleAll().catch(() => {});
+      if (state === 'granted') { _armedPlan = null; rescheduleAll().catch(() => {}); }
       return state;
     }
     // Not the web Notification API on desktop: WebView2 has no handler for
@@ -369,21 +369,43 @@ async function ensureReminderChannel() {
   });
 }
 
+// The channel and the action types outlive the app process, so they are set
+// up once per session, not on every pass. A failed setup is retried by the
+// next caller instead of being remembered as done.
+let _nativeSetup: Promise<void> | null = null;
+function ensureNativeSetup(): Promise<void> {
+  if (_nativeSetup) return _nativeSetup;
+  const setup = (async () => {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    await ensureReminderChannel();
+    await LocalNotifications.registerActionTypes({
+      types: [{
+        id: REMINDER_ACTION_TYPE,
+        actions: [
+          { id: 'done', title: 'Done' },
+          { id: 'snooze', title: 'Snooze 1h' },
+          { id: 'tomorrow', title: 'Tomorrow' },
+        ],
+      }],
+    });
+  })();
+  _nativeSetup = setup;
+  setup.catch(() => { if (_nativeSetup === setup) _nativeSetup = null; });
+  return setup;
+}
+
 const LATE_ALARM_MS = 15 * 60 * 1000;
+
+// What the last completed native pass left armed: every alarm's id, ring time
+// and text, plus the exact-alarm grant. A pass with an identical plan, while
+// Android still lists exactly those alarms, has nothing to change and skips
+// the cancel-and-re-arm. Cleared before a pass touches any alarm, so a pass
+// that fails midway is redone in full next time.
+let _armedPlan: string | null = null;
 
 async function scheduleNative(tasks: TaskDoc[]) {
   const { LocalNotifications } = await import('@capacitor/local-notifications');
-  await ensureReminderChannel();
-  await LocalNotifications.registerActionTypes({
-    types: [{
-      id: REMINDER_ACTION_TYPE,
-      actions: [
-        { id: 'done', title: 'Done' },
-        { id: 'snooze', title: 'Snooze 1h' },
-        { id: 'tomorrow', title: 'Tomorrow' },
-      ],
-    }],
-  });
+  await ensureNativeSetup();
   const pending = await LocalNotifications.getPending();
   // When a reminder rings, quiet hours included: one they hold is past its
   // reminder_at and still has to ring.
@@ -398,21 +420,11 @@ async function scheduleNative(tasks: TaskDoc[]) {
     const at = due.get(n.id);
     return at !== undefined && typeof n.extra?.at === 'number' && n.extra.at >= at && n.extra.at - at < LATE_ALARM_MS;
   };
-  const toCancel = pending.notifications.filter(n => !maybeLate(n));
-  if (toCancel.length) {
-    await LocalNotifications.cancel({ notifications: toCancel.map(n => ({ id: n.id })) });
-  }
   if (get(exactAlarmState) === 'unsupported') await checkExactAlarmPermission();
   // isExactNotification must follow the grant: the plugin's schedule() opens
   // the system "Alarms & reminders" page by itself whenever an exact alarm
   // is requested without it, which would happen on every launch.
   const exact = get(exactAlarmState) === 'granted';
-  const keys = new Set(upcoming.map(t => `${t._id}:${t.reminder_at}`));
-  if (!exact && !exactNudged && knownReminders && [...keys].some(k => !knownReminders!.has(k))) {
-    exactNudged = true;
-    exactAlarmNudge.update(n => n + 1);
-  }
-  knownReminders = keys;
   const toSchedule = upcoming
     .map((t, i) => ({
       id: numericId(t._id!),
@@ -425,12 +437,31 @@ async function scheduleNative(tasks: TaskDoc[]) {
       channelId: REMINDER_CHANNEL_ID,
       isExactNotification: exact,
     }));
+  const plan = JSON.stringify([exact, toSchedule.map(n => [n.id, n.extra.at, n.title, n.body])]);
+  const wanted = new Set(toSchedule.map(n => n.id));
+  const listed = new Set(pending.notifications.map(n => n.id));
+  if (plan === _armedPlan
+    && [...wanted].every(id => listed.has(id))
+    && pending.notifications.every(n => wanted.has(n.id) || maybeLate(n))) return;
+  _armedPlan = null;
+  const toCancel = pending.notifications.filter(n => !maybeLate(n));
+  if (toCancel.length) {
+    await LocalNotifications.cancel({ notifications: toCancel.map(n => ({ id: n.id })) });
+  }
+  const keys = new Set(upcoming.map(t => `${t._id}:${t.reminder_at}`));
+  if (!exact && !exactNudged && knownReminders && [...keys].some(k => !knownReminders!.has(k))) {
+    exactNudged = true;
+    exactAlarmNudge.update(n => n + 1);
+  }
+  knownReminders = keys;
   // The plugin's schedule() asks Android for permission by itself when it
   // isn't granted, which put the prompt on the very first launch. Reminders
   // wait instead; requestPermission() and recheckGrants() reschedule once
   // the user allows them.
-  if (!toSchedule.length || (await LocalNotifications.checkPermissions()).display !== 'granted') return;
+  if (!toSchedule.length) { _armedPlan = plan; return; }
+  if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
   await LocalNotifications.schedule({ notifications: toSchedule });
+  _armedPlan = plan;
 }
 
 // ── Native (Tauri desktop) scheduling — real Windows toast notifications,
@@ -571,7 +602,7 @@ export async function initNotificationListeners(): Promise<void> {
   const perm = await LocalNotifications.checkPermissions();
   permissionState.set(displayState(perm.display));
   await checkExactAlarmPermission();
-  await ensureReminderChannel();
+  await ensureNativeSetup();
   // Back from the system settings (or anywhere): either grant may have
   // changed. A new exact-alarm state re-arms every reminder with it.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) recheckGrants().catch(() => {}); });
@@ -592,13 +623,15 @@ export async function recheckGrants(): Promise<void> {
   permissionState.set(displayState(perm.display));
   const before = get(exactAlarmState);
   await checkExactAlarmPermission();
-  if (get(exactAlarmState) !== before || get(permissionState) !== shown) await rescheduleAll();
+  // A permission change is not part of _armedPlan, so it forces a full pass.
+  if (get(exactAlarmState) !== before || get(permissionState) !== shown) { _armedPlan = null; await rescheduleAll(); }
 }
 
-// Cancel-all-then-reschedule-from-scratch, called after every store reload
-// (init + every live sync change). Simple, self-healing, and cheap at the
-// scale of a personal task manager — no need to track every individual
-// create/update/delete/complete site separately.
+// Recomputes every reminder from the database after every store reload (init
+// + every live sync change), so no create/update/delete/complete site needs
+// its own scheduling call. Web and desktop re-arm their timers each time;
+// Android cancels and re-arms its alarms only when the computed plan differs
+// from what it last armed or Android lost one (see _armedPlan).
 // One pass at a time: on Android a pass is several plugin round-trips
 // (pending, cancel, schedule), and two interleaved passes can re-arm a
 // stale list after the fresh one. A call during a pass queues one rerun.

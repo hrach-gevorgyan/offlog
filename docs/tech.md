@@ -58,6 +58,11 @@ database: `offlog`, or `offlog-e-…` with a sync key (see How Sync Works).
   copy that file, not the unminified one.
 - **Search** (`searchAllTasks()`): archived tasks of active projects come
   last; those of archived projects never. A leading `#` searches tags only.
+  `searchAllTasks()` returns every match; both shells render only the first
+  `SEARCH_RESULT_LIMIT` (100, `constants.ts`) after ranking, then "Showing
+  100 of N — keep typing to narrow it down" (3,000 rows cost ~0.4 s of main
+  thread). Desktop arrow keys move within the shown rows; the phone still
+  pages 40 at a time up to the cap.
 - **Focus** ranks with `shared/focusRank.ts` on both shells.
 - **Agenda month dots** follow Settings → Display → Calendar dots
   (`offlog_calendar_dots`, per device, `priority` by default): priority or
@@ -360,6 +365,17 @@ Scale-sensitive read paths: `getDashboardData()`, `getTasksForProject()`,
   20,000 tasks). Leave `_design/idx-type-project` (created by older builds,
   never queried) in place: design docs replicate, so deleting it would
   ping-pong.
+- **Startup never waits for the index.** `createIndex()` ends with a query
+  that brings the index up to date, which after a big pairing means every
+  doc written since the last start (3.0 s phone start at 4x CPU after 400
+  tasks + 4,800 logs, vs 0.3 s). `init()` skips it; `startup.ts` calls
+  `buildIndexesWhenIdle()` once the first screen is up (1.5 s, then
+  `requestIdleCallback`). `getLogsForTask()` awaits `initIndexes()` itself,
+  so History opened sooner just waits. Callers share one promise; a failure
+  resolves (History falls back to an `allDocs` scan) and the next call
+  retries. `initIndexes()` also registers `pouchdb-find` by dynamic import,
+  keeping it (~50 KB) out of the startup chunk; `db.find`/`createIndex`
+  don't exist before it runs.
 - **Task cache.** `getAllTasksRaw()` caches the full task scan for search,
   dashboard, agenda and tag autocomplete. Each invalidation bumps a
   generation; a reload marks the cache current only if none landed while it
@@ -685,10 +701,17 @@ on Home.
 absolute ISO instant, independent of `due_date`. Permission is requested
 lazily, never on load.
 
-- **Cancel all, reschedule.** `rescheduleAll()` runs from `store.ts`'s
-  `reload()` (after every mutation and sync change), cancels everything and
-  re-schedules all active tasks with a future reminder. Done, deleted or
-  archived tasks simply drop out.
+- **Recompute everything.** `rescheduleAll()` runs from `store.ts`'s
+  `reload()` (after every mutation and sync change) and computes every
+  active task's reminder afresh; done, deleted or archived tasks simply drop
+  out. Web and Windows re-arm their timers each time. Android cancels and
+  re-arms only when the plan (each alarm's id, ring time, title and text,
+  plus the exact-alarm grant) differs from the last completed pass or
+  `getPending()` no longer lists exactly those alarms; otherwise a pass is
+  one `getPending()` call. The plan is forgotten before any alarm is
+  touched, so a failed pass is redone in full, and a permission change
+  forces a pass. The channel and action types are set up once per session
+  (again after a failure).
 - **Quiet hours** (`applyQuietHours()`) push a reminder to their end,
   staggered, on every platform. Android re-arms by when a reminder rings, not
   by `reminder_at`, and leaves an alarm due in the last 15 minutes alone: it

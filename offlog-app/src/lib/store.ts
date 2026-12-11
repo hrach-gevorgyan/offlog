@@ -102,10 +102,8 @@ export async function reloadTasks() {
 }
 
 export async function init() {
-  // seedIfEmpty() doesn't depend on the Mango index existing (it only writes
-  // docs), and getLogsForTask() awaits initIndexes() itself — so the two can
-  // run concurrently here instead of the seed check waiting on index creation.
-  await Promise.all([initIndexes(), seedIfEmpty()]);
+  // The History index is not built here: see buildIndexesWhenIdle().
+  await seedIfEmpty();
   // Test builds only (`npm run build:demo`): fill a fresh install with the
   // demo workspace once. A normal build compiles this branch out.
   if (import.meta.env.VITE_DEMO_DATA === '1' && !localStorage.getItem('offlog_demo_seeded')) {
@@ -158,6 +156,18 @@ export async function init() {
   // Phones resync on resume; the tray window gets no such event, and its
   // replication may sit in a long retry wait from before the sleep.
   if (!isNativePlatform()) watchForWake(() => { rescheduleAll().catch(() => {}); if (isSyncEnabled()) syncNow().catch(() => {}); });
+}
+
+// Building the History index can take seconds after a big sync, so it waits
+// for the first screen and an idle moment instead of delaying startup.
+// History opened sooner simply waits for it (getLogsForTask awaits it).
+const INDEX_BUILD_DELAY_MS = 1500;
+export function buildIndexesWhenIdle() {
+  const build = () => { initIndexes().catch(() => {}); };
+  setTimeout(() => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(build, { timeout: 5000 });
+    else build();
+  }, INDEX_BUILD_DELAY_MS);
 }
 
 // The desktop restarts NyxDB after a crash, sometimes after resting an hour;
