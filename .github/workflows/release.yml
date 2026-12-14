@@ -327,7 +327,7 @@ jobs:
       # APK and Setup to that same release by tag -- action-gh-release updates
       # an existing release matching tag_name rather than duplicating it.
       - name: Attach the APK and Setup to the draft release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60  # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5  # v3.0.6
         with:
           draft: true
           tag_name: ${{ github.ref_name }}
