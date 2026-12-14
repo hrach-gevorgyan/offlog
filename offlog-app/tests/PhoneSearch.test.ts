@@ -109,13 +109,11 @@ describe('phone Search', () => {
     expect(await findByText(`No matches for "${'x'.repeat(39)}…"`)).toBeTruthy();
   });
 
-  it('150 matches: pages up to 100 cards, then a line with the total', async () => {
+  it('150 matches: shows 100 cards at once, then a line with the total', async () => {
     searchAllTasks.mockResolvedValue(Array.from({ length: 150 }, (_, i) => hit(`task:Tile ${i}`, 'title')));
     const { getByLabelText, findByText, container, queryByText } = render(SearchScreen);
     const cards = () => container.querySelectorAll('.card').length;
     await fireEvent.input(getByLabelText('Search'), { target: { value: 'tile' } });
-    await fireEvent.click(await findByText('Show 40 more'));
-    await fireEvent.click(await findByText('Show 20 more'));
     await waitFor(() => expect(cards()).toBe(100));
     expect(queryByText(/Show \d+ more/)).toBeNull();
     expect(container.querySelector('.cap-note')?.textContent).toBe('Showing 100 of 150 — keep typing to narrow it down');

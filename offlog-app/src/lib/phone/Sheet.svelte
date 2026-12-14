@@ -54,7 +54,10 @@
   // it, the exit carries on from where the finger left it (sheetOut's from).
   let dragY = $state(0), startY = $state<number | null>(null);
   let dragging = $derived(startY !== null);
-  function down(e: PointerEvent) { startY = e.clientY; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }
+  function down(e: PointerEvent) {
+    startY = e.clientY;
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* the pointer already left */ }
+  }
   function move(e: PointerEvent) { if (startY !== null) dragY = Math.max(0, e.clientY - startY); }
   function up() {
     if (startY === null) return;

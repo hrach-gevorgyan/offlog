@@ -9,7 +9,7 @@
     "build": "vite build",
     "build:demo": "vite build --mode demo",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.app.json --tsgo && node ./node_modules/@typescript/native/bin/tsc -p tsconfig.node.json",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "version:check": "node scripts/version.js check",
@@ -19,30 +19,30 @@
     "postinstall": "node scripts/patch-capacitor-app.js"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.1",
+    "@capacitor/cli": "^9.2.0",
+    "@sveltejs/ts-content-mapper": "^0.2.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@testing-library/svelte": "^5.4.2",
     "@tsconfig/svelte": "^5.0.8",
-    "@types/node": "^26.6.3",
+    "@types/node": "^26.6.12",
     "@types/pouchdb": "^6.4.2",
-    "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "axe-core": "^4.13.0",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "pouchdb": "^9.0.0",
     "pouchdb-adapter-memory": "^9.0.0",
-    "svelte": "^5.60.2",
-    "svelte-check": "^4.7.9",
-    "typescript": "^6.0.3",
+    "svelte": "^5.61.0",
+    "svelte-check": "^4.8.0",
+    "typescript": "^7.1.1-rc",
     "vite": "^8.4.1",
     "vitest": "^5.0.2"
   },
   "dependencies": {
-    "@capacitor/android": "^9.1.1",
+    "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/app-launcher": "^9.0.2",
     "@capacitor/clipboard": "^9.0.2",
-    "@capacitor/core": "^9.1.1",
+    "@capacitor/core": "^9.2.0",
     "@capacitor/device": "^9.0.2",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",
@@ -50,7 +50,7 @@
     "@capacitor/privacy-screen": "^3.0.0",
     "@capacitor/share": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
-    "@capgo/capacitor-native-biometric": "^9.0.0",
+    "@capgo/capacitor-native-biometric": "^9.0.1",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
@@ -69,6 +69,12 @@
   },
   "overrides": {
     "uuid": "^11.1.1",
-    "tar": "^8.0.5"
+    "tar": "^8.0.5",
+    "svelte-check": {
+      "typescript": "$typescript"
+    },
+    "svelte2tsx": {
+      "typescript": "$typescript"
+    }
   }
 }

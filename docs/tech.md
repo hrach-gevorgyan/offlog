@@ -32,10 +32,12 @@ obvious.
 | Notes editor | Home-made live Markdown, no library: `shared/MarkdownEditor.svelte` + `markdownLive.ts`, `editorCaret.ts`, `editHistory.ts` |
 | Font | Hanken Grotesk only |
 
-**Two TypeScripts.** `@typescript/native` (TypeScript 7) does the real
-checking via `svelte-check --tsgo`; plain `typescript` stays on 6.x for
-svelte-check's peer range. Both ship a `tsc` and hoist order decides which
-lands in `.bin/`, so `npm run check` calls TypeScript 7 by explicit path.
+**TypeScript 7.1, one copy.** svelte-check reads `.svelte` files through
+`@sveltejs/ts-content-mapper` (the `contentMappers` entry in
+`tsconfig.app.json`). While 7.1 is a release candidate, `overrides` in
+`package.json` points svelte-check and svelte2tsx at it, since npm keeps a
+prerelease outside their `^7.1.0` peer range; drop those two overrides once
+a stable 7.1 is installed.
 
 ## Architecture
 
@@ -61,8 +63,7 @@ database: `offlog`, or `offlog-e-…` with a sync key (see How Sync Works).
   `searchAllTasks()` returns every match; both shells render only the first
   `SEARCH_RESULT_LIMIT` (100, `constants.ts`) after ranking, then "Showing
   100 of N — keep typing to narrow it down" (3,000 rows cost ~0.4 s of main
-  thread). Desktop arrow keys move within the shown rows; the phone still
-  pages 40 at a time up to the cap.
+  thread). Desktop arrow keys move within the shown rows.
 - **Focus** ranks with `shared/focusRank.ts` on both shells.
 - **Agenda month dots** follow Settings → Display → Calendar dots
   (`offlog_calendar_dots`, per device, `priority` by default): priority or
