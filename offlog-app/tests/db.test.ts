@@ -1081,6 +1081,37 @@ describe('task cache sequence bookkeeping', () => {
     // No further invalidation: the one made during the read must still count.
     expect(await getAllTags()).toContain('after');
   });
+
+  it('reads arriving during a refresh share it, until a write lands', async () => {
+    const project = await createProject('space:unsorted', 'Cache share');
+    const task = await createTask(project._id, 'space:unsorted', project.columns[0].id, 'Shared', { tags: ['one'] });
+    await getAllTags(); // warm
+
+    // The first refresh is held open until the write below has landed.
+    const realChanges = db.changes.bind(db);
+    let release!: () => void;
+    const gate = new Promise<void>(r => { release = r; });
+    let calls = 0;
+    const spy = vi.spyOn(db, 'changes').mockImplementation((async (opts?: any) => {
+      if (calls++ === 0) await gate;
+      return realChanges(opts);
+    }) as any);
+    try {
+      invalidateTaskCache();
+      const burst = Array.from({ length: 12 }, () => getAllTags());
+      // A write after the refresh began must not be answered by that refresh.
+      const doc = await db.get<any>(task._id!);
+      await db.put({ ...doc, tags: ['two'] });
+      invalidateTaskCache();
+      const late = getAllTags();
+      release();
+      await Promise.all(burst);
+      expect(await late).toContain('two');
+      expect(spy).toHaveBeenCalledTimes(2);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe('checkIntegrity / repairDatabase', () => {

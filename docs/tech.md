@@ -380,7 +380,8 @@ Scale-sensitive read paths: `getDashboardData()`, `getTasksForProject()`,
 - **Task cache.** `getAllTasksRaw()` caches the full task scan for search,
   dashboard, agenda and tag autocomplete. Each invalidation bumps a
   generation; a reload marks the cache current only if none landed while it
-  read.
+  read. Reads arriving mid-refresh share it while the generation is
+  unchanged, so a burst opens one change feed.
 - **Change feed.** `subscribe()` shares one live feed (opened with the first
   subscriber, closed with the last). The cache invalidates per change;
   subscribers fire once per 50 ms quiet period. A dead feed restarts after

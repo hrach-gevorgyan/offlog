@@ -126,14 +126,26 @@ async function catchUp(cache: TaskDoc[]): Promise<boolean> {
   return true;
 }
 
-export async function getAllTasksRaw(): Promise<TaskDoc[]> {
-  if (_taskCache && !_taskCacheStale) return _taskCache;
+async function refreshTaskCache(): Promise<TaskDoc[]> {
   // Stale, not empty: catch the cache up from the change feed instead of
   // re-reading every task. Every task write calls invalidateTaskCache(), so
   // dropping the table wholesale meant one edit cost the next read a full
   // rebuild -- measured at 139ms against 20,000 tasks, versus 1ms warm.
   if (_taskCache && _taskCacheSeq !== null && await catchUp(_taskCache)) return _taskCache;
   return fullReload();
+}
+
+// Callers arriving while a refresh runs share it, so a burst of reads opens
+// one change feed, not one each. Only while no invalidation has landed since
+// it started: a caller whose write came later needs a read that begins after it.
+let _refresh: { gen: number; p: Promise<TaskDoc[]> } | null = null;
+
+export async function getAllTasksRaw(): Promise<TaskDoc[]> {
+  if (_taskCache && !_taskCacheStale) return _taskCache;
+  if (_refresh && _refresh.gen === _taskCacheGen) return _refresh.p;
+  const p: Promise<TaskDoc[]> = refreshTaskCache().finally(() => { if (_refresh?.p === p) _refresh = null; });
+  _refresh = { gen: _taskCacheGen, p };
+  return p;
 }
 
 // Marks the cache stale rather than discarding it. The guarantee callers rely

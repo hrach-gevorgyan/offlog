@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, afterEach } from 'vitest';
+import { describe, expect, it, vi, afterEach, afterAll } from 'vitest';
 
 // Each test boots the whole app (real database, lazily loaded desktop views),
 // which under a full parallel run can take most of vitest's default 5 s.
@@ -16,7 +16,7 @@ vi.mock('../src/config', async (importOriginal) => {
 });
 
 import App from '../src/App.svelte';
-import db, { createTask, deleteTask, getTaskById, putProjectNote, addCustomFieldDef } from '../src/lib/db';
+import db, { createTask, deleteTask, getTaskById, putProjectNote, addCustomFieldDef, cancelSync } from '../src/lib/db';
 import { projects } from '../src/lib/store';
 import { closeAll, openLayers } from '../src/lib/modalStack';
 import { pendingOpenTaskId } from '../src/lib/notifications';
@@ -34,6 +34,9 @@ async function firstProjectTask(title: string) {
 }
 
 afterEach(() => { cleanup(); lockOn = false; pendingOpenTaskId.set(null); });
+// Booting starts a live sync (to an in-memory stand-in for the server); left
+// running, it outlives the file and writes to Node's own localStorage.
+afterAll(() => cancelSync());
 
 // Quick Add, Search and the shortcuts panel render outside the inert
 // wrapper, so opening one behind the lock screen put it on top of the lock.
