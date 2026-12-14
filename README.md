@@ -252,7 +252,8 @@ Android and Windows builds are in [CONTRIBUTING.md](CONTRIBUTING.md#setup).
 | [docs/roadmap.md](docs/roadmap.md) | Open work, and what is waiting on someone else |
 | [docs/changelog.md](docs/changelog.md) | Version history, maintainer-level detail |
 | [docs/release-notes.md](docs/release-notes.md) | The same releases in plain language |
-| [docs/maintenance.md](docs/maintenance.md) | The audit checklist |
+| [docs/maintenance.md](docs/maintenance.md) | The deep audit: standards, scenario matrix, checklists |
+| [docs/escaped-bugs.md](docs/escaped-bugs.md) | Bugs that got past our checks, and what catches each kind now |
 | [docs/security.md](docs/security.md) | What is protected, how, and what is not |
 | [docs/privacy.md](docs/privacy.md) | Privacy policy, short because the app collects nothing |
 | [docs/motion.md](docs/motion.md) | Which motion an element gets, and why |

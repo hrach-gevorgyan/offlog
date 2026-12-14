@@ -151,4 +151,5 @@ Example: change the error shown when a status can't be removed.
 | [tech.md](tech.md) | You need how something works: data model, sync, Android, Windows |
 | [decisions.md](decisions.md) | You're about to propose a big change; it may already be settled |
 | [roadmap.md](roadmap.md) | You want to know what's planned. If it isn't there, it isn't planned |
+| [escaped-bugs.md](escaped-bugs.md) | You're fixing a bug someone hit: add its row and the check that now catches its kind |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | You're sending a change |

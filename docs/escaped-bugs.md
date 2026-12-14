@@ -1,0 +1,45 @@
+# Offlog — Escaped Bugs
+
+Every bug the owner or a user hit, after it passed our checks. One row each, written in the same
+commit as the fix. The point is the last column: what now catches that **kind** of bug, so it
+cannot escape a second time. The deep audit ([maintenance.md](maintenance.md)) hunts every class
+below across the whole app, not just where it was first seen.
+
+## Classes
+
+| class | what it looks like | what catches it now |
+|---|---|---|
+| **Touch only** | A control that only appears on hover, so a phone or touch screen can't reach it | Deep audit dimension 7; Kanban touch tests |
+| **Layout edge** | Clipping, overlap, empty space, misalignment at one size, one theme or one text length | Scenario sweep with `scripts/audit-shots.js` (dimensions 5, 6) |
+| **Stuck state** | An animation or drag leaves something faded, offset or open | Dimension 8; tests assert the state after drop and close |
+| **Layer race** | Opening one thing while another closes, or close-reopen too fast | `closeOnBack()` `{#key}` rule in `rules.test.ts`; dimension 7 |
+| **Time rollover** | Wrong once the app stays open past midnight or a week, or across DST | Dimension 4; tests with a faked clock |
+| **Android lifecycle** | Rotation, sleep, font size, first launch or process death breaks a screen or a reminder | Dimension 14; owner's device round |
+| **Wording** | Raw data, inconsistent names or unclear copy shown to a person | Dimension 10; wording rules in `rules.test.ts` |
+| **Data path** | A merge, restore, conflict or retention path that loses or misfiles data | Dimensions 1 and 2; `db.test.ts`, `replication.test.ts`, `backupRestore.test.ts` |
+| **Platform glue** | The Windows app behaving like a web page, scrollbars, title bar, packaging | Dimension 15; desktop CI release build |
+| **Test blind spot** | A test environment that hides a real problem (warnings, leaked sync) | Vitest run must print no warnings (maintenance Phase 0) |
+
+## Ledger
+
+Newest first. "Missed because" is honest: which check should have seen it and why it didn't.
+
+| date | what was seen | class | missed because | now caught by |
+|---|---|---|---|---|
+| 2026-12-14 | Bottom sheets could throw an error on swipe start | Platform glue | Older jsdom never threw for an inactive pointer | Guard like its peers; jsdom 31.3 now throws in tests |
+| 2026-12-14 | Many simultaneous task reads each opened a database feed | Test blind spot | Warning in the test output was accepted as noise | Test in `db.test.ts`; warning-free test run is a gate |
+| 2026-12-11 | A dragged card stayed faded after the drop | Stuck state | Drag state held in a deep `$state` proxy; no test looked after drop | `KanbanBoard.test.ts` drop assertions |
+| 2026-12-11 | Card and status buttons invisible on touch screens | Touch only | Hover rule order hid them; only checked with a mouse | CSS-order test in `KanbanBoard.test.ts` |
+| 2026-12-09 | Reminders didn't wake a sleeping phone | Android lifecycle | Only tested with the screen on | Exact alarm path; owner's device round checks sleep |
+| 2026-12-09 | First-launch page looped on an update check | Android lifecycle | Only tested on an existing install | Fresh-install case in the device round |
+| 2026-12-09 | A conflict showed raw field data | Wording | No check of conflict copy | Conflict view names fields in plain words |
+| 2026-12-07 | Lock screen Enter, card menu, Settings and phone Focus issues in the 7.3.0 test round | Layout edge | Found only by hand on the device | Scenario sweep covers these screens |
+| 2026-12-07 | The clock became unreadable when the phone turned | Android lifecycle | Landscape never checked | Landscape in the scenario matrix |
+| 2026-12-07 | Title bar search overlapped its neighbors | Layout edge | One window width checked | Desktop widths in the scenario matrix |
+| 2026-12-07 | The Windows app selected text and dragged like a web page | Platform glue | Checked in the browser, not the PC app | Dimension 15 |
+| 2026-12-05 | The selected pill's ring clipped in scrolling chip rows | Layout edge | Clipping not measured | Sweep's clipped-content report |
+| 2026-11-30 | Recycle bin animated at the wrong width | Stuck state | Animation read from a size before layout | Dimension 8 |
+| 2026-10-14 | Agenda's "This week" didn't move on with the app left open | Time rollover | No test crossed a week boundary while open | Dimension 4 with a faked clock |
+| 2026-10-14 | A layer opened while another closed shut itself | Layer race | Fast close-reopen not tested | `{#key}` rule in `rules.test.ts` |
+| 2026-10-13 | Changing the system font size lost the open screen | Android lifecycle | Config changes never tried | Dimension 14 |
+| 2026-10-13 | Home's weekly line hid behind the + button | Layout edge | One phone size checked | Phone sizes in the scenario matrix |

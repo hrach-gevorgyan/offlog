@@ -483,6 +483,9 @@ runs on the same ref.
 ### Generating test data
 
 Seed scripts (`offlog-app/scripts/`) run in the DevTools console.
+`scripts/audit-shots.js` (Node) drives a demo build in headless Edge from a
+JSON plan for the deep audit's scenario sweep: page-only PNGs plus a layout
+report. Sync is off and every request outside the preview page is failed.
 
 | Source | Gives | Wipes first (`WIPE_EXISTING`) |
 |---|---|---|

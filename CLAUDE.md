@@ -26,7 +26,8 @@ Read the one your change touches and update it in the same session.
 | [docs/security.md](docs/security.md) | crypto, credentials, permissions, CSP, any security claim |
 | [docs/privacy.md](docs/privacy.md) | anything changing what data leaves the device |
 | [docs/changelog.md](docs/changelog.md), [docs/release-notes.md](docs/release-notes.md) | release time only |
-| [docs/maintenance.md](docs/maintenance.md) | a maintenance pass |
+| [docs/maintenance.md](docs/maintenance.md) | a maintenance pass (the deep audit) |
+| [docs/escaped-bugs.md](docs/escaped-bugs.md) | fixing any bug a user hit: add its row in the same commit |
 
 A question is decided the day it comes up: roadmap work (needed and doable), a decisions.md entry
 with the reasoning, or dropped. Never a backlog of maybes. Closed choices (PouchDB as a UMD global,
