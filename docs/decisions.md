@@ -177,6 +177,16 @@ $99/year account, which contradicts the zero-cost stance, so it is
 community-contribution only. Reopen iOS only by first testing the web build
 on a real iPhone, not by building a native app.
 
+### Linux gets the PC app, Ubuntu/GNOME first, as an AppImage
+For other people; the owner doesn't run Linux. Tauri already supports it
+and most of the PC app is shared, so only the Windows-only parts need a
+Linux twin (roadmap.md). Unlike iOS it costs nothing and needs no new
+hardware: CI tests it on Ubuntu, and the owner's own check runs in a
+Hyper-V Ubuntu machine. AppImage because it is the only Linux format the
+built-in updater keeps current; `.deb`, Flatpak and Snap only if real
+users ask. It waits until 7.5.0 ships, so the release the owner restarts
+on stays two-platform.
+
 ---
 
 ## UI

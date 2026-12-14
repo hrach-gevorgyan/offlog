@@ -41,3 +41,17 @@ stays empty until real use puts something there.
   mark, so SmartScreen doesn't step in, and unsigned installers are
   accepted. Each release is a pull request to `microsoft/winget-pkgs`,
   which `release.yml` can open with `wingetcreate`.
+- **Linux PC app (7.6.0, after 7.5.0 ships).** Ubuntu/GNOME first, shipped
+  as an AppImage (the one Linux format Tauri's updater handles) on the same
+  GitHub release. Linux replacements for the Windows-only parts: the sync
+  password goes to the Secret Service keyring instead of DPAPI (security.md
+  updated in the same change), a Linux NyxDB build as the sidecar, the
+  sidecar stopping with the app instead of `win32job`, desktop
+  notifications instead of `tauri-winrt-notification`. Known limits to
+  state in the release notes: the global Quick Add shortcut needs X11 (not
+  Wayland), and GNOME shows the tray icon only with an extension.
+  Checked twice per release: a `release.yml` Ubuntu job builds it and runs
+  a `tauri-driver` smoke test under a virtual display (open, add, move,
+  sync), and the owner installs the draft AppImage in a Hyper-V Quick
+  Create Ubuntu machine and checks light and dark, tray and phone pairing,
+  as with the draft APK.
