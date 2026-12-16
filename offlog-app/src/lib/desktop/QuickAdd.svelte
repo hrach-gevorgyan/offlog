@@ -62,14 +62,17 @@
     saving = true;
     try {
       await createQuickTask(t);
-      await reloadTasks();
-      oncreated?.();
-      requestClose();
     } catch (e) {
       showError(e instanceof QuickAddError ? e.message : 'Could not create task. Please try again.');
-    } finally {
       saving = false;
+      return;
     }
+    // Saved, and `saving` stays on: another Enter while the panel fades away
+    // would add it twice. A list that can't refresh must not read as a failure
+    // either, and have it added again.
+    try { await reloadTasks(); } catch { /* lists catch up on the next change */ }
+    oncreated?.();
+    requestClose();
   }
 </script>
 

@@ -3,7 +3,7 @@
 import { get } from 'svelte/store';
 import { openLayers } from '../modalStack';
 import { isPhone, backAtRoot } from '../phone/nav';
-import { syncOnResume } from '../db';
+import { backInReach } from '../discovery';
 
 // Only where predictive back exists (Android 13+): before that, a Back the
 // app does not claim finishes the activity, so the next open is cold.
@@ -32,5 +32,5 @@ export async function setupBackButton(t: { locked: () => boolean; sidebarOpen: (
     else CapApp.minimizeApp();
   });
   t.sethandler((enabled: boolean) => { CapApp.toggleBackButtonHandler({ enabled }).catch(() => {}); });
-  CapApp.addListener('resume', syncOnResume);
+  CapApp.addListener('resume', backInReach);
 }

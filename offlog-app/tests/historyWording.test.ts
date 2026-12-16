@@ -115,9 +115,9 @@ describe('fmtConflictValue', () => {
     expect(f('related', ['task:a'])).toBe('1 task');
     expect(f('blocked_by', ['a', 'b'])).toBe('2 tasks');
     expect(f('related', [])).toBe('—');
-    expect(f('tags', ['a', { b: 1 }])).toBe('a, {"b":1}');
+    expect(f('tags', ['a', { b: 1 }])).toBe('2 items');
     expect(f('tags', [])).toBe('—');
-    expect(f('other', { a: 1 })).toBe('{"a":1}');
+    expect(f('other', { a: 1 })).toBe('Changed');
     expect(f('pinned', true)).toBe('Yes');
     expect(f('archived', false)).toBe('No');
   });
@@ -139,6 +139,6 @@ describe('fmtConflictValue', () => {
     expect(statusNamesOf([{ columns: [{ id: 'c1', name: 'To do' }] }, {}])).toEqual({ c1: 'To do' });
     expect(placeNamesOf([{ _id: 'space:a', name: 'A' }])).toEqual({ 'space:a': 'A' });
     expect(conflictFieldLabel('column_id')).toBe('Status');
-    expect(conflictFieldLabel('mystery')).toBe('mystery');
+    expect(conflictFieldLabel('mystery')).toBe('Mystery');
   });
 });

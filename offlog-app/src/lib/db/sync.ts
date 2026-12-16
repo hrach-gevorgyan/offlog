@@ -3,6 +3,7 @@
 /// <reference types="pouchdb-find" />
 import { getSyncUrl, getSyncCredentials, isSyncEnabled, getSyncKey, getPairedHostUuid, PLAIN_SERVER_TO_RETIRE_KEY } from '../../config';
 import { importSyncKey } from '../syncCrypto';
+import { isLanUrl } from '../pairingQr';
 import { encryptedFetch, EncryptedSyncError } from './encryptedFetch';
 import { db, invalidateTaskCache, now } from './core';
 import { PRISTINE_DEFAULTS, NOTE_PREFIX, FOCUS_DOC_ID, getFocusRecord, mergeColumns, type PristineDoc } from './entities';
@@ -103,29 +104,27 @@ function stopReplication(): number {
   return ++_syncGen;
 }
 
+// No answer at all, in each engine's words: Chromium (Windows, Android), Node
+// (tests), Safari and Firefox.
+const isUnreachable = (err?: SyncError | null) => !!err && ((err.status ?? err.statusCode) === 0 || err.name === 'TypeError' || /network|failed to fetch|fetch failed|load failed|timed? ?out/i.test(err.message ?? ''));
+
+// Whole sentences: the phone's Sync page adds one of its own after them.
 // Exported for tests — pure classification, no I/O, so what a dropped
 // connection tells the user is testable without a real db.sync() call.
 export function describeSyncError(err?: SyncError | null): string {
-  if (!err) return 'Unknown sync error';
+  if (!err) return 'Sync stopped for an unknown reason.';
   const status = err.status ?? err.statusCode;
   // The PC changes its sync password when it moves to encrypted sync, so a
   // device paired before that lands here until it pairs again; but only
   // when a password was sent: an unreadable stored one also ends in 401,
   // and pairing again would not be the fix.
-  if (status === 401 || status === 403) return getPairedHostUuid() && !_credentialsMissing ? 'Your computer no longer accepts this device. Pair it again in Settings → Sync.' : 'Authentication failed — check sync credentials';
-  if (status === 404) return 'Sync database not found on server';
-  if (status === 0 || err.name === 'TypeError' || /network|failed to fetch/i.test(err.message ?? '')) {
-    // The sync URL is a self-hosted LAN address, so "cannot reach it" has two
-    // equally common causes: the wrong network, or the host simply being
-    // switched off. markError()'s offline branch only fires when
-    // navigator.onLine is false, which it is NOT when you are sitting on the
-    // right WiFi with the PC powered down — so this string must not assert
-    // the network is wrong. A device that has never synced shows an
-    // empty/default-seeded app here, easy to mistake for lost data unless
-    // the message says why in plain terms.
-    return 'Cannot reach sync server — it may be switched off, or you may not be on its network';
-  }
-  return err.message ?? err.reason ?? String(err);
+  if (status === 401 || status === 403) return getPairedHostUuid() && !_credentialsMissing ? 'Your computer no longer accepts this device. Pair it again in Settings → Sync.' : 'The server did not accept the sync password. Check it in Settings → Advanced.';
+  if (status === 404) return 'The server is there, but its sync database is missing.';
+  // Only for a server that should always answer (markError); a computer on the
+  // home network that doesn't is offline, not an error.
+  if (isUnreachable(err)) return 'Could not reach the sync server. It may be switched off, or its address may have changed.';
+  const said = err.message ?? err.reason ?? String(err);
+  return /^Could not /.test(said) ? said : `Something unexpected stopped sync (${said.replace(/[.\s]+$/, '')}).`;
 }
 
 const LAST_SYNC_KEY = 'offlog_last_synced';
@@ -136,6 +135,12 @@ export const syncState = {
   error: null as string | null,
   lastErrorAt: null as string | null,
   retryCount: 0,
+  // The other computer doesn't answer. Being away from it is normal, so the
+  // status is then 'offline'; `hostHere` says it was seen on this network all
+  // the same (discovery.ts), which is a fault: something blocks it, or it has
+  // an address this device could not confirm.
+  unreachable: false,
+  hostHere: null as null | 'blocked' | 'moved',
   conflictCount: 0,
   rejected: 0,
   listeners: new Set<() => void>(),
@@ -149,6 +154,8 @@ function markSynced() {
   syncState.lastSynced = ts;
   syncState.error = null;
   syncState.retryCount = 0;
+  syncState.unreachable = false;
+  syncState.hostHere = null;
   localStorage.setItem(LAST_SYNC_KEY, ts);
   scheduleConflictScan();
   retireAfterSync();
@@ -198,12 +205,41 @@ function scheduleConflictScan() {
 function markError(err?: SyncError) {
   // A genuine offline state takes priority over whatever sync error
   // surfaced — it's almost certainly just the network being down.
+  syncState.unreachable = isUnreachable(err) && isLanUrl(getSyncUrl());
   if (!navigator.onLine) { syncState.status = 'offline'; syncState.error = null; notify(); return; }
+  if (syncState.unreachable) { showUnreachable(); return; }
   syncState.status = 'error';
   syncState.error = describeSyncError(err);
   syncState.retryCount += 1;
   syncState.lastErrorAt = now();
   notify();
+}
+
+const HOST_HERE = {
+  blocked: 'Your computer is on this network, but something on it is blocking Offlog.',
+  moved: 'Your computer is on this network at a new address. Connect to it again.',
+};
+function showUnreachable() {
+  const here = syncState.hostHere;
+  syncState.status = here ? 'error' : 'offline';
+  syncState.error = here && HOST_HERE[here];
+  if (here) syncState.lastErrorAt = now();
+  notify();
+}
+
+/** What a look around the network found (discovery.ts). */
+export function setHostHere(here: typeof syncState.hostHere): void {
+  if (!syncState.unreachable || syncState.hostHere === here) return;
+  syncState.hostHere = here;
+  showUnreachable();
+}
+
+/** Left the Wi-Fi: said at once, not when a hanging request gives up. */
+export function markAway(): void {
+  if (!isSyncEnabled() || !isLanUrl(getSyncUrl())) return;
+  syncState.unreachable = true;
+  syncState.hostHere = null;
+  showUnreachable();
 }
 
 // clearLocalSeedBeforeFirstPair() only helps when THIS device's copy of a
@@ -343,14 +379,13 @@ export async function scanConflicts(): Promise<number> {
 // transition. syncNow() recreates the replication, which resets the backoff.
 export function syncOnResume(): void {
   if (!isSyncEnabled()) return;
-  syncNow().catch(() => {});
+  syncNow(true).catch(() => {});
 }
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
     if (!isSyncEnabled()) return; // an explicit pause must not auto-resume on reconnect
-    if (syncState.status === 'offline') { syncState.status = 'syncing'; notify(); }
-    syncNow().catch(() => {});
+    syncNow(true).catch(() => {});
   });
   window.addEventListener('offline', () => {
     syncState.status = 'offline'; syncState.error = null; notify();
@@ -405,6 +440,15 @@ export function attachSyncHandlers<H extends SyncEmitter>(handler: H, onSettle?:
   return handler;
 }
 
+// PouchDB triples its own wait after every failure, up to ten minutes: far too
+// long to stand next to a computer that is back. Timers rest while a phone
+// app is in the background, so this costs nothing there.
+const RETRY_MAX_MS = 30_000;
+const LIVE: PouchDB.Replication.SyncOptions = {
+  live: true, retry: true,
+  back_off_function: (wait: number) => Math.min(wait ? wait * 2 : 1000, RETRY_MAX_MS),
+};
+
 export async function startSync(): Promise<void> {
   const gen = stopReplication();
   // An explicit pause takes priority over auto-starting on init.
@@ -416,7 +460,7 @@ export async function startSync(): Promise<void> {
   if (!navigator.onLine) { syncState.status = 'offline'; notify(); }
   const remoteDb = await remoteOrMarkError();
   if (gen !== _syncGen) return;
-  _syncHandler = attachSyncHandlers(db.sync(remoteDb, { live: true, retry: true }));
+  _syncHandler = attachSyncHandlers(db.sync(remoteDb, LIVE));
 }
 
 // Reading the stored credentials can fail; without this the status would
@@ -433,17 +477,18 @@ export function cancelSync() {
   notify();
 }
 
-export async function syncNow(): Promise<void> {
+// `quiet`: nobody asked, so a device that is away stays "Offline" while it tries.
+export async function syncNow(quiet = false): Promise<void> {
   // Same "nothing configured yet" guard as startSync() — resolve
   // immediately rather than attempting new PouchDB('', ...).
   if (!getSyncUrl()) { syncState.status = 'idle'; notify(); return; }
-  syncState.status = 'syncing'; notify();
+  if (!quiet || !syncState.unreachable) { syncState.status = 'syncing'; notify(); }
   const gen = stopReplication();
   const remoteDb = await remoteOrMarkError();
   // Overtaken: the newer start or pause owns the state from here.
   if (gen !== _syncGen) return;
   return new Promise((resolve, reject) => {
-    _syncHandler = attachSyncHandlers(db.sync(remoteDb, { live: true, retry: true }), (err) => {
+    _syncHandler = attachSyncHandlers(db.sync(remoteDb, LIVE), (err) => {
       if (err) reject(err); else resolve();
     });
   });

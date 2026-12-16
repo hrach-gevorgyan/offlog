@@ -123,6 +123,42 @@ describe('QuickAdd create pipeline', () => {
     expect(createTask.mock.calls[0][0]).toBe('project:2');
   });
 
+  it('a second Enter right after the add, while the panel closes, adds nothing', async () => {
+    const { container } = render(QuickAdd);
+    const box = await waitFor(() => { const b = container.ownerDocument.querySelector('textarea'); if (!b) throw new Error('no box'); return b; });
+    await fireEvent.input(box, { target: { value: 'Once' } });
+    const enter = () => box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    enter(); enter(); // before anything is redrawn
+    await waitFor(() => expect(createTask).toHaveBeenCalledTimes(1));
+    await new Promise(r => setTimeout(r, 20));
+    enter();
+    await new Promise(r => setTimeout(r, 20));
+    expect(createTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('a task that was saved is never reported as failed, even if the list cannot refresh', async () => {
+    showError.mockClear();
+    reloadTasks.mockRejectedValueOnce(new Error('x'));
+    const { container } = render(QuickAdd);
+    const box = await waitFor(() => { const b = container.ownerDocument.querySelector('textarea'); if (!b) throw new Error('no box'); return b; });
+    await fireEvent.input(box, { target: { value: 'Saved' } });
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(reloadTasks).toHaveBeenCalled());
+    await new Promise(r => setTimeout(r, 20));
+    expect(showError).not.toHaveBeenCalled();
+  });
+
+  it('a failed add can be tried again', async () => {
+    createTask.mockRejectedValueOnce(new Error('x'));
+    const { container } = render(QuickAdd);
+    const box = await waitFor(() => { const b = container.ownerDocument.querySelector('textarea'); if (!b) throw new Error('no box'); return b; });
+    await fireEvent.input(box, { target: { value: 'Again' } });
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(showError).toHaveBeenCalled());
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+  });
+
   it('a second Enter while the first add is still saving adds nothing', async () => {
     let release!: () => void;
     createTask.mockImplementationOnce(() => new Promise<void>(r => { release = r; }));

@@ -11,13 +11,15 @@ const m = vi.hoisted(() => ({
   askName: false,
   hub: 'Office PC' as string | null,
   uuid: 'h1' as string | null,
-  syncState: { status: 'idle', lastSynced: null as string | null, error: null as string | null, lastErrorAt: null, conflictCount: 0, listeners: new Set<() => void>() },
+  look: vi.fn(async () => {}),
+  syncState: { status: 'idle', lastSynced: null as string | null, error: null as string | null, lastErrorAt: null, conflictCount: 0, hostHere: null as string | null, listeners: new Set<() => void>() },
 }));
 const setSyncEnabled = vi.fn((v: boolean) => { m.enabled = v; });
 const setDeviceName = vi.fn((n: string) => { m.name = n.trim() || 'Default'; });
 vi.mock('../src/config', async () => {
   const { writable: w } = await import('svelte/store');
-  return { isFocusCardEnabled: () => false,
+  return {
+ isFocusCardEnabled: () => false,
     getSyncUrl: () => m.url,
     getCalendarDots: () => 'priority', setCalendarDots: () => {}, CALENDAR_DOTS_CHANGED: 'offlog:calendar-dots-changed',
     isSyncEnabled: () => m.enabled,
@@ -66,6 +68,7 @@ const scanForHosts = vi.fn();
 vi.mock('../src/lib/discovery', async () => {
   const { writable: w } = await import('svelte/store');
   return {
+    lookForHost: () => m.look(),
     discoveredHosts: w([]), isScanning: w(false),
     scanForHosts: (...a: unknown[]) => scanForHosts(...a), stopScan: vi.fn(),
     pairWithHost: (...a: unknown[]) => pairWithHost(...a), pairFromQr: (...a: unknown[]) => pairFromQr(...a), staleHostAlert: w(null),
@@ -105,7 +108,7 @@ beforeEach(async () => {
   m.askName = false;
   m.hub = 'Office PC';
   m.uuid = 'h1';
-  Object.assign(m.syncState, { status: 'idle', lastSynced: null, error: null, conflictCount: 0 });
+  Object.assign(m.syncState, { status: 'idle', lastSynced: null, error: null, conflictCount: 0, hostHere: null });
   syncNow.mockResolvedValue(undefined);
   startSync.mockResolvedValue(undefined);
   getDeviceLastSeen.mockResolvedValue([
@@ -208,12 +211,18 @@ describe('phone Sync page', () => {
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not sync. Please try again.'));
   });
 
-  it('Sync now while offline says the computer is out of reach', async () => {
-    m.syncState.status = 'offline';
+  it('away from the computer is calm: no red, no error, and Sync now looks for it', async () => {
+    showError.mockClear();
+    Object.assign(m.syncState, { status: 'offline', lastSynced: new Date().toISOString() });
     syncNow.mockRejectedValueOnce(new Error('x'));
-    const { getByText } = render(SettingsPage, { page: 'sync' });
+    const { getByText, getByRole, container } = render(SettingsPage, { page: 'sync' });
+    expect(getByRole('heading', { name: 'Offline' })).toBeTruthy();
+    expect(getByText(/^Synced .*Your changes are kept here and sync by themselves when this device and Office PC are on the same Wi-Fi\.$/)).toBeTruthy();
+    expect(container.querySelector('.card.idle')).toBeTruthy();
     await fireEvent.click(getByText('Sync now'));
-    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not reach your computer. Sync picks up again once this phone is back on its network.'));
+    await waitFor(() => expect(get(nav.toast)?.text).toMatch(/isn’t in reach/));
+    expect(showError).not.toHaveBeenCalled();
+    expect(m.look).toHaveBeenCalledTimes(1);
   });
 
   it('resolving the last conflict closes the sheet and says so', async () => {
@@ -253,14 +262,22 @@ describe('phone Sync page', () => {
     await waitFor(() => expect(container.querySelector('.card')!.textContent).toContain('Test PC'));
   });
 
-  it('an unreachable computer says what to do, and Try again syncs', async () => {
-    Object.assign(m.syncState, { status: 'error', error: 'Cannot reach sync server — it may be switched off' });
+  it('a computer that is here but blocks Offlog says what to do, and Try again syncs', async () => {
+    Object.assign(m.syncState, { status: 'error', error: 'x', hostHere: 'blocked' });
     const { getByRole, getByText, container } = render(SettingsPage, { page: 'sync' });
-    expect(getByRole('heading', { name: "Can't reach Office PC" })).toBeTruthy();
-    expect(getByText(/same Wi-Fi. If they are, Windows Firewall on the computer may be blocking Offlog. Your changes are safe here/)).toBeTruthy();
+    expect(getByRole('heading', { name: "Office PC isn't letting Offlog in" })).toBeTruthy();
+    expect(getByText(/usually Windows Firewall.*Your changes are safe here/)).toBeTruthy();
     expect(container.querySelector('.card.bad')).toBeTruthy();
     await fireEvent.click(getByText('Try again'));
     expect(syncNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('a computer here at an address that could not be confirmed is connected again', () => {
+    (window as { Capacitor?: unknown }).Capacitor = { getPlatform: () => 'android' };
+    Object.assign(m.syncState, { status: 'error', error: 'x', hostHere: 'moved' });
+    const { getByRole, getByText } = render(SettingsPage, { page: 'sync' });
+    expect(getByRole('heading', { name: 'Connect to Office PC again' })).toBeTruthy();
+    expect(getByText('Connect to my computer', { selector: '.cbtn' })).toBeTruthy();
   });
 
   it('any other sync error is shown as it is, with Try again', () => {
@@ -544,12 +561,12 @@ describe('phone Sync page', () => {
     });
   });
 
-  it('a typed-in server shows as Your server, with its own advice when unreachable', () => {
+  it('a typed-in server shows as Your server, and out of reach it is offline too', () => {
     m.uuid = null;
-    Object.assign(m.syncState, { status: 'error', error: 'Cannot reach sync server' });
+    Object.assign(m.syncState, { status: 'offline' });
     const { getByRole, getByText, container } = render(SettingsPage, { page: 'sync' });
-    expect(getByRole('heading', { name: "Can't reach your server" })).toBeTruthy();
-    expect(getByText(/Check that the server is on and its address is right/)).toBeTruthy();
+    expect(getByRole('heading', { name: 'Offline' })).toBeTruthy();
+    expect(getByText(/when your server is in reach again/)).toBeTruthy();
     expect(container.querySelector('.card')!.textContent).toContain('Your server');
     expect(getByText('In use')).toBeTruthy();
   });
@@ -562,8 +579,8 @@ describe('phone Sync page', () => {
   it('Use my own server opens Advanced; a stale paired host is shown in the card', async () => {
     (staleHostAlert as Writable<{ uuid: string; name: string } | null>).set({ uuid: 'u', name: 'Old PC' });
     const { getByText, getByRole } = render(SettingsPage, { page: 'sync' });
-    expect(getByRole('heading', { name: "Can't find Office PC" })).toBeTruthy();
-    expect(getByText(/“Old PC” is on this network/)).toBeTruthy();
+    expect(getByRole('heading', { name: 'Connect to Office PC again' })).toBeTruthy();
+    expect(getByText(/was set up again since/)).toBeTruthy();
     await fireEvent.click(getByText('Use my own server'));
     expect(get(nav.stack).at(-1)).toMatchObject({ k: 'set', page: 'server' });
   });

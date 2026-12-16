@@ -6,7 +6,7 @@ import { registerPlugin } from '@capacitor/core';
 import { getSyncUrl, isSyncEnabled } from '../config';
 import { confirmAction } from './confirm';
 import { startSync } from './db';
-import { isLocalAddress } from './pairingQr';
+import { isLanUrl } from './pairingQr';
 
 type Asked = { state: string };
 const LocalNetwork = registerPlugin<{ check(): Promise<Asked>; request(): Promise<Asked>; openSettings(): Promise<void> }>('LocalNetwork');
@@ -50,13 +50,7 @@ export async function allowLan(): Promise<boolean> {
 
 /** Sync is on with a computer on this network (a server on the internet needs no permission). */
 export function syncsOverLan(): boolean {
-  if (!isSyncEnabled()) return false;
-  try {
-    const host = new URL(getSyncUrl()).hostname;
-    return isLocalAddress(host) || host.endsWith('.local') || !host.includes('.');
-  } catch {
-    return false;
-  }
+  return isSyncEnabled() && isLanUrl(getSyncUrl());
 }
 
 const ASKED_KEY = 'offlog_lan_asked_at';

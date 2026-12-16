@@ -7,7 +7,7 @@ import {
 } from './db';
 import { rescheduleAll, initNotificationListeners, checkPermission } from './notifications';
 import { initTauriSyncDefaults, checkForOtherHosts, watchSyncDataSetAside, initDeviceName, isNativePlatform, isTauri, syncsWithOwnSidecar, getDeviceId, getDeviceName, isSyncEnabled } from '../config';
-import { watchForStaleHost } from './discovery';
+import { watchForHost } from './discovery';
 import { offerLan, watchLan } from './localNetwork';
 import { runAutoBackupIfDue } from './autoBackup';
 import { updateTodayWidget } from './todayWidget';
@@ -126,7 +126,7 @@ export async function init() {
   // genuinely offline, should still surface conflicts left over from a
   // previous session instead of showing no badge until sync resumes.
   scanConflicts().catch(() => {});
-  watchForStaleHost();
+  watchForHost().catch(() => {});
   watchLan();
   offerLan().catch(() => {});
   // Desktop-only (see config.ts's own comment) -- the Rust-side scan

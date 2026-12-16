@@ -1,7 +1,7 @@
 import { writable } from 'svelte/store';
-import { setSyncUrl, getSyncUrl, setSyncCredentials, getPairedHostUuid, setPairedHostUuid, setPairedHostName, getSyncKey, setSyncKey, PLAIN_DB } from '../config';
+import { isSyncEnabled, getPairedHostName, setSyncUrl, getSyncUrl, setSyncCredentials, getPairedHostUuid, setPairedHostUuid, setPairedHostName, getSyncKey, setSyncKey, PLAIN_DB } from '../config';
 import { encryptedDbName } from './syncCrypto';
-import { startSync, clearLocalSeedBeforeFirstPair, syncState } from './db';
+import { startSync, syncNow, syncOnResume, clearLocalSeedBeforeFirstPair, syncState, setHostHere, markAway } from './db';
 import { showError } from './store';
 import { normalizePairingCode } from './pairingCode';
 import { isLocalAddress, type PairingOffer } from './pairingQr';
@@ -245,15 +245,12 @@ export async function pairFromQr(offer: PairingOffer): Promise<void> {
 // the server's stable `uuid` rather than its IP lets a fresh scan confirm
 // "still the same PC, just at a different address" and self-heal.
 //
-// Also reports back the first *other* `_offlog._tcp` advertisement seen, so
-// watchForStaleHost() can distinguish "the paired host just isn't reachable
-// right now" from "a different Offlog host exists on this network and it
-// isn't the one this device is paired with". Only the latter is actionable
-// (re-pair); ignoring non-matching advertisements entirely would leave a
-// wiped/reinstalled host (fresh uuid) or a mis-pairing with no signal at all
-// beyond a generic "cannot reach sync server".
+// Also reports the paired PC seen but not confirmed, and another Offlog PC of
+// the same name: that is this one reinstalled, with a new uuid. Any other
+// PC is somebody else's, at work or at a friend's, and none of our business.
 interface HostResolveResult {
   address: string | null;
+  seen: boolean;
   otherHost: { uuid: string; name: string } | null;
 }
 
@@ -293,11 +290,12 @@ export async function hostProof(key: string, nonce: string, address: string): Pr
 // stores, since this runs in the background, not from the pairing screen.
 async function findPairedHostAddress(uuid: string): Promise<HostResolveResult> {
   const { ZeroConf } = await import('capacitor-zeroconf');
+  const name = getPairedHostName();
   // Same database as now, only the address moves.
   let dbPath = '/' + PLAIN_DB;
   try { dbPath = new URL(getSyncUrl()).pathname; } catch { /* never synced */ }
   return new Promise((resolve) => {
-    let settled = false;
+    let settled = false, seen = false;
     let id: string | null = null;
     let otherHost: { uuid: string; name: string } | null = null;
     const asked = new Set<string>();
@@ -305,7 +303,7 @@ async function findPairedHostAddress(uuid: string): Promise<HostResolveResult> {
       if (settled) return;
       settled = true;
       if (id) ZeroConf.unwatch({ type: SERVICE_TYPE, domain: DOMAIN }).catch(() => {});
-      resolve({ address, otherHost });
+      resolve({ address, seen, otherHost });
     };
     ZeroConf.watch({ type: SERVICE_TYPE, domain: DOMAIN }, (result) => {
       if (!result?.service) return;
@@ -314,9 +312,11 @@ async function findPairedHostAddress(uuid: string): Promise<HostResolveResult> {
       const seenUuid = service.txtRecord?.uuid;
       if (!seenUuid) return;
       if (seenUuid !== uuid) {
-        otherHost = { uuid: seenUuid, name: service.txtRecord?.name || service.name };
+        const other = service.txtRecord?.name || service.name;
+        if (other === name) otherHost = { uuid: seenUuid, name: other };
         return;
       }
+      seen = true;
       const pairingPort = Number(service.txtRecord?.pairing_port ?? 0);
       for (const address of (service.ipv4Addresses ?? []).filter(isLocalAddress)) {
         const url = `http://${address}:${service.port}${dbPath}`;
@@ -330,51 +330,81 @@ async function findPairedHostAddress(uuid: string): Promise<HostResolveResult> {
   });
 }
 
-// Set when a re-resolve scan sees a different Offlog host on the network
-// but can't find the one this device is actually paired with — surfaced
-// in the UI (Sidebar) as an actionable "re-pair?" prompt, distinct from
-// the generic "can't reach sync server" state. Cleared the moment the
-// paired host is found again.
+// The paired PC's name on this network under another uuid: reinstalled, so it
+// has to be paired again. Cleared as soon as sync works.
 export const staleHostAlert = writable<{ uuid: string; name: string } | null>(null);
 
-// Re-resolves the paired PC's current address and updates the stored
-// sync URL if it's changed. Returns whether anything was updated, so the
-// caller knows whether it's worth kicking off a fresh sync attempt.
-async function reresolveHost(): Promise<boolean> {
-  if (!isNative()) return false;
+// The sync server gets this long to answer once the PC is known to be here.
+const ANSWER_MS = 10_000;
+const syncedSoon = () => Promise.race([
+  syncNow(true).then(() => true, () => false),
+  new Promise<false>(r => { setTimeout(() => r(false), ANSWER_MS); }),
+]);
+
+// Looks for the paired PC on this network, ten seconds at most. Not there:
+// away, or the PC is off; both are normal and stay quiet. There: sync must
+// work, so it follows the PC to a new address, or says what is wrong.
+let looking = false;
+export async function lookForHost(): Promise<void> {
   const uuid = getPairedHostUuid();
-  if (!uuid) return false; // never paired via mDNS (e.g. a manually-typed URL)
-  const { address, otherHost } = await findPairedHostAddress(uuid);
-  if (!address) {
-    if (otherHost) staleHostAlert.set(otherHost);
-    return false;
-  }
-  staleHostAlert.set(null);
-  if (address === getSyncUrl()) return false;
-  setSyncUrl(address);
-  return true;
+  // No uuid: a hand-typed server, which announces nothing.
+  if (looking || !uuid || !isSyncEnabled() || !syncState.unreachable || !onWifi) return;
+  looking = true;
+  try {
+    const { address, seen, otherHost } = await findPairedHostAddress(uuid);
+    if (!syncState.unreachable) return;
+    staleHostAlert.set(address || seen ? null : otherHost);
+    if (address && address !== getSyncUrl()) setSyncUrl(address);
+    if (address) { if (!await syncedSoon()) setHostHere('blocked'); }
+    else setHostHere(seen ? 'moved' : null);
+  } finally { looking = false; }
 }
 
-// Wire once at app startup (store.ts's init()) — listens for sync
-// settling into a "can't reach the server" state and tries a re-resolve,
-// throttled so a genuinely-offline device doesn't trigger a scan on
-// every single failed sync attempt.
-const RERESOLVE_COOLDOWN_MS = 5 * 60 * 1000;
-let lastReresolveAttempt = 0;
+// Back on a network, or back in the app: try at once, and if the PC doesn't
+// answer within a moment, look whether its address changed.
+const LOOK_AFTER_MS = 3000;
+let backTimer: ReturnType<typeof setTimeout> | undefined;
+export function backInReach(): void {
+  syncOnResume();
+  clearTimeout(backTimer);
+  backTimer = setTimeout(() => { lookForHost().catch(() => {}); }, LOOK_AFTER_MS);
+}
 
-export function watchForStaleHost() {
+// Wired once at app startup (store.ts's init()). Away from the PC is how a
+// phone spends its day, so nothing here makes a noise about that; what
+// matters is that coming home syncs within seconds, by itself.
+const LOOK_EVERY_MS = 60_000;
+let onWifi = true; // until the plugin says otherwise
+
+export async function watchForHost(): Promise<void> {
   if (!isNative()) return;
+  let was = false;
   syncState.listeners.add(() => {
-    if (syncState.status !== 'error') return;
-    if (!/cannot reach sync server/i.test(syncState.error ?? '')) return;
-    const now = Date.now();
-    if (now - lastReresolveAttempt < RERESOLVE_COOLDOWN_MS) return;
-    lastReresolveAttempt = now;
-    // The startSync() promise is deliberately *returned*, not just called:
-    // that chains it into the .catch below. Calling it bare would leave a
-    // floating, unhandled promise.
-    reresolveHost().then((updated) => (updated ? startSync() : undefined)).catch(() => {});
+    const lost = syncState.unreachable && !was;
+    was = syncState.unreachable;
+    if (lost) lookForHost().catch(() => {});
+    if (!syncState.unreachable) staleHostAlert.set(null);
   });
+  // PouchDB reports only the first of a row of failures, so this can't wait
+  // for another; a PC switched on while the app is open is found here.
+  setInterval(() => { if (!document.hidden) lookForHost().catch(() => {}); }, LOOK_EVERY_MS);
+
+  // The page itself hears of "no network" only: not of mobile data giving way
+  // to Wi-Fi, which is what coming home looks like. A Wi-Fi with no internet
+  // is still a way to the PC, so only the kind of network counts.
+  const { Network } = await import('@capacitor/network');
+  let kind = '';
+  const changed = (now: string) => {
+    if (now === kind) return;
+    const first = !kind;
+    kind = now;
+    onWifi = now !== 'cellular' && now !== 'none';
+    // Tailscale and the like reach the PC over mobile data too.
+    if (!onWifi && !/^http:\/\/100\./.test(getSyncUrl())) markAway();
+    else if (!first) backInReach();
+  };
+  await Network.addListener('networkStatusChange', s => changed(s.connectionType));
+  changed((await Network.getStatus()).connectionType);
 }
 
 export async function stopScan(): Promise<void> {

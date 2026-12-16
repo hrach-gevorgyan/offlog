@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtConflictValue, conflictFieldLabel, statusNamesOf, placeNamesOf } from '../src/lib/shared/conflictFormat';
+import { conflictSubject, conflictFields, fmtConflictValue, conflictFieldLabel, statusNamesOf, placeNamesOf } from '../src/lib/shared/conflictFormat';
 
 describe('fmtConflictValue', () => {
   it('shows a due date as a day, not as the stored string', () => {
@@ -39,5 +39,29 @@ describe('fmtConflictValue', () => {
   it('uses the shared vocabulary for labels', () => {
     expect(conflictFieldLabel('deleted')).toBe('In Recycle bin');
     expect(conflictFieldLabel('column_id')).toBe('Status');
+  });
+});
+
+describe('every kind of record is named in words', () => {
+  it.each([
+    ['meta:custom_fields', 'meta', 'meta:custom_fields', 'Your fields'],
+    ['meta:sync-host', 'meta', 'Home PC', 'The computer that runs sync'],
+    ['tag:garden', 'tag_color', 'tag:garden', '#garden'],
+    ['meta:something_new', 'meta', 'meta:something_new', 'A setting'],
+    ['task:1', 'task', 'Call the bank', 'Call the bank'],
+  ])('%s', (docId, type, label, name) => {
+    const s = conflictSubject({ docId, type, label });
+    expect(s.name).toBe(name);
+    expect(s.kind).not.toMatch(/meta|_|:/);
+  });
+
+  it('no value reads as code', () => {
+    const values: [string, unknown][] = [
+      ['fields', [{ id: 'field:k1', name: 'Cost', type: 'number' }]], ['color', '#33aa22'], ['default_view', 'kanban'],
+      ['customFieldFilters', [{ fieldId: 'field:k1', value: 'x' }]], ['anything', { a: 1 }],
+    ];
+    const shown = values.map(([f, v]) => fmtConflictValue(f, v, {}));
+    expect(shown).toEqual(['Cost (number)', 'This color', 'Board', '1 item', 'Changed']);
+    expect(conflictFields(['name', 'device_id'])).toEqual(['name']);
   });
 });

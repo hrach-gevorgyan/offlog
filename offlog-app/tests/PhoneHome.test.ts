@@ -5,10 +5,12 @@ import { tick } from 'svelte';
 import type { ProjectDoc, SpaceDoc } from '../src/lib/types';
 
 const getDashboardData = vi.fn();
+const syncState = vi.hoisted(() => ({ status: 'idle', listeners: new Set<() => void>() }));
 vi.mock('../src/lib/db', () => ({
   getDashboardData: (...a: unknown[]) => getDashboardData(...a),
   getTaskById: vi.fn().mockResolvedValue(null),
   subscribe: vi.fn().mockReturnValue(() => {}),
+  syncState,
 }));
 vi.mock('../src/lib/store', async () => {
   const { writable: w } = await import('svelte/store');
@@ -85,6 +87,24 @@ describe('phone Home', () => {
     expect(get(stack).at(-1)).toMatchObject({ k: 'late' });
     await fireEvent.click(getByText('Q4 Sprint'));
     expect(get(stack).at(-1)).toMatchObject({ k: 'project', id: 'project:q' });
+  });
+
+  it('opens with every line of the band whole, before anything is scrolled', async () => {
+    const { container } = render(Home);
+    await waitFor(() => expect(container.querySelector('.hbody .hi')).toBeTruthy());
+    await new Promise(r => setTimeout(r, 80));
+    expect([...container.querySelectorAll<HTMLElement>('.hbody > *')].map(l => l.style.opacity)).toEqual([...container.querySelectorAll('.hbody > *')].map(() => ''));
+  });
+
+  it('the gear is marked when sync is stuck, never for being away from the computer', async () => {
+    const { container, getByLabelText, queryByLabelText } = render(Home);
+    const turn = async (s: string) => { syncState.status = s; syncState.listeners.forEach(f => f()); await Promise.resolve(); };
+    await turn('offline');
+    expect(container.querySelector('.need')).toBeNull();
+    await turn('error');
+    await waitFor(() => expect(getByLabelText('Settings. Sync needs you')).toBeTruthy());
+    await turn('idle');
+    await waitFor(() => expect(queryByLabelText('Settings. Sync needs you')).toBeNull());
   });
 
   it('the gear opens Settings', async () => {

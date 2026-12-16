@@ -10,7 +10,7 @@ vi.mock('../src/lib/notifications', () => ({
   checkPermission: vi.fn(),
 }));
 vi.mock('../src/lib/autoBackup', () => ({ runAutoBackupIfDue: () => runAutoBackupIfDue() }));
-vi.mock('../src/lib/discovery', () => ({ watchForStaleHost: vi.fn() }));
+vi.mock('../src/lib/discovery', () => ({ watchForHost: async () => {} }));
 
 import { runHousekeeping, watchForWake } from '../src/lib/store';
 

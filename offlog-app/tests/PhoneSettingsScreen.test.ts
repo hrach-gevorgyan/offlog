@@ -15,7 +15,7 @@ vi.mock('../src/lib/db', () => ({
 }));
 vi.mock('../src/lib/discovery', async () => {
   const { writable: w } = await import('svelte/store');
-  return { staleHostAlert: w(null) };
+  return { staleHostAlert: w(null), lookForHost: vi.fn() };
 });
 vi.mock('../src/lib/store', () => ({ showError: vi.fn() }));
 let syncOn = true;
@@ -134,7 +134,7 @@ describe('phone Settings home', () => {
   it('a stale paired host shows on the card', async () => {
     (staleHostAlert as Writable<{ uuid: string; name: string } | null>).set({ uuid: 'u', name: 'Old PC' });
     const { getByText } = render(SettingsScreen);
-    expect(getByText('Paired computer not found. Pair again')).toBeTruthy();
+    expect(getByText('Your computer needs connecting again.')).toBeTruthy();
   });
 
   it('a failed count load surfaces showError', async () => {

@@ -1183,7 +1183,7 @@ describe('checkIntegrity / repairDatabase', () => {
 
     const before = (await checkIntegrity()).issues.filter(i => i.type === 'conflict');
     expect(before.length).toBe(1);
-    expect(before[0].description).toMatch(/Resolve conflicts/);
+    expect(before[0].description).toMatch(/^Task ".+" was edited on two devices\. Choose which of the 2 versions to keep in Settings → Sync\.$/);
 
     const { fixed, skipped } = await repairDatabase();
     expect(fixed).toBe(0);

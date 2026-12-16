@@ -12,6 +12,8 @@
   import { fly, scale } from 'svelte/transition';
   import { I, ON } from './icons';
   import './phone.css';
+  import './bigText.css';
+  import { watchTextSize } from './bigText';
   import { modalOpen } from '../store';
   import Home from './Home.svelte';
   import TaskListScreen from './TaskListScreen.svelte';
@@ -77,6 +79,7 @@
   });
 
   onMount(warmNoteEditor);
+  onMount(watchTextSize);
 
   onMount(() => {
     actions.quickAdd = openAdd;

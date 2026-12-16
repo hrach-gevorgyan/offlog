@@ -62,6 +62,13 @@ older versions don't return `_revisions`, so every edit of a synced doc
 becomes a phantom conflict (`phase0-repro/edit-replication.js` guards this
 in Desktop CI). Keep NyxDB's release-build logging on.
 
+### Away from the computer is normal; beside it and not syncing is a fault
+A phone spends most of the day off the home Wi-Fi. That is offline mode: no
+red, no warning, changes are kept and sync later. On the same Wi-Fi with the PC
+on, sync must work within seconds and by itself; if it can't, the app says so
+plainly and says what to do. Every sync state, retry and message is judged by
+these two cases. Offlog syncs while it is open; nothing runs in the background.
+
 ### Mesh sync: closed for good
 Peer-to-peer replication works; Android blocks it four ways: a phone can't
 host in the background (service caps, permanent notification), only in the

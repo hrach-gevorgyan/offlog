@@ -7,7 +7,7 @@
   import { resolveConflict, type ConflictInfo, type ConflictVersion } from '../../db';
   import { fmtLastSynced } from '../../utils';
   import { keepVersionPrompt } from '../../shared/conflictPrompt';
-  import { fmtConflictValue, conflictFieldLabel, statusNamesOf, placeNamesOf } from '../../shared/conflictFormat';
+  import { fmtConflictValue, conflictFieldLabel, conflictSubject, conflictFields, statusNamesOf, placeNamesOf } from '../../shared/conflictFormat';
 
   // The list itself is loaded by SettingsPanel: the Sync tab counts it too.
   interface Props {
@@ -61,10 +61,10 @@
         </div>
         {#each conflictList as c (c.docId)}
           <div class="conflict-item">
-            <div class="conflict-item-title">{c.label} <span class="conflict-item-type">({c.type})</span></div>
+            <div class="conflict-item-title">{conflictSubject(c).name}{#if conflictSubject(c).kind} <span class="conflict-item-type">({conflictSubject(c).kind})</span>{/if}</div>
             {#if c.differing.length}
               <div class="conflict-diff-note">
-                Differs in {c.differing.map(conflictFieldLabel).join(', ')} — keeping one discards the other{c.versions.length > 2 ? 's' : ''}.
+                Differs in {conflictFields(c.differing).map(conflictFieldLabel).join(', ')} — keeping one discards the other{c.versions.length > 2 ? 's' : ''}.
               </div>
             {:else}
               <div class="conflict-diff-note">Same content on every device — keep either.</div>
@@ -79,10 +79,10 @@
                   </span>
                   <button class="export-btn" onclick={() => resolve(c, v)}>Keep this</button>
                 </div>
-                {#each c.differing as f}
+                {#each conflictFields(c.differing) as f}
                   <div class="conflict-field">
                     <span class="conflict-field-name">{conflictFieldLabel(f)}</span>
-                    <span class="conflict-field-value">{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projectsStore), placeNamesOf([...$projectsStore, ...$spacesStore]))}</span>
+                    <span class="conflict-field-value">{#if f === 'color' && typeof v.doc[f] === 'string'}<i class="cswatch" style:background={v.doc[f]}></i>{/if}{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projectsStore), placeNamesOf([...$projectsStore, ...$spacesStore]))}</span>
                   </div>
                 {/each}
               </div>
@@ -95,6 +95,7 @@
 {/if}
 
 <style>
+  .cswatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
   .conflict-item {
     display: flex; flex-direction: column; gap: .3rem;
     background: var(--surface); border: 1px solid transparent; border-radius: var(--radius-sm);

@@ -39,6 +39,7 @@
   // No answer: the main window is gone or stuck.
   let waiting: ReturnType<typeof setTimeout> | undefined;
   function add(t: QuickTask) {
+    if (saving) return;
     saving = true; error = '';
     clearTimeout(waiting);
     waiting = setTimeout(() => { saving = false; error = 'Could not add the task. Please try again.'; }, 8000);

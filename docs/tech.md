@@ -186,6 +186,7 @@ src/
     nlpParse.ts       parseQuickAdd(): local regex parsing, no network
     haptics.ts        Single gate for every haptic call
     demoSeed.ts       Demo workspace for `npm run build:demo`; compiled out otherwise
+    phone/bigText.ts, bigText.css   Android's larger text sizes: classes on body, and every rule for them
     Android-only: localNetwork, focusCard, todayWidget, share, launch .ts
     types, utils, theme, motion, modalHold, focusTrap, notifications, autoBackup,
     attachments, today, undoToast, tagColors, spaceIcons, constants .ts
@@ -529,12 +530,19 @@ pairing or replication one.
 
 Every device holds a full copy; the optional server is just another copy.
 `startSync()` opens live bidirectional replication; remote changes fire
-`.changes()` and `store.ts` reloads. On Android, `resume` restarts sync
-(`syncOnResume()`): a long time in the background grows PouchDB's backoff to
-5–10 minutes with no `offline` event.
+`.changes()` and `store.ts` reloads. Retries wait 30 seconds at most (PouchDB's own wait grows to ten minutes).
 
-**Sync state** (`syncState`): `lastSynced` persists; offline is its own
-status, not an error; `describeSyncError()` makes errors readable.
+**Away and back** (decisions.md). A nearby computer that doesn't answer is
+`offline`, never `error`. On Android, `discovery.ts` `watchForHost()` tries at
+once when the app is opened or Wi-Fi replaces mobile data
+(`@capacitor/network`; the page itself isn't told), and looks for the paired PC
+over mDNS if it doesn't answer in 3 seconds, then every minute while the app is
+open. Not found: stays quiet. Found: follows it to a new address, or sets
+`syncState.hostHere` (`blocked`, `moved`), which is an error and marks Home's
+gear. `tests/comeHome.e2e.test.ts` plays it against a real NyxDB.
+
+**Sync state** (`syncState`): `lastSynced` persists; `describeSyncError()`
+makes errors whole plain sentences.
 
 **Conflicts.** Both revisions survive; PouchDB picks a deterministic winner
 and the loser stays a live branch until each losing revision is removed.

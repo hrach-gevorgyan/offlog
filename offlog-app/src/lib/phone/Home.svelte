@@ -11,7 +11,7 @@
   import NewProjectSheet from './NewProjectSheet.svelte';
   import { onMount, onDestroy, untrack } from 'svelte';
   import type { ProjectDoc } from '../types';
-  import { getDashboardData, getTaskById, subscribe } from '../db';
+  import { getDashboardData, getTaskById, subscribe, syncState } from '../db';
   import { spaces, projects, showError } from '../store';
   import { loadFocusLock, focusDone, FOCUS_CHANGED } from '../focusLock';
   import { prefersReducedMotion, claimStatusBar } from '../theme';
@@ -123,9 +123,23 @@
     });
   }
 
+  // Only what will not mend itself: being away from the computer is normal,
+  // and says nothing here.
+  let syncStuck = $state.raw(false);
+  const readSync = () => { syncStuck = syncState.status === 'error'; };
+  readSync();
+  syncState.listeners.add(readSync);
+  onDestroy(() => { syncState.listeners.delete(readSync); });
+
   let scrolledTo = 0;
   // After the turn's own layout, which moves every line.
-  watch(() => $sideways, () => { requestAnimationFrame(() => fadeHeroLines(scrolledTo)); });
+  // Not on opening: the band is still settling then, and every line is whole.
+  let turned = untrack(() => $sideways);
+  watch(() => $sideways, () => {
+    if ($sideways === turned) return;
+    turned = $sideways;
+    requestAnimationFrame(() => fadeHeroLines(scrolledTo));
+  });
   function onScroll(e: Event) {
     const y = scrolledTo = (e.currentTarget as HTMLElement).scrollTop;
     if (raf) return;
@@ -152,7 +166,7 @@
       <b>Offlog</b>
       <small>{firstRun ? 'No tasks yet' : total ? `${left} left` : 'Nothing due today'}</small>
     </span>
-    <button class="ibtn" onclick={() => actions.openSettings()} aria-label="Settings">{@html I.gear}</button>
+    <button class="ibtn" onclick={() => actions.openSettings()} aria-label={syncStuck ? 'Settings. Sync needs you' : 'Settings'}>{@html I.gear}{#if syncStuck}<span class="need"></span>{/if}</button>
   </div>
 
   <div class="scr" onscroll={onScroll}>
@@ -251,6 +265,7 @@
   .bt b { font-size: var(--p-fs-t); font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }
   .bt small { font-size: var(--p-fs-s); font-weight: 600; color: var(--faint); overflow: hidden; height: calc(var(--t) * 16px); opacity: clamp(0, calc(var(--t) * 2 - 1), 1); }
   .ibtn { position: relative; margin-left: auto; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: inherit; }
+  .need { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
   .ibtn:active { background: color-mix(in srgb, currentColor 12%, transparent); }
 
   /* Off to the right, partly under the glass panel, which frosts it. */

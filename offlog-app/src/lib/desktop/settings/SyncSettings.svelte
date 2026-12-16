@@ -65,6 +65,16 @@
                 <p class="setting-hint compact-hint">{syncEnabled ? 'Your devices stay in step over your own Wi-Fi.' : 'Sync is off. Everything stays on this device only.'}</p>
               </div>
 
+              {#if conflictCount > 0 || conflictList.length > 0}
+                <div class="setting-group">
+                  <div class="setting-section-title">Conflicts</div>
+                  <button class="link-row link-row-compact" onclick={() => showConflictsModal = true}>
+                    <span class="link-row-title">Resolve conflicts</span>
+                    <span class="nav-badge">{conflictList.length || conflictCount}</span>
+                  </button>
+                </div>
+              {/if}
+
               {#if syncEnabled}
               <div class="reveal-wrap" in:slide={revealIn} out:slide={revealOut}>
               <!-- The same picture as the phone's Sync page. -->
@@ -97,16 +107,6 @@
                   <button class="go" onclick={() => showConnectModal = true}>{connectLabel}</button>
                 {/if}
               </div>
-
-                {#if conflictCount > 0 || conflictList.length > 0}
-                  <div class="setting-group">
-                    <div class="setting-section-title">Conflicts</div>
-                    <button class="link-row link-row-compact" onclick={() => showConflictsModal = true}>
-                      <span class="link-row-title">Resolve conflicts</span>
-                      <span class="nav-badge">{conflictList.length || conflictCount}</span>
-                    </button>
-                  </div>
-                {/if}
 
                 <div class="setting-group devices">
                   <div class="setting-section-title">Devices</div>

@@ -24,7 +24,7 @@
   import { push, showToast } from '../nav';
   import { I } from '../icons';
   import { runSyncNow, syncing } from './syncNow';
-  import { fmtConflictValue, conflictFieldLabel, statusNamesOf, placeNamesOf } from '../../shared/conflictFormat';
+  import { fmtConflictValue, conflictFieldLabel, conflictSubject, conflictFields, statusNamesOf, placeNamesOf } from '../../shared/conflictFormat';
 
   const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
 
@@ -37,6 +37,7 @@
   let syncError = $state.raw(syncState.error);
   let conflictCount = $state.raw(syncState.conflictCount);
   let rejected = $state.raw(syncState.rejected);
+  let hostHere = $state.raw(syncState.hostHere);
   // The page stays open across a pairing or a switch to Own server, so the
   // server and the paired computer are re-read with every sync change too.
   let pairedName = $state.raw(getPairedHostName());
@@ -49,6 +50,7 @@
     syncError = syncState.error;
     conflictCount = syncState.conflictCount;
     rejected = syncState.rejected;
+    hostHere = syncState.hostHere;
     syncUrl = getSyncUrl();
     pairedName = getPairedHostName();
     pairedUuid = getPairedHostUuid();
@@ -59,6 +61,7 @@
   checkLan();
 
   const here = isAndroid ? 'phone' : 'device';
+  const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
   type Card = { tone: 'ok' | 'idle' | 'bad' | 'attn'; title: string; text: string; act?: 'sync' | 'retry' | 'on' | 'connect' | 'conflicts' | 'lan' };
 
   // The first time Sync goes on, the device name is asked for: it labels
@@ -229,13 +232,13 @@
     if (!syncUrl) return { tone: 'idle', title: 'Sync with your computer', text: `Keep this ${here} and your computer in step over your own Wi-Fi. Nothing goes to the cloud.`, act: isAndroid ? 'connect' : undefined };
     if (!syncEnabled) return { tone: 'idle', title: 'Sync is off', text: `Everything stays on this ${here}.`, act: 'on' };
     if (!$lanAllowed && syncsOverLan()) return { tone: 'bad', title: 'Sync needs your OK', text: `${LAN_WHY} Your changes are safe here until then.`, act: 'lan' };
-    if ($staleHostAlert) return { tone: 'bad', title: `Can't find ${hubInText}`, text: `“${$staleHostAlert.name}” is on this network. Connect to it again.`, act: isAndroid ? 'connect' : undefined };
+    if ($staleHostAlert) return { tone: 'bad', title: `Connect to ${hubInText} again`, text: `${cap(hubInText)} is on this network, but Offlog on it was set up again since. Connect once more. Your changes are safe here.`, act: isAndroid ? 'connect' : undefined };
     if (syncStatus === 'syncing') return { tone: 'ok', title: 'Syncing…', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'First sync', act: 'sync' };
-    if (syncStatus === 'offline') return { tone: 'idle', title: 'Offline', text: `Sync picks up again when this ${here} is back on your network.`, act: 'sync' };
-    if (syncStatus === 'error' && !ownServer && /pair it again/i.test(syncError ?? '')) return { tone: 'bad', title: `Pair this ${here} again`, text: `${hubInText[0].toUpperCase() + hubInText.slice(1)} no longer accepts this ${here}, usually after an update. Pair once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
-    if (syncStatus === 'error') return /cannot reach/i.test(syncError ?? '')
-      ? { tone: 'bad', title: `Can't reach ${hubInText}`, text: ownServer ? 'Check that the server is on and its address is right. Your changes are safe here until then.' : 'Open Offlog on the computer and make sure both are on the same Wi-Fi. If they are, Windows Firewall on the computer may be blocking Offlog. Your changes are safe here until then.', act: 'retry' }
-      : { tone: 'bad', title: 'Sync stopped', text: `${syncError || 'Something went wrong.'} Your changes are safe here.`, act: 'retry' };
+    if (syncStatus === 'offline') return { tone: 'idle', title: 'Offline', text: `${lastSynced ? `Synced ${fmtLastSynced(lastSynced)}. ` : ''}Your changes are kept here and sync by themselves when ${ownServer ? 'your server is in reach again' : `this ${here} and ${hubInText} are on the same Wi-Fi`}.`, act: 'sync' };
+    if (hostHere === 'moved') return { tone: 'bad', title: `Connect to ${hubInText} again`, text: `${cap(hubInText)} is on this network, at a new address this ${here} couldn't confirm. Connect once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
+    if (hostHere === 'blocked') return { tone: 'bad', title: `${cap(hubInText)} isn't letting Offlog in`, text: 'It is on this network, but something on it is in the way, usually Windows Firewall. On the computer, open Windows Security, Firewall & network protection, Allow an app through firewall, and allow Offlog and nyxdb. Your changes are safe here.', act: 'retry' };
+    if (syncStatus === 'error' && !ownServer && /pair it again/i.test(syncError ?? '')) return { tone: 'bad', title: `Pair this ${here} again`, text: `${cap(hubInText)} no longer accepts this ${here}, usually after an update. Pair once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
+    if (syncStatus === 'error') return { tone: 'bad', title: 'Sync stopped', text: `${syncError || 'Something went wrong.'} Your changes are safe here.`, act: 'retry' };
     // Sync itself is fine, but a choice is waiting: the card says so, rather
     // than "Up to date" with a row further down that is easy to miss.
     if (conflictsShown > 0) return { tone: 'attn', title: `${conflictsShown} conflict${conflictsShown === 1 ? '' : 's'} to resolve`, text: 'Edited on two devices. Pick which version to keep. Everything else is synced.', act: 'conflicts' };
@@ -281,7 +284,7 @@
   <p class="hint">Pair from the Android or PC app.</p>
 {/if}
 
-{#if syncEnabled && conflictsShown > 0 && card.act !== 'conflicts'}
+{#if conflictsShown > 0 && card.act !== 'conflicts'}
   <div class="p-group">
     <button class="p-row" onclick={openConflicts}>
       <span class="p-k"><span>Conflicts</span><span class="p-sub">Edited on two devices. Pick which to keep.</span></span>
@@ -429,10 +432,10 @@
           </div>
           {#each conflictList as c (c.docId)}
             <div class="p-group conflict">
-              <div class="ctitle">{c.label} <span class="ctype">({c.type})</span></div>
+              <div class="ctitle">{conflictSubject(c).name}{#if conflictSubject(c).kind} <span class="ctype">({conflictSubject(c).kind})</span>{/if}</div>
               <div class="cnote">
                 {#if c.differing.length}
-                  Differs in {c.differing.map(conflictFieldLabel).join(', ')}. Keeping one discards the other{c.versions.length > 2 ? 's' : ''}.
+                  Differs in {conflictFields(c.differing).map(conflictFieldLabel).join(', ')}. Keeping one discards the other{c.versions.length > 2 ? 's' : ''}.
                 {:else}
                   Same on every device. Keep either.
                 {/if}
@@ -446,8 +449,8 @@
                     </span>
                     <button class="p-tbtn" onclick={() => resolve(c, v)}>Keep this</button>
                   </div>
-                  {#each c.differing as f}
-                    <div class="cfield"><span class="cfname">{conflictFieldLabel(f)}</span><span>{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projects), placeNamesOf([...$projects, ...$spaces]))}</span></div>
+                  {#each conflictFields(c.differing) as f}
+                    <div class="cfield"><span class="cfname">{conflictFieldLabel(f)}</span><span>{#if f === 'color' && typeof v.doc[f] === 'string'}<i class="cswatch" style:background={v.doc[f]}></i>{/if}{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projects), placeNamesOf([...$projects, ...$spaces]))}</span></div>
                   {/each}
                 </div>
               {/each}
@@ -460,6 +463,7 @@
 </div>
 
 <style>
+  .cswatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
   .card { background: var(--surface); border-radius: 20px; box-shadow: var(--p-shadow); padding: 22px 18px 18px; margin-bottom: 14px; text-align: center; }
   .pair { display: flex; align-items: flex-start; justify-content: center; gap: 4px; margin-bottom: 16px; }
   .end { display: flex; flex-direction: column; align-items: center; flex: 1 1 0; max-width: 150px; min-width: 0; font-size: var(--p-fs-s); color: var(--faint); text-align: center; }

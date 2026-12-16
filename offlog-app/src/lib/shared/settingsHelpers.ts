@@ -79,7 +79,7 @@ const ISSUE_LABELS: Record<string, [string, string]> = {
   orphaned_task:         ['task in a missing project', 'tasks in a missing project'],
   invalid_column:        ['task on a status that no longer exists', 'tasks on a status that no longer exists'],
   no_columns:            ['project with no statuses', 'projects with no statuses'],
-  conflict:              ['unresolved sync conflict', 'unresolved sync conflicts'],
+  conflict:              ['item edited on two devices', 'items edited on two devices'],
   orphaned_custom_value: ['task holding values from a deleted field', 'tasks holding values from a deleted field'],
   dangling_link:         ['task linked to a task that no longer exists', 'tasks linked to tasks that no longer exist'],
   unarchived_in_archived:['active task inside an archived project', 'active tasks inside an archived project'],
@@ -87,9 +87,9 @@ const ISSUE_LABELS: Record<string, [string, string]> = {
   wrong_space:           ['task filed under a different space than its project', 'tasks filed under a different space than their project'],
 };
 
-// Everything except no_columns has a safe automatic fix -- inventing statuses
-// for a project the user configured is too destructive to do silently.
-const MANUAL_ONLY = new Set(['no_columns']);
+// Everything else has a safe automatic fix. Inventing statuses for a project is
+// not one, and neither is picking which device's edit to throw away.
+const MANUAL_ONLY = new Set(['no_columns', 'conflict']);
 
 export function summarizeIssues(issues: { type: string }[]): { text: string; manual: boolean }[] {
   const counts = new Map<string, number>();

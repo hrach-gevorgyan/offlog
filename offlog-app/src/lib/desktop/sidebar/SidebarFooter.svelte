@@ -4,7 +4,7 @@
   import { syncState, getStorageBreakdown, type StorageBreakdown, subscribe as subscribeDb } from '../../db';
   import { staleHostAlert } from '../../discovery';
   import { fmtLastSynced } from '../../utils';
-  import { isNativePlatform, getSyncUrl } from '../../../config';
+  import { isNativePlatform, getSyncUrl, isSyncEnabled } from '../../../config';
   import { portal } from '../portal';
 
   interface Props {
@@ -19,6 +19,7 @@
 
   let { inBar, collapsed, target, onhistory, ontrash, onsettings }: Props = $props();
 
+  let syncOn = $state.raw(isSyncEnabled());
   let syncStatus = $state.raw(syncState.status);
   let lastSynced = $state.raw(syncState.lastSynced);
   let syncError = $state.raw(syncState.error);
@@ -49,6 +50,7 @@
   let syncNotConfigured = $state.raw(isNativePlatform() && !getSyncUrl());
 
   function onSyncChange() {
+    syncOn = isSyncEnabled();
     syncStatus = syncState.status;
     lastSynced = syncState.lastSynced;
     syncError = syncState.error;
@@ -62,9 +64,9 @@
   // Sync status is icon-only in the footer -- the full message lives in
   // this tooltip; only the icon's own glow (see .icon-btn-sync.* below)
   // is visible without hovering.
-  let syncTooltip = $derived($staleHostAlert
-    ? `Paired host not found — a different Offlog host ("${$staleHostAlert.name}") is on this network. Re-pair from Settings → Sync.`
-    : syncStatus === 'offline' ? 'Offline — will retry when back online'
+  let syncTooltip = $derived(!syncOn ? 'Sync is off'
+    : $staleHostAlert ? 'Your computer needs connecting again. Open Sync'
+    : syncStatus === 'offline' ? 'Offline. Syncs by itself when your computer is in reach'
     : syncStatus === 'syncing' ? 'Syncing…'
     : syncStatus === 'error' ? (syncError ?? 'Sync error') + (retryCount > 1 ? ` (retry ${retryCount})` : '')
     : lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'Not synced yet');
@@ -77,7 +79,8 @@
   // actual error beats "in progress", which beats a conflict needing
   // attention, which beats plain offline, which beats the default
   // all-clear green.
-  let syncGlowState = $derived(syncStatus === 'error' ? 'error'
+  let syncGlowState = $derived(!syncOn ? (conflictCount > 0 ? 'conflict' : 'offline')
+    : syncStatus === 'error' ? 'error'
     : syncStatus === 'syncing' ? 'syncing'
     : conflictCount > 0 || $staleHostAlert ? 'conflict'
     : syncStatus === 'offline' ? 'offline'
@@ -117,6 +120,7 @@
         class:sync-offline={syncGlowState === 'offline'}
         onclick={() => onsettings('sync')}
         title={syncTooltip}
+        aria-label="Sync. {syncTooltip}"
       >
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.sync}</svg>
         {#if conflictCount > 0}<span class="conflict-badge">{conflictCount}</span>{/if}

@@ -272,7 +272,7 @@
   let tileStatus = $derived({
     appearance: `${prefs.themeMode === 'system' ? 'System' : prefs.themeMode === 'dark' ? 'Dark' : 'Light'} · ${prefs.weekStartsMonday ? 'Monday' : 'Sunday'} · ${prefs.timeFormat24h ? '24h' : '12h'}`,
     notifications: !prefs.notificationsEnabled ? 'Off' : prefs.quietHours.enabled ? `On · quiet ${prefs.quietHours.start}–${prefs.quietHours.end}` : 'On',
-    sync: !syncEnabled ? 'Paused' : !syncUrl ? 'Not connected' : sync.status === 'syncing' ? 'Syncing…' : sync.status === 'offline' ? 'Offline' : sync.status === 'error' ? 'Needs attention' : 'Up to date',
+    sync: !syncUrl ? 'Not set up' : !syncEnabled ? 'Off' : sync.status === 'syncing' ? 'Syncing…' : sync.status === 'offline' ? 'Offline' : sync.status === 'error' ? 'Needs attention' : 'Up to date',
     organize: `${$spacesStore.length} space${$spacesStore.length === 1 ? '' : 's'} · ${$projectsStore.length} project${$projectsStore.length === 1 ? '' : 's'}`,
     data: !backup.autoBackupEnabled ? 'Automatic backup off' : backup.lastAutoBackupAt ? `Last backup ${fmtLastSynced(backup.lastAutoBackupAt)}` : 'Automatic backup on',
     security: lock.enabled ? 'On' : 'Off',
@@ -280,7 +280,7 @@
     advanced: advanced.appVersion ? `Version ${advanced.appVersion}` : 'Updates and maintenance',
   } as Record<Category, string>);
   let needsAttention = $derived({
-    sync: syncEnabled && !!syncUrl && (sync.status === 'error' || sync.conflictCount > 0),
+    sync: !!syncUrl && ((syncEnabled && sync.status === 'error') || sync.conflictCount > 0),
     data: backup.autoBackupEnabled && !!backup.lastAutoBackupAt && Date.now() - Date.parse(backup.lastAutoBackupAt) > BACKUP_STALE_MS,
   } as Partial<Record<Category, boolean>>);
   // Plain-language connection status for the main pane — everything below
@@ -292,12 +292,12 @@
   // non-technical user. Plain desktop web has no pairing flow, so there
   // the Advanced tab genuinely is the only path and is named as such.
   let connectionStatus =
-    $derived(!syncEnabled ? { text: 'Sync is paused.', tone: 'muted' } :
+    $derived(!syncEnabled ? { text: 'Sync is off.', tone: 'muted' } :
     !syncUrl ? (isAndroid
-      ? { text: 'Not connected to another device yet — click "Find my computer" below to connect.', tone: 'muted' }
+      ? { text: 'Not connected to another device yet — tap “Connect to my computer” below.', tone: 'muted' }
       : { text: 'Not connected to another device yet — open the Advanced tab to connect one.', tone: 'muted' }) :
     sync.status === 'syncing' ? { text: 'Syncing…', tone: 'muted' } :
-    sync.status === 'offline' ? { text: 'Offline — will resume automatically when back on your network.', tone: 'muted' } :
+    sync.status === 'offline' ? { text: 'Offline. Your changes are kept here and sync by themselves when your computer is in reach.', tone: 'muted' } :
     sync.status === 'error' ? { text: sync.error || 'Sync error.', tone: 'warn' } :
     sync.lastSynced ? { text: `Connected — last synced ${fmtLastSynced(sync.lastSynced)}`, tone: 'ok' } :
     { text: 'Connected — waiting for first sync…', tone: 'muted' });

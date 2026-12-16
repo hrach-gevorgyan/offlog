@@ -372,6 +372,15 @@ export interface IntegrityIssue {
   description: string;
 }
 
+type NamedDoc = { _id: string; type?: string; title?: string; name?: string };
+function named(d: NamedDoc): string {
+  const name = d.title ?? d.name;
+  if (name) return `${d.type === 'task' ? 'Task' : d.type === 'project' ? 'Project' : d.type === 'space' ? 'Space' : 'Item'} "${name}"`;
+  if (d._id.startsWith('tag:')) return `The color of #${d._id.slice(4)}`;
+  if (d._id.startsWith(NOTE_PREFIX)) return "A project's notes";
+  return d._id === 'meta:custom_fields' ? 'Your list of fields' : 'A setting';
+}
+
 export async function checkIntegrity(): Promise<{ issues: IntegrityIssue[]; checked: number }> {
   const issues: IntegrityIssue[] = [];
 
@@ -402,7 +411,7 @@ export async function checkIntegrity(): Promise<{ issues: IntegrityIssue[]; chec
       issues.push({ type: 'orphaned_project', docId: p._id!, description: `Project "${p.name}" points to a missing space` });
     }
     if (!p.columns || p.columns.length === 0) {
-      issues.push({ type: 'no_columns', docId: p._id!, description: `Project "${p.name}" has no statuses — open it, add one with "+ Status", then run maintenance again to move its tasks in` });
+      issues.push({ type: 'no_columns', docId: p._id!, description: `Project "${p.name}" has no statuses. Open it and add one, then run this check again to move its tasks in.` });
     }
   }
 
@@ -429,7 +438,7 @@ export async function checkIntegrity(): Promise<{ issues: IntegrityIssue[]; chec
     // sit in the doc -- and in every sync payload -- forever.
     const staleFields = Object.keys(t.custom_values ?? {}).filter(id => !fieldIds.has(id));
     if (staleFields.length) {
-      issues.push({ type: 'orphaned_custom_value', docId: t._id!, description: `Task "${t.title}" has ${staleFields.length} value(s) for deleted field(s)` });
+      issues.push({ type: 'orphaned_custom_value', docId: t._id!, description: `Task "${t.title}" still holds values from ${staleFields.length === 1 ? 'a deleted field' : `${staleFields.length} deleted fields`}` });
     }
 
     // pruneOldDeletedTasks() hard-deletes trashed tasks after 3 months, so
@@ -455,7 +464,7 @@ export async function checkIntegrity(): Promise<{ issues: IntegrityIssue[]; chec
     const phantom = metaKeys.filter(k => !blobKeys.has(k));
     const orphanBlobs = [...blobKeys].filter(k => !metaKeys.includes(k));
     if (phantom.length || orphanBlobs.length) {
-      issues.push({ type: 'attachment_mismatch', docId: t._id!, description: `Task "${t.title}" has ${phantom.length} attachment(s) with no file and ${orphanBlobs.length} file(s) with no attachment` });
+      issues.push({ type: 'attachment_mismatch', docId: t._id!, description: `Task "${t.title}" lists files that don't match the ones it holds (${phantom.length} missing, ${orphanBlobs.length} extra)` });
     }
   }
 
@@ -473,7 +482,7 @@ export async function checkIntegrity(): Promise<{ issues: IntegrityIssue[]; chec
       // and scanConflicts() already auto-settles the only safe case (a
       // pristine default vs a real edit) -- whatever is left is a genuine
       // disagreement that needs a person.
-      issues.push({ type: 'conflict', docId: row.id, description: `Edited on more than one device (${doc._conflicts.length} version(s) to choose from) — open Settings → Sync → Resolve conflicts` });
+      issues.push({ type: 'conflict', docId: row.id, description: `${named(row.doc as NamedDoc)} was edited on two devices. Choose which of the ${doc._conflicts.length + 1} versions to keep in Settings → Sync.` });
     }
   }
 

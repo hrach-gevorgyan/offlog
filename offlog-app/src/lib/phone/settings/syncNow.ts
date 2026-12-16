@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
 import { syncNow, syncState } from '../../db';
+import { lookForHost } from '../../discovery';
 import { showError } from '../../store';
 import { showToast } from '../nav';
 
@@ -19,11 +20,10 @@ export async function runSyncNow() {
     ]);
     showToast(done ? 'Synced' : 'Still syncing in the background');
   } catch {
-    // The card beside the button already says Offline; a generic retry
-    // message would contradict it.
-    showError(syncState.status === 'offline'
-      ? 'Could not reach your computer. Sync picks up again once this phone is back on its network.'
-      : 'Could not sync. Please try again.');
+    // Away from the computer is no failure. If it is on this network after
+    // all, the look finds it, and the card says what is wrong.
+    if (syncState.status === 'offline') { showToast('Your computer isn’t in reach. This syncs by itself when it is.'); lookForHost().catch(() => {}); }
+    else showError('Could not sync. Please try again.');
   } finally {
     clearTimeout(timer);
     syncing.set(false);

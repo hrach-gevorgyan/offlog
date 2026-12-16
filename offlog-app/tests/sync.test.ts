@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import db, { describeSyncError, attachSyncHandlers, startSync, syncNow, cancelSync, syncState } from '../src/lib/db';
+import db, { describeSyncError, attachSyncHandlers, startSync, syncNow, cancelSync, syncState, setHostHere, markAway } from '../src/lib/db';
 import { setSyncEnabled, setSyncUrl, getSyncUrl } from '../src/config';
 
 // Offline-queue robustness for sync. There's no CI-reachable
@@ -21,7 +21,7 @@ describe('describeSyncError', () => {
     const msg = describeSyncError({ status: 0, message: 'Could not fetch' });
     expect(msg).not.toMatch(/check you'?re on the same network/i);
     expect(msg).toMatch(/switched off/i);
-    expect(msg).toMatch(/network/i); // still names the other possible cause
+    expect(msg).toMatch(/address/i); // still names the other possible cause
   });
 
   it('classifies 401/403 as an auth failure: pair again when paired, check credentials otherwise', () => {
@@ -29,7 +29,7 @@ describe('describeSyncError', () => {
     expect(describeSyncError({ status: 401 })).toMatch(/pair it again/i);
     expect(describeSyncError({ status: 403 })).toMatch(/pair it again/i);
     localStorage.removeItem('offlog_paired_host_uuid');
-    expect(describeSyncError({ status: 401 })).toMatch(/check sync credentials/i);
+    expect(describeSyncError({ status: 401 })).toMatch(/did not accept the sync password/i);
   });
 
   it('a refusal by the encryption layer says so, never "cannot reach"', async () => {
@@ -41,17 +41,21 @@ describe('describeSyncError', () => {
   });
 
   it('classifies 404 as the sync database missing', () => {
-    expect(describeSyncError({ status: 404 })).toMatch(/not found/i);
+    expect(describeSyncError({ status: 404 })).toMatch(/database is missing/i);
   });
 
   it('classifies a network-shaped error (dropped connection) as unreachable', () => {
-    expect(describeSyncError({ status: 0 })).toMatch(/cannot reach/i);
-    expect(describeSyncError({ name: 'TypeError', message: 'Could not fetch' })).toMatch(/cannot reach/i);
-    expect(describeSyncError({ message: 'network error occurred' })).toMatch(/cannot reach/i);
+    expect(describeSyncError({ status: 0 })).toMatch(/could not reach/i);
+    expect(describeSyncError({ name: 'TypeError', message: 'Could not fetch' })).toMatch(/could not reach/i);
+    expect(describeSyncError({ message: 'network error occurred' })).toMatch(/could not reach/i);
   });
 
   it('falls back to the error message for anything unrecognized', () => {
-    expect(describeSyncError({ message: 'something odd' })).toBe('something odd');
+    expect(describeSyncError({ message: 'something odd' })).toBe('Something unexpected stopped sync (something odd).');
+  });
+
+  it('is always whole sentences: the phone adds its own after them', () => {
+    for (const e of [null, { status: 401 }, { status: 404 }, { status: 0 }, { message: 'odd' }, { message: 'Odd. ' }]) expect(describeSyncError(e)).toMatch(/^[A-Z].*[^.\s]\)?\.$/);
   });
 
   it('handles a falsy error without throwing', () => {
@@ -167,6 +171,71 @@ describe('attachSyncHandlers settle-once guard', () => {
 
     expect(onSettle).toHaveBeenCalledExactlyOnceWith(undefined);
     expect(syncState.status).toBe('idle');
+  });
+});
+
+// Being away from the computer is how a phone spends its day. Being next to it
+// and not syncing is a fault. The status must never mix the two up.
+describe('a computer that does not answer', () => {
+  const was = getSyncUrl();
+  const fail = (err: object) => {
+    const on: Record<string, ((e?: unknown) => void)[]> = {};
+    const h = { on(ev: string, cb: (e?: unknown) => void) { (on[ev] ??= []).push(cb); return h; } };
+    attachSyncHandlers(h as never);
+    on.paused.forEach(cb => cb(err));
+    return () => on.paused.forEach(cb => cb(undefined));
+  };
+  beforeEach(() => { cancelSync(); setSyncEnabled(true); setSyncUrl('http://192.168.1.20:25984/offlog-e-x'); });
+  afterEach(() => { fail({ status: 500 })(); cancelSync(); setSyncUrl(was); });
+
+  it('on the home network is offline, not an error', () => {
+    fail({ status: 0 });
+    expect(syncState).toMatchObject({ status: 'offline', error: null, unreachable: true });
+  });
+
+  it('is a fault once the computer is known to be here, until it syncs', () => {
+    const recover = fail({ status: 0 });
+    setHostHere('blocked');
+    expect(syncState).toMatchObject({ status: 'error', hostHere: 'blocked' });
+    expect(syncState.error).toMatch(/blocking Offlog/);
+    fail({ status: 0 }); // the next try failing must not calm it down
+    expect(syncState.status).toBe('error');
+    recover();
+    expect(syncState).toMatchObject({ status: 'idle', error: null, hostHere: null, unreachable: false });
+    setHostHere('blocked'); // a look that ends after sync already works
+    expect(syncState.status).toBe('idle');
+  });
+
+  it('leaving the Wi-Fi is offline at once, whatever was wrong before', () => {
+    fail({ status: 0 });
+    setHostHere('blocked');
+    markAway();
+    expect(syncState).toMatchObject({ status: 'offline', error: null, hostHere: null });
+  });
+
+  it('a server on the internet, or an answer that says no, is still an error', () => {
+    fail({ status: 401 });
+    expect(syncState).toMatchObject({ status: 'error', unreachable: false });
+    for (const url of ['https://sync.example.com/offlog', 'http://127.0.0.1:25984/offlog']) {
+      setSyncUrl(url);
+      fail({ status: 0 });
+      expect(syncState.status, url).toBe('error');
+      markAway();
+      expect(syncState.status, url).toBe('error');
+    }
+  });
+
+  it('retries within half a minute, never after PouchDB\'s ten', async () => {
+    const spy = vi.spyOn(db, 'sync').mockImplementation((() => { const h: any = { cancel: vi.fn(), on: () => h }; return h; }) as never);
+    await startSync();
+    syncNow().catch(() => {});
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    for (const [, opts] of spy.mock.calls as unknown as [unknown, { back_off_function: (n: number) => number }][]) {
+      let wait = 0;
+      const waits = Array.from({ length: 8 }, () => (wait = opts.back_off_function(wait)));
+      expect(waits).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000]);
+    }
+    spy.mockRestore();
   });
 });
 

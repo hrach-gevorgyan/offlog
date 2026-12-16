@@ -36,7 +36,7 @@ vi.mock('../src/config', () => ({
   syncsWithOwnSidecar: () => m.sidecar,
   getDeviceId: () => 'dev-1', getDeviceName: () => 'Desk PC',
 }));
-vi.mock('../src/lib/discovery', () => ({ watchForStaleHost: () => {} }));
+vi.mock('../src/lib/discovery', () => ({ watchForHost: async () => {} }));
 vi.mock('../src/lib/autoBackup', () => ({ runAutoBackupIfDue: async () => {} }));
 vi.mock('../src/lib/todayWidget', () => ({ updateTodayWidget: async () => {} }));
 vi.mock('../src/lib/focusSync', () => ({ startFocusSync: () => {} }));

@@ -105,7 +105,7 @@ describe('picking a backup', () => {
 describe('small helpers', () => {
   it('summarizeIssues counts by type, most first, with real plurals', () => {
     expect(summarizeIssues([{ type: 'conflict' }, { type: 'no_columns' }, { type: 'conflict' }, { type: 'custom' }])).toEqual([
-      { text: '2 unresolved sync conflicts', manual: false },
+      { text: '2 items edited on two devices', manual: true },
       { text: '1 project with no statuses', manual: true },
       { text: '1 custom', manual: false },
     ]);

@@ -47,6 +47,7 @@
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/network": "^9.0.2",
     "@capacitor/privacy-screen": "^3.0.0",
     "@capacitor/share": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",

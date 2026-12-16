@@ -5,7 +5,7 @@ vi.mock('../src/config', () => ({ isAppLockEnabled: () => cfg.on, getAppLockTime
 vi.mock('../src/lib/theme', () => ({ refreshStatusBar: vi.fn() }));
 const cap = vi.hoisted(() => ({ back: null as ((e: { canGoBack: boolean }) => void) | null, minimize: vi.fn() }));
 vi.mock('@capacitor/app', () => ({ App: { addListener: (n: string, cb: never) => { if (n === 'backButton') cap.back = cb; }, minimizeApp: cap.minimize, toggleBackButtonHandler: async () => {} } }));
-vi.mock('../src/lib/db', () => ({ syncOnResume: vi.fn() }));
+vi.mock('../src/lib/discovery', () => ({ backInReach: vi.fn() }));
 import { LockGate } from '../src/lib/app/lockGate.svelte';
 import { setupBackButton } from '../src/lib/app/backButton';
 

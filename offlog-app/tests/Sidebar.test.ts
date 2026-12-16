@@ -42,9 +42,11 @@ vi.mock('../src/lib/discovery', async () => {
   return { staleHostAlert: w(null) };
 });
 
+const cfg = vi.hoisted(() => ({ sync: true }));
 vi.mock('../src/config', () => ({
   isNativePlatform: () => false,
   getSyncUrl: () => 'http://localhost:5984/offlog',
+  isSyncEnabled: () => cfg.sync,
 }));
 
 const confirmAction = vi.fn();
@@ -345,6 +347,18 @@ describe('Sidebar project rename', () => {
 
     expect(await findByText('A project named "Groceries" already exists in Work.')).toBeTruthy();
     expect(findProjectsByName).toHaveBeenLastCalledWith('Groceries', 'project:1');
+  });
+});
+
+describe('Sidebar sync icon', () => {
+  it('with sync off says so, and never shows the green of a working sync', async () => {
+    cfg.sync = false;
+    try {
+      const { getByLabelText } = await renderTree([mkProject()]);
+      const b = getByLabelText('Sync. Sync is off');
+      expect(b.classList.contains('sync-synced')).toBe(false);
+      expect(b.classList.contains('sync-offline')).toBe(true);
+    } finally { cfg.sync = true; }
   });
 });
 

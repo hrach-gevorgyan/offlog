@@ -98,14 +98,15 @@
         reminder_at: parsed.reminder_at,
         tags: parsed.tags.length ? parsed.tags : undefined,
       });
-      await reloadTasks();
       quickAddTitle = '';
       quickAddCol = null;
     } catch {
       showError('Could not add task. Please try again.');
+      return;
     } finally {
       quickAdding = false;
     }
+    try { await reloadTasks(); } catch { /* the task exists; lists catch up on the next change */ }
   }
 
   // ── Card detail ────────────────────────────────────────────────────────────

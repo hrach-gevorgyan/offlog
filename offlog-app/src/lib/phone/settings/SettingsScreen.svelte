@@ -44,7 +44,8 @@
     { value: lastSynced ? fmtLastSynced(lastSynced) : 'Waiting', tone: 'ok' });
   let remindTile = $derived(!notifications ? { value: 'Off', tone: '' } : $permissionState === 'denied' ? { value: 'Blocked', tone: 'bad' } : $permissionState === 'granted' ? { value: 'On', tone: 'ok' } : { value: 'Not yet', tone: '' });
   let lockTile = $derived(appLock ? { value: 'On', tone: 'ok' } : { value: 'Off', tone: '' });
-  let alert = $derived($staleHostAlert ? 'Paired computer not found. Pair again' : status === 'error' && syncError ? syncError : conflicts > 0 ? `${conflicts} sync conflict${conflicts === 1 ? '' : 's'} to resolve` : '');
+  let conflictsText = $derived(`${conflicts} sync conflict${conflicts === 1 ? '' : 's'} to resolve`);
+  let alert = $derived(!syncOn ? (conflicts > 0 ? conflictsText : '') : $staleHostAlert ? 'Your computer needs connecting again.' : status === 'error' && syncError ? syncError : conflicts > 0 ? conflictsText : '');
 
   let canSync = $derived(syncOn && !!syncUrl);
 

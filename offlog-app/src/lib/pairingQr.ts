@@ -27,6 +27,14 @@ export function isLocalAddress(ip: string): boolean {
   return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
 }
 
+/** A computer on this network, as opposed to a server on the internet. */
+export function isLanUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return isLocalAddress(host) || host.endsWith('.local') || (!host.includes('.') && host !== 'localhost');
+  } catch { return false; }
+}
+
 /** Null for any QR that isn't an Offlog PC's. */
 export function parsePairingQr(text: string): PairingOffer | null {
   if (!text.startsWith(PREFIX)) return null;
