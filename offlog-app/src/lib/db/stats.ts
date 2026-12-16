@@ -81,9 +81,11 @@ export async function getDashboardData() {
     .filter(t => t.due_date === today && t.column_id !== byProject[t.project_id]?.lastColId)
     .sort((a, b) => b.priority - a.priority)
     .slice(0, 10);
-  // Uncapped, and counting finished ones too: the phone Home reads "N left
+  // The lists above stop at 10; a total shown to the person comes from here.
+  // Counting finished ones too: the phone Home reads "N left
   // today · X of Y done", which todayTasks (open only, max 10) can't give.
-  let todayOpenCount = 0, todayDoneCount = 0;
+  let todayOpenCount = 0, todayDoneCount = 0, overdueCount = 0;
+  for (const s of Object.values(byProject)) overdueCount += s.overdue;
   for (const t of tasks) {
     if (t.due_date !== today) continue;
     if (t.column_id === byProject[t.project_id]?.lastColId) todayDoneCount++; else todayOpenCount++;
@@ -115,7 +117,7 @@ export async function getDashboardData() {
 
   return {
     allProjects, allSpaces, byProject, pinnedTasks, pinnedAll, overdueTasks, todayTasks, projCache,
-    totalTasks: tasks.length, completedLast7Days, busiestProjectName, todayOpenCount, todayDoneCount,
+    totalTasks: tasks.length, completedLast7Days, busiestProjectName, todayOpenCount, todayDoneCount, overdueCount,
   };
 }
 

@@ -23,6 +23,7 @@ vi.mock('@capacitor/local-notifications', () => ({
   },
 }));
 const tasks = vi.hoisted(() => ({ list: [] as { _id: string; title: string; reminder_at: string; due_date?: string | null }[] }));
+vi.mock('../src/lib/localNetwork', () => ({ openAppSettings: vi.fn(), wasNotShown: () => false }));
 vi.mock('../src/lib/db', () => ({
   default: {},
   getAllActiveTasksWithReminders: async () => tasks.list,
@@ -118,6 +119,17 @@ describe('Android reminder pass', () => {
     tasks.list = [{ ...tasks.list[0], title: 'A renamed' }, tasks.list[1]];
     await n.rescheduleAll();
     expect(scheduled().map(s => s.title)).toContain('A renamed');
+  });
+
+  it('with App Lock on, the alarms carry no task name', async () => {
+    const n = await load();
+    await n.rescheduleAll();
+    clearCalls();
+    localStorage.setItem('offlog_app_lock_hash', 'x');
+    try {
+      await n.rescheduleAll();
+      expect(scheduled().map(s => s.title)).toEqual(['Task reminder', 'Task reminder']);
+    } finally { localStorage.removeItem('offlog_app_lock_hash'); }
   });
 
   it('a completed or deleted task drops out: its alarm is cancelled', async () => {

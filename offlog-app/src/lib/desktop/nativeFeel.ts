@@ -18,7 +18,7 @@ export function isBrowserKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey'
 }
 
 // Where the engine's menu is wanted: it has Cut, Copy and Paste.
-const isTextField = (el: EventTarget | null) =>
+export const isTextField = (el: EventTarget | null) =>
   el instanceof Element && !!el.closest('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, [contenteditable="true"]');
 
 export function installNativeFeel(): () => void {

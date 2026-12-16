@@ -2,6 +2,7 @@ import { mount } from 'svelte'
 import './app.css'
 import App from './App.svelte'
 import { showError } from './lib/store'
+import { isResizeNotice } from './lib/utils'
 import { isTauri } from './config'
 
 const app = mount(App, {
@@ -31,6 +32,7 @@ window.addEventListener('unhandledrejection', (e) => {
   showError('Something went wrong. Please try again.');
 });
 window.addEventListener('error', (e) => {
+  if (isResizeNotice(e.message)) return;
   console.error('Uncaught error:', e.error ?? e.message);
   logToDesktopFile(`Uncaught error: ${e.error instanceof Error ? (e.error.stack ?? e.error.message) : String(e.error ?? e.message)}`);
   showError('Something went wrong. Please try again.');

@@ -1,5 +1,6 @@
 import { writable, get, type Writable } from 'svelte/store';
 import { isTauri, invokeTauri, getAutoUpdateCheckEnabled, markUpdateRelaunch } from '../../config';
+import { saveOpenEdits } from '../openEdits';
 import type { Update } from '@tauri-apps/plugin-updater';
 
 // Desktop-only auto-updater flow. Split into explicit phases rather than a
@@ -80,6 +81,7 @@ export async function installUpdate(): Promise<void> {
   if (!pendingUpdate) return;
   try {
     markUpdateRelaunch(true);
+    await saveOpenEdits(true); // install() ends the process
     await invokeTauri('save_window_state').catch(() => {});
     await pendingUpdate.install();
     const { relaunch } = await import('@tauri-apps/plugin-process');

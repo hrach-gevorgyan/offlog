@@ -1,10 +1,10 @@
 import { writable } from 'svelte/store';
-import { setSyncUrl, getSyncUrl, setSyncCredentials, getPairedHostUuid, setPairedHostUuid, setPairedHostName, setSyncKey, PLAIN_DB } from '../config';
+import { setSyncUrl, getSyncUrl, setSyncCredentials, getPairedHostUuid, setPairedHostUuid, setPairedHostName, getSyncKey, setSyncKey, PLAIN_DB } from '../config';
 import { encryptedDbName } from './syncCrypto';
 import { startSync, clearLocalSeedBeforeFirstPair, syncState } from './db';
 import { showError } from './store';
 import { normalizePairingCode } from './pairingCode';
-import type { PairingOffer } from './pairingQr';
+import { isLocalAddress, type PairingOffer } from './pairingQr';
 import { allowLan, LAN_REFUSED } from './localNetwork';
 
 // Device-side half of "no human ever types an IP": listens for the PC app's
@@ -257,6 +257,37 @@ interface HostResolveResult {
   otherHost: { uuid: string; name: string } | null;
 }
 
+// Every sync request carries the password, so the address may only move to a
+// computer that shows it holds this phone's sync key (pairing.rs host_proof):
+// anyone can announce the paired PC's uuid. A phone paired before the key
+// existed, or a PC too old to answer, stays where it is; pairing again fixes both.
+async function isPairedHost(address: string, pairingPort: number, port: number): Promise<boolean> {
+  const key = getSyncKey();
+  if (!key || !pairingPort) return false;
+  const nonce = toBase64(crypto.getRandomValues(new Uint8Array(16)));
+  try {
+    const res = await fetch(`http://${address}:${pairingPort}/prove`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nonce }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return false;
+    const { proof } = (await res.json()) as { proof?: string };
+    return proof === await hostProof(key, nonce, `${address}:${port}`);
+  } catch {
+    return false;
+  }
+}
+
+/** Exported for the fixture test shared with pairing.rs. */
+export async function hostProof(key: string, nonce: string, address: string): Promise<string> {
+  const utf8 = new TextEncoder();
+  const material = await crypto.subtle.importKey('raw', utf8.encode(key), 'PBKDF2', false, ['deriveBits']);
+  const salt = utf8.encode(`offlog-host|${nonce}|${address}`);
+  return toBase64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 1, hash: 'SHA-256' }, material, 256)));
+}
+
 // A short one-shot scan, same 10s window as scanForHosts()'s user-facing
 // one, but headless — doesn't touch the discoveredHosts/isScanning UI
 // stores, since this runs in the background, not from the pairing screen.
@@ -269,6 +300,7 @@ async function findPairedHostAddress(uuid: string): Promise<HostResolveResult> {
     let settled = false;
     let id: string | null = null;
     let otherHost: { uuid: string; name: string } | null = null;
+    const asked = new Set<string>();
     const finish = (address: string | null) => {
       if (settled) return;
       settled = true;
@@ -285,9 +317,14 @@ async function findPairedHostAddress(uuid: string): Promise<HostResolveResult> {
         otherHost = { uuid: seenUuid, name: service.txtRecord?.name || service.name };
         return;
       }
-      const address = service.ipv4Addresses?.[0];
-      if (!address) return;
-      finish(`http://${address}:${service.port}${dbPath}`);
+      const pairingPort = Number(service.txtRecord?.pairing_port ?? 0);
+      for (const address of (service.ipv4Addresses ?? []).filter(isLocalAddress)) {
+        const url = `http://${address}:${service.port}${dbPath}`;
+        if (url === getSyncUrl()) { finish(url); return; }
+        if (asked.has(url)) continue;
+        asked.add(url);
+        isPairedHost(address, pairingPort, service.port).then(ours => { if (ours) finish(url); });
+      }
     }).then((watchId) => { id = watchId; }).catch(() => finish(null));
     setTimeout(() => finish(null), 10_000);
   });

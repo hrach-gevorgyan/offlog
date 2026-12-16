@@ -5,7 +5,30 @@ use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
 use tauri_plugin_window_state::AppHandleExt as WindowStateExt;
 
 use crate::sidecar::terminate_nyxdb;
-use crate::window::{bring_to_front, window_state_flags};
+use crate::window::{bring_to_front, hide_to_tray, window_state_flags};
+
+// The page saves an open task first ("quitting") and then calls quit_now. A
+// page that is stuck or never loaded must not keep the app running.
+const QUIT_GRACE: std::time::Duration = std::time::Duration::from_secs(4);
+
+#[tauri::command]
+pub(crate) fn quit_now(app: tauri::AppHandle) {
+    let _ = app.save_window_state(window_state_flags());
+    terminate_nyxdb(&app);
+    app.exit(0);
+}
+
+fn quit(app: &tauri::AppHandle) {
+    if app.emit("quitting", ()).is_err() {
+        quit_now(app.clone());
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(QUIT_GRACE);
+        quit_now(app);
+    });
+}
 
 // Rewrite an existing login entry on every start: one written
 // without LAUNCH_HIDDEN_ARG, or pointing at a folder Offlog has
@@ -75,11 +98,7 @@ pub(crate) fn build(app: &tauri::App) -> tauri::Result<()> {
                 // state that was never applied.
                 let _ = autostart_item_for_toggle.set_checked(mgr.is_enabled().unwrap_or(false));
             }
-            "quit" => {
-                let _ = app.save_window_state(window_state_flags());
-                terminate_nyxdb(app);
-                app.exit(0);
-            }
+            "quit" => quit(app),
             _ => {}
         })
         // Left click toggles show/hide rather than always showing,
@@ -98,7 +117,7 @@ pub(crate) fn build(app: &tauri::App) -> tauri::Result<()> {
                     .map(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
                     .unwrap_or(false);
                 if shown {
-                    if let Some(w) = app.get_webview_window("main") { let _ = w.hide(); }
+                    hide_to_tray(app);
                 } else {
                     bring_to_front(app);
                 }

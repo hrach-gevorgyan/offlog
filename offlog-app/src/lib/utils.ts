@@ -276,3 +276,7 @@ export function filterTasks<T extends {
     return true;
   });
 }
+
+// The browser reports a measurement it put off to the next frame as a window
+// error. Nothing failed, so nothing may be shown for it.
+export const isResizeNotice = (message: string) => message.startsWith('ResizeObserver loop');

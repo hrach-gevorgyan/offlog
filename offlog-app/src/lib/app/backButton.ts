@@ -17,10 +17,12 @@ export const predictiveBack = Number(/Android (\d+)/.exec(navigator.userAgent)?.
     Back, and finishing it turns the next open into a cold start that loses
     the open screens. `sethandler` receives the switch that hands Back to the
     system for its predictive-back preview. */
-export async function setupBackButton(t: { sidebarOpen: () => boolean; closeSidebar: () => void; sethandler: (fn: (enabled: boolean) => void) => void }): Promise<void> {
+export async function setupBackButton(t: { locked: () => boolean; sidebarOpen: () => boolean; closeSidebar: () => void; sethandler: (fn: (enabled: boolean) => void) => void }): Promise<void> {
   if (!window.Capacitor?.isNativePlatform?.()) return;
   const { App: CapApp } = await import('@capacitor/app');
   CapApp.addListener('backButton', ({ canGoBack }) => {
+    // Nothing behind the lock screen may close: what was typed there is kept.
+    if (t.locked()) { CapApp.minimizeApp(); return; }
     // Our own layer count as well as canGoBack: Chrome marks history entries
     // pushed without a user gesture (a sheet opened from the widget or a
     // notification) as skippable, and canGoBack ignores them.

@@ -314,6 +314,11 @@ until the task is purged.
 
 ## Security
 
+### With App Lock on, nothing outside the app names a task
+Reminders say "Task reminder", as widgets and Focus already hid names: a
+reminder shows on the lock screen, in front of the PIN. Closing the Windows
+window always locks, whatever the delay, since Settings says so.
+
 ### App Lock PIN gates the UI, not the data
 It stops a passer-by; it doesn't encrypt the database, so filesystem access
 still reads task data. At-rest encryption would need key management and a

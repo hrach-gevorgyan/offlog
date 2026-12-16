@@ -20,10 +20,12 @@ const getBlockingTasks = vi.fn().mockResolvedValue([]);
 const getAllTags = vi.fn().mockResolvedValue([]);
 const linkBlockedBy = vi.fn().mockResolvedValue(undefined);
 const unlinkBlockedBy = vi.fn().mockResolvedValue(undefined);
+const skipRecurrence = vi.fn().mockResolvedValue(undefined);
 const getAttachmentBlob = vi.fn().mockResolvedValue(null);
 const deleteAttachment = vi.fn().mockResolvedValue({ attachments: [] });
 vi.mock('../src/lib/db', () => ({
-  updateTask: (...args: unknown[]) => updateTask(...args),
+  // The merge with the stored task is db.test.ts's; here, what was edited.
+  saveTaskEdits: (id: string, _base: unknown, edits: unknown) => updateTask(id, edits),
   deleteTask: (...args: unknown[]) => deleteTask(...args),
   archiveTask: (...args: unknown[]) => archiveTask(...args),
   unarchiveTask: (...args: unknown[]) => unarchiveTask(...args),
@@ -46,7 +48,7 @@ vi.mock('../src/lib/db', () => ({
   addAttachment: (...args: unknown[]) => addAttachment(...args),
   deleteAttachment: (...args: unknown[]) => deleteAttachment(...args),
   getAttachmentBlob: (...args: unknown[]) => getAttachmentBlob(...args),
-  skipRecurrence: vi.fn().mockResolvedValue(undefined),
+  skipRecurrence: (...args: unknown[]) => skipRecurrence(...args),
   // Real value, not undefined: `attachments.length >= undefined` is always
   // false, so a mock without it silently disables the per-task cap.
   ATTACHMENT_MAX_PER_TASK: 10,
@@ -94,6 +96,7 @@ import { projects, spaces } from '../src/lib/store';
 import CardDetail from '../src/lib/desktop/CardDetail.svelte';
 import { get } from 'svelte/store';
 import { closeAll, openLayers } from '../src/lib/modalStack';
+import { saveOpenEdits } from '../src/lib/openEdits';
 import { undoToasts, runUndo } from '../src/lib/undoToast';
 
 function mkProject(): ProjectDoc {
@@ -487,6 +490,57 @@ describe('CardDetail closing keeps edits & delete', () => {
     expect(updateTask).toHaveBeenCalledTimes(1);
   });
 
+  it('leaving the window saves the typing and keeps the task open, without its status', async () => {
+    const utils = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    await fireEvent.input(utils.getByPlaceholderText('Task title'), { target: { value: 'Typed' } });
+    await fireEvent.click(utils.getByRole('button', { name: 'Completed' }));
+    await saveOpenEdits();
+    expect(updateTask).toHaveBeenCalledTimes(1);
+    expect(updateTask).toHaveBeenCalledWith('task:1', { title: 'Typed' });
+    await saveOpenEdits();
+    expect(updateTask).toHaveBeenCalledTimes(1);
+    // Back to the text it opened with is an edit of what was just saved.
+    await fireEvent.input(utils.getByPlaceholderText('Task title'), { target: { value: 'Original title' } });
+    await saveOpenEdits(true);
+    expect(updateTask).toHaveBeenLastCalledWith('task:1', { title: 'Original title', column_id: 'col:done' });
+    utils.unmount();
+    await saveOpenEdits(true);
+    expect(updateTask).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failed save on leaving the window says so, and closing tries again', async () => {
+    const utils = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    await fireEvent.input(utils.getByPlaceholderText('Task title'), { target: { value: 'Typed' } });
+    updateTask.mockRejectedValueOnce(new Error('boom'));
+    await saveOpenEdits();
+    expect(showError).toHaveBeenCalledTimes(1);
+    await fireEvent.click(utils.getByLabelText('Close'));
+    await waitFor(() => expect(updateTask).toHaveBeenLastCalledWith('task:1', { title: 'Typed' }));
+  });
+
+  it.each([['Archive', archiveTask], ['Skip', skipRecurrence]] as const)('%s saves the edits first', async (name, act) => {
+    act.mockClear();
+    const utils = render(CardDetail, { props: { task: mkTask({ _id: 'task:r', recurrence: 'daily', due_date: '2026-07-15' }), project: mkProject() } });
+    await fireEvent.input(utils.getByPlaceholderText('Task title'), { target: { value: 'Typed' } });
+    updateTask.mockImplementationOnce(async () => { expect(act).not.toHaveBeenCalled(); });
+    if (name === 'Archive') await fireEvent.click(utils.getByLabelText('More actions'));
+    else {
+      await fireEvent.click(utils.container.querySelector('.extras-toggle')!);
+      await fireEvent.click(utils.container.querySelectorAll('.extra-block-toggle')[0]);
+    }
+    await fireEvent.click(utils.getByText(name));
+    await waitFor(() => expect(act).toHaveBeenCalledWith('task:r'));
+    expect(updateTask).toHaveBeenCalledWith('task:r', expect.objectContaining({ title: 'Typed' }));
+  });
+
+  it('says so when the task was deleted on another device meanwhile', async () => {
+    updateTask.mockResolvedValueOnce({ deleted: true });
+    const utils = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    await fireEvent.input(utils.getByPlaceholderText('Task title'), { target: { value: 'Typed' } });
+    await fireEvent.click(utils.getByLabelText('Close'));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith(expect.stringContaining('deleted on another device')));
+  });
+
   it('duplicating saves the edits first, then copies', async () => {
     const order: string[] = [];
     updateTask.mockImplementationOnce(async () => { order.push('save'); });
@@ -613,6 +667,20 @@ describe('CardDetail attachment Open and Save (Windows)', () => {
     fileSpies.ask.mockReset();
   });
   afterEach(() => { fileSpies.tauri.on = false; });
+
+  it('removing a stored file takes a second click, and only closing deletes it', async () => {
+    const utils = render(CardDetail, { props: { task: mkTask({ attachments: [att] }), project: mkProject() } });
+    await fireEvent.click(utils.container.querySelector('.extras-toggle')!);
+    await fireEvent.click([...utils.container.querySelectorAll('.extra-block-toggle')].find(b => b.textContent!.includes('Attachments'))!);
+    await fireEvent.click(utils.getByLabelText('Remove attachment budget.xlsx'));
+    expect(utils.getByText('budget.xlsx')).toBeTruthy();
+    await fireEvent.click(utils.getByLabelText('Remove budget.xlsx for good'));
+    expect(utils.queryByText('budget.xlsx')).toBeNull();
+    await saveOpenEdits();
+    expect(deleteAttachment).not.toHaveBeenCalled();
+    await fireEvent.click(utils.getByLabelText('Close'));
+    await waitFor(() => expect(deleteAttachment).toHaveBeenCalledWith('task:1', 'att:1'));
+  });
 
   it('the first Open asks, and ticking the box stops later asks', async () => {
     fileSpies.ask.mockResolvedValue({ open: true, dontAsk: true });

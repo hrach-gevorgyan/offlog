@@ -14,9 +14,15 @@ const LocalNetwork = registerPlugin<{ check(): Promise<Asked>; request(): Promis
 export const LAN_WHY = 'Android asks before an app can reach your computer over Wi-Fi. It calls this “Nearby devices”.';
 export const LAN_REFUSED = 'Offlog may not reach your computer. Allow “Nearby devices” for Offlog in Android’s settings, then try again.';
 
+/** Android's page for Offlog, with its permissions and notifications. */
+export const openAppSettings = (): Promise<void> => LocalNetwork.openSettings().catch(() => {});
+
 export const lanAllowed = writable(true);
 
+// Android never says whether it showed a permission question. An answer faster
+// than a person could give means it didn't: refused twice, or switched off.
 const NO_QUESTION_MS = 500;
+export const wasNotShown = (askedAt: number) => Date.now() - askedAt < NO_QUESTION_MS;
 
 const onAndroid = () => window.Capacitor?.getPlatform?.() === 'android' && !!window.Capacitor.isNativePlatform?.();
 
@@ -38,9 +44,7 @@ export async function allowLan(): Promise<boolean> {
   if (await checkLan()) return true;
   const asked = Date.now();
   if ((await ask('request')) === 'granted') return true;
-  // Android never says whether it showed the question. An answer faster than
-  // a person could give means it didn't.
-  if (Date.now() - asked < NO_QUESTION_MS) await LocalNetwork.openSettings().catch(() => {});
+  if (wasNotShown(asked)) await openAppSettings();
   return false;
 }
 

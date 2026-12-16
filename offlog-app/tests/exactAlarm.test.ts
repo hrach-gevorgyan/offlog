@@ -23,6 +23,7 @@ vi.mock('@capacitor/local-notifications', () => ({
   },
 }));
 const tasks = vi.hoisted(() => ({ list: [] as { _id: string; title: string; reminder_at: string }[] }));
+vi.mock('../src/lib/localNetwork', () => ({ openAppSettings: vi.fn(), wasNotShown: () => false }));
 vi.mock('../src/lib/db', () => ({
   default: {},
   getAllActiveTasksWithReminders: async () => tasks.list,

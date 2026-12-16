@@ -82,7 +82,8 @@ minute.
 | **Single use** | The first successful pairing consumes it; a new code replaces the old one. |
 | **8 wrong guesses and it's gone** | Then you generate a new one. |
 | **Same error for every bad code** | Wrong, expired, used or never-existing: the same empty `403`. |
-| **Small requests only** | With no code on screen, every request is refused at once. With one showing, bodies over 4 KB are refused, at most 8 requests are handled at a time, and each gets 10 seconds, so clients that never finish sending can't tie up the PC. |
+| **Gone with its window** | Closing Connect a phone cancels the code at once. |
+| **Small and few requests** | Bodies over 4 KB are refused. At most 16 connections are open at a time, 4 from any one device, and each gets 10 seconds, so clients that never finish sending can't tie up the PC. With no code on screen, every pairing request is refused. |
 | **Constant-time comparison** | Timing can't reveal how much of a guess was right. |
 | **Old apps turned away** | An app too old for encrypted sync is refused before it can use up the code or its guesses; the PC says why. |
 
@@ -90,6 +91,14 @@ minute.
 attacked offline, and a correct guess gives the sync key as well as the
 password. At 10 characters that is out of reach, but a code read off your
 screen by someone behind you is as good as yours.
+
+**When the PC's address changes**, the phone looks for it on the network by
+its server id, which is announced to everyone, so a match proves nothing.
+Before sending its sync password there, the phone sends a random number and
+the computer must answer with a proof made from the sync key and the address
+it was reached at. An impostor has no key, and one that passes the question
+on to your real PC gets a proof for the wrong address. Only local addresses
+are tried. A PC on an older Offlog can't answer; update it, or pair again.
 
 The phone (TypeScript) and PC (Rust) implement this separately; a test on
 each side is pinned to the same known values, so a library change on one
@@ -203,6 +212,10 @@ waking.
   be a lock anyone can pick.
 - **An optional PIN hint** is stored as plain text and shown on the lock
   screen, so don't make it the PIN.
+- **Closing the Windows app's window always locks it**, as does hiding it
+  with the tray icon; minimizing locks only when set to Immediately.
+- **Reminders don't name the task** while App Lock is on, like widgets and
+  Focus: they say "Task reminder".
 - **Optional privacy screen** (Android) hides the app in the app switcher.
   It's a separate toggle because Android's flag for it also blocks all
   screenshots while the app is open.

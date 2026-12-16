@@ -605,6 +605,7 @@ describe('"done" is positional (column_id === last column)', () => {
     expect(data.todayTasks).toHaveLength(10);
     expect(data.todayOpenCount).toBe(12);
     expect(data.todayDoneCount).toBe(1);
+    expect(data.overdueCount).toBe(Object.values(data.byProject).reduce((n, p) => n + p.overdue, 0));
     expect(data.byProject[project._id].open).toBe(12);
     expect(data.byProject[project._id].total).toBe(13);
     expect(data.pinnedTasks).toHaveLength(10);

@@ -31,6 +31,8 @@ const dbm = vi.hoisted(() => ({
   getTaskById: vi.fn(),
   updateTask: vi.fn(),
 }));
+const settings = vi.hoisted(() => ({ open: vi.fn(async () => {}), notShown: false }));
+vi.mock('../src/lib/localNetwork', () => ({ openAppSettings: () => settings.open(), wasNotShown: () => settings.notShown }));
 vi.mock('../src/lib/db', () => ({
   default: { get: (id: string) => dbm.get(id) },
   getAllActiveTasksWithReminders: async () => [],
@@ -66,6 +68,17 @@ describe('reminder action buttons (Android)', () => {
     await vi.waitFor(() => expect(dbm.updateTask).toHaveBeenCalled());
     expect(dbm.get).toHaveBeenCalledWith('project:p');
     expect(dbm.updateTask).toHaveBeenCalledWith('task:1', { column_id: 'c9', reminder_at: null });
+  });
+
+  it.each(['done', 'snooze', 'tomorrow'])('%s on an old reminder of a repeating task leaves the next turn alone', async action => {
+    const n = await load();
+    await n.initNotificationListeners();
+    dbm.getTaskById.mockResolvedValue({ _id: 'task:1', project_id: 'project:p', recurrence: 'daily', due_date: '2026-12-15' });
+    act(action, { taskId: 'task:1', due: '2026-12-14' });
+    await new Promise(r => setTimeout(r, 20));
+    expect(dbm.updateTask).not.toHaveBeenCalled();
+    act(action, { taskId: 'task:1', due: '2026-12-15' });
+    await vi.waitFor(() => expect(dbm.updateTask).toHaveBeenCalledTimes(1));
   });
 
   it('Done on a repeating task keeps its reminder, so the next one derives from it', async () => {
@@ -140,6 +153,16 @@ describe('permission reads (Android)', () => {
       const n = await load();
       expect(await n.requestPermission()).toBe(want);
       expect(get(n.permissionState)).toBe(want);
+    }
+  });
+
+  it('a question Android no longer shows opens its settings; a fresh refusal does not', async () => {
+    const n = await load();
+    settings.open.mockClear();
+    for (const [display, notShown, opens] of [['denied', false, 0], ['granted', true, 0], ['denied', true, 1]] as const) {
+      ln.requestDisplay = display; settings.notShown = notShown;
+      await n.requestPermission();
+      expect(settings.open, `${display} ${notShown}`).toHaveBeenCalledTimes(opens);
     }
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { dueRelative, dueDateShort, localDateStr, filterTasks, fmtDay, dayOf, fmtFullTimestamp, shownColumnId } from '../src/lib/utils';
+import { dueRelative, dueDateShort, localDateStr, filterTasks, fmtDay, dayOf, fmtFullTimestamp, shownColumnId, isResizeNotice } from '../src/lib/utils';
 import { columnTasks } from '../src/lib/phone/project/filter';
 
 describe('shownColumnId / phone columnTasks', () => {
@@ -92,6 +92,14 @@ describe('filterTasks — custom field filters', () => {
     const result = filterTasks(tasks, '', '', 0, '', [{ fieldId: 'field:client', value: 'Acme' }]);
     expect(result.map(t => t.title)).not.toContain('D');
     expect(result.map(t => t.title)).not.toContain('E');
+  });
+});
+
+describe('isResizeNotice', () => {
+  it('knows the browser notice, in both engines\' words, from a real error', () => {
+    expect(isResizeNotice('ResizeObserver loop completed with undelivered notifications.')).toBe(true);
+    expect(isResizeNotice('ResizeObserver loop limit exceeded')).toBe(true);
+    expect(isResizeNotice('Uncaught TypeError: x is undefined')).toBe(false);
   });
 });
 

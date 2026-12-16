@@ -55,6 +55,18 @@ describe('update flow', () => {
     expect(get(u.updateState)).toMatchObject({ phase: 'ready', progress: 100, version: '9.9.9' });
   });
 
+  it('saves open editors before installing, which ends the process', async () => {
+    const u = await load();
+    const order: string[] = [];
+    (await import('../src/lib/openEdits')).keepOnLeave(quitting => { order.push(`save ${quitting}`); });
+    const upd = fakeUpdate();
+    upd.install.mockImplementation(async () => { order.push('install'); });
+    up.check.mockResolvedValue(upd);
+    await u.checkForUpdate();
+    await u.installUpdate();
+    expect(order).toEqual(['save true', 'install']);
+  });
+
   it('without a content length, progress is unknown rather than a wrong number', async () => {
     const u = await load();
     up.check.mockResolvedValue(fakeUpdate([{ event: 'Started', data: {} }, { event: 'Progress', data: { chunkLength: 10 } }]));

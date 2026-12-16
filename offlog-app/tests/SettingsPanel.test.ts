@@ -776,6 +776,20 @@ describe('SettingsPanel Connect a phone', () => {
     await waitFor(() => expect(asked()).toBe(2));
   });
 
+  it('closing it, or Settings, cancels the code', async () => {
+    const canceled = () => invokeTauri.mock.calls.filter(c => c[0] === 'cancel_pairing_code').length;
+    answer(() => offer);
+    const r = await open();
+    await r.findByText('K7P2-9XQM-R4');
+    expect(canceled()).toBe(0);
+    await fireEvent.click(r.getByLabelText('Close'));
+    await waitFor(() => expect(canceled()).toBe(1));
+    await fireEvent.click(r.getByRole('button', { name: 'Connect a phone' }));
+    await waitFor(() => expect(asked()).toBe(2));
+    r.unmount();
+    expect(canceled()).toBe(2);
+  });
+
   it('off the network there is only the code to type', async () => {
     answer(() => ({ ...offer, addresses: [] }));
     const { findByText, queryByRole } = await open();

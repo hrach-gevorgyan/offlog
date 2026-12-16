@@ -11,10 +11,9 @@ use tauri::Emitter;
 // until the user acts on it, so the press reaches the running app instead of
 // a toast that slid into the list and went dead.
 #[tauri::command]
-pub(crate) fn send_task_notification(app: tauri::AppHandle, title: String, body: String, task_id: String) -> Result<(), String> {
+pub(crate) fn send_task_notification(app: tauri::AppHandle, title: String, body: String, task_id: String, due: String) -> Result<(), String> {
     use tauri_winrt_notification::{Scenario, Toast};
     let app_id = app.config().identifier.clone();
-    let emit_id = task_id.clone();
     Toast::new(&app_id)
         .title(&title)
         .text1(&body)
@@ -24,7 +23,7 @@ pub(crate) fn send_task_notification(app: tauri::AppHandle, title: String, body:
         .add_button("Tomorrow", "tomorrow")
         .on_activated(move |action| {
             let action_id = action.unwrap_or_default();
-            let _ = app.emit("notification-action", (action_id, emit_id.clone()));
+            let _ = app.emit("notification-action", (action_id, task_id.clone(), due.clone()));
             Ok(())
         })
         .show()

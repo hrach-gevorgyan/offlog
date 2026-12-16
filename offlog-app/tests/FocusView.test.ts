@@ -347,6 +347,7 @@ describe('FocusView mark done', () => {
 
     await fireEvent.click(circle(container));
     await waitFor(() => expect(circle(container).classList.contains('done')).toBe(true));
+    await new Promise(r => setTimeout(r)); // the first write is let go of
     await fireEvent.click(circle(container));
 
     expect(updateTask).toHaveBeenLastCalledWith('task:a', { column_id: 'col:doing' });

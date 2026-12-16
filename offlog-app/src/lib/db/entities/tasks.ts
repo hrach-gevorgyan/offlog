@@ -5,6 +5,7 @@
 import { getDefaultReminderTime } from '../../../config';
 import type { ProjectDoc, TaskDoc } from '../../types';
 import { wordSet, wordSetSimilarity, localDateStr, advanceDate } from '../../utils';
+import { mergeEdits } from './taskMerge';
 import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, queueTaskWrite } from '../core';
 
 // Filters the in-memory task list rather than querying a Mango index: an
@@ -105,10 +106,13 @@ function computeRecurrenceReset(doc: TaskDoc, proj: ProjectDoc): Partial<TaskDoc
     d.setHours(h, m, 0, 0);
     nextReminder = d.toISOString();
   } else if (doc.reminder_at) {
-    // Shift the reminder by the same wall-clock delta the due date moved,
-    // so a reminder set for "the evening before" stays the evening before.
-    const deltaMs = new Date(`${nextDate}T00:00:00`).getTime() - new Date(`${baseDate}T00:00:00`).getTime();
-    nextReminder = new Date(new Date(doc.snoozed_from ?? doc.reminder_at).getTime() + deltaMs).toISOString();
+    // Moved by as many days as the due date, so a reminder set for "the
+    // evening before" stays the evening before. Days, not milliseconds: the
+    // day the clocks change is an hour shorter or longer.
+    const days = Math.round((Date.parse(`${nextDate}T00:00:00Z`) - Date.parse(`${baseDate}T00:00:00Z`)) / 864e5);
+    const d = new Date(doc.snoozed_from ?? doc.reminder_at);
+    d.setDate(d.getDate() + days);
+    nextReminder = d.toISOString();
   }
 
   // Checklist structure carries over, but every item starts unchecked --
@@ -150,6 +154,19 @@ export function updateTask(id: string, changes: Partial<TaskDoc>): Promise<TaskD
 // writes nothing. Internal to entities/: not re-exported from the db barrel.
 export function updateTaskFrom(id: string, compute: (doc: TaskDoc) => Partial<TaskDoc> | null): Promise<TaskDoc> {
   return queueTaskWrite(id, () => updateTaskImpl(id, compute));
+}
+
+// An open editor's save: `edits` against the `base` it opened on, merged into
+// the task as stored. The caller checks `deleted` on the result: the edits are
+// kept on a task another device moved to the Recycle bin meanwhile.
+export function saveTaskEdits(id: string, base: TaskDoc, edits: Partial<TaskDoc>, project: ProjectDoc): Promise<TaskDoc> {
+  return queueTaskWrite(id, async () => {
+    const now = await db.get<TaskDoc>(id);
+    let to: ProjectDoc | null = null;
+    try { to = await db.get<ProjectDoc>(now.project_id); } catch {}
+    const merged = mergeEdits(base, edits, now, project, to);
+    return Object.keys(merged).length ? updateTaskImpl(id, merged) : now;
+  });
 }
 
 // Clears a fired or stale reminder only if the task still holds the reminder

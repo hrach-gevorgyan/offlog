@@ -28,3 +28,22 @@ describe('source layout', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// A command missing from build.rs can be called by any window; one missing
+// from capabilities/ is refused when the app runs, and nothing says so before.
+describe('Windows commands', () => {
+  const tauri = path.resolve(__dirname, '../../offlog-desktop/src-tauri');
+  const read = (f: string) => fs.readFileSync(path.join(tauri, f), 'utf8');
+  const commands = read('src/lib.rs').match(/generate_handler!\[([^\]]*)\]/)![1].split(',').map(c => c.trim().split('::').pop()!).filter(Boolean).sort();
+  const allowed = (file: string) => (JSON.parse(read(`capabilities/${file}.json`)).permissions as unknown[])
+    .filter((p): p is string => typeof p === 'string' && p.startsWith('allow-')).map(p => p.slice(6).replace(/-/g, '_')).sort();
+
+  it('are all declared, and each belongs to one window', () => {
+    expect([...read('build.rs').matchAll(/^ {4}"(\w+)",$/gm)].map(m => m[1]).sort()).toEqual(commands);
+    expect([...allowed('default'), ...allowed('quickadd')].sort()).toEqual(commands);
+  });
+
+  it('Quick Add may only show, size and hide itself', () => {
+    expect(allowed('quickadd')).toEqual(['hide_quick_add', 'show_quick_add', 'size_quick_add']);
+  });
+});

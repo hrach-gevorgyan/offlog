@@ -11,10 +11,11 @@
   import { filterTasks, type CustomFieldFilter } from './lib/utils';
   import { pendingOpenTaskId, notificationActionError } from './lib/notifications';
   import { releasePointerHolds } from './lib/undoToast';
+  import { saveOpenEdits } from './lib/openEdits';
   import { getThemeMode, setThemeMode, isEffectivelyDark, setStatusBarSuppressed, setStatusBarOnHero } from './lib/theme';
   import { getCommands, printCommand, projectCommands } from './lib/desktop/commands';
   import { printGroups } from './lib/desktop/printGroups';
-  import { installNativeFeel } from './lib/desktop/nativeFeel';
+  import { installNativeFeel, isTextField } from './lib/desktop/nativeFeel';
   // Type-only: the desktop views load through desktopViews.ts (see below).
   import type Sidebar from './lib/desktop/Sidebar.svelte';
   import ConfirmDialog from './lib/desktop/ConfirmDialog.svelte';
@@ -159,9 +160,11 @@
     notesShown: () => notesOpen && inProject, closeNotes: () => { notesOpen = false; },
   });
 
-  // A file dropped where nothing takes it would replace the app with the file.
-  function refuseFileDrop(e: DragEvent) {
-    if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return;
+  // A file or link dropped where nothing takes it would replace the app with it.
+  function refuseDrop(e: DragEvent) {
+    const types = e.dataTransfer?.types ?? [];
+    const link = types.includes('text/uri-list') && !isTextField(e.target);
+    if (e.defaultPrevented || !e.dataTransfer || !(types.includes('Files') || link)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'none';
   }
@@ -179,7 +182,7 @@
   const links: LinkTarget = { router: view, openQuickAdd: () => openQuickAdd(), queueShare: draft => { pendingShare = draft; } };
 
   onMount(() => startApp({
-    setupBackButton: () => { setupBackButton({ sidebarOpen: () => sidebarOpen, closeSidebar, sethandler: fn => { backHandler = fn; } }); },
+    setupBackButton: () => { setupBackButton({ locked: () => lock.locked, sidebarOpen: () => sidebarOpen, closeSidebar, sethandler: fn => { backHandler = fn; } }); },
     checkLaunchUrl: () => checkLaunchUrl(links),
     listenForWidgetLinks: () => { listenForWidgetLinks(links); },
     restoreView: () => view.restore(),
@@ -191,7 +194,7 @@
       goToDashboard: view.goToDashboard,
       blocked: () => lock.locked || !view.ready,
       openQuickAdd: () => openQuickAdd(),
-      away: lock.away,
+      away: closed => { saveOpenEdits(); lock.away(closed); },
       openSettings: () => { if (!lock.locked) sidebarRef?.openSettings(); },
     },
   }));
@@ -295,8 +298,8 @@
   let activeSpace = $derived($spaces.find(s => s._id === $activeSpaceId));
 </script>
 
-<svelte:window ondragover={refuseFileDrop} ondrop={refuseFileDrop} onkeydown={onKeydown} onblur={releasePointerHolds}/>
-<svelte:document onvisibilitychange={() => { if (document.hidden) releasePointerHolds(); }}/>
+<svelte:window ondragover={refuseDrop} ondrop={refuseDrop} onkeydown={onKeydown} onblur={() => { releasePointerHolds(); saveOpenEdits(); }}/>
+<svelte:document onvisibilitychange={() => { if (document.hidden) { releasePointerHolds(); saveOpenEdits(); } }}/>
 
 {#if lock.locked}
   {#if $isPhone && !phoneLockFailed}

@@ -14,6 +14,7 @@
 // test codes offline, so the code's length is what protects the sync
 // password and key. It must stay at 50 bits or more: six digits fall in
 // about a minute on one GPU even at 210k rounds.
+use crate::lan_server::{self, Reply, Request};
 use crate::sync_host::SyncHostInfo;
 use tauri::Emitter;
 use aes_gcm::aead::{Aead, KeyInit};
@@ -25,7 +26,6 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tiny_http::{Response, Server};
 
 const CODE_TTL: Duration = Duration::from_secs(5 * 60);
 // Failed guesses are capped per generated code. Without a cap, a LAN
@@ -71,9 +71,12 @@ impl PairingState {
         self.pending.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// True while a code is on screen and can still be used. Outside that
-    /// window a request is turned away before a handler thread exists, so a
-    /// client that stalls its body can't pin threads between pairings.
+    /// The code left the screen: it must not work any more.
+    pub fn cancel_code(&self) {
+        *self.lock() = None;
+    }
+
+    /// True while a code is on screen and can still be used.
     fn has_live_code(&self) -> bool {
         self.lock().as_ref().is_some_and(|p| p.expires_at > Instant::now())
     }
@@ -202,152 +205,43 @@ fn encrypt_response(code: &str, nonce: &[u8], payload: &PairResponse) -> Option<
     Some(PairEnvelope { iv: BASE64.encode(iv_bytes), ciphertext: BASE64.encode(ciphertext) })
 }
 
-/// Runs the one-endpoint pairing HTTP server on its own thread for the
-/// app's lifetime. `POST /pair` with a JSON `{nonce, proof}` body is the
-/// only route -- anything else, or a wrong/expired/already-used proof,
-/// gets a bare 403 with no distinguishing detail (don't leak whether a
-/// proof was "close" or "expired" vs. "never existed").
+/// Answers on the local network for the app's lifetime; returns the port.
+/// `POST /pair` takes a JSON `{nonce, proof}`; a wrong, expired or already
+/// used proof gets a bare 403 that doesn't say which. `POST /prove` lets a
+/// paired phone check this is its PC (host_proof).
 pub fn spawn_server(state: Arc<PairingState>, uuid: String, app_handle: tauri::AppHandle) -> std::io::Result<u16> {
-    let server = Server::http("0.0.0.0:0")
-        .map_err(|e| std::io::Error::other(format!("failed to bind pairing server: {e}")))?;
-    let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(0);
-
-    // Each request on its own thread, so a client that never finishes its
-    // body cannot stall pairing for everyone else; the cap bounds how many
-    // such clients can hold a thread at once. tiny_http has no read timeout,
-    // so a client that stalls mid-body would hold its slot forever and, after
-    // MAX_IN_FLIGHT of them, refuse every pairing until restart: a watchdog
-    // gives the slot back after REQUEST_DEADLINE. The stuck thread itself
-    // stays blocked until the socket dies.
-    let in_flight = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    std::thread::spawn(move || {
-        for request in server.incoming_requests() {
-            use std::sync::atomic::Ordering;
-            if !state.has_live_code() {
-                let _ = request.respond(Response::empty(403).with_header(cors_header()));
-                continue;
-            }
-            if in_flight.load(Ordering::SeqCst) >= MAX_IN_FLIGHT {
-                let _ = request.respond(Response::empty(503).with_header(cors_header()));
-                continue;
-            }
-            let slot = Slot::take(in_flight.clone());
-            let (state, uuid, app_handle) = (state.clone(), uuid.clone(), app_handle.clone());
-            let watchdog = slot.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(REQUEST_DEADLINE);
-                watchdog.release();
-            });
-            std::thread::spawn(move || {
-                handle_pair_request(request, &state, &uuid, &app_handle);
-                slot.release();
-            });
-        }
-    });
-
-    Ok(port)
+    lan_server::serve(Arc::new(move |request| match (request.method.as_str(), request.path.as_str()) {
+        ("POST", "/pair") => pair(&request.body, &state, &uuid, &app_handle),
+        ("POST", "/prove") => prove(&request, &state.info),
+        _ => Reply::empty(404),
+    }))
 }
 
-const MAX_BODY: usize = 4096;
-const MAX_IN_FLIGHT: usize = 8;
-// A real pairing body is ~200 bytes and arrives in milliseconds.
-const REQUEST_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
-
-// One request's share of the in-flight count. Released by whichever comes
-// first, the handler finishing or the deadline; never twice.
-#[derive(Clone)]
-struct Slot {
-    in_flight: Arc<std::sync::atomic::AtomicUsize>,
-    released: Arc<std::sync::atomic::AtomicBool>,
-}
-
-impl Slot {
-    fn take(in_flight: Arc<std::sync::atomic::AtomicUsize>) -> Self {
-        in_flight.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Slot { in_flight, released: Arc::new(std::sync::atomic::AtomicBool::new(false)) }
-    }
-
-    fn release(&self) {
-        if !self.released.swap(true, std::sync::atomic::Ordering::SeqCst) {
-            self.in_flight.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
-        }
-    }
-}
 // Outcome logging only: never log the code, proof, nonce or anything from
 // the request body or response.
 static REJECTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-// Every response must carry Access-Control-Allow-Origin, including the
-// error ones. A WebView's fetch() silently rejects a cross-origin
-// response with no CORS header, surfacing as a bare "Failed to fetch"
-// indistinguishable from the host being unreachable; curl doesn't
-// enforce CORS, so manual testing won't catch a missing header.
-//
-// `*` is deliberate and safe here: no credentials or cookies are
-// involved, and the secret protecting this endpoint is the pairing
-// code itself (via the proof), not origin-based access control.
-// OPTIONS is answered defensively in case a WebView/fetch combination
-// sends a preflight.
-fn cors_header() -> tiny_http::Header {
-    tiny_http::Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]).unwrap()
-}
-
-fn handle_pair_request(mut request: tiny_http::Request, state: &PairingState, uuid: &str, app_handle: &tauri::AppHandle) {
-    if request.method() == &tiny_http::Method::Options {
-        let response = Response::empty(204)
-            .with_header(cors_header())
-            .with_header(tiny_http::Header::from_bytes(&b"Access-Control-Allow-Methods"[..], &b"POST"[..]).unwrap())
-            .with_header(tiny_http::Header::from_bytes(&b"Access-Control-Allow-Headers"[..], &b"Content-Type"[..]).unwrap());
-        let _ = request.respond(response);
-        return;
+fn pair(body: &str, state: &PairingState, uuid: &str, app_handle: &tauri::AppHandle) -> Reply {
+    if !state.has_live_code() {
+        return Reply::empty(403);
     }
-    if request.method() != &tiny_http::Method::Post || request.url() != "/pair" {
-        let _ = request.respond(Response::empty(404).with_header(cors_header()));
-        return;
-    }
-    // The real body is about 200 bytes; a larger one is refused before
-    // reading, and the read is capped either way.
-    if request.body_length().is_some_and(|n| n > MAX_BODY) {
-        let _ = request.respond(Response::empty(413).with_header(cors_header()));
-        return;
-    }
-    let mut body = String::new();
-    if std::io::Read::read_to_string(&mut std::io::Read::take(request.as_reader(), MAX_BODY as u64), &mut body).is_err() {
-        let _ = request.respond(Response::empty(400).with_header(cors_header()));
-        return;
-    }
-    let parsed: Option<PairRequest> = serde_json::from_str(&body).ok();
-    let decoded = parsed.and_then(|p| {
+    let decoded = serde_json::from_str::<PairRequest>(body).ok().and_then(|p| {
         let nonce = BASE64.decode(&p.nonce).ok()?;
         let proof = BASE64.decode(&p.proof).ok()?;
         Some((nonce, proof, p.v))
     });
-    let Some((nonce, proof, v)) = decoded else {
-        let _ = request.respond(Response::empty(400).with_header(cors_header()));
-        return;
-    };
+    let Some((nonce, proof, v)) = decoded else { return Reply::empty(400) };
     if !accepts_client(v) {
         log::warn!("pairing: refused an app too old for encrypted sync");
         // The old app can only show its generic error, so the PC says why.
         let _ = app_handle.emit("pairing-refused-old-app", ());
-        let _ = request.respond(Response::empty(426).with_header(cors_header()));
-        return;
+        return Reply::empty(426);
     }
     let Some(code) = state.try_consume(&nonce, &proof) else {
         let rejected = REJECTED.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         log::warn!("pairing: request rejected ({rejected} rejected since start)");
-        let _ = request.respond(Response::empty(403).with_header(cors_header()));
-        return;
+        return Reply::empty(403);
     };
-    log::info!("pairing: succeeded");
-    // Fired the instant the handshake itself succeeds, before the
-    // response even goes out: it is the PC's only direct signal that
-    // pairing finished. Polling getDeviceLastSeen() alone would leave
-    // the PC screen stuck on the code until the phone writes a doc of
-    // its own. This doesn't carry the phone's device name (not known
-    // until it syncs a doc) -- the frontend's poll resolves that
-    // separately.
-    let _ = app_handle.emit("pairing-succeeded", ());
     let payload = PairResponse {
         port: state.info.port,
         user: &state.info.user,
@@ -355,34 +249,73 @@ fn handle_pair_request(mut request: tiny_http::Request, state: &PairingState, uu
         uuid,
         key: &state.info.key,
     };
-    let Some(envelope) = encrypt_response(&code, &nonce, &payload) else {
-        let _ = request.respond(Response::empty(500).with_header(cors_header()));
-        return;
+    let Some(json) = encrypt_response(&code, &nonce, &payload).and_then(|e| serde_json::to_string(&e).ok()) else {
+        return Reply::empty(500);
     };
-    let json = serde_json::to_string(&envelope).unwrap_or_default();
-    let response = Response::from_string(json)
-        .with_header(tiny_http::Header::from_bytes(&b"Content-Type"[..], &b"application/json"[..]).unwrap())
-        .with_header(cors_header());
-    let _ = request.respond(response);
+    // The PC's only direct signal that pairing finished, so only once the
+    // phone has been sent its answer. Polling getDeviceLastSeen() alone would
+    // leave the PC screen stuck on the code until the phone writes a doc of
+    // its own; that poll then finds the phone's name.
+    let app_handle = app_handle.clone();
+    Reply {
+        sent: Some(Box::new(move || {
+            log::info!("pairing: succeeded");
+            let _ = app_handle.emit("pairing-succeeded", ());
+        })),
+        ..Reply::json(json)
+    }
+}
+
+/// Shows a paired phone that this PC holds its sync key, before the phone
+/// sends its sync password to an address it only heard announced
+/// (discovery.ts). The uuid can't show that: it is announced to everyone.
+/// Naming the address the phone reached keeps another device from passing the
+/// question on to the real PC. One PBKDF2 round is a plain HMAC here: the key
+/// is 32 random bytes, not a code to stretch.
+fn host_proof(key: &str, nonce: &[u8], address: &str) -> String {
+    let message = format!("offlog-host|{}|{address}", BASE64.encode(nonce));
+    BASE64.encode(pbkdf2_hmac_array::<Sha256, 32>(key.as_bytes(), message.as_bytes(), 1))
+}
+
+#[derive(Deserialize)]
+struct ProveRequest {
+    nonce: String,
+}
+
+fn prove(request: &Request, info: &SyncHostInfo) -> Reply {
+    let nonce = serde_json::from_str::<ProveRequest>(&request.body).ok().and_then(|r| BASE64.decode(&r.nonce).ok());
+    match nonce {
+        Some(nonce) if nonce.len() == 16 && !info.key.is_empty() => {
+            let proof = host_proof(&info.key, &nonce, &format!("{}:{}", request.local_ip, info.port));
+            Reply::json(serde_json::json!({ "proof": proof }).to_string())
+        }
+        _ => Reply::empty(400),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    // The same fixture as tests/discovery.test.ts: the phone computes this too.
     #[test]
-    fn a_slot_is_given_back_once_whether_the_handler_or_the_deadline_comes_first() {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        let in_flight = Arc::new(AtomicUsize::new(0));
-        let a = Slot::take(in_flight.clone());
-        let b = Slot::take(in_flight.clone());
-        assert_eq!(in_flight.load(Ordering::SeqCst), 2);
-        let watchdog = a.clone();
-        watchdog.release(); // the deadline passes first
-        a.release(); // the stalled handler finally ends
-        assert_eq!(in_flight.load(Ordering::SeqCst), 1);
-        b.release();
-        assert_eq!(in_flight.load(Ordering::SeqCst), 0);
+    fn host_proof_matches_the_javascript_sides_fixture() {
+        let key = "c3luYy1rZXk=";
+        assert_eq!(host_proof(key, &[1u8; 16], "192.168.1.20:25984"), "1UGra+715I2xr7vlI+GmO8inSqQJUENC4AYdYEe8jY0=");
+        assert_ne!(host_proof(key, &[1u8; 16], "192.168.1.21:25984"), host_proof(key, &[1u8; 16], "192.168.1.20:25984"));
+    }
+
+    #[test]
+    fn prove_answers_for_the_address_it_was_reached_at() {
+        let info = SyncHostInfo { port: 25984, user: "u".into(), password: "p".into(), key: "k".into() };
+        let ask = |body: &str, info: &SyncHostInfo| prove(&Request { method: "POST".into(), path: "/prove".into(), body: body.into(), local_ip: "10.0.0.5".parse().unwrap() }, info);
+        let good = format!(r#"{{"nonce":"{}"}}"#, BASE64.encode([1u8; 16]));
+        let reply = ask(&good, &info);
+        assert_eq!(reply.status, 200);
+        assert!(reply.json.contains(&host_proof("k", &[1u8; 16], "10.0.0.5:25984")));
+        assert_eq!(ask(r#"{"nonce":"AAAA"}"#, &info).status, 400);
+        assert_eq!(ask("{}", &info).status, 400);
+        assert_eq!(ask(&good, &SyncHostInfo { key: String::new(), ..info.clone() }).status, 400);
     }
 
     #[test]
@@ -490,6 +423,10 @@ mod tests {
         state.generate_code();
         state.lock().as_mut().unwrap().expires_at = Instant::now();
         assert!(!state.has_live_code());
+        let closed = state.generate_code();
+        state.cancel_code();
+        assert!(!state.has_live_code());
+        assert!(state.try_consume(&nonce, &derive_key(&closed, &nonce, b"auth")).is_none());
     }
 
     #[test]

@@ -9,6 +9,7 @@ import { isPhone } from '../phone/nav';
 import { isTauri, invokeTauri, takeUpdateRelaunch, hasShownNamePrompt, markNamePromptShown } from '../../config';
 import { startBackgroundUpdateChecks } from '../desktop/updateChecker';
 import { listenForQuickWindow } from '../desktop/quickWindow';
+import { saveOpenEdits } from '../openEdits';
 import { showUndoToast } from './undoDelete';
 
 export interface Startup {
@@ -73,7 +74,7 @@ export interface TrayTarget {
   goToDashboard: () => void;
   blocked: () => boolean;
   openQuickAdd: () => void;
-  away: () => void;
+  away: (closed: boolean) => void;
   openSettings: () => void;
 }
 
@@ -88,7 +89,9 @@ async function listenForTrayEvents(t: TrayTarget) {
     const { listen } = await import('@tauri-apps/api/event');
     await listen('show-dashboard', () => t.goToDashboard());
     await listenForQuickWindow({ blocked: t.blocked, inApp: () => t.openQuickAdd() });
-    await listen('window-away', t.away);
+    await listen<boolean>('window-away', e => t.away(e.payload));
+    // Quit in the tray waits for this, a few seconds at most (tray.rs).
+    await listen('quitting', () => { saveOpenEdits(true).finally(() => invokeTauri('quit_now').catch(() => {})); });
     await listen('open-settings', () => t.openSettings());
   } catch {
     // Tray items just do nothing: not worth an error toast for a background

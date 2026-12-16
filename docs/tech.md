@@ -158,6 +158,7 @@ src/
         tasks.ts            Task reads, createTask, updateTask (done check, recurrence reset), move, archive
         taskLinks.ts        "Related" links and "Blocked by"
         taskAttachments.ts  Attachments in the task doc's _attachments
+        taskMerge.ts        Merges an open editor's edits into the task as stored (saveTaskEdits)
         trash.ts            Undo of a delete, Recycle bin, permanent deletion
         projects.ts         Project reads, create, edit, status-list changes; never imports tasks.ts
         projectCascade.ts   Project operations that rewrite its tasks (template, delete, archive, remove status)
@@ -172,6 +173,7 @@ src/
     touch.ts          nonpassive(): a touch listener that may preventDefault()
     syncCrypto.ts     End-to-end sync encryption
     completion.ts     COMPLETION_FIELDS: what a status change rewrites; Undo restores it
+    openEdits.ts      Open editors save when the window is left, on Quit and before an update
     modalStack.ts     closeOnBack(); a window Escape handler acts only if isTopLayer()
     lockThrottle.ts   Wrong-PIN count and pause, in localStorage (a restart resets neither)
     confirm.ts        confirmAction(): desktop ConfirmDialog or phone ConfirmSheet answers
@@ -253,7 +255,8 @@ tray), `tray.rs` (tray menu, login entry), `shortcuts.rs` (global hotkeys),
 `quick_add.rs` (Quick Add window), `notifications.rs` (reminder toasts),
 `open_external.rs` (links and attachments), `sidecar.rs` (NyxDB start,
 supervision, teardown), `sync_commands.rs` (device name, sync info and
-password, pairing offer), `sync_host.rs`, `pairing.rs`, `discovery.rs`,
+password, pairing offer), `sync_host.rs`, `lan_server.rs` (the small HTTP
+server behind pairing), `pairing.rs`, `discovery.rs`,
 `snap_layout.rs`, `debug_capture.rs`, `secure_storage.rs` (DPAPI-encrypted
 sync password), `main.rs`.
 
@@ -749,7 +752,9 @@ asks for missing grants itself, so Offlog gates both:
 **Windows.** At fire time `check_desktop_notification_setting` reads
 Windows' per-app switch (off: the reminder is kept, permission reads
 denied). Toasts come from `send_task_notification` (Reminder scenario);
-actions return as `notification-action`. There is no COM activator, so a
+actions return as `notification-action`, with the due date the toast rang
+for: on both platforms a button on an old reminder does nothing once its turn
+of a repeating task is over. There is no COM activator, so a
 toast acted on after Quit does nothing. AUMID `com.offlog.app`, registered
 by the Start-menu shortcut.
 
@@ -941,9 +946,11 @@ Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-
   PBKDF2-derived proof (never the code) and gets the credentials and sync
   key back AES-256-GCM-encrypted under a key derived the same way. No fixed
   username/password constants.
+- The same port answers `/prove` (`host_proof`): `discovery.ts` follows the
+  PC to a new address only after this shows it holds the sync key.
 - Logs only outcomes ("succeeded", a count of rejections), never code,
-  proof, nonce or response. At most 8 concurrent request threads (else
-  503); a request over 10 s gives its slot back.
+  proof, nonce or response. `lan_server.rs` allows 16 connections, 4 per
+  device, 10 s each; over that they are closed unanswered.
 - The phone keeps the host uuid (to re-find it) and
   `offlog_paired_host_name` (display only). Own server clears both
   (`clearPairedHost()`), or the stale-host re-resolve would point sync back
@@ -954,7 +961,11 @@ Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-
 
 **Tray-resident** (`window.rs`, `tray.rs`). Closing hides; Quit is only in the tray (Show
 Offlog / Quick Add / Settings / Start on login / Quit), with the same NyxDB
-cleanup. `bring_to_front()` toggles `always_on_top` because a bare
+cleanup. Quit first emits `quitting`, waits up to 4 s for the page to save an
+open task and call `quit_now`, then exits anyway. Every hide goes through
+`hide_to_tray()`, whose `window-away` event (true: hidden, false: minimized)
+saves open editors and drives App Lock. Only Offlog's own pages may load
+(`is_own_page`). `bring_to_front()` toggles `always_on_top` because a bare
 `set_focus()` from a background thread hits Windows' foreground lock.
 
 - **Start on login**: HKCU `Run` = `Offlog.exe --minimized` (stays in
@@ -972,7 +983,9 @@ cleanup. `bring_to_front()` toggles `always_on_top` because a bare
   since AltGr arrives as Ctrl+Alt and would swallow e.g. Polish "ó".
 - **Quick Add window** (`quickadd.html`, label `quickadd`): made on first
   use, then kept hidden; Windows' acrylic glass, always its form's height.
-  It has no database and only event and theme permissions: the main
+  It has no database, and may only use events, its theme and its own
+  show/size/hide commands (`build.rs` declares every command, `capabilities/`
+  says which window may call it): the main
   window's page (`quickWindow.ts`, alive in the tray) sends it the projects
   and creates the task it sends back. Behind App Lock it never opens; the
   main window does. WebView2 arguments must match the main window's, and

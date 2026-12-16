@@ -5,7 +5,7 @@ import { hapticToggle } from '../../haptics';
 import { showToast } from '../nav';
 import type { ProjectDoc, TaskDoc } from '../../types';
 import { markLeaving, markReturning } from '../rowMotion';
-import { completionSnapshot } from '../../completion';
+import { completionSnapshot, finishOnce } from '../../completion';
 
 // Project writes shown at once: the store is patched before the write
 // and put back if the write fails.
@@ -61,6 +61,9 @@ export const snapshot = (t: TaskDoc): Partial<TaskDoc> => ({ ...completionSnapsh
 export const canFinish = (p: ProjectDoc) => p.columns.length > 1;
 export async function toggleDone(task: TaskDoc, project: ProjectDoc): Promise<boolean> {
   if (!canFinish(project)) return false;
+  return await finishOnce(task, () => writeDone(task, project)) ?? false;
+}
+async function writeDone(task: TaskDoc, project: ProjectDoc): Promise<boolean> {
   const last = project.columns.at(-1)?.id;
   const done = task.column_id === last;
   const target = done ? project.columns[0]?.id : last;

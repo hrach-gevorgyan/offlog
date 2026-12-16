@@ -5,7 +5,7 @@
   import { toastIn, toastOut, revealIn, revealOut, reflow } from '../motion';
   import { flip } from 'svelte/animate';
   import type { ProjectDoc, TaskDoc, CustomFieldDef } from '../types';
-  import { completionSnapshot, type CompletionSnapshot } from '../completion';
+  import { completionSnapshot, type CompletionSnapshot, finishOnce } from '../completion';
   import { updateTask, unarchiveTask, getArchivedTasksForProject, getCustomFieldDefs, getTaskById, getTagColorOverrides, subscribe } from '../db';
   import { resolveTagColor, soften } from '../tagColors';
   import { reloadTasks, showError, projects } from '../store';
@@ -195,7 +195,8 @@
   // checklist change in the same write as its status.
   let undoMarkDone = $state.raw<{ id: string; title: string; before: CompletionSnapshot; timer: ReturnType<typeof setTimeout> } | null>(null);
 
-  async function markDone(task: TaskDoc) {
+  const markDone = (task: TaskDoc) => finishOnce(task, () => writeDone(task));
+  async function writeDone(task: TaskDoc) {
     const before = completionSnapshot(task);
     // lastColId() falls back to '' on a project with no columns; writing
     // that would orphan the task into a column that doesn't exist (which

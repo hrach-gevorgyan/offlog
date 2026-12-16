@@ -148,6 +148,9 @@ describe('privacy screen follows the lock and its toggle', () => {
     expect(priv.enable).toHaveBeenCalledTimes(1);
     priv.enable.mockRejectedValue(new Error('x'));
     await expect(cfg.syncPrivacyScreen()).resolves.toBeUndefined();
+    priv.disable.mockClear();
+    cfg.clearAppLockPin(); // all the recovery code does
+    await vi.waitFor(() => expect(priv.disable).toHaveBeenCalledTimes(1));
   });
 });
 

@@ -64,6 +64,12 @@ pub(crate) fn generate_pairing_code(state: tauri::State<Arc<pairing::PairingStat
     PairingOffer { code: state.generate_code(), name: device_name(), port: port.0, addresses: discovery::lan_addresses() }
 }
 
+/// The connect window closed.
+#[tauri::command]
+pub(crate) fn cancel_pairing_code(state: tauri::State<Arc<pairing::PairingState>>) {
+    state.cancel_code();
+}
+
 pub(crate) struct PairingPort(pub(crate) u16);
 
 /// What the pairing screen shows and its QR holds (offlog-app pairingQr.ts).

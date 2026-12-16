@@ -142,8 +142,7 @@
     clearPcPairingExpiryTimer();
     try {
       pcOffer = await invokeTauri<PairingOffer>('generate_pairing_code');
-      // Closed during the call: the code dies on its own, unseen.
-      if (!open || settingsGone) { pcOffer = null; return; }
+      if (!open || settingsGone) { pcOffer = null; cancelPcCode(); return; }
       pcPairingExpiryTimer = setTimeout(() => { pcPairingExpired = true; stopPcPairPoll(); }, 5 * 60 * 1000);
       startPcPairPoll();
     } catch {
@@ -152,6 +151,8 @@
       pcPairingBusy = false;
     }
   }
+  // A code off the screen must stop working: someone may have photographed it.
+  const cancelPcCode = () => invokeTauri('cancel_pairing_code').catch(() => {});
   // The Rust side emits this the instant the handshake itself succeeds --
   // see pairing.rs's own comment. One listener per Settings mount, removed
   // on close: Settings remounts on every open and the app stays in the tray.
@@ -169,7 +170,7 @@
   onDestroy(() => { settingsGone = true; unlistenPairing?.(); unlistenOldApp?.(); });
   // Opening the dialog makes the code; one fails or expires, a button makes another.
   let pcConnectOpen = $state(false);
-  onDestroy(() => { stopPcPairPoll(); clearPcPairingExpiryTimer(); });
+  onDestroy(() => { stopPcPairPoll(); clearPcPairingExpiryTimer(); if (pcConnectOpen) cancelPcCode(); });
   onDestroy(() => stopScan());
 
   function close() { open = false; }
@@ -184,7 +185,7 @@
   // running" or "silently failed." True only once a scan has actually
   // completed with zero hosts, so it's not shown before any scan ran.
   let scanFoundNothing = $derived(scanAttempted && !$isScanning && $discoveredHosts.length === 0);
-  watch(() => open, () => { if (isTauri && open !== pcConnectOpen) { pcConnectOpen = open; if (open) generatePcPairingCode(); } });
+  watch(() => open, () => { if (isTauri && open !== pcConnectOpen) { pcConnectOpen = open; if (open) generatePcPairingCode(); else cancelPcCode(); } });
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

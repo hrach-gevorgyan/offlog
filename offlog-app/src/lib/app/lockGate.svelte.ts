@@ -44,8 +44,10 @@ export class LockGate {
     this.resetIdleTimer();
   };
 
-  // The Windows window closed to the tray or minimized: the page itself is never told.
-  away = () => { if (isAppLockEnabled() && getAppLockTimeoutMinutes() === 0) this.locked = true; };
+  // The Windows window closed to the tray or minimized: the page itself is
+  // never told. Closing always locks, as Settings says; minimizing only with
+  // "Immediately".
+  away = (closed: boolean) => { if (isAppLockEnabled() && (closed || getAppLockTimeoutMinutes() === 0)) this.locked = true; };
 
   /** For onMount; returns the cleanup. */
   install(): () => void {

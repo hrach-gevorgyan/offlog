@@ -708,6 +708,7 @@ export function clearAppLockPin(): void {
   localStorage.removeItem(APP_LOCK_RECOVERY_SALT_KEY);
   localStorage.removeItem(APP_LOCK_BIOMETRIC_KEY);
   localStorage.removeItem(PRIVACY_SCREEN_KEY);
+  syncPrivacyScreen(); // or Android keeps blocking screenshots
   window.dispatchEvent(new Event(APP_LOCK_CHANGED));
 }
 

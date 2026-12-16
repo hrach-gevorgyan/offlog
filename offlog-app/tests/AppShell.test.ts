@@ -33,6 +33,25 @@ async function renderReady() {
 
 afterEach(() => { cleanup(); });
 
+describe('something dropped on the app', () => {
+  const drop = (on: Element, types: string[]) => {
+    const e = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(e, 'dataTransfer', { value: { types, dropEffect: '' } });
+    on.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  it('a file or a link never replaces the app; text fields still take a link', async () => {
+    (isPhone as Writable<boolean>).set(true);
+    const { container } = await renderReady();
+    const field = container.appendChild(document.createElement('input')), box = container.querySelector('.layout')!;
+    expect(drop(box, ['text/uri-list', 'text/plain'])).toBe(true);
+    expect(drop(box, ['Files'])).toBe(true);
+    expect(drop(field, ['Files'])).toBe(true);
+    expect(drop(field, ['text/uri-list', 'text/plain'])).toBe(false);
+    expect(drop(box, ['text/plain'])).toBe(false);
+  }, 20000);
+});
+
 describe('App shell loading', () => {
   it('never imports the desktop views on the phone', async () => {
     (isPhone as Writable<boolean>).set(true);

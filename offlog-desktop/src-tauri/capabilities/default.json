@@ -117,6 +117,28 @@
       ]
     },
     "updater:default",
-    "process:default"
+    "process:default",
+    "allow-get-sync-info",
+    "allow-get-device-name",
+    "allow-is-debug-build",
+    "allow-generate-pairing-code",
+    "allow-cancel-pairing-code",
+    "allow-reset-sync-data",
+    "allow-show-main-window",
+    "allow-show-main-window-at-start",
+    "allow-save-window-state",
+    "allow-quit-now",
+    "allow-get-global-shortcut-enabled",
+    "allow-set-global-shortcut-enabled",
+    "allow-open-quick-add",
+    "allow-send-task-notification",
+    "allow-check-desktop-notification-setting",
+    "allow-open-web-link",
+    "allow-open-attachment",
+    "allow-get-detected-other-hosts",
+    "allow-get-sync-data-set-aside",
+    "allow-store-sync-secret",
+    "allow-get-sync-secret",
+    "allow-set-snap-overlay"
   ]
 }

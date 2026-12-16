@@ -139,7 +139,7 @@
       <h1 class="dash-title">{fmtDay(dayOf($today), { long: true })}</h1>
       {#if data}
         <p class="dash-sub">
-          <span class="dash-day">{daySummary(data.todayTasks.length, data.overdueTasks.length)}</span>
+          <span class="dash-day">{daySummary(data.todayOpenCount, data.overdueCount)}</span>
           <span class="dash-week">{weekSummary(data.completedLast7Days, data.busiestProjectName)}</span>
         </p>
       {/if}
@@ -230,7 +230,7 @@
         <div class="col-tasks">
           {#if data.todayTasks.length > 0 || pinnedRest.length > 0}
             <section class="section">
-              <div class="section-title">Today <span class="section-count">{data.todayTasks.length}</span></div>
+              <div class="section-title">Today <span class="section-count">{data.todayOpenCount}</span></div>
               <div class="task-list glass">
                 {#each data.todayTasks.slice(0, TASK_CAP) as t (t._id)}
                   <div
@@ -267,8 +267,8 @@
                   </div>
                 {/each}
               </div>
-              {#if data.todayTasks.length > TASK_CAP}
-                <button class="view-all" onclick={() => onagenda?.()}>View all {data.todayTasks.length} in Agenda</button>
+              {#if data.todayOpenCount > TASK_CAP}
+                <button class="view-all" onclick={() => onagenda?.()}>View all {data.todayOpenCount} in Agenda</button>
               {/if}
               {#if pinnedRest.length > TASK_CAP}
                 <button class="view-all" onclick={() => pinnedExpanded = !pinnedExpanded}>
@@ -280,7 +280,7 @@
 
           {#if data.overdueTasks.length > 0}
             <section class="section">
-              <div class="section-title">Overdue <span class="section-count">{data.overdueTasks.length}</span></div>
+              <div class="section-title">Overdue <span class="section-count">{data.overdueCount}</span></div>
               <div class="task-list glass">
                 {#each data.overdueTasks.slice(0, TASK_CAP) as t (t._id)}
                   <div
@@ -298,8 +298,8 @@
                   </div>
                 {/each}
               </div>
-              {#if data.overdueTasks.length > TASK_CAP}
-                <button class="view-all" onclick={() => onagenda?.()}>View all {data.overdueTasks.length} in Agenda</button>
+              {#if data.overdueCount > TASK_CAP}
+                <button class="view-all" onclick={() => onagenda?.()}>View all {data.overdueCount} in Agenda</button>
               {/if}
             </section>
           {/if}

@@ -9,11 +9,11 @@ const zc = vi.hoisted(() => ({ cb: null as Cb | null, watch: vi.fn(), unwatch: v
 vi.mock('capacitor-zeroconf', () => ({ ZeroConf: { watch: (o: unknown, cb: Cb) => zc.watch(o, cb), unwatch: (o: unknown) => zc.unwatch(o) } }));
 vi.mock('../src/lib/store', () => ({ showError: vi.fn() }));
 vi.mock('../src/lib/localNetwork', () => ({ allowLan: async () => true, LAN_REFUSED: 'refused' }));
-const cfg = vi.hoisted(() => ({ url: 'http://10.0.0.5:5984/offlog-e1', uuid: 'pc-uuid' as string | null, setSyncUrl: vi.fn() }));
+const cfg = vi.hoisted(() => ({ url: 'http://10.0.0.5:5984/offlog-e1', uuid: 'pc-uuid' as string | null, key: 'k', setSyncUrl: vi.fn() }));
 vi.mock('../src/config', () => ({
   PLAIN_DB: 'offlog',
   setSyncUrl: (u: string) => { cfg.setSyncUrl(u); cfg.url = u; },
-  getSyncUrl: () => cfg.url,
+  getSyncUrl: () => cfg.url, getSyncKey: () => cfg.key,
   setSyncCredentials: vi.fn(), setPairedHostUuid: vi.fn(), setPairedHostName: vi.fn(), setSyncKey: vi.fn(),
   getPairedHostUuid: () => cfg.uuid,
 }));
@@ -40,11 +40,11 @@ beforeEach(() => {
   zc.cb = null;
   zc.watch.mockReset().mockImplementation(async (_o: unknown, cb: Cb) => { zc.cb = cb; return 'w1'; });
   zc.unwatch.mockReset().mockResolvedValue(undefined);
-  cfg.url = 'http://10.0.0.5:5984/offlog-e1'; cfg.uuid = 'pc-uuid'; cfg.setSyncUrl.mockReset();
+  cfg.url = 'http://10.0.0.5:5984/offlog-e1'; cfg.uuid = 'pc-uuid'; cfg.key = 'k'; cfg.setSyncUrl.mockReset();
   sync.startSync.mockReset().mockResolvedValue(undefined);
   sync.state.listeners.clear(); sync.state.status = 'idle'; sync.state.error = null;
 });
-afterEach(() => { vi.useRealTimers(); delete (window as { Capacitor?: unknown }).Capacitor; });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); delete (window as { Capacitor?: unknown }).Capacitor; });
 
 describe('scanForHosts', () => {
   it('turns advertisements into hosts, replacing by uuid and dropping removed ones', async () => {
@@ -121,14 +121,45 @@ describe('pairWithHost', () => {
   });
 });
 
+// The PC's side of /prove: it signs for the address and port it knows itself by.
+function pcAnswers(d: Awaited<ReturnType<typeof load>>, key: string, knownAs: string) {
+  const f = vi.fn(async (_url: string, init: RequestInit) => new Response(JSON.stringify({ proof: await d.hostProof(key, JSON.parse(String(init.body)).nonce, knownAs) })));
+  vi.stubGlobal('fetch', f);
+  return f;
+}
+
 describe('watchForStaleHost', () => {
+  it.each([
+    ['does not hold this phone\'s key', 'other-key', '10.0.0.77:5990', '10.0.0.77', 'k'],
+    ['passed the question on to the real PC', 'k', '10.0.0.5:5990', '10.0.0.77', 'k'],
+    ['is not on the local network', 'k', '203.0.113.9:5990', '203.0.113.9', 'k'],
+    ['cannot be checked, with no key here', 'k', '10.0.0.77:5990', '10.0.0.77', ''],
+  ])('a computer that announces the paired uuid but %s never gets the sync address', async (_n, key, knownAs, ip, mine) => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    cfg.key = mine;
+    const d = await load();
+    const f = pcAnswers(d, key, knownAs);
+    d.watchForStaleHost();
+    fail('Cannot reach sync server');
+    await vi.waitFor(() => expect(zc.cb).not.toBeNull());
+    zc.cb!({ action: 'added', service: svc({ uuid: 'pc-uuid', ip, port: 5990, pairing: '5985' }) });
+    if (ip.startsWith('10.') && mine) await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(1));
+    else expect(f).not.toHaveBeenCalled();
+    for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(cfg.setSyncUrl).not.toHaveBeenCalled();
+    expect(sync.startSync).not.toHaveBeenCalled();
+  });
+
   it('on "cannot reach", finds the paired PC at its new address, keeps the database path, and restarts sync', async () => {
     const d = await load();
+    const f = pcAnswers(d, 'k', '10.0.0.77:5990');
     d.watchForStaleHost();
     fail('Cannot reach sync server');
     await vi.waitFor(() => expect(zc.cb).not.toBeNull());
     zc.cb!({ action: 'added', service: svc({ uuid: 'other', txtName: 'Someone else' }) });
-    zc.cb!({ action: 'added', service: svc({ uuid: 'pc-uuid', ip: '10.0.0.77', port: 5990 }) });
+    zc.cb!({ action: 'added', service: svc({ uuid: 'pc-uuid', ip: '10.0.0.77', port: 5990, pairing: '5985' }) });
+    await vi.waitFor(() => expect(f.mock.calls[0]?.[0]).toBe('http://10.0.0.77:5985/prove'));
     await vi.waitFor(() => expect(sync.startSync).toHaveBeenCalledTimes(1));
     expect(cfg.setSyncUrl).toHaveBeenCalledWith('http://10.0.0.77:5990/offlog-e1');
     expect(zc.unwatch).toHaveBeenCalled();

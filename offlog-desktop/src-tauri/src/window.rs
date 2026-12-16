@@ -100,6 +100,22 @@ pub(crate) fn start_reveal_fallback(app: &tauri::App) {
     }
 }
 
+// Every hide to the tray goes through here: the page gets no
+// visibilitychange, and saving an open task and App Lock both need to know.
+pub(crate) fn hide_to_tray(app: &tauri::AppHandle) {
+    let _ = app.save_window_state(window_state_flags());
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.hide();
+    }
+    let _ = app.emit("window-away", true);
+}
+
+// A link or file dropped on the page, or any other stray navigation, must
+// never replace Offlog with a website: there is no way back from one.
+pub(crate) fn is_own_page(url: &tauri::Url) -> bool {
+    url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost") || url.as_str() == "about:blank"
+}
+
 // Closing the window (the titlebar X) hides it instead of
 // quitting -- a tray-resident app stays running so the global
 // quick-capture shortcut and sync host keep working with the
@@ -112,14 +128,10 @@ pub(crate) fn hide_on_close(app: &tauri::App) {
         w.on_window_event(move |event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = state_handle.save_window_state(window_state_flags());
-                let _ = w_hide.hide();
-                let _ = state_handle.emit("window-away", ());
+                hide_to_tray(&state_handle);
             }
-            // App Lock's "Immediately": the page gets no visibilitychange
-            // for a minimized or tray-hidden window.
             if matches!(event, tauri::WindowEvent::Resized(_)) && w_hide.is_minimized().unwrap_or(false) {
-                let _ = state_handle.emit("window-away", ());
+                let _ = state_handle.emit("window-away", false);
             }
         });
     }
@@ -127,7 +139,17 @@ pub(crate) fn hide_on_close(app: &tauri::App) {
 
 #[cfg(test)]
 mod tests {
-    use super::window_state_flags;
+    use super::{is_own_page, window_state_flags};
+
+    #[test]
+    fn only_offlogs_own_pages_may_load() {
+        for own in ["http://tauri.localhost/", "https://tauri.localhost/quickadd.html", "tauri://localhost/index.html", "about:blank"] {
+            assert!(is_own_page(&own.parse().unwrap()), "{own}");
+        }
+        for other in ["https://example.com/", "http://localhost:5173/", "https://tauri.localhost.example.com/", "file:///C:/a.html", "data:text/html,x"] {
+            assert!(!is_own_page(&other.parse().unwrap()), "{other}");
+        }
+    }
 
     #[test]
     fn restored_window_state_never_carries_visibility_or_the_native_frame() {

@@ -30,6 +30,16 @@
     onFilesPicked
   }: Props = $props();
 
+  // A stored file needs a second click: once the task closes it is gone for good.
+  let confirming = $state<string | null>(null);
+  function remove(key: string) {
+    if (!key.startsWith('pending:') && confirming !== key) { confirming = key; return; }
+    confirming = null;
+    removeAttachment(key);
+  }
+  // The confirm button replaces the focused ×, so focus moves onto it.
+  const focusNow = (node: HTMLElement) => node.focus();
+
   let attachFileInputEl = $state<HTMLInputElement>()!;
 </script>
 
@@ -56,7 +66,11 @@
                       <span class="attachment-size">{formatAttachmentSize(a.size)}</span>
                     </button>
                     <button type="button" class="attachment-act" onclick={() => saveAttachment(a.key, a.filename)} title="Save a copy" aria-label="Save a copy of {a.filename}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.saveFile}</svg></button>
-                    <button type="button" class="checklist-remove" onclick={() => removeAttachment(a.key)} disabled={attachmentBusy} title="Remove" aria-label="Remove attachment {a.filename}">×</button>
+                    {#if confirming === a.key}
+                      <button type="button" class="confirm-remove" onclick={() => remove(a.key)} onblur={() => confirming = null} disabled={attachmentBusy} use:focusNow aria-label="Remove {a.filename} for good">Remove</button>
+                    {:else}
+                      <button type="button" class="checklist-remove" onclick={() => remove(a.key)} disabled={attachmentBusy} title="Remove" aria-label="Remove attachment {a.filename}">×</button>
+                    {/if}
                   </div>
                 {/each}
                 <button type="button" class="attach-file-btn" disabled={attachmentBusy || attachments.length >= ATTACHMENT_MAX_PER_TASK} onclick={() => attachFileInputEl.click()}>
@@ -86,5 +100,6 @@
     border: 1px solid var(--border-strong); cursor: pointer;
     background: var(--surface); color: var(--text); font-size: var(--fs-m); font-weight: 500;
   }
+  .confirm-remove { padding: .2rem .6rem; font-size: var(--fs-s); color: var(--danger); flex-shrink: 0; }
   .file-pick { display: none; }
 </style>

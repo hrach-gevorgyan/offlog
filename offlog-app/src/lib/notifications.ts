@@ -1,8 +1,13 @@
 import { writable, get } from 'svelte/store';
 import db, { getAllActiveTasksWithReminders, updateTask, getTaskById, clearReminderIfUnchanged } from './db';
-import { invokeTauri, isTauri as isTauriPlatform, getQuietHours, getNotificationsEnabled } from '../config';
+import { invokeTauri, isTauri as isTauriPlatform, getQuietHours, getNotificationsEnabled, isAppLockEnabled, APP_LOCK_CHANGED } from '../config';
 import type { TaskDoc, ProjectDoc } from './types';
 import { fmtDay, dayOf, localDateStr } from './utils';
+import { openAppSettings, wasNotShown } from './localNetwork';
+
+// With App Lock on, no task name leaves the app (as in focusCard.ts and the
+// widgets): a reminder shows on the lock screen.
+const reminderTitle = (task: TaskDoc) => isAppLockEnabled() ? 'Task reminder' : task.title;
 
 // The line under a reminder's title, the same on every platform.
 // Worded for the moment the reminder rings, not when it was scheduled:
@@ -149,9 +154,12 @@ export async function requestPermission(): Promise<PermissionState> {
   try {
     if (isNative()) {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
+      const asked = Date.now();
       const res = await LocalNotifications.requestPermissions();
       const state = displayState(res.display);
       permissionState.set(state);
+      // Only the settings page can allow it now; recheckGrants() picks it up.
+      if (state === 'denied' && wasNotShown(asked)) await openAppSettings();
       // Reminders wait for the grant (see scheduleNative); arm them now.
       if (state === 'granted') { _armedPlan = null; rescheduleAll().catch(() => {}); }
       return state;
@@ -242,7 +250,7 @@ function fireWebNotification(task: TaskDoc): Promise<void> {
   if (_firedIds.has(key)) return Promise.resolve();
   rememberFired(key);
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return Promise.resolve();
-  const n = new Notification(task.title, {
+  const n = new Notification(reminderTitle(task), {
     body: reminderBody(task),
     tag: id,
   });
@@ -428,16 +436,16 @@ async function scheduleNative(tasks: TaskDoc[]) {
   const toSchedule = upcoming
     .map((t, i) => ({
       id: numericId(t._id!),
-      title: t.title,
+      title: reminderTitle(t),
       body: reminderBody(t),
       // Without allowWhileIdle the plugin uses an alarm that never wakes a sleeping phone.
       schedule: { at: ringsAt(t, i), allowWhileIdle: true },
-      extra: { taskId: t._id, at: ringsAt(t, i).getTime() },
+      extra: { taskId: t._id, at: ringsAt(t, i).getTime(), due: t.due_date },
       actionTypeId: REMINDER_ACTION_TYPE,
       channelId: REMINDER_CHANNEL_ID,
       isExactNotification: exact,
     }));
-  const plan = JSON.stringify([exact, toSchedule.map(n => [n.id, n.extra.at, n.title, n.body])]);
+  const plan = JSON.stringify([exact, toSchedule.map(n => [n.id, n.extra.at, n.extra.due, n.title, n.body])]);
   const wanted = new Set(toSchedule.map(n => n.id));
   const listed = new Set(pending.notifications.map(n => n.id));
   if (plan === _armedPlan
@@ -492,7 +500,7 @@ async function fireTauriNotification(task: TaskDoc): Promise<void> {
   permissionState.set(allowed ? 'granted' : 'denied');
   if (!allowed) { forgetFired(key); return; }
   try {
-    await invokeTauri('send_task_notification', { title: task.title, body: reminderBody(task), taskId: id });
+    await invokeTauri('send_task_notification', { title: reminderTitle(task), body: reminderBody(task), taskId: id, due: task.due_date ?? '' });
   } catch {
     forgetFired(key);
   }
@@ -543,12 +551,19 @@ async function scheduleTauri(tasks: TaskDoc[]) {
   catchUpTauri(tasks);
 }
 
+// A notification stays in the shade after its turn of a repeating task was
+// finished elsewhere; its buttons must not act on the next turn. `due` is the
+// date it rang for, undefined on one shown before it was recorded.
+function turnIsOver(task: TaskDoc, due: string | null | undefined): boolean {
+  return !!task.recurrence && due !== undefined && (task.due_date || null) !== (due || null);
+}
+
 // Moves a task to its project's last column — the same "done" rule used
 // everywhere else in the app: "done" is positional, column_id ===
 // columns.at(-1), and there is no separate done boolean.
-export async function completeTaskFromNotification(taskId: string): Promise<void> {
+export async function completeTaskFromNotification(taskId: string, due?: string | null): Promise<void> {
   const task = await getTaskById(taskId);
-  if (!task) return;
+  if (!task || turnIsOver(task, due)) return;
   const project = await db.get(task.project_id) as ProjectDoc;
   const lastCol = project.columns.at(-1);
   if (!lastCol) return;
@@ -558,9 +573,9 @@ export async function completeTaskFromNotification(taskId: string): Promise<void
 // "Snooze 1h" and "Tomorrow": rings again later; the due date stays. The time
 // it was first set for is kept, so Tomorrow after a Snooze is that time, and a
 // repeating task's next reminder too.
-async function putOffFromNotification(taskId: string, until: 'snooze' | 'tomorrow'): Promise<void> {
+async function putOffFromNotification(taskId: string, until: 'snooze' | 'tomorrow', due?: string | null): Promise<void> {
   const task = await getTaskById(taskId);
-  if (!task) return;
+  if (!task || turnIsOver(task, due)) return;
   const from = task.snoozed_from ?? task.reminder_at ?? undefined;
   const at = new Date();
   if (until === 'snooze') at.setHours(at.getHours() + 1);
@@ -582,11 +597,11 @@ export async function initNotificationListeners(): Promise<void> {
     // and check_desktop_notification_setting's own comment.
     await requestPermission();
     const { listen } = await import('@tauri-apps/api/event');
-    await listen<[string, string]>('notification-action', (event) => {
-      const [actionId, taskId] = event.payload;
+    await listen<[string, string, string]>('notification-action', (event) => {
+      const [actionId, taskId, due] = event.payload;
       if (!taskId) return;
-      if (actionId === 'done') completeTaskFromNotification(taskId).catch(() => notificationActionError.set('Could not mark that task done. Please try again.'));
-      else if (actionId === 'snooze' || actionId === 'tomorrow') putOffFromNotification(taskId, actionId).catch(() => notificationActionError.set('Could not snooze that reminder. Please try again.'));
+      if (actionId === 'done') completeTaskFromNotification(taskId, due).catch(() => notificationActionError.set('Could not mark that task done. Please try again.'));
+      else if (actionId === 'snooze' || actionId === 'tomorrow') putOffFromNotification(taskId, actionId, due).catch(() => notificationActionError.set('Could not snooze that reminder. Please try again.'));
       else {
         // bare click (no action button) -- lib.rs emits '' for this case.
         // Windows brings no window forward on a toast click by itself, so
@@ -603,14 +618,16 @@ export async function initNotificationListeners(): Promise<void> {
   permissionState.set(displayState(perm.display));
   await checkExactAlarmPermission();
   await ensureNativeSetup();
+  // Alarms already set carry the titles from before.
+  window.addEventListener(APP_LOCK_CHANGED, () => { rescheduleAll().catch(() => {}); });
   // Back from the system settings (or anywhere): either grant may have
   // changed. A new exact-alarm state re-arms every reminder with it.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) recheckGrants().catch(() => {}); });
   LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
-    const taskId = (action.notification.extra as { taskId?: string } | undefined)?.taskId;
+    const { taskId, due } = (action.notification.extra ?? {}) as { taskId?: string; due?: string | null };
     if (!taskId) return;
-    if (action.actionId === 'done') completeTaskFromNotification(taskId).catch(() => notificationActionError.set('Could not mark that task done. Please try again.'));
-    else if (action.actionId === 'snooze' || action.actionId === 'tomorrow') putOffFromNotification(taskId, action.actionId).catch(() => notificationActionError.set('Could not snooze that reminder. Please try again.'));
+    if (action.actionId === 'done') completeTaskFromNotification(taskId, due).catch(() => notificationActionError.set('Could not mark that task done. Please try again.'));
+    else if (action.actionId === 'snooze' || action.actionId === 'tomorrow') putOffFromNotification(taskId, action.actionId, due).catch(() => notificationActionError.set('Could not snooze that reminder. Please try again.'));
     else pendingOpenTaskId.set(taskId); // 'tap' (default open) — anything else falls through to opening the task
   });
 }

@@ -102,6 +102,8 @@ function mkData(extra: Partial<Data> = {}): Data {
     totalTasks: 0, completedLast7Days: 0, busiestProjectName: null,
     ...extra,
     pinnedAll: extra.pinnedAll ?? extra.pinnedTasks ?? [],
+    todayOpenCount: extra.todayOpenCount ?? extra.todayTasks?.length ?? 0,
+    overdueCount: extra.overdueCount ?? extra.overdueTasks?.length ?? 0,
   } as Data;
 }
 
@@ -247,6 +249,14 @@ describe('DashboardView task sections', () => {
 
     expect(sectionRows(container, 'Today').titles).toEqual(['Pinned and due', 'Just pinned']);
     expect(sectionRows(container, 'Overdue').titles).toEqual(['Pinned and late']);
+  });
+
+  it('shows the real totals, not the length of the lists cut to ten', async () => {
+    const ten = (due: string) => Array.from({ length: 10 }, (_, i) => mkTask(`task:${due}${i}`, { due_date: due }));
+    const { container } = await renderDash(mkData({ todayTasks: ten(TODAY), overdueTasks: ten('2026-03-01'), todayOpenCount: 14, overdueCount: 67 }), {});
+    expect(container.querySelector('.dash-day')!.textContent).toBe('14 tasks due today and 67 overdue.');
+    expect([...container.querySelectorAll('.col-tasks .section-count')].map(e => e.textContent)).toEqual(['14', '67']);
+    expect([...container.querySelectorAll('.view-all')].map(e => e.textContent)).toEqual(['View all 14 in Agenda', 'View all 67 in Agenda']);
   });
 
   it('caps Today at six rows and links the rest to Agenda', async () => {

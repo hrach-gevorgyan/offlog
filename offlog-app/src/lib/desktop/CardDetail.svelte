@@ -4,12 +4,13 @@
   import { fade, scale } from 'svelte/transition';
   import { scrimIn, scrimOut, centredIn, centredOut, exitMs } from '../motion';
   import type { TaskDoc, ProjectDoc, CustomFieldDef } from '../types';
-  import { updateTask, deleteTask, getAllTags, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, getCustomFieldDefs, findTasksByTitleInProject, findSimilarNotes, getRelatedTasks, searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, getBlockingTasks, linkBlockedBy, unlinkBlockedBy, moveTaskToProject } from '../db';
+  import { saveTaskEdits, deleteTask, getAllTags, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, getCustomFieldDefs, findTasksByTitleInProject, findSimilarNotes, getRelatedTasks, searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, getBlockingTasks, linkBlockedBy, unlinkBlockedBy, moveTaskToProject } from '../db';
   import { reloadTasks, showError } from '../store';
   import { confirmAction } from '../confirm';
   import { closeOnBack, isTopLayer, releaseLayer } from '../modalStack';
   import { holdModal } from '../modalHold';
   import { trapFocus } from '../focusTrap';
+  import { keepOnLeave } from '../openEdits';
   import { localDateStr } from '../utils';
   import { hapticToggle } from '../haptics';
   import ActionsMenu from './carddetail/ActionsMenu.svelte';
@@ -59,12 +60,23 @@
   // even if it was switched on after this modal opened.
   // Every way out keeps what was typed, as on the phone. Done, ×, Escape and
   // the scrim go through finish(), which stays open if a write fails; a back
-  // gesture closes straight away, so the close itself saves. Delete, archive,
-  // duplicate and skip set `leaving` first: their edits are not wanted. A back
-  // gesture while finish() is still saving leaves that save to finish (`saving`),
-  // or the edit is written twice.
+  // gesture closes straight away, so the close itself saves. Archive, duplicate,
+  // move and skip save first and then set `leaving`; Delete only sets it: its
+  // edits are not wanted. A back gesture while finish() is still saving leaves
+  // that save to finish (`saving`), or the edit is written twice.
   let leaving = false;
-  const saveOnTheWay = () => { if (!leaving && !saving) persist().then(reportErrors, () => reportErrors(['Could not save the task. Please try again.'])); };
+  const saveOnTheWay = () => { if (!leaving && !saving) afterKept(persist).then(reportErrors, () => reportErrors(['Could not save the task. Please try again.'])); };
+  // Leaving the window saves the typing and stays open (openEdits.ts).
+  let keeping: Promise<unknown> = Promise.resolve();
+  function afterKept<T>(job: () => Promise<T>): Promise<T> {
+    const run = keeping.then(job);
+    keeping = run.catch(() => {});
+    return run;
+  }
+  onDestroy(keepOnLeave(quitting => {
+    if (leaving || saving) return keeping;
+    return afterKept(() => persist(quitting ? 'all' : 'typed')).then(reportErrors);
+  }));
   const layer = closeOnBack(() => {
     saveOnTheWay();
     __introReady = false;
@@ -410,26 +422,34 @@
     }
   }
 
-  async function persist(): Promise<string[]> {
-    // Typed but not entered yet.
-    addChecklistItem();
-    await fieldRows?.addTag();
-    await draft.job;
-    const errors: string[] = [
-      ...await draft.flush(),
-      ...await flushRelated(),
-      ...await flushBlockedBy(),
-    ];
+  // The values last written or opened with; edits are told from these.
+  let base: TaskDoc = task;
+  // 'typed' is a save with the editor still open: it leaves out what is not
+  // final until the task is closed -- a half-entered step or tag, a removed
+  // file, links, and the status, which can finish a repeating task.
+  async function persist(what: 'all' | 'typed' | 'all but status' = 'all'): Promise<string[]> {
+    const errors: string[] = [];
+    if (what !== 'typed') {
+      // Typed but not entered yet.
+      addChecklistItem();
+      await fieldRows?.addTag();
+      await draft.job;
+      errors.push(
+        ...await draft.flush(),
+        ...await flushRelated(),
+        ...await flushBlockedBy(),
+      );
+    }
     try {
       const edited: Partial<TaskDoc> = {
         // A cleared title keeps the old one, as on the phone: a task with no
         // name has nothing to show on its card.
-        title: title.trim() ? title : task.title, body,
+        title: title.trim() ? title : base.title, body,
         priority: priority as 1 | 2 | 3,
         due_date: due_date || null,
         // The input drops seconds; untouched, it must not count as an edit.
         reminder_at: reminder_at === reminderAtOpen ? task.reminder_at : reminder_at ? new Date(reminder_at).toISOString() : null,
-        column_id, tags, pinned, remindOnDue,
+        ...(what === 'all' ? { column_id } : {}), tags, pinned, remindOnDue,
         custom_values: customValues, checklist, recurrence,
         recurrenceInterval: recurrence ? recurrenceInterval : undefined,
         recurrenceWeekdaysOnly: recurrence === 'daily' ? recurrenceWeekdaysOnly : undefined,
@@ -437,30 +457,43 @@
       // Only what was edited here: a field written back unchanged from the
       // moment the card opened would undo a change made meanwhile (a
       // notification's Done or Snooze, a cleared reminder, a synced edit).
-      const before: Partial<Record<keyof TaskDoc, unknown>> = task;
+      const before: Partial<Record<keyof TaskDoc, unknown>> = base;
       // The editor holds false / [] / {} where the doc may have nothing at all.
       const blank = (v: unknown) => v == null || v === false || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v as object).length);
       const same = (a: unknown, b: unknown) => (blank(a) && blank(b)) || JSON.stringify(a) === JSON.stringify(b);
       const changes = Object.fromEntries(
         Object.entries(edited).filter(([k, v]) => !same(v, before[k as keyof TaskDoc])),
       ) as Partial<TaskDoc>;
-      if (Object.keys(changes).length) await updateTask(task._id!, changes);
+      if (Object.keys(changes).length) {
+        const saved = await saveTaskEdits(task._id!, base, changes, project);
+        base = { ...base, ...changes };
+        if (saved?.deleted && !task.deleted && !toldDeleted) {
+          toldDeleted = true;
+          showError('This task was deleted on another device. Your changes are in the Recycle bin copy.');
+        }
+      } else if (what === 'typed') return errors;
     } catch (e) {
       errors.push('Could not save the rest of the task. Please try again.');
     }
     await reloadTasks();
     return errors;
   }
+  let toldDeleted = false;
 
   function reportErrors(errors: string[]) {
     if (errors.length) showError(errors.length === 1 ? errors[0] : `${errors.length} things didn't save: ${errors.join(' ')}`);
   }
 
+  async function saveFirst(what: 'all' | 'all but status' = 'all'): Promise<string[]> {
+    saving = true;
+    try { return await afterKept(() => persist(what)); }
+    catch { return ['Could not save the task. Please try again.']; }
+    finally { saving = false; }
+  }
+
   async function finish() {
     if (saving || leaving) return;
-    saving = true;
-    const errors = await persist();
-    saving = false;
+    const errors = await saveFirst();
     // Stays open so the user can see and fix what failed.
     if (errors.length) { reportErrors(errors); return; }
     leaving = true;
@@ -479,8 +512,12 @@
     }
   }
 
+  // Saves the edits first, so they are there when it is restored.
   async function archive() {
-    const id = task._id!, title = task.title;
+    if (saving || leaving) return;
+    const errors = await saveFirst();
+    if (errors.length) { reportErrors(errors); return; }
+    const id = task._id!, name = base.title;
     try {
       await archiveTask(id);
       await reloadTasks();
@@ -490,7 +527,7 @@
       showError('Could not archive task. Please try again.');
       return;
     }
-    offerUndo(`archive:${id}`, `Archived "${shortTitle(title)}"`, async () => { await unarchiveTask(id); await reloadTasks(); });
+    offerUndo(`archive:${id}`, `Archived "${shortTitle(name)}"`, async () => { await unarchiveTask(id); await reloadTasks(); });
   }
 
   // An archived task reached from search: it can be put back where it was.
@@ -508,9 +545,7 @@
   // Saves the edits first, so the copy is what the editor shows.
   async function duplicate() {
     if (saving || leaving) return;
-    saving = true;
-    const errors = await persist();
-    saving = false;
+    const errors = await saveFirst();
     if (errors.length) { reportErrors(errors); return; }
     try {
       await duplicateTask(task._id!);
@@ -525,9 +560,7 @@
   // Saves the edits first, so they go along to the new project.
   async function moveToProject(target: ProjectDoc) {
     if (saving || leaving || target._id === project._id) return;
-    saving = true;
-    const errors = await persist();
-    saving = false;
+    const errors = await saveFirst();
     if (errors.length) { reportErrors(errors); return; }
     const id = task._id!;
     let was: Awaited<ReturnType<typeof moveTaskToProject>>;
@@ -549,13 +582,18 @@
   // Closes afterward (same as archive/
   // duplicate/delete above) rather than patching local state, since the
   // task's due date/checklist just changed underneath this open editor.
+  // Saves the edits first, but not a status of done: finishing would skip twice.
   async function skipToNext() {
+    if (saving || leaving) return;
+    const errors = await saveFirst(column_id === project.columns.at(-1)?.id ? 'all but status' : 'all');
+    if (errors.length) { reportErrors(errors); return; }
+    leaving = true;
     try {
       await skipRecurrence(task._id!);
       await reloadTasks();
-      leaving = true;
       requestClose();
     } catch (e) {
+      leaving = false;
       showError('Could not skip to the next occurrence. Please try again.');
     }
   }

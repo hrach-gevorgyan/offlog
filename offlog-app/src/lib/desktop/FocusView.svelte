@@ -6,7 +6,7 @@
   import { PRIORITY_COLOR as PRIO_COLOR, PRIORITY_LABEL as PRIO_LABEL } from '../constants';
   import CardDetail from './CardDetail.svelte';
   import type { TaskDoc, ProjectDoc } from '../types';
-  import { completionSnapshot } from '../completion';
+  import { completionSnapshot, finishOnce } from '../completion';
   import { hapticToggle } from '../haptics';
   import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, FOCUS_CHANGED, type FocusLock } from '../focusLock';
   import { onNewDay } from '../today';
@@ -181,7 +181,8 @@
   // Falls back to the project's first column when that memory is gone.
   let doneFromCol: Record<string, string> = {};
 
-  async function markDone(t: TaskDoc) {
+  const markDone = (t: TaskDoc) => finishOnce(t, () => writeDone(t));
+  async function writeDone(t: TaskDoc) {
     if (repeatDoneToday(t)) return; // again would finish the next one
     const proj = $projects.find(p => p._id === t.project_id);
     if (!proj) return;

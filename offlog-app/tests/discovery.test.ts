@@ -53,7 +53,7 @@ vi.mock('../src/lib/db', () => ({
 }));
 
 import { ZeroConf } from 'capacitor-zeroconf';
-import { pairWithHost, pairFromQr, scanForHosts, stopScan, isScanning, discoveredHosts, type DiscoveredHost } from '../src/lib/discovery';
+import { pairWithHost, pairFromQr, scanForHosts, stopScan, isScanning, discoveredHosts, type DiscoveredHost, hostProof } from '../src/lib/discovery';
 import { normalizePairingCode, isPairingCodeComplete, formatPairingCode } from '../src/lib/pairingCode';
 
 const host: DiscoveredHost = { name: 'PC', url: '', uuid: 'test-uuid', address: '127.0.0.1', pairingPort: 5000 };
@@ -254,5 +254,13 @@ describe('scanForHosts', () => {
     await scanForHosts();
     expect(get(isScanning)).toBe(false);
     expect(showError).toHaveBeenCalledWith('Could not search the network for your PC. Check that Wi-Fi is on and try again.');
+  });
+});
+
+describe('hostProof', () => {
+  // pairing.rs pins the same value; one side drifting would stop a paired
+  // phone from following its PC to a new address.
+  it('matches the PC\'s, byte for byte', async () => {
+    expect(await hostProof('c3luYy1rZXk=', FIXTURE.nonceB64, '192.168.1.20:25984')).toBe('1UGra+715I2xr7vlI+GmO8inSqQJUENC4AYdYEe8jY0=');
   });
 });

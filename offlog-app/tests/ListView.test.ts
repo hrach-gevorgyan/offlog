@@ -76,6 +76,8 @@ function mkProject(columns = COLUMNS): ProjectDoc {
   };
 }
 
+// A finished repeating task takes no second click for a moment (finishOnce),
+// so tests that finish one give it an id of its own.
 // A recurring task: completing it rewrites due_date/reminder_at/checklist
 // in the same write, which is what makes undo more than a column revert.
 function mkTask(extra: Partial<TaskDoc> = {}): TaskDoc {
@@ -128,7 +130,7 @@ describe('ListView mark done', () => {
   // that does not exist, which checkIntegrity later flags as invalid_column.
   it('refuses to mark done when the project has no statuses', async () => {
     const noCols = mkProject([]);
-    const { container } = render(ListView, { project: noCols, tasks: [mkTask()] });
+    const { container } = render(ListView, { project: noCols, tasks: [mkTask({ _id: 'task:none' })] });
 
     await fireEvent.click(doneCircle(container));
 
@@ -138,7 +140,7 @@ describe('ListView mark done', () => {
 
   it('surfaces an error and offers no undo when the write fails', async () => {
     updateTask.mockRejectedValueOnce(new Error('write failed'));
-    const { container } = render(ListView, { project: mkProject(), tasks: [mkTask()] });
+    const { container } = render(ListView, { project: mkProject(), tasks: [mkTask({ _id: 'task:fails' })] });
 
     await fireEvent.click(doneCircle(container));
 
@@ -277,7 +279,7 @@ describe('ListView mount', () => {
 
 describe('ListView mark-done undo', () => {
   it('restores due_date, reminder_at and checklist, not just the status', async () => {
-    const task = mkTask();
+    const task = mkTask({ _id: 'task:undo' });
     const { container } = render(ListView, { project: mkProject(), tasks: [task] });
 
     await fireEvent.click(doneCircle(container));
@@ -292,7 +294,7 @@ describe('ListView mark-done undo', () => {
 
     // A recurring completion rewrites all four fields in one write, so an
     // undo that only reverted column_id would leave the rest stuck.
-    expect(updateTask).toHaveBeenCalledWith('task:1', {
+    expect(updateTask).toHaveBeenCalledWith('task:undo', {
       column_id: 'col:todo',
       due_date: '2026-03-01',
       reminder_at: '2026-03-01T09:00:00.000Z',
@@ -301,7 +303,7 @@ describe('ListView mark-done undo', () => {
   });
 
   it('reports a failed undo instead of silently dropping it', async () => {
-    const { container } = render(ListView, { project: mkProject(), tasks: [mkTask()] });
+    const { container } = render(ListView, { project: mkProject(), tasks: [mkTask({ _id: 'task:undo2' })] });
 
     await fireEvent.click(doneCircle(container));
     const undo = await waitFor(() => {

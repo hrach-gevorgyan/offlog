@@ -6,6 +6,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { getProjectNote, putProjectNote, subscribe } from '../db';
   import { showError } from '../store';
+  import { keepOnLeave } from '../openEdits';
   import type MarkdownEditor from './MarkdownEditor.svelte';
 
   interface Props {
@@ -55,12 +56,10 @@
     }
   }
 
-  function onHide() { if (document.hidden) flush(); }
   onMount(() => {
     load();
-    document.addEventListener('visibilitychange', onHide);
-    const unsub = subscribe(load);
-    return () => { unsub(); document.removeEventListener('visibilitychange', onHide); };
+    const unsub = subscribe(load), release = keepOnLeave(flush);
+    return () => { unsub(); release(); };
   });
   onDestroy(flush);
   // Each save is a History entry, so after a pause in typing, not each key.

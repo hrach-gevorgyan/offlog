@@ -12,7 +12,7 @@
   import { getWeekStartsMonday, WEEK_START_CHANGED } from '../../config';
   import CardDetail from './CardDetail.svelte';
   import type { TaskDoc, ProjectDoc } from '../types';
-  import { completionSnapshot } from '../completion';
+  import { completionSnapshot, finishOnce } from '../completion';
   import { hapticToggle } from '../haptics';
   import { offerUndo, shortTitle } from '../undoToast';
   import { movableToToday, moveAllToToday, completable, completeAll, undoBulk, BULK_TEXT, type BulkResult } from '../shared/overdueActions';
@@ -185,7 +185,8 @@
   const moveAllOverdue = () => runAll('move', movableOverdue.length, () => moveAllToToday(movableOverdue, today));
   const finishAllOverdue = () => runAll('complete', finishableOverdue.length, () => completeAll(finishableOverdue, $projects));
 
-  async function markDone(t: DueTask) {
+  const markDone = (t: DueTask) => finishOnce(t, () => writeDone(t));
+  async function writeDone(t: DueTask) {
     const proj = $projects.find(p => p._id === t.project_id);
     if (!proj) return;
     const lastCol = proj.columns.at(-1)?.id;
