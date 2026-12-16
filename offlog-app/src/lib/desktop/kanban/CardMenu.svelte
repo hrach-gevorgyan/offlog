@@ -4,7 +4,7 @@
   import { ICON } from '../../shared/iconPaths';
   import type { Column, TaskDoc } from '../../types';
   import PinStar from '../PinStar.svelte';
-  import { togglePin, archiveCard, duplicateCard, moveCard, deleteCard } from './cardActions';
+  import { togglePin, archiveCard, duplicateCard, moveCard, stepCard, deleteCard } from './cardActions';
 
   // A card's "⋯" quick-actions menu. Sits beside the card, not inside it
   // (see CardList). Open state and click-outside live on the Board, which
@@ -15,16 +15,28 @@
     open: boolean;
     /** The cards a status shows, so "Move to" appends after them. */
     tasksIn: (colId: string) => TaskDoc[];
+    /** The position one place up or down, or null at that end. */
+    stepPos: (task: TaskDoc, dir: -1 | 1) => number | null;
     triggerEl?: HTMLButtonElement | null;
     panelEl?: HTMLDivElement | null;
     ontoggle: () => void;
     onclose: () => void;
     onkey: (e: KeyboardEvent) => void;
   }
-  let { task, columns, open, tasksIn, triggerEl = $bindable(), panelEl = $bindable(), ontoggle, onclose, onkey }: Props = $props();
+  let { task, columns, open, tasksIn, stepPos, triggerEl = $bindable(), panelEl = $bindable(), ontoggle, onclose, onkey }: Props = $props();
+
+  let wrap = $state<HTMLElement>();
+  let up = $derived(open ? stepPos(task, -1) : null), down = $derived(open ? stepPos(task, 1) : null);
+  // Choosing removes the menu that had the focus; it goes back to the ⋯, and
+  // again after a move, which takes the card out of the page and back.
+  const refocus = () => wrap?.querySelector<HTMLElement>('.card-menu-trigger')?.focus();
+  function choose(act: () => unknown) { refocus(); onclose(); return act(); }
+  async function step(position: number) {
+    if (await choose(() => stepCard(task, position))) refocus();
+  }
 </script>
 
-<div class="card-menu-wrap">
+<div class="card-menu-wrap" bind:this={wrap}>
   <button
     type="button"
     class="card-menu-trigger"
@@ -38,29 +50,41 @@
   {#if open}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="card-menu glass pop" bind:this={panelEl} onclick={(e) => e.stopPropagation()} onkeydown={(e) => { onkey(e); e.stopPropagation(); }} in:fly={popIn} out:fly={popOut}>
-      <button type="button" class="card-menu-item" onclick={() => { onclose(); togglePin(task); }}>
+      <button type="button" class="card-menu-item" onclick={() => choose(() => togglePin(task))}>
         <PinStar size={12} filled={task.pinned} stroked />
         {task.pinned ? 'Unpin' : 'Pin to top'}
       </button>
-      <button type="button" class="card-menu-item" onclick={() => { onclose(); archiveCard(task); }}>
+      <button type="button" class="card-menu-item" onclick={() => choose(() => archiveCard(task))}>
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.archive}</svg>
         Archive
       </button>
-      <button type="button" class="card-menu-item" onclick={() => { onclose(); duplicateCard(task); }}>
+      <button type="button" class="card-menu-item" onclick={() => choose(() => duplicateCard(task))}>
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.copy}</svg>
         Duplicate
       </button>
+      {#if up !== null}
+        <button type="button" class="card-menu-item" onclick={() => step(up ?? 0)}>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          Move up
+        </button>
+      {/if}
+      {#if down !== null}
+        <button type="button" class="card-menu-item" onclick={() => step(down ?? 0)}>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+          Move down
+        </button>
+      {/if}
       {#if columns.length > 1}
         <div class="card-menu-divider"></div>
         <div class="card-menu-label">Move to</div>
         {#each columns.filter(c => c.id !== task.column_id) as col (col.id)}
-          <button type="button" class="card-menu-item card-menu-move" onclick={() => { onclose(); moveCard(task, col.id, tasksIn(col.id)); }}>
+          <button type="button" class="card-menu-item card-menu-move" onclick={() => choose(() => moveCard(task, col.id, tasksIn(col.id), columns))}>
             {col.name}
           </button>
         {/each}
       {/if}
       <div class="card-menu-divider"></div>
-      <button type="button" class="card-menu-item card-menu-item-danger" onclick={() => { onclose(); deleteCard(task); }}>
+      <button type="button" class="card-menu-item card-menu-item-danger" onclick={() => choose(() => deleteCard(task))}>
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
         Delete
       </button>

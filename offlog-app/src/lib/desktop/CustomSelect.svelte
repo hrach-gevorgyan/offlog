@@ -34,6 +34,7 @@
     onchange
   }: Props = $props();
 
+  const uid = $props.id();
   let open = $state(false);
   let triggerEl = $state<HTMLButtonElement>()!;
   let panelEl = $state<HTMLDivElement>()!;
@@ -58,7 +59,13 @@
     highlighted = Math.max(0, options.findIndex(o => o.value === value));
     await tick();
     panelEl?.focus();
+    showHighlighted();
   }
+  function highlight(i: number) {
+    highlighted = Math.max(0, Math.min(i, options.length - 1));
+    tick().then(showHighlighted);
+  }
+  const showHighlighted = () => panelEl?.querySelector('.highlighted')?.scrollIntoView?.({ block: 'nearest' });
   function close() { open = false; triggerEl?.focus(); }
   function toggle() { if (open) close(); else openPanel(); }
 
@@ -77,9 +84,11 @@
 
   function onPanelKey(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); highlighted = Math.min(highlighted + 1, options.length - 1); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); highlighted = Math.max(highlighted - 1, 0); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (options[highlighted]) choose(options[highlighted]); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); highlight(highlighted + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); highlight(highlighted - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); highlight(0); }
+    else if (e.key === 'End') { e.preventDefault(); highlight(options.length - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (options[highlighted]) choose(options[highlighted]); }
     else if (e.key === 'Tab') { close(); }
   }
 
@@ -113,7 +122,7 @@
   </button>
 
   {#if open}
-    <div class="cs-panel glass pop" class:placement-up={placement === 'up'} bind:this={panelEl} role="listbox" tabindex="-1" onkeydown={onPanelKey} in:fly={popIn} out:fly={popOut}>
+    <div class="cs-panel glass pop" class:placement-up={placement === 'up'} bind:this={panelEl} role="listbox" tabindex="-1" aria-label={ariaLabel ?? placeholder} aria-activedescendant={options[highlighted] ? `${uid}-${highlighted}` : undefined} onkeydown={onPanelKey} in:fly={popIn} out:fly={popOut}>
       {#each grouped as [group, opts] (group)}
         {#if group}<div class="cs-group-label">{group}</div>{/if}
         {#each opts as o (o.value)}
@@ -124,6 +133,8 @@
             class:selected={o.value === value}
             class:highlighted={idx === highlighted}
             role="option"
+            id="{uid}-{idx}"
+            tabindex="-1"
             aria-selected={o.value === value}
             onclick={() => choose(o)}
             onmouseenter={() => highlighted = idx}
@@ -171,7 +182,9 @@
     display: block; width: 100%; text-align: left; background: none; border: none; cursor: pointer;
     padding: .4rem .55rem; border-radius: var(--r-s); font-size: var(--fs-m); color: var(--text);
   }
+  .cs-panel:focus-visible { outline: none; }
   .cs-option.highlighted { background: var(--hover); }
+  .cs-panel:focus-visible .cs-option.highlighted { box-shadow: inset 0 0 0 1.5px var(--accent); }
   .cs-option.selected { background: var(--sel-fill); color: var(--text); font-weight: 600; }
   .cs-option.selected.highlighted { background: color-mix(in srgb, var(--text) 12%, transparent); }
 </style>

@@ -2,7 +2,7 @@
 // rewrites the project's tasks through the task layer is in projectCascade.ts,
 // so this module never imports tasks.ts (which reads projects from here).
 import type { ProjectDoc, Column } from '../../types';
-import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, bulkWrite } from '../core';
+import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, bulkWrite, queueTaskWrite } from '../core';
 
 export async function getProjects(spaceId?: string): Promise<ProjectDoc[]> {
   const r = await db.allDocs<ProjectDoc>({ startkey: 'project:', endkey: 'project:￰', include_docs: true });
@@ -49,7 +49,13 @@ export async function createProject(spaceId: string, name: string): Promise<Proj
 // `changes` may be a function of the doc as just read, so a change derived
 // from the current value (a status list) is computed from the revision it
 // writes over, never from a copy read earlier that a sync may have replaced.
-export async function updateProject(id: string, changesOrFn: Partial<ProjectDoc> | ((doc: ProjectDoc) => Partial<ProjectDoc>)): Promise<ProjectDoc> {
+type ProjectChanges = Partial<ProjectDoc> | ((doc: ProjectDoc) => Partial<ProjectDoc>);
+// One write at a time, as for a task: a status renamed right before the view
+// is switched would otherwise conflict with the view being remembered.
+export function updateProject(id: string, changesOrFn: ProjectChanges): Promise<ProjectDoc> {
+  return queueTaskWrite(id, () => updateProjectImpl(id, changesOrFn));
+}
+async function updateProjectImpl(id: string, changesOrFn: ProjectChanges): Promise<ProjectDoc> {
   const doc = await db.get<ProjectDoc>(id);
   const changes = typeof changesOrFn === 'function' ? changesOrFn(doc) : changesOrFn;
   const updated = { ...doc, ...changes, updated_at: now(), source: currentSource() };

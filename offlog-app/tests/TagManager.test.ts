@@ -33,6 +33,7 @@ vi.mock('../src/lib/confirm', () => ({
 }));
 
 import TagManager from '../src/lib/desktop/TagManager.svelte';
+import { runUndo } from '../src/lib/undoToast';
 
 const TAGS = [{ tag: 'urgent', count: 3 }, { tag: 'home', count: 1 }];
 
@@ -75,6 +76,7 @@ describe('TagManager rename', () => {
     expect(renameTag).toHaveBeenCalledWith('urgent', 'do-now');
     expect(reloadTasks).toHaveBeenCalled();
     expect(showError).not.toHaveBeenCalled();
+    await waitFor(async () => { await runUndo('tag:do-now'); expect(renameTag).toHaveBeenLastCalledWith('do-now', 'urgent'); });
   });
 
   it('renames on blur too', async () => {
@@ -95,6 +97,10 @@ describe('TagManager rename', () => {
 
     await waitFor(() => expect(renameTag).toHaveBeenCalledWith('urgent', 'home'));
     expect(String(confirmAction.mock.calls[0][0])).toContain('Merge');
+    // Two tags that became one can't be told apart again.
+    await new Promise(r => setTimeout(r, 20));
+    await runUndo('tag:home');
+    expect(renameTag).toHaveBeenCalledTimes(1);
   });
 
   it('does not merge when the confirmation is declined', async () => {

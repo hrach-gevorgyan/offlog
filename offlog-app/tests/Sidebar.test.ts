@@ -57,6 +57,7 @@ import {
   activeSpaceId, activeProjectId, showError,
 } from '../src/lib/store';
 import Sidebar from '../src/lib/desktop/Sidebar.svelte';
+import { runUndo } from '../src/lib/undoToast';
 
 function mkSpace(overrides: Partial<SpaceDoc> = {}): SpaceDoc {
   return {
@@ -186,6 +187,11 @@ describe('Sidebar project rename and move', () => {
     await fireEvent.click(getByText('Save'));
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith('project:1', { space_id: 'space:home', position: 5 }));
     expect(get(activeSpaceId)).toBe('space:home');
+    await waitFor(async () => {
+      await runUndo('project:project:1');
+      expect(updateProject).toHaveBeenLastCalledWith('project:1', expect.objectContaining({ name: 'Alpha', space_id: 'space:work' }));
+    });
+    expect(get(activeSpaceId)).toBe('space:work');
   });
 
   it('a failed edit surfaces an error', async () => {

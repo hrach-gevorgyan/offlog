@@ -38,6 +38,7 @@ vi.mock('../src/lib/modalStack', () => ({
 }));
 
 import SpaceManager from '../src/lib/desktop/SpaceManager.svelte';
+import { runUndo } from '../src/lib/undoToast';
 
 function mkSpace(overrides: Partial<SpaceDoc> = {}): SpaceDoc {
   return {
@@ -119,6 +120,9 @@ describe('SpaceManager rename', () => {
     await fireEvent.keyDown(input, { key: 'Enter' });
 
     await waitFor(() => expect(updateSpace).toHaveBeenCalledWith('space:work', { name: 'Renamed' }));
+    await new Promise(r => setTimeout(r));
+    await runUndo('space:space:work');
+    expect(updateSpace).toHaveBeenLastCalledWith('space:work', { name: 'Work' });
   });
 
   it('writes nothing when the name is unchanged or blanked', async () => {

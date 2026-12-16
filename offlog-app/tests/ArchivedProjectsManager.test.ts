@@ -44,6 +44,7 @@ vi.mock('../src/lib/modalStack', () => ({
 import { activeProjectId } from '../src/lib/store';
 import { get } from 'svelte/store';
 import ArchivedProjectsManager from '../src/lib/desktop/ArchivedProjectsManager.svelte';
+import { runUndo, undoToasts } from '../src/lib/undoToast';
 
 function mkProject(overrides: Partial<ProjectDoc> = {}): ProjectDoc {
   return {
@@ -163,6 +164,10 @@ describe('ArchivedProjectsManager archive', () => {
 
     await waitFor(() => expect(archiveProject).toHaveBeenCalledWith('project:live'));
     expect(get(activeProjectId)).toBe('');
+    await waitFor(() => expect(get(undoToasts).map(t => t.key)).toContain('archive-project:project:live'));
+    await runUndo('archive-project:project:live');
+    expect(unarchiveProject).toHaveBeenCalledWith('project:live');
+    await waitFor(() => expect(get(activeProjectId)).toBe('project:live'));
   });
 
   it('leaves activeProjectId alone when archiving a project that is not the open one', async () => {

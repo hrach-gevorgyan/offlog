@@ -2,12 +2,33 @@
   import { fly } from 'svelte/transition';
   import { toastIn, toastOut, snackIn, snackOut } from '../motion';
   import { errorToast } from '../store';
-  import { undoToasts, dismissUndo, runUndo, holdUndo, releaseUndo } from '../undoToast';
+  import { tick } from 'svelte';
+  import { watch } from '../watch.svelte';
+  import { undoToasts, dismissUndo, runUndo, holdUndo, releaseUndo, setKeyboardInUse } from '../undoToast';
   import { isPhone } from '../phone/nav';
 
   // The error toast on both shells and the desktop's Undo toasts (the phone
   // shows its Undo in its own snackbar). On the phone errors drop in from the
   // top, clear of the + button and the navigation bar.
+
+  // Screen readers announce only text that changes in a region already there,
+  // so this one stays; the toasts come and go.
+  let newest = $derived($undoToasts[0]);
+  let keyboard = false, seen = '';
+  function using(k: boolean) { keyboard = k; setKeyboardInUse(k); }
+  // Deleting with the keyboard removes what had the focus. It goes to Undo
+  // rather than the top of the page, once the closing menu or dialog has
+  // given it back. Never for the mouse: focus would hold the toast open.
+  watch(() => newest, async () => {
+    const key = newest?.key ?? '';
+    if (key === seen) return;
+    seen = key;
+    if (!key || !keyboard) return;
+    await tick();
+    setTimeout(() => {
+      if (seen === key && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>('.toast-undo')?.focus();
+    }, 350);
+  });
   const phoneErrIn = { y: -16, get duration() { return snackIn.duration; }, easing: snackIn.easing };
   const phoneErrOut = { y: -16, get duration() { return snackOut.duration; }, easing: snackOut.easing };
 </script>
@@ -20,10 +41,12 @@
   {/if}
 {/if}
 
+<svelte:window onkeydowncapture={() => using(true)} onpointerdowncapture={() => using(false)} />
+<div class="announce" role="status">{newest ? `${newest.msg}. Undo is available.` : ''}</div>
 {#if $undoToasts.length}
   <div class="toast-stack">
     {#each $undoToasts as t (t.key)}
-      <div class="toast glass" role="status" onmouseenter={() => holdUndo(t.key, 'pointer')} onmouseleave={() => releaseUndo(t.key, 'pointer')} onfocusin={() => holdUndo(t.key, 'focus')} onfocusout={() => releaseUndo(t.key, 'focus')} in:toastIn out:toastOut>
+      <div class="toast glass" role="group" aria-label="Undo" onmouseenter={() => holdUndo(t.key, 'pointer')} onmouseleave={() => releaseUndo(t.key, 'pointer')} onfocusin={() => holdUndo(t.key, 'focus')} onfocusout={() => releaseUndo(t.key, 'focus')} in:toastIn out:toastOut>
         <span class="toast-msg">{t.msg}</span>
         <button class="toast-undo" onclick={() => runUndo(t.key)}>Undo</button>
         <button class="toast-close" onclick={() => dismissUndo(t.key)} aria-label="Dismiss">✕</button>
@@ -33,6 +56,7 @@
 {/if}
 
 <style>
+  .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .error-toast {
     position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
     /* --on-accent, not hardcoded #fff — --danger is a light red-pink in

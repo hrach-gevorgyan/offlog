@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { ICON } from '../../shared/iconPaths';
   import type { ProjectDoc, TaskDoc, CustomFieldDef } from '../../types';
   import type { CustomFieldFilter } from '../../utils';
@@ -27,12 +28,13 @@
     ontoggleselection: () => void;
     ontogglepinned: () => void;
     ontogglecol: (key: ColKey) => void;
+    onreorder: (order: ColKey[]) => void;
   }
   let {
     project, tasks, allTags, customFields,
     search = $bindable(), filterCol = $bindable(), filterPrio = $bindable(), filterTag = $bindable(), customFieldFilters = $bindable(),
     showArchived = $bindable(), archivedCount, selectionMode, pinnedFirst, cols, colOrder, colLabel, searchWidth, searchEl = $bindable(),
-    ontoggleselection, ontogglepinned, ontogglecol
+    ontoggleselection, ontogglepinned, ontogglecol, onreorder
   }: Props = $props();
 
   let showColMenu = $state(false);
@@ -44,6 +46,15 @@
       colMenuPos = { top: r.bottom + 6, left: Math.max(8, Math.min(r.right - menuWidth, window.innerWidth - menuWidth - 8)) };
     }
     showColMenu = !showColMenu;
+  }
+
+  // The same order as dragging a column's header, without the drag.
+  async function moveCol(e: MouseEvent, i: number, dir: -1 | 1) {
+    const btn = e.currentTarget as HTMLButtonElement, next = [...colOrder];
+    [next[i], next[i + dir]] = [next[i + dir], next[i]];
+    onreorder(next);
+    await tick();
+    (btn.disabled ? btn.parentElement?.querySelector<HTMLElement>('button:not(:disabled)') : btn)?.focus();
   }
 
   function onWindowClick(e: MouseEvent) {
@@ -76,7 +87,7 @@
   <div class="toolbar-actions">
     <FilterBar {project} {allTags} {tasks} {customFields} bind:search bind:filterCol bind:filterPrio bind:filterTag bind:customFieldFilters />
 
-    <button class="action-btn" class:active={showArchived} onclick={() => showArchived = !showArchived} aria-label="Show archived tasks ({archivedCount})" title="Show archived tasks">
+    <button class="action-btn" class:active={showArchived} aria-pressed={showArchived} onclick={() => showArchived = !showArchived} aria-label="Show archived tasks ({archivedCount})" title="Show archived tasks">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.archive}</svg>
       <span class="action-label">Archived{#if archivedCount > 0}{' · '}{archivedCount}{/if}</span>
     </button>
@@ -105,11 +116,17 @@
             </button>
           </label>
           <div class="menu-divider"></div>
-          {#each colOrder as key (key)}
-            <label class="col-menu-item">
-              <input type="checkbox" class="col-check" checked={cols[key]} onchange={() => ontogglecol(key)} />
-              {colLabel(key)}
-            </label>
+          {#each colOrder as key, i (key)}
+            <div class="col-menu-row">
+              <label class="col-menu-item">
+                <input type="checkbox" class="col-check" checked={cols[key]} onchange={() => ontogglecol(key)} />
+                {colLabel(key)}
+              </label>
+              <span class="col-order">
+                <button disabled={i === 0} onclick={(e) => moveCol(e, i, -1)} title="Earlier" aria-label="Move {colLabel(key)} column earlier">↑</button>
+                <button disabled={i === colOrder.length - 1} onclick={(e) => moveCol(e, i, 1)} title="Later" aria-label="Move {colLabel(key)} column later">↓</button>
+              </span>
+            </div>
           {/each}
         </div>
       {/if}
@@ -176,6 +193,14 @@
     padding: .42rem .6rem; border-radius: var(--r-m); font-size: var(--fs-m); font-weight: 500; color: var(--text); cursor: pointer;
   }
   .col-menu-item:hover { background: var(--hover); }
+  .col-menu-row { position: relative; display: flex; }
+  .col-menu-row .col-menu-item { flex: 1; min-width: 0; padding-right: 58px; }
+  .col-order { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; opacity: 0; transition: opacity var(--dur-hover) var(--ease-hover); }
+  .col-menu-row:hover .col-order, .col-order:focus-within { opacity: 1; }
+  .col-order button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font: inherit; font-size: var(--fs-m); line-height: 1; cursor: pointer; }
+  .col-order button:hover { background: var(--hover); color: var(--text); }
+  .col-order button:disabled { opacity: .35; cursor: default; background: none; }
+  @media (hover: none) { .col-order { opacity: 1; } }
   /* Drawn, not the browser's box: on is the switches' own fill (--accent)
      with a soft glow; off is a faint ring (3:1, --check-ring). */
   .col-check {

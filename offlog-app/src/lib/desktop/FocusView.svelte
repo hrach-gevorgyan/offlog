@@ -327,6 +327,7 @@
               style="--tilt: {noteTilt(t)}deg; --jitter: {noteJitter(t)}px"
               title={PRIO_LABEL[t.priority]}
               role="button"
+              aria-pressed={selected.includes(t._id!)}
               tabindex="0"
               onclick={() => toggleSelect(t._id!)}
               onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleSelect(t._id!); } }}

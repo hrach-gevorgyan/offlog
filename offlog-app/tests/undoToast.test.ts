@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 const showError = vi.fn();
 vi.mock('../src/lib/store', () => ({ showError: (...a: unknown[]) => showError(...a) }));
 
-import { undoToasts, offerUndo, runUndo, dismissUndo } from '../src/lib/undoToast';
+import { undoToasts, offerUndo, runUndo, dismissUndo, setKeyboardInUse } from '../src/lib/undoToast';
 
 afterEach(() => { for (const t of get(undoToasts)) dismissUndo(t.key); showError.mockReset(); vi.useRealTimers(); });
 
@@ -24,6 +24,28 @@ describe('desktop undo toasts', () => {
     expect(get(undoToasts).map(t => t.msg)).toEqual(['one']);
     offerUndo('k2', 'two', vi.fn()); offerUndo('k3', 'three', vi.fn()); offerUndo('k4', 'four', vi.fn());
     expect(get(undoToasts).map(t => t.msg)).toEqual(['four', 'three', 'two']);
+  });
+
+  it('a newer change to the same thing replaces the offer, and undoes to just before it', async () => {
+    const first = vi.fn(async () => {}), second = vi.fn(async () => {});
+    offerUndo('move:1', 'Moved to A', first, true);
+    offerUndo('move:1', 'Moved to B', second, true);
+    expect(get(undoToasts).map(t => t.msg)).toEqual(['Moved to B']);
+    await runUndo('move:1');
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays longer while the keyboard is in use', () => {
+    vi.useFakeTimers();
+    setKeyboardInUse(true);
+    offerUndo('k', 'K', async () => {});
+    vi.advanceTimersByTime(11000);
+    expect(get(undoToasts).length).toBe(1);
+    vi.advanceTimersByTime(1500);
+    expect(get(undoToasts).length).toBe(0);
+    setKeyboardInUse(false);
+    vi.useRealTimers();
   });
 
   it('disappears on its own after a few seconds', () => {

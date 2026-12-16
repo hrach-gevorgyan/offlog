@@ -181,7 +181,7 @@
   .integrity-list {
     display: flex; flex-direction: column; gap: 3px;
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
-    padding: .5rem .65rem; max-height: 140px; overflow-y: auto;
+    padding: .5rem .65rem; max-height: 140px; overflow-y: auto; flex-shrink: 0;
   }
   .integrity-row { font-size: var(--fs-s); color: var(--muted); line-height: 1.4; }
 </style>

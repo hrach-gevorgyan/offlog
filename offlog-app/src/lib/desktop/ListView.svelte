@@ -265,7 +265,7 @@
   <div class="list-panel" bind:this={panelEl}>
   <ListToolbar {project} {tasks} {allTags} {customFields} bind:search bind:filterCol bind:filterPrio bind:filterTag bind:customFieldFilters
     bind:showArchived archivedCount={archivedTasksRaw.length} {selectionMode} {pinnedFirst} {cols} {colOrder} {colLabel} {searchWidth} bind:searchEl
-    ontoggleselection={toggleSelectionMode} ontogglepinned={togglePinnedFirst} ontogglecol={toggleCol} />
+    ontoggleselection={toggleSelectionMode} ontogglepinned={togglePinnedFirst} ontogglecol={toggleCol} onreorder={reorderCols} />
 
   {#if selectionMode}
     <BulkBar {project} tasks={sorted} bind:selected bind:bulkTagAdd onarchivedchange={reloadArchived} ondone={toggleSelectionMode} />

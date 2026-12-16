@@ -49,6 +49,7 @@
             type="button"
             class="due-shortcut"
             class:active={due_date === dateFromToday(s.days, s.months, $today)}
+            aria-pressed={due_date === dateFromToday(s.days, s.months, $today)}
             onclick={() => due_date = dateFromToday(s.days, s.months)}
           >{s.label}</button>
         {/each}

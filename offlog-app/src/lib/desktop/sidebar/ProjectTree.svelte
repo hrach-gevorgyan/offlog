@@ -5,6 +5,7 @@
   import { updateProject, findProjectsByName } from '../../db';
   import type { ProjectDoc } from '../../types';
   import CustomSelect from '../CustomSelect.svelte';
+  import { offerUndo, shortTitle } from '../../undoToast';
   import { getSpaceIconSvg } from '../../spaceIcons';
   import ProjectRow from './ProjectRow.svelte';
   import NewProjectForm from './NewProjectForm.svelte';
@@ -51,12 +52,19 @@
     }
     editingProjectId = null;
     if (!Object.keys(changes).length) return;
+    const before: Partial<ProjectDoc> = { name: p.name, ...(changes.space_id ? { space_id: p.space_id, position: p.position } : {}) };
+    const write = async (c: Partial<ProjectDoc>) => {
+      await updateProject(p._id, c);
+      if (c.space_id && $activeProjectId === p._id) activeSpaceId.set(c.space_id);
+    };
     try {
-      await updateProject(p._id, changes);
-      if (changes.space_id && $activeProjectId === p._id) activeSpaceId.set(editSpace);
+      await write(changes);
     } catch {
       showError('Could not update project. Please try again.');
+      return;
     }
+    const to = $spaces.find(s => s._id === changes.space_id)?.name;
+    offerUndo(`project:${p._id}`, to ? `Moved "${shortTitle(name)}" to ${shortTitle(to)}` : `Renamed to "${shortTitle(name)}"`, () => write(before), true);
   }
 </script>
 

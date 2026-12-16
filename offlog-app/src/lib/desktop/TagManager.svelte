@@ -6,6 +6,7 @@
   import { getTagCounts, renameTag, deleteTagEverywhere, getTagColorOverrides, setTagColor, subscribe } from '../db';
   import { reloadTasks, showError } from '../store';
   import { confirmAction } from '../confirm';
+  import { offerUndo } from '../undoToast';
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
   import { TAG_PALETTE, resolveTagColor, soften } from '../tagColors';
@@ -91,7 +92,10 @@
       await load();
     } catch {
       showError('Could not rename tag. Please try again.');
+      return;
     }
+    // A merge can't be told apart again; it asked first.
+    if (!target) offerUndo(`tag:${next}`, `Renamed to #${next}`, async () => { await renameTag(next, tag); await reloadTasks(); await load(); }, true);
   }
 
   async function remove(tag: string, count: number) {

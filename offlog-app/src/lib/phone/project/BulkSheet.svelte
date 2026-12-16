@@ -8,6 +8,7 @@
   import { PRIORITY_LABEL } from '../../constants';
   import { showToast } from '../nav';
   import { restore } from './actions';
+  import { completionSnapshot } from '../../completion';
   import Sheet from '../Sheet.svelte';
 
   interface Props {
@@ -89,7 +90,7 @@
   }
   const archiveAll = () => whole(archiveTask, unarchiveTask, 'Archived', 'Could not archive some tasks. Please try again.');
   const deleteAll = () => whole(id => updateTask(id, { deleted: true }), undoDelete, 'Deleted', 'Could not delete some tasks. Please try again.');
-  const toStatus = (id: string) => apply(() => ({ column_id: id }), t => ({ column_id: t.column_id, due_date: t.due_date, reminder_at: t.reminder_at, checklist: t.checklist }), true);
+  const toStatus = (id: string) => apply(() => ({ column_id: id }), completionSnapshot, true);
   const toPrio = (p: 1 | 2 | 3) => apply(() => ({ priority: p }), t => ({ priority: t.priority }), true);
   // Free text, normalised the way the desktop's bulk tag field does.
   function addTag(raw: string) {

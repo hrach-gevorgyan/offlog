@@ -1,8 +1,11 @@
-import type { TaskDoc } from '../../types';
+import type { Column, TaskDoc } from '../../types';
 import { updateTask, computeDropPosition, archiveTask, unarchiveTask, duplicateTask, deleteTask } from '../../db';
 import { offerUndo, shortTitle } from '../../undoToast';
 import { reloadTasks, showError } from '../../store';
 import { confirmAction } from '../../confirm';
+import { moveSnapshot } from '../../completion';
+import { openBlockersNote } from '../../shared/blockers';
+import { offerMoveBack } from '../taskUndo';
 import { hapticToggle } from '../../haptics';
 
 // A Board card's "⋯" actions. Each writes immediately rather than batching
@@ -41,12 +44,28 @@ export async function duplicateCard(task: TaskDoc) {
 }
 
 /** Appends to the end of `colTasks`, the cards the target status shows. */
-export async function moveCard(task: TaskDoc, colId: string, colTasks: TaskDoc[]) {
+export async function moveCard(task: TaskDoc, colId: string, colTasks: TaskDoc[], columns: Column[]) {
+  const before = moveSnapshot(task);
+  const note = colId === columns.at(-1)?.id ? await openBlockersNote(task) : '';
   try {
     await updateTask(task._id!, { column_id: colId, position: computeDropPosition(colTasks, null) });
     await reloadTasks();
   } catch {
     showError('Could not move task. Please try again.');
+    return;
+  }
+  offerMoveBack(task, before, colId, columns, note);
+}
+
+/** Move up and Move down; false when it was not saved. */
+export async function stepCard(task: TaskDoc, position: number): Promise<boolean> {
+  try {
+    await updateTask(task._id!, { position });
+    await reloadTasks();
+    return true;
+  } catch {
+    showError('Could not move task. Please try again.');
+    return false;
   }
 }
 

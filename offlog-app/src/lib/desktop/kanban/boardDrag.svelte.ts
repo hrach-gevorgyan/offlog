@@ -3,6 +3,9 @@ import { updateTask, computeGroupDropPosition, reorderColumns } from '../../db';
 import { reloadTasks, showError } from '../../store';
 import { confirmAction } from '../../confirm';
 import { hapticDragStart, hapticDragDrop } from '../../haptics';
+import { moveSnapshot } from '../../completion';
+import { openBlockersNote } from '../../shared/blockers';
+import { offerMoveBack } from '../taskUndo';
 
 interface BoardDragHost {
   project: () => ProjectDoc;
@@ -93,20 +96,28 @@ export class BoardDrag {
     e.preventDefault();
     e.stopPropagation();
 
-    const colTasks = this.host.tasksIn(colId);
-    const newPos = computeGroupDropPosition(colTasks, this.overIndex, this.dragTask);
-
-    try {
-      await updateTask(this.dragTask._id!, { column_id: colId, position: newPos });
-      await reloadTasks();
-      hapticDragDrop();
-    } catch {
-      showError('Could not move task. Please try again.');
-    }
+    await this.drop(this.dragTask, colId);
     this.dragTask = null;
     this.overColId = null;
     this.overIndex = null;
   };
+
+  // A new place in the same status is put back as easily as it was made; a
+  // new status can also advance a repeating task, so that offers Undo.
+  private async drop(task: TaskDoc, colId: string) {
+    const position = computeGroupDropPosition(this.host.tasksIn(colId), this.overIndex, task);
+    const before = moveSnapshot(task), columns = this.host.project().columns;
+    const note = colId === columns.at(-1)?.id ? await openBlockersNote(task) : '';
+    try {
+      await updateTask(task._id!, { column_id: colId, position });
+      await reloadTasks();
+      hapticDragDrop();
+    } catch {
+      showError('Could not move task. Please try again.');
+      return;
+    }
+    if (colId !== task.column_id) offerMoveBack(task, before, colId, columns, note);
+  }
 
   onCardDragEnd = () => {
     this.dragTask = null;
@@ -130,9 +141,16 @@ export class BoardDrag {
   onColDrop = async (e: DragEvent, targetColId: string) => {
     e.preventDefault();
     if (!this.dragCol || this.dragCol === targetColId) return;
+    await this.moveStatus(this.dragCol, targetColId);
+    this.dragCol = null;
+    this.overCol = null;
+  };
+
+  /** Puts a status where another one is; a drop, and the header's arrows. */
+  async moveStatus(colId: string, targetColId: string) {
     const project = this.host.project();
     const cols: Column[] = [...project.columns];
-    const fromIdx = cols.findIndex(c => c.id === this.dragCol);
+    const fromIdx = cols.findIndex(c => c.id === colId);
     const toIdx   = cols.findIndex(c => c.id === targetColId);
     const [moved] = cols.splice(fromIdx, 1);
     cols.splice(toIdx, 0, moved);
@@ -153,7 +171,7 @@ export class BoardDrag {
         `${nowDone} task${nowDone === 1 ? '' : 's'} in it will be treated as complete, and ${nowUndone} in "${oldLast.name}" will go back to not-done.`,
         { confirmLabel: 'Reorder' },
       );
-      if (!ok) { this.dragCol = null; this.overCol = null; return; }
+      if (!ok) return;
     }
     try {
       const updated = await reorderColumns(project._id, cols);
@@ -161,9 +179,7 @@ export class BoardDrag {
     } catch {
       showError('Could not reorder statuses. Please try again.');
     }
-    this.dragCol = null;
-    this.overCol = null;
-  };
+  }
 
   onTouchStart = (e: TouchEvent, task: TaskDoc, el: HTMLElement) => {
     this.touchTask = task;
@@ -231,17 +247,7 @@ export class BoardDrag {
     this.removeGhost();
     if (!this.touchTask) return;
     const colId = this.overColId;
-    if (colId) {
-      const colTasks = this.host.tasksIn(colId);
-      const newPos = computeGroupDropPosition(colTasks, this.overIndex, this.touchTask);
-      try {
-        await updateTask(this.touchTask._id!, { column_id: colId, position: newPos });
-        await reloadTasks();
-        hapticDragDrop();
-      } catch {
-        showError('Could not move task. Please try again.');
-      }
-    }
+    if (colId) await this.drop(this.touchTask, colId);
     this.resetTouchDragState();
   };
 

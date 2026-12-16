@@ -260,3 +260,34 @@ describe('CalendarPicker open/close', () => {
     expect(trigger(renderPicker({ value: '2026-03-15T09:30', withTime: true }).container).textContent!.trim()).toBe('Sun 15 Mar, 09:30');
   });
 });
+
+describe('CalendarPicker by keyboard', () => {
+  const focused = () => document.activeElement!.getAttribute('aria-label');
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+
+  it('opens on the chosen day and moves by day, week, row end and month, across months', async () => {
+    const { container, change } = renderPicker({ value: '2026-01-31' });
+    await open(container);
+    await waitFor(() => expect(focused()).toBe('Saturday, 31 January'));
+    for (const [key, at] of [
+      ['ArrowRight', 'Sunday, 1 February'], ['ArrowLeft', 'Saturday, 31 January'],
+      ['PageDown', 'Saturday, 28 February'], ['ArrowUp', 'Saturday, 21 February'],
+      ['Home', 'Monday, 16 February'], ['End', 'Sunday, 22 February'], ['PageUp', 'Thursday, 22 January'],
+    ]) {
+      await press(key);
+      await waitFor(() => expect(focused(), key).toBe(at));
+    }
+    expect(container.querySelectorAll('.cal-day[tabindex="0"]').length).toBe(1);
+    await fireEvent.click(document.activeElement!);
+    expect(emitted(change)).toEqual(['2026-01-22']);
+    expect(document.activeElement).toBe(trigger(container));
+  });
+
+  it('Escape gives the focus back to the field', async () => {
+    const { container } = renderPicker({ value: '2026-01-31' });
+    await open(container);
+    await waitFor(() => expect(focused()).toBe('Saturday, 31 January'));
+    await press('Escape');
+    expect(document.activeElement).toBe(trigger(container));
+  });
+});

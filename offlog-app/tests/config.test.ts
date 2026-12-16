@@ -394,10 +394,24 @@ describe('week start and clock: device locale until the user chooses', () => {
     expect(c.getTimeFormat24h()).toBe(false);
     vi.resetModules();
     localStorage.clear();
+    // Marked by a version that had no locale defaults.
+    localStorage.setItem('offlog_name_prompted', '1');
     c = await import('../src/config');
-    c.markNamePromptShown();
     expect(c.getWeekStartsMonday()).toBe(true);
     expect(c.getTimeFormat24h()).toBe(true);
+  });
+
+  // The real start-up order: the welcome is marked as shown before any screen
+  // reads a date preference, and that must not make a new install look old.
+  it('a new install keeps the locale defaults after its welcome was marked as shown', async () => {
+    vi.resetModules();
+    localStorage.clear();
+    fakeLocale({ getWeekInfo: () => ({ firstDay: 7 }) });
+    fakeClock('h12');
+    const c = await import('../src/config');
+    c.markNamePromptShown();
+    expect(c.getWeekStartsMonday()).toBe(false);
+    expect(c.getTimeFormat24h()).toBe(false);
   });
 
   it('an explicit week start always wins over the locale', async () => {

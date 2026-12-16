@@ -6,6 +6,7 @@
   import { reloadTasks, showError, activeProjectId, spaces } from '../store';
   import { ICON } from '../shared/iconPaths';
   import { confirmAction } from '../confirm';
+  import { offerUndo, shortTitle } from '../undoToast';
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
   import CustomSelect from './CustomSelect.svelte';
@@ -65,6 +66,7 @@
     if (!pickerId) return;
     const name = activeProjects.find(p => p._id === pickerId)?.name ?? 'this project';
     if (!(await confirmAction(`Archive project "${name}"? It'll be hidden until restored here.`, { confirmLabel: 'Archive' }))) return;
+    const id = pickerId, wasOpen = $activeProjectId === id;
     try {
       await archiveProject(pickerId);
       // Same as Sidebar's doDeleteProject: archiving the project currently
@@ -76,7 +78,14 @@
       await reloadTasks();
     } catch {
       showError('Could not archive project. Please try again.');
+      return;
     }
+    offerUndo(`archive-project:${id}`, `Archived "${shortTitle(name)}"`, async () => {
+      await unarchiveProject(id);
+      await reloadTasks();
+      if (wasOpen && !$activeProjectId) activeProjectId.set(id);
+      await load();
+    }, true);
   }
 
   async function doRestore(id: string) {

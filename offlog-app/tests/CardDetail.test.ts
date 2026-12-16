@@ -20,10 +20,14 @@ const getBlockingTasks = vi.fn().mockResolvedValue([]);
 const getAllTags = vi.fn().mockResolvedValue([]);
 const linkBlockedBy = vi.fn().mockResolvedValue(undefined);
 const unlinkBlockedBy = vi.fn().mockResolvedValue(undefined);
+const stored = vi.hoisted(() => ({ task: null as object | null }));
+const restoreTask = vi.fn().mockResolvedValue(undefined);
 const skipRecurrence = vi.fn().mockResolvedValue(undefined);
 const getAttachmentBlob = vi.fn().mockResolvedValue(null);
 const deleteAttachment = vi.fn().mockResolvedValue({ attachments: [] });
 vi.mock('../src/lib/db', () => ({
+  getTaskById: async (id: string) => stored.task && { ...stored.task, _id: id },
+  updateTask: (...args: unknown[]) => restoreTask(...args),
   // The merge with the stored task is db.test.ts's; here, what was edited.
   saveTaskEdits: (id: string, _base: unknown, edits: unknown) => updateTask(id, edits),
   deleteTask: (...args: unknown[]) => deleteTask(...args),
@@ -531,6 +535,20 @@ describe('CardDetail closing keeps edits & delete', () => {
     await fireEvent.click(utils.getByText(name));
     await waitFor(() => expect(act).toHaveBeenCalledWith('task:r'));
     expect(updateTask).toHaveBeenCalledWith('task:r', expect.objectContaining({ title: 'Typed' }));
+  });
+
+  it('Skip offers Undo, which puts the turn back', async () => {
+    const turn = { due_date: '2026-07-15', reminder_at: '2026-07-15T07:00:00.000Z', checklist: [{ text: 'a', done: true }], repeat_day: 31, snoozed_from: '2026-07-15T06:00:00.000Z' };
+    stored.task = { ...turn, title: 'Not part of a turn' };
+    skipRecurrence.mockResolvedValueOnce({ due_date: '2026-07-16' });
+    const utils = render(CardDetail, { props: { task: mkTask({ _id: 'task:s', recurrence: 'daily', due_date: '2026-07-15' }), project: mkProject() } });
+    await fireEvent.click(utils.container.querySelector('.extras-toggle')!);
+    await fireEvent.click(utils.container.querySelectorAll('.extra-block-toggle')[0]);
+    await fireEvent.click(utils.getByText('Skip'));
+    await waitFor(() => expect(get(undoToasts).map(t => t.key)).toContain('skip:task:s'));
+    await runUndo('skip:task:s');
+    expect(restoreTask).toHaveBeenCalledWith('task:s', turn);
+    stored.task = null;
   });
 
   it('says so when the task was deleted on another device meanwhile', async () => {

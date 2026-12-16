@@ -5,8 +5,9 @@
   import { reloadTasks, showError } from '../../store';
   import { hapticToggle } from '../../haptics';
   import { showToast } from '../nav';
-  import { restore, snapshot, toggleDone } from './actions';
-  import { columnTasks, stepPosition } from './filter';
+  import { moveSnapshot } from '../../completion';
+  import { restore, toggleDone } from './actions';
+  import { columnTasks, stepPosition } from '../../shared/cardOrder';
   import { I } from '../icons';
   import Sheet from '../Sheet.svelte';
 
@@ -65,7 +66,7 @@
     if (colId === task.column_id) { sheet?.close(); return; }
     if (colId === lastId) { sheet?.close(); toggleDone(task, project); return; }
     const position = computeDropPosition(columnTasks(tasks, colId), null);
-    const id = task._id, before = snapshot(task);
+    const id = task._id, before = moveSnapshot(task);
     run(() => updateTask(id, { column_id: colId, position }), 'Could not move this task. Please try again.',
       `Moved to ${project.columns.find(c => c.id === colId)?.name ?? ''}`, () => restore([[id, before]]));
   }

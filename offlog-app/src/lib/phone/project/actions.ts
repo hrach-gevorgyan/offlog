@@ -1,11 +1,12 @@
 import { get } from 'svelte/store';
-import { updateProject, updateTask, getBlockingTasks, isBlockerResolved } from '../../db';
+import { updateProject, updateTask } from '../../db';
 import { projects, reloadTasks, showError } from '../../store';
 import { hapticToggle } from '../../haptics';
+import { openBlockersNote } from '../../shared/blockers';
 import { showToast } from '../nav';
 import type { ProjectDoc, TaskDoc } from '../../types';
 import { markLeaving, markReturning } from '../rowMotion';
-import { completionSnapshot, finishOnce } from '../../completion';
+import { moveSnapshot, finishOnce } from '../../completion';
 
 // Project writes shown at once: the store is patched before the write
 // and put back if the write fails.
@@ -51,10 +52,6 @@ export function adopt(doc: ProjectDoc) {
   projects.update(ps => ps.map(p => (p._id === doc._id ? doc : p)));
 }
 
-// What a status change can touch (completion.ts), plus the position a move
-// to another status sets.
-export const snapshot = (t: TaskDoc): Partial<TaskDoc> => ({ ...completionSnapshot(t), position: t.position });
-
 // Finishing moves a task to its project's last status, un-finishing to the
 // first. A one-status project has nothing to move between. Resolves false
 // when nothing was written.
@@ -68,8 +65,8 @@ async function writeDone(task: TaskDoc, project: ProjectDoc): Promise<boolean> {
   const done = task.column_id === last;
   const target = done ? project.columns[0]?.id : last;
   if (!target) return false;
-  const before = snapshot(task);
-  const open = done ? 0 : await openBlockers(task);
+  const before = moveSnapshot(task);
+  const note = done ? '' : await openBlockersNote(task);
   markLeaving(task._id);
   try {
     await updateTask(task._id, { column_id: target });
@@ -79,20 +76,8 @@ async function writeDone(task: TaskDoc, project: ProjectDoc): Promise<boolean> {
     return false;
   }
   try { await reloadTasks(); } catch { /* the write landed; lists catch up on the next change */ }
-  const text = `${done ? 'Not done' : 'Done'}: ${task.title}`
-    + (open ? `, though ${open} blocker${open === 1 ? ' is' : 's are'} still open` : '');
-  showToast(text, () => { markReturning(task._id); return restore([[task._id, before]]); });
+  showToast(`${done ? 'Not done' : 'Done'}: ${task.title}${note}`, () => { markReturning(task._id); return restore([[task._id, before]]); });
   return true;
-}
-
-// Finishing a blocked task is allowed; the toast only says so. A failed read
-// just leaves the note out.
-async function openBlockers(task: TaskDoc): Promise<number> {
-  if (!task.blocked_by?.length) return 0;
-  try {
-    const last = Object.fromEntries(get(projects).map(p => [p._id, p.columns.at(-1)?.id]));
-    return (await getBlockingTasks(task._id)).filter(b => !isBlockerResolved(b, last)).length;
-  } catch { return 0; }
 }
 
 // Writes each task's earlier values back; the Undo behind every bulk or

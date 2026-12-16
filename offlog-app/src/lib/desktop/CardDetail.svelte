@@ -4,14 +4,14 @@
   import { fade, scale } from 'svelte/transition';
   import { scrimIn, scrimOut, centredIn, centredOut, exitMs } from '../motion';
   import type { TaskDoc, ProjectDoc, CustomFieldDef } from '../types';
-  import { saveTaskEdits, deleteTask, getAllTags, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, getCustomFieldDefs, findTasksByTitleInProject, findSimilarNotes, getRelatedTasks, searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, getBlockingTasks, linkBlockedBy, unlinkBlockedBy, moveTaskToProject } from '../db';
+  import { saveTaskEdits, getTaskById, updateTask, deleteTask, getAllTags, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, getCustomFieldDefs, findTasksByTitleInProject, findSimilarNotes, getRelatedTasks, searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, getBlockingTasks, linkBlockedBy, unlinkBlockedBy, moveTaskToProject } from '../db';
   import { reloadTasks, showError } from '../store';
   import { confirmAction } from '../confirm';
   import { closeOnBack, isTopLayer, releaseLayer } from '../modalStack';
   import { holdModal } from '../modalHold';
   import { trapFocus } from '../focusTrap';
   import { keepOnLeave } from '../openEdits';
-  import { localDateStr } from '../utils';
+  import { localDateStr, dueDateShort } from '../utils';
   import { hapticToggle } from '../haptics';
   import ActionsMenu from './carddetail/ActionsMenu.svelte';
   import StatusPills from './carddetail/StatusPills.svelte';
@@ -134,6 +134,11 @@
         ? `This looks similar to notes on "${matches[0].title}" (${Math.round(matches[0].similarity * 100)}% word overlap).`
         : '';
     } catch { /* a nudge only; a failed lookup just shows none */ }
+  }
+  // As tall as its text, from the start: a long title must not open cut off.
+  function fitTitle(t: HTMLTextAreaElement) {
+    t.style.height = 'auto';
+    if (t.scrollHeight) t.style.height = t.scrollHeight + 'px';
   }
   let destroyed = false;
   onDestroy(() => {
@@ -588,14 +593,21 @@
     const errors = await saveFirst(column_id === project.columns.at(-1)?.id ? 'all but status' : 'all');
     if (errors.length) { reportErrors(errors); return; }
     leaving = true;
+    const id = task._id!;
+    let was: TaskDoc | null, next: TaskDoc;
     try {
-      await skipRecurrence(task._id!);
+      was = await getTaskById(id);
+      next = await skipRecurrence(id);
       await reloadTasks();
       requestClose();
     } catch (e) {
       leaving = false;
       showError('Could not skip to the next occurrence. Please try again.');
+      return;
     }
+    if (!was) return;
+    const before = { due_date: was.due_date, reminder_at: was.reminder_at, checklist: was.checklist, repeat_day: was.repeat_day, snoozed_from: was.snoozed_from };
+    offerUndo(`skip:${id}`, next?.due_date ? `Skipped to ${dueDateShort(next.due_date)}` : 'Skipped', async () => { await updateTask(id, before); await reloadTasks(); }, true);
   }
   watch(() => [title, project, task], () => { clearTimeout(titleCheckTimer); titleCheckTimer = setTimeout(() => checkTitleDuplicate(title, project._id, task._id), 350); });
   watch(() => [body, task], () => { clearTimeout(notesCheckTimer); notesCheckTimer = setTimeout(() => checkNotesSimilarity(body, task._id), 350); });
@@ -619,7 +631,7 @@
 <div class="overlay" ondragovercapture={onFileDragOver} ondragleave={onFileDragLeave} ondropcapture={onFileDrop} onclick={(e) => { if (e.target === e.currentTarget) finish(); }} in:fade={scrimIn} out:fade={scrimOut}>
   <div class="panel" class:dropping role="dialog" aria-modal="true" aria-label="Edit task" onscroll={closeMoveList} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
     <div class="panel-header">
-      <textarea class="title-input" bind:value={title} aria-label="Task title" placeholder="Task title" rows="1" oninput={(e) => { const t = e.currentTarget; t.style.height='auto'; t.style.height=t.scrollHeight+'px'; }}></textarea>
+      <textarea class="title-input" bind:value={title} aria-label="Task title" placeholder="Task title" rows="1" {@attach fitTitle} oninput={(e) => fitTitle(e.currentTarget)}></textarea>
       <ActionsMenu
         bind:this={actionsMenu} {project} {pinned} {showHistory} {archived}
         ontogglepin={() => pinned = !pinned} onhistory={loadHistory}

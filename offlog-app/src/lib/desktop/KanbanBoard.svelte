@@ -16,6 +16,7 @@
   import CardList from './kanban/CardList.svelte';
   import { BoardDrag } from './kanban/boardDrag.svelte';
   import { filterTasks, shownColumnId, type CustomFieldFilter } from '../utils';
+  import { columnTasks, stepPosition } from '../shared/cardOrder';
   import { resolveTagColor, soften } from '../tagColors';
 
   interface Props {
@@ -54,6 +55,12 @@
   // What a status really holds, filters aside.
   const heldBy = (colId: string) => tasks.filter(t => shownColumnId(t, project.columns) === colId).length;
   const tasksIn = (colId: string) => tasksByCol[colId] ?? [];
+
+  // Against every card of the status, past the neighbour the filters show.
+  function stepPos(task: TaskDoc, dir: -1 | 1): number | null {
+    const colId = shownColumnId(task, project.columns) ?? '';
+    return stepPosition(columnTasks(tasks, colId, project.columns), task, dir, tasksIn(colId));
+  }
 
   function applyProject(updated: ProjectDoc) {
     project = updated;
@@ -180,7 +187,7 @@
   async function saveColRename(colId: string) {
     if (editingColId !== colId) return; // Escape: the blur that follows must not save
     const name = editingColName.trim();
-    if (name) {
+    if (name && name !== project.columns.find(c => c.id === colId)?.name) {
       try {
         applyProject(await renameColumn(project._id, colId, name));
       } catch {
@@ -311,6 +318,10 @@
           onrename={() => { editingColId = col.id; editingColName = col.name; }}
           onsave={() => saveColRename(col.id)}
           oncancel={() => editingColId = null}
+          onmove={colIdx === 0 && project.columns.length === 1 ? undefined : {
+            left: colIdx > 0 ? () => drag.moveStatus(col.id, project.columns[colIdx - 1].id) : undefined,
+            right: colIdx < project.columns.length - 1 ? () => drag.moveStatus(col.id, project.columns[colIdx + 1].id) : undefined,
+          }}
           onarchive={() => archiveAll(col)}
           onremove={() => doRemoveCol(col.id)}
         />
@@ -324,6 +335,7 @@
         {blockedIds}
         {tagColor}
         {tasksIn}
+        {stepPos}
         openMenu={openCardMenu}
         bind:menuTriggerEl={cardMenuTriggerEl}
         bind:menuPanelEl={cardMenuPanelEl}

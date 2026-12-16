@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { dueRelative, dueDateShort, localDateStr, filterTasks, fmtDay, dayOf, fmtFullTimestamp, shownColumnId, isResizeNotice } from '../src/lib/utils';
-import { columnTasks } from '../src/lib/phone/project/filter';
+import { columnTasks } from '../src/lib/shared/cardOrder';
 
 describe('shownColumnId / phone columnTasks', () => {
   const cols = [{ id: 'a' }, { id: 'b' }];

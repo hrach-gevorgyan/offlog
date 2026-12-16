@@ -8,6 +8,7 @@
   import { createSpace, updateSpace, reorderSpaces, deleteSpace, getSpaces, subscribe, findSpacesByName } from '../db';
   import { showError } from '../store';
   import { confirmAction } from '../confirm';
+  import { offerUndo, shortTitle } from '../undoToast';
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
   import type { SpaceDoc } from '../types';
@@ -111,11 +112,14 @@
     const name = editingName.trim();
     editingId = null;
     if (!name || name === s.name) return;
+    const was = s.name;
     try {
       await updateSpace(s._id, { name });
     } catch {
       showError('Could not rename space. Please try again.');
+      return;
     }
+    offerUndo(`space:${s._id}`, `Renamed to "${shortTitle(name)}"`, async () => { await updateSpace(s._id, { name: was }); }, true);
   }
 
   async function setColor(s: SpaceDoc, color: string) {
@@ -198,7 +202,7 @@
             {#if iconPickerFor === s._id}
               <div class="icon-picker" in:fly={popIn} out:fly={popOut}>
                 {#each SPACE_ICONS as opt (opt.key)}
-                  <button type="button" class="icon-opt" class:selected={(s.icon ?? DEFAULT_SPACE_ICON_KEY) === opt.key} title={opt.key} onclick={() => setIcon(s, opt.key)}>
+                  <button type="button" class="icon-opt" class:selected={(s.icon ?? DEFAULT_SPACE_ICON_KEY) === opt.key} aria-pressed={(s.icon ?? DEFAULT_SPACE_ICON_KEY) === opt.key} title={opt.key} onclick={() => setIcon(s, opt.key)}>
                     {@html `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${opt.svg}</svg>`}
                   </button>
                 {/each}
@@ -244,7 +248,7 @@
             {#if iconPickerFor === 'new'}
               <div class="icon-picker" in:fly={popIn} out:fly={popOut}>
                 {#each SPACE_ICONS as opt (opt.key)}
-                  <button type="button" class="icon-opt" class:selected={newIcon === opt.key} title={opt.key} onclick={() => { newIcon = opt.key; iconPickerFor = null; }}>
+                  <button type="button" class="icon-opt" class:selected={newIcon === opt.key} aria-pressed={newIcon === opt.key} title={opt.key} onclick={() => { newIcon = opt.key; iconPickerFor = null; }}>
                     {@html `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${opt.svg}</svg>`}
                   </button>
                 {/each}

@@ -26,6 +26,7 @@ const confirmAction = vi.fn();
 vi.mock('../src/lib/confirm', () => ({ confirmAction: (...a: unknown[]) => confirmAction(...a) }));
 
 import CustomFieldManager from '../src/lib/desktop/CustomFieldManager.svelte';
+import { runUndo } from '../src/lib/undoToast';
 
 const FIELDS: CustomFieldDef[] = [
   { id: 'field:aaa', name: 'Estimate', type: 'number' },
@@ -109,6 +110,10 @@ describe('CustomFieldManager rename', () => {
 
     expect(updateCustomFieldDef).toHaveBeenCalledWith('field:aaa', {
       name: 'Effort', type: 'number', options: undefined,
+    });
+    await waitFor(async () => {
+      await runUndo('field:field:aaa');
+      expect(updateCustomFieldDef).toHaveBeenLastCalledWith('field:aaa', { name: 'Estimate', type: 'number', options: undefined });
     });
   });
 

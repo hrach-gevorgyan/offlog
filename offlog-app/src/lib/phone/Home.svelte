@@ -109,7 +109,9 @@
   let heroEl = $state<HTMLElement>()!;
   function fadeHeroLines(y: number) {
     const body = heroEl?.querySelector<HTMLElement>('.hbody');
-    if (!body || $sideways) return;
+    if (!body) return;
+    // The band doesn't scroll away sideways: a fade from upright must go.
+    if ($sideways) { for (const l of body.children) (l as HTMLElement).style.opacity = ''; return; }
     // All reads before any write: interleaving them forces a layout per line
     // on every scroll frame.
     const lines = Array.from(body.children) as HTMLElement[];
@@ -121,8 +123,11 @@
     });
   }
 
+  let scrolledTo = 0;
+  // After the turn's own layout, which moves every line.
+  watch(() => $sideways, () => { requestAnimationFrame(() => fadeHeroLines(scrolledTo)); });
   function onScroll(e: Event) {
-    const y = (e.currentTarget as HTMLElement).scrollTop;
+    const y = scrolledTo = (e.currentTarget as HTMLElement).scrollTop;
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;

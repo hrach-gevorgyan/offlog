@@ -6,6 +6,7 @@
   import { getCustomFieldDefs, addCustomFieldDef, removeCustomFieldDef, updateCustomFieldDef, getCustomFieldUsageCount } from '../db';
   import { showError } from '../store';
   import { confirmAction } from '../confirm';
+  import { offerUndo, shortTitle } from '../undoToast';
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
   import CustomSelect from './CustomSelect.svelte';
@@ -111,7 +112,11 @@
       editingId = null;
     } catch {
       showError('Could not update field. Please try again.');
+      return;
     }
+    const was = { name: field.name, type: field.type, options: field.options };
+    if (was.name === name && was.type === editType && (was.options ?? []).join() === (options ?? []).join()) return;
+    offerUndo(`field:${field.id}`, `Saved "${shortTitle(name)}"`, async () => { fields = await updateCustomFieldDef(field.id, was); }, true);
   }
 </script>
 

@@ -4,6 +4,8 @@
   import { reloadTasks, showError } from '../../store';
   import { confirmAction } from '../../confirm';
   import { offerUndo } from '../../undoToast';
+  import { completionSnapshot } from '../../completion';
+  import { offerRestore } from '../taskUndo';
   import CustomSelect from '../CustomSelect.svelte';
 
   interface Props {
@@ -42,12 +44,24 @@
     if (failed.size) showError(`Could not update ${failed.size} of ${total} tasks. Please try again.`);
   }
 
+  const many = (n: number) => `${n} task${n === 1 ? '' : 's'}`;
+  // Taken before the writes, for the ones that went through.
+  function keepBefore(pick: (t: TaskDoc) => Partial<TaskDoc>) {
+    const before = tasks.filter(t => selected.has(t._id!)).map((t): [string, Partial<TaskDoc>] => [t._id!, pick(t)]);
+    return (failed: Set<string>) => {
+      const done = before.filter(([id]) => !failed.has(id));
+      if (done.length) offerRestore('bulk-edit', `Updated ${many(done.length)}`, done);
+    };
+  }
+
   async function bulkMoveStatus() {
     if (!bulkStatus || !selected.size) return;
     bulkBusy = true;
     const total = selected.size;
+    const undo = keepBefore(completionSnapshot);
     try {
       const failed = await eachSelected(id => updateTask(id, { column_id: bulkStatus }));
+      undo(failed);
       await reloadTasks();
       selected = failed; // the ones that didn't move stay selected for a retry
       reportFailed(failed, total);
@@ -63,9 +77,11 @@
     if (!bulkPriorityStr || !selected.size) return;
     bulkBusy = true;
     const total = selected.size;
+    const undo = keepBefore(t => ({ priority: t.priority }));
     try {
       const priority = Number(bulkPriorityStr) as 1 | 2 | 3;
       const failed = await eachSelected(id => updateTask(id, { priority }));
+      undo(failed);
       await reloadTasks();
       selected = failed;
       reportFailed(failed, total);
@@ -82,11 +98,14 @@
     if (!tag || !selected.size) return;
     bulkBusy = true;
     const total = selected.size;
+    const undo = keepBefore(t => ({ tags: t.tags }));
     try {
+      const had = new Set(tasks.filter(t => t.tags.includes(tag)).map(t => t._id!));
       const failed = await eachSelected(async id => {
         const t = tasks.find(x => x._id === id);
         if (t && !t.tags.includes(tag)) await updateTask(id, { tags: [...t.tags, tag] });
       });
+      undo(new Set([...failed, ...had]));
       await reloadTasks();
       if (failed.size) reportFailed(failed, total);
       else bulkTagAdd = '';
@@ -101,7 +120,7 @@
   // deleteTask: that one offers its own Undo per task.
   async function bulkRemove(kind: 'archive' | 'delete') {
     if (!selected.size || bulkBusy) return;
-    const ids = [...selected], many = (n: number) => `${n} task${n === 1 ? '' : 's'}`;
+    const ids = [...selected];
     if (kind === 'delete' && !(await confirmAction(`Move ${many(ids.length)} to the Recycle bin?`, { danger: true, confirmLabel: 'Delete' }))) return;
     const after = async () => { await reloadTasks(); await onarchivedchange(); };
     bulkBusy = true;

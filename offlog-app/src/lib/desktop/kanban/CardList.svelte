@@ -19,6 +19,7 @@
     blockedIds: Set<string>;
     tagColor: (tag: string) => string;
     tasksIn: (colId: string) => TaskDoc[];
+    stepPos: (task: TaskDoc, dir: -1 | 1) => number | null;
     /** The task whose "⋯" menu is open, if any. */
     openMenu: string | null;
     menuTriggerEl?: HTMLButtonElement | null;
@@ -33,7 +34,7 @@
     onquickclose: () => void;
   }
   let {
-    col, cards, columns, drag, relatedIds, blockedIds, tagColor, tasksIn, openMenu,
+    col, cards, columns, drag, relatedIds, blockedIds, tagColor, tasksIn, stepPos, openMenu,
     menuTriggerEl = $bindable(), menuPanelEl = $bindable(), quickOpen, quickTitle = $bindable(),
     onmenu, onmenukey, onopen, onquickopen, onquickadd, onquickclose,
   }: Props = $props();
@@ -58,6 +59,7 @@
         {task}
         {columns}
         {tasksIn}
+        {stepPos}
         open={openMenu === task._id}
         bind:triggerEl={menuTriggerEl}
         bind:panelEl={menuPanelEl}

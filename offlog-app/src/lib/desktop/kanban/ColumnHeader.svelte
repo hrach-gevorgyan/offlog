@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { ICON } from '../../shared/iconPaths';
   import type { Column } from '../../types';
 
@@ -14,24 +15,51 @@
     onrename: () => void;
     onsave: () => void;
     oncancel: () => void;
+    /** One place along the Board; an end has none. Absent with nothing to pass. */
+    onmove?: { left?: () => Promise<void>; right?: () => Promise<void> };
     onarchive: () => void;
     onremove: () => void;
   }
-  let { col, count, editing, editName = $bindable(), onrename, onsave, oncancel, onarchive, onremove }: Props = $props();
+  let { col, count, editing, editName = $bindable(), onrename, onsave, oncancel, onmove, onarchive, onremove }: Props = $props();
+
+  // Moving takes the header out of the page and back, and can ask first; both
+  // take the focus, which must not read as leaving the editor.
+  let moving = false;
+  async function move(e: MouseEvent, go: (() => Promise<void>) | undefined) {
+    if (!go || moving) return;
+    const btn = e.currentTarget as HTMLButtonElement, box = btn.parentElement;
+    moving = true;
+    await go();
+    await tick();
+    // At an end the arrow just used is off; the other one takes over.
+    (btn.disabled ? box?.querySelector<HTMLElement>('button:not(:disabled)') : btn)?.focus();
+    moving = false;
+  }
+  const onEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') oncancel(); };
+  function onLeave(e: FocusEvent) {
+    if (!moving && !(e.currentTarget as Node).contains(e.relatedTarget as Node | null)) onsave();
+  }
 </script>
 
 {#if editing}
-  <!-- svelte-ignore a11y_autofocus -->
-  <input
-    class="col-name-input"
-    autofocus
-    bind:value={editName}
-    onblur={() => onsave()}
-    onkeydown={(e) => { if (e.key === 'Enter') onsave(); if (e.key === 'Escape') oncancel(); }}
-  />
+  <!-- Dragging the header moves a status too; these do without a mouse. -->
+  <div class="col-edit" role="group" aria-label="Edit status" onfocusout={onLeave}>
+    <!-- svelte-ignore a11y_autofocus -->
+    <input
+      class="col-name-input"
+      autofocus
+      aria-label="Status name"
+      bind:value={editName}
+      onkeydown={(e) => { if (e.key === 'Enter') onsave(); onEscape(e); }}
+    />
+    {#if onmove}
+      <button class="col-move" disabled={!onmove.left} onkeydown={onEscape} onclick={(e) => move(e, onmove.left)} title="Move left" aria-label="Move {col.name} left">←</button>
+      <button class="col-move" disabled={!onmove.right} onkeydown={onEscape} onclick={(e) => move(e, onmove.right)} title="Move right" aria-label="Move {col.name} right">→</button>
+    {/if}
+  </div>
 {:else}
   <span class="col-name">{col.name}</span>
-  <button class="col-rename" title="Rename status" aria-label="Rename status" onclick={(e) => { e.stopPropagation(); onrename(); }}>
+  <button class="col-rename" title="Rename or move status" aria-label="Rename or move {col.name}" onclick={(e) => { e.stopPropagation(); onrename(); }}>
     <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.pen}</svg>
   </button>
   {#if count > 0}
@@ -51,6 +79,13 @@
 <style>
   .col-name { font-weight: 600; font-size: var(--fs-l); color: var(--text); letter-spacing: -.005em; }
   .col-header-spacer { flex: 1; }
+  .col-edit { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .col-move {
+    width: 24px; height: 24px; padding: 0; flex-shrink: 0; border: 0; border-radius: 5px; background: none;
+    color: var(--muted); font: inherit; font-size: var(--fs-m); line-height: 1; cursor: pointer;
+  }
+  .col-move:hover { background: var(--hover); color: var(--text); }
+  .col-move:disabled { opacity: .35; cursor: default; background: none; }
   /* min-width so 1- vs. 2-digit counts don't shift the column name's
      position. Opaque --surface rather than the translucent --hover layer:
      this pill has a rest fill of its own, and a state layer is for a

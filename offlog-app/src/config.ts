@@ -373,6 +373,8 @@ export function hasShownNamePrompt(): boolean {
 }
 
 export function markNamePromptShown() {
+  // Decided while this still says which: marked, every install looks old.
+  settleDateDefaults();
   localStorage.setItem(NAME_PROMPTED_KEY, '1');
 }
 

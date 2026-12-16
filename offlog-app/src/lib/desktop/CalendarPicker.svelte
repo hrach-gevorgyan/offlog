@@ -3,7 +3,7 @@
   import { ICON } from '../shared/iconPaths';
   import { fly } from 'svelte/transition';
   import { popIn, popOut } from '../motion';
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import TimePicker from './TimePicker.svelte';
   import { fmtTime, fmtDay, localDateStr } from '../utils';
   import { getWeekStartsMonday, getDefaultReminderTime } from '../../config';
@@ -91,12 +91,47 @@
   let typing = $state(false);
   let showTimeBox = $derived(typing || !TIMES.includes(timeVal));
 
-  function toggle() {
+  async function toggle() {
     if (disabled) return;
     open = !open;
-    if (open) { typing = false; positionPopover(); }
+    if (!open) return;
+    typing = false;
+    day = localDateStr(selected ?? new Date());
+    await positionPopover();
+    focusDay();
   }
-  function close() { open = false; }
+  // Focus goes back to the field, unless something else has taken it.
+  function close() {
+    const inside = popoverEl?.contains(document.activeElement);
+    open = false;
+    if (inside) triggerEl?.focus();
+  }
+
+  // One day of the month is in the Tab order; the arrows move it, as in any
+  // date picker, and turn the page at either end of the month.
+  let day = $state.raw(localDateStr(untrack(() => parseDate(value)) ?? new Date()));
+  let tabDay = $derived.by(() => {
+    const [y, m] = day.split('-').map(Number);
+    return y === viewYear && m - 1 === viewMonth ? day : localDateStr(new Date(viewYear, viewMonth, 1));
+  });
+  const focusDay = () => popoverEl?.querySelector<HTMLElement>('.cal-day[tabindex="0"]')?.focus();
+  async function onGridKey(e: KeyboardEvent) {
+    const d = parseDate(tabDay)!;
+    const col = (d.getDay() + (monday ? 6 : 0)) % 7;
+    const days: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -col, End: 6 - col };
+    if (e.key in days) d.setDate(d.getDate() + days[e.key]);
+    else if (e.key === 'PageUp' || e.key === 'PageDown') {
+      // The 31st lands on the last day of a shorter month, not in the next.
+      const to = new Date(d.getFullYear(), d.getMonth() + (e.key === 'PageUp' ? -1 : 1), 1);
+      to.setDate(Math.min(d.getDate(), new Date(to.getFullYear(), to.getMonth() + 1, 0).getDate()));
+      d.setTime(to.getTime());
+    } else return;
+    e.preventDefault();
+    day = localDateStr(d);
+    viewYear = d.getFullYear(); viewMonth = d.getMonth();
+    await positionPopover();
+    focusDay();
+  }
 
   // Re-measure on month navigation: a 5-week vs 6-week month changes the
   // grid's height, and so whether it still fits below the trigger.
@@ -119,7 +154,7 @@
   function pick(d: Date) {
     const dateStr = fmtDate(d);
     onchange?.(withTime ? `${dateStr}T${timeVal}` : dateStr);
-    if (!withTime) open = false;
+    if (!withTime) close();
     else positionPopover();
   }
 
@@ -129,7 +164,7 @@
     onchange?.(`${fmtDate(base)}T${timeVal}`);
   }
 
-  function clear() { onchange?.(''); open = false; }
+  function clear() { onchange?.(''); close(); }
 
   // Shortcuts that land on the same day keep only the first.
   const SHORTCUTS = ((): { label: string; date: Date }[] => {
@@ -181,20 +216,20 @@
   {/if}
 
   {#if open || inline}
-    <div class={inline ? 'cal-inline' : 'cal-popover glass pop'} bind:this={popoverEl} style={inline ? '' : popoverStyle} in:fly={popIn} out:fly={popOut}>
+    <div class={inline ? 'cal-inline' : 'cal-popover glass pop'} bind:this={popoverEl} role={inline ? 'group' : 'dialog'} aria-label="Choose a date" style={inline ? '' : popoverStyle} in:fly={popIn} out:fly={popOut}>
       {#if shortcuts}
       <div class="cal-chips" role="group" aria-label="Shortcuts">
         {#each SHORTCUTS as s (s.label)}
-          <button type="button" class="cal-chip" class:on={!!selected && isSameDay(s.date, selected)} onclick={() => pick(s.date)}>{s.label}</button>
+          <button type="button" class="cal-chip" class:on={!!selected && isSameDay(s.date, selected)} aria-pressed={!!selected && isSameDay(s.date, selected)} onclick={() => pick(s.date)}>{s.label}</button>
         {/each}
       </div>
       {/if}
       <div class="cal-header">
         <button type="button" class="cal-nav" onclick={prevMonth} aria-label="Previous month">‹</button>
-        <span class="cal-month-label">{MONTH_NAMES[viewMonth]} {viewYear}</span>
+        <span class="cal-month-label" aria-live="polite">{MONTH_NAMES[viewMonth]} {viewYear}</span>
         <button type="button" class="cal-nav" onclick={nextMonth} aria-label="Next month">›</button>
       </div>
-      <div class="cal-dow">{#each DOW as d}<span>{d}</span>{/each}</div>
+      <div class="cal-dow" aria-hidden="true">{#each DOW as d}<span>{d}</span>{/each}</div>
       <div class="cal-grid">
         {#each cells as cell}
           {#if cell}
@@ -203,6 +238,11 @@
               class="cal-day"
               class:today={isSameDay(cell, new Date())}
               class:selected={selected && isSameDay(cell, selected)}
+              tabindex={localDateStr(cell) === tabDay ? 0 : -1}
+              aria-label={fmtDay(cell, { long: true })}
+              aria-current={isSameDay(cell, new Date()) ? 'date' : undefined}
+              aria-pressed={!!selected && isSameDay(cell, selected)}
+              onkeydown={onGridKey}
               onclick={() => pick(cell)}
             ><span>{cell.getDate()}</span></button>
           {:else}
@@ -215,7 +255,7 @@
           <span class="cal-time-label">Time</span>
           <div class="cal-times" role="group" aria-label="Time">
             {#each TIMES as t (t)}
-              <button type="button" class="cal-time" class:on={!showTimeBox && timeVal === t} onclick={() => { typing = false; setTime(t); }}>{timeLabel(t)}</button>
+              <button type="button" class="cal-time" class:on={!showTimeBox && timeVal === t} aria-pressed={!showTimeBox && timeVal === t} onclick={() => { typing = false; setTime(t); }}>{timeLabel(t)}</button>
             {/each}
             <button type="button" class="cal-time" class:on={showTimeBox} aria-label="Another time" aria-pressed={showTimeBox} onclick={() => { typing = !typing; positionPopover(); }}>
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.clock}</svg>

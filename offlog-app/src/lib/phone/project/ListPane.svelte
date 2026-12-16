@@ -227,10 +227,12 @@
   <div class="bulkbar glass pop p-float" role="toolbar" aria-label="Selected tasks" in:fly={popIn} out:fly={popOut}>
     <button class="x" aria-label="Exit selection" onclick={exitSelecting}>{@html I.x}</button>
     <b>{selected.size} <span class="p-sr">selected</span></b>
+    <div class="acts">
     <button onclick={() => (selected = allOn ? new Set() : new Set(rows.map(t => t._id)))}>{allOn ? 'None' : 'All'}</button>
     <button disabled={!selected.size} onclick={() => openBulk('status')}>Status</button>
     <button disabled={!selected.size} onclick={() => openBulk('prio')}>Priority</button>
     <button disabled={!selected.size} onclick={() => openBulk('tag')}>Tag</button>
+    </div>
     <button class="x" disabled={!selected.size} onclick={() => openBulk('more')} aria-label="More for selected tasks">{@html I.more}</button>
   </div>
 {/if}
@@ -308,8 +310,12 @@
     background: var(--glass-solid); color: var(--text);
   }
   .bulkbar b { font-size: var(--p-fs-m); margin-right: auto; padding-left: 2px; white-space: nowrap; }
+  /* With large text these scroll; leaving and Archive/Delete always show. */
+  .bulkbar .acts { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .bulkbar .acts::-webkit-scrollbar { display: none; }
+  .bulkbar .acts button { flex-shrink: 0; white-space: nowrap; }
   .bulkbar button { font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: inherit; background: none; border: 0; padding: 0 9px; min-height: 44px; border-radius: 22px; cursor: pointer; }
-  .bulkbar .x { width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+  .bulkbar .x { width: 44px; flex-shrink: 0; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
   .bulkbar .x :global(svg.i) { width: 18px; height: 18px; }
   .bulkbar button:disabled { opacity: .45; cursor: default; }
   .bulkbar button:active { background: var(--press); }

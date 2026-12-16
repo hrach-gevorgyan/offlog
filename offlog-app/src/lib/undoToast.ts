@@ -9,11 +9,19 @@ export interface UndoToast { key: string; msg: string; undo: () => Promise<void>
 export const undoToasts = writable<UndoToast[]>([]);
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const SHOW_MS = 5000;
+// Someone on the keyboard has to get to it first.
+const KEYBOARD_SHOW_MS = 12000;
+let keyboard = false;
+/** Toasts.svelte reports what the person last used. */
+export function setKeyboardInUse(on: boolean): void { keyboard = on; }
+const showMs = () => keyboard ? KEYBOARD_SHOW_MS : SHOW_MS;
 const MAX_SHOWN = 3;
 
 // `key` identifies what the toast undoes; a second offer for the same key
-// while one is showing is ignored.
-export function offerUndo(key: string, msg: string, undo: () => Promise<void>): void {
+// while one is showing is ignored, unless it replaces it: then the change is a
+// new one, and undoing the older would jump over it.
+export function offerUndo(key: string, msg: string, undo: () => Promise<void>, replace = false): void {
+  if (replace) dismissUndo(key);
   let added = false;
   undoToasts.update(list => {
     if (list.some(t => t.key === key)) return list;
@@ -22,7 +30,7 @@ export function offerUndo(key: string, msg: string, undo: () => Promise<void>): 
     for (const dropped of next.slice(MAX_SHOWN)) { clearTimeout(timers.get(dropped.key)); timers.delete(dropped.key); holds.delete(dropped.key); }
     return next.slice(0, MAX_SHOWN);
   });
-  if (added) timers.set(key, setTimeout(() => dismissUndo(key), SHOW_MS));
+  if (added) timers.set(key, setTimeout(() => dismissUndo(key), showMs()));
 }
 
 export function dismissUndo(key: string): void {
@@ -50,7 +58,7 @@ export function releaseUndo(key: string, why: Hold = 'pointer'): void {
   let shown = false;
   undoToasts.update(list => { shown = list.some(t => t.key === key); return list; });
   if (!shown || timers.has(key)) return;
-  timers.set(key, setTimeout(() => dismissUndo(key), SHOW_MS));
+  timers.set(key, setTimeout(() => dismissUndo(key), showMs()));
 }
 // The window hiding or losing focus never sends mouseleave, so a toast under
 // the pointer then would stay forever: drop every pointer hold.

@@ -6,7 +6,7 @@ import db, {
   emptyTrash, deleteForever, pruneOldDeletedTasks, clearLogs, wipeAndReseed, getRecentLogs,
   linkRelatedTask, unlinkRelatedTask, linkBlockedBy, unlinkBlockedBy,
   maybePruneOldLogs, maybePruneOldDeletedTasks, renameTag, deleteTagEverywhere, findSimilarNotes,
-  invalidateTaskCache, syncOnResume, syncState, initIndexes,
+  invalidateTaskCache, syncOnResume, syncState, initIndexes, updateProject, getProjects,
 } from '../src/lib/db';
 import { catchUpWeb } from '../src/lib/notifications';
 import { isBackupDue } from '../src/lib/autoBackup';
@@ -418,5 +418,15 @@ describe('audit 2026-10-09: data-safety fixes', () => {
       syncState.lastSynced = lastSynced;
       localStorage.removeItem('offlog_sync_url');
     }
+  });
+});
+
+describe('two changes to a project at once', () => {
+  it('both land: a status renamed as the view is switched', async () => {
+    const p = await createProject('space:unsorted', 'Both');
+    await Promise.all([renameColumn(p._id!, p.columns[0].id, 'Renamed'), updateProject(p._id!, { default_view: 'list' })]);
+    const now = (await getProjects()).find(x => x._id === p._id)!;
+    expect(now.columns[0].name).toBe('Renamed');
+    expect(now.default_view).toBe('list');
   });
 });

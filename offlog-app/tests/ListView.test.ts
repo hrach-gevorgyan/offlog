@@ -205,6 +205,49 @@ describe('ListView bulk actions', () => {
     expect(reloadTasks).toHaveBeenCalled();
     // only the one that failed stays selected, ready for a retry
     expect(container.querySelector('.bulk-count')?.textContent).toBe('1 selected');
+    // Undo puts back exactly the two that were written.
+    updateTask.mockReset().mockResolvedValue(undefined);
+    expect(get(undoToasts).find(t => t.key === 'bulk-edit')?.msg).toBe('Updated 2 tasks');
+    await runUndo('bulk-edit');
+    expect(updateTask.mock.calls).toEqual([['task:1', { priority: 2 }], ['task:3', { priority: 2 }]]);
+  });
+
+  it('Undo of a bulk status puts back the whole turn of a repeating task', async () => {
+    const { container, getByLabelText } = render(ListView, { project: mkProject(), tasks: three() });
+    await selectAll(container, getByLabelText);
+    await fireEvent.click(container.querySelectorAll('.bulk-bar .cs-trigger')[0]);
+    await fireEvent.click([...container.querySelectorAll('.bulk-bar .cs-option')].find(o => o.textContent === 'Done')!);
+    await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(get(undoToasts).some(t => t.key === 'bulk-edit')).toBe(true));
+    updateTask.mockClear();
+    await runUndo('bulk-edit');
+    expect(updateTask).toHaveBeenCalledWith('task:1', expect.objectContaining({ column_id: 'col:todo', due_date: '2026-03-01', checklist: [{ text: 'fill can', done: true }], last_done: undefined }));
+  });
+
+  it('adding a tag skips tasks that have it, and Undo leaves those alone', async () => {
+    const tasks = three(); tasks[1].tags = ['home'];
+    const { container, getByLabelText, getByPlaceholderText } = render(ListView, { project: mkProject(), tasks });
+    await selectAll(container, getByLabelText);
+    await fireEvent.input(getByPlaceholderText('Add tag…'), { target: { value: 'Home' } });
+    await fireEvent.keyDown(getByPlaceholderText('Add tag…'), { key: 'Enter' });
+    await waitFor(() => expect(get(undoToasts).find(t => t.key === 'bulk-edit')?.msg).toBe('Updated 2 tasks'));
+    updateTask.mockClear();
+    await runUndo('bulk-edit');
+    expect(updateTask.mock.calls).toEqual([['task:1', { tags: [] }], ['task:3', { tags: [] }]]);
+  });
+
+  it('a column can be moved from the View menu, without dragging', async () => {
+    localStorage.clear();
+    const { container, getByLabelText } = render(ListView, { project: mkProject(), tasks: three() });
+    const heads = () => [...container.querySelectorAll('.grid-head .th-btn')].map(b => b.firstChild!.textContent!.trim());
+    const was = heads();
+    await fireEvent.click(getByLabelText('View: select rows, order, columns'));
+    expect((getByLabelText('Move Status column earlier') as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(getByLabelText('Move Status column later'));
+    expect(heads()).toEqual([was[0], was[2], was[1], ...was.slice(3)]);
+    await waitFor(() => expect(document.activeElement).toBe(getByLabelText('Move Status column later')));
+    await fireEvent.click(getByLabelText('Move Status column earlier'));
+    expect(heads()).toEqual(was);
   });
 
   it('clears the selection and reports nothing when every write succeeds', async () => {

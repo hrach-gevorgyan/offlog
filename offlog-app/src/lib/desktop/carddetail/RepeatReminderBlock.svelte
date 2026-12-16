@@ -85,7 +85,7 @@
                     {/if}
                     {#if recurrenceStr}
                       {#if recurrenceStr === 'daily'}
-                        <button type="button" class="repeat-pill" class:active={recurrenceWeekdaysOnly} onclick={() => recurrenceWeekdaysOnly = !recurrenceWeekdaysOnly} title="Skip weekends when this repeats">
+                        <button type="button" class="repeat-pill" class:active={recurrenceWeekdaysOnly} aria-pressed={recurrenceWeekdaysOnly} onclick={() => recurrenceWeekdaysOnly = !recurrenceWeekdaysOnly} title="Skip weekends when this repeats">
                           Weekdays
                         </button>
                       {/if}

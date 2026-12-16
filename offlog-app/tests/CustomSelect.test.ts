@@ -172,3 +172,19 @@ describe('CustomSelect grouping', () => {
     expect(container.querySelectorAll('.cs-group-label').length).toBe(0);
   });
 });
+
+describe('CustomSelect for a screen reader', () => {
+  it('names the list and points it at the highlighted option as the arrows move', async () => {
+    const { container, getByRole } = render(CustomSelect, { props: { options: [{ value: 'a', label: 'One' }, { value: 'b', label: 'Two' }, { value: 'c', label: 'Three' }], value: 'a', ariaLabel: 'Space' } });
+    await fireEvent.click(container.querySelector('.cs-trigger')!);
+    const list = getByRole('listbox', { name: 'Space' });
+    const active = () => document.getElementById(list.getAttribute('aria-activedescendant')!)?.textContent;
+    expect(active()).toBe('One');
+    await fireEvent.keyDown(list, { key: 'ArrowDown' });
+    expect(active()).toBe('Two');
+    await fireEvent.keyDown(list, { key: 'End' });
+    expect(active()).toBe('Three');
+    await fireEvent.keyDown(list, { key: 'Home' });
+    expect(active()).toBe('One');
+  });
+});

@@ -9,7 +9,7 @@
   import { prefersReducedMotion } from '../../theme';
   import { leaves, returns } from '../rowMotion';
   import { actions } from '../nav';
-  import { columnTasks } from './filter';
+  import { columnTasks } from '../../shared/cardOrder';
   import { I } from '../icons';
   import { sideways } from '../sideways';
   import BoardCard from './BoardCard.svelte';

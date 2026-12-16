@@ -23,6 +23,9 @@ export async function finishOnce<T>(task: TaskDoc, write: () => Promise<T>): Pro
 export const COMPLETION_FIELDS = ['column_id', 'due_date', 'reminder_at', 'checklist', 'repeat_day', 'snoozed_from', 'last_done'] as const;
 export type CompletionSnapshot = Pick<TaskDoc, typeof COMPLETION_FIELDS[number]>;
 
+/** With the position, which a move to another status also sets. */
+export const moveSnapshot = (t: TaskDoc): Partial<TaskDoc> => ({ ...completionSnapshot(t), position: t.position });
+
 export function completionSnapshot(t: TaskDoc): CompletionSnapshot {
   return Object.fromEntries(COMPLETION_FIELDS.map(k => [k, t[k]])) as CompletionSnapshot;
 }

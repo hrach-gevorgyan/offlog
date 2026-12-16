@@ -17,6 +17,7 @@ const archiveColumnTasks = vi.fn().mockResolvedValue(['task:1']);
 const computeDropPosition = vi.fn().mockReturnValue(4242);
 const getTagColorOverrides = vi.fn().mockResolvedValue({});
 const addColumn = vi.fn();
+const reorderColumns = vi.fn();
 const changeFeed = new Set<() => void>();
 vi.mock('../src/lib/db', () => ({
   updateTask: (...args: unknown[]) => updateTask(...args),
@@ -26,7 +27,7 @@ vi.mock('../src/lib/db', () => ({
   ensureFreshTagColor: vi.fn().mockResolvedValue(undefined),
   addColumn: (...args: unknown[]) => addColumn(...args),
   renameColumn: vi.fn().mockResolvedValue(undefined),
-  reorderColumns: vi.fn().mockResolvedValue(undefined),
+  reorderColumns: (...args: unknown[]) => reorderColumns(...args),
   removeColumn: vi.fn().mockResolvedValue(undefined),
   archiveColumnTasks: (...args: unknown[]) => archiveColumnTasks(...args),
   archiveTask: vi.fn().mockResolvedValue(undefined),
@@ -385,10 +386,102 @@ describe('KanbanBoard per-status Add task', () => {
   });
 });
 
+describe('moving cards', () => {
+  beforeEach(() => { for (const t of get(undoToasts)) dismissUndo(t.key); updateTask.mockClear(); });
+
+  it('to another status offers Undo, which restores the whole turn and the place', async () => {
+    const task = { ...mkTask(), due_date: '2026-03-01', recurrence: 'daily' as const, last_done: '2026-02-28' };
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [task] });
+    const menu = await openCardMenu(container);
+    await fireEvent.click([...menu.querySelectorAll<HTMLElement>('.card-menu-item')].find(b => b.textContent!.trim() === 'Completed')!);
+    await vi.waitFor(() => expect(get(undoToasts).map(t => t.msg)).toEqual(['Finished "Movable task"']));
+    await runUndo('move:task:1');
+    expect(updateTask).toHaveBeenLastCalledWith('task:1', expect.objectContaining({ column_id: 'col:idea', position: 100, due_date: '2026-03-01', last_done: '2026-02-28', reminder_at: null }));
+  });
+
+  it('a failed move offers no Undo', async () => {
+    updateTask.mockRejectedValueOnce(new Error('x'));
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const menu = await openCardMenu(container);
+    await fireEvent.click([...menu.querySelectorAll<HTMLElement>('.card-menu-item')].find(b => b.textContent!.trim() === 'In Process')!);
+    await vi.waitFor(() => expect(showError).toHaveBeenCalledWith('Could not move task. Please try again.'));
+    expect(get(undoToasts)).toEqual([]);
+  });
+
+  it('Move up and Move down step past a neighbour, are left out at an end, and hand the focus back', async () => {
+    const tasks = [1, 2, 3].map(n => ({ ...mkTask(), _id: `task:${n}`, title: `T${n}`, position: n * 100 }));
+    // A closed menu never leaves under jsdom's stubbed animations: one board each.
+    const steps = async (i: number) => {
+      cleanup();
+      const { container } = render(KanbanBoard, { project: mkProject(), tasks });
+      const trigger = container.querySelectorAll<HTMLElement>('.card-menu-trigger')[i];
+      await fireEvent.click(trigger);
+      const found = [...container.querySelectorAll<HTMLElement>('.card-menu-item')].filter(x => /^Move (up|down)$/.test(x.textContent!.trim()));
+      return { trigger, items: Object.fromEntries(found.map(x => [x.textContent!.trim(), x])) };
+    };
+    expect(Object.keys((await steps(0)).items)).toEqual(['Move down']);
+    expect(Object.keys((await steps(2)).items)).toEqual(['Move up']);
+    computeDropPosition.mockClear();
+    const { trigger, items } = await steps(1);
+    
+    await fireEvent.click(items['Move up']);
+    // Before the first card, or after the third, among the other two.
+    expect(new Set(computeDropPosition.mock.calls.map(c => c[1]))).toEqual(new Set([0, 2]));
+    await vi.waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:2', { position: 4242 }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+});
+
+describe('moving a status without dragging', () => {
+  const edit = async (name: string) => {
+    const r = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    await fireEvent.click(r.getByLabelText(`Rename or move ${name}`));
+    return r;
+  };
+  it('an arrow moves it one place; the ends have no way on', async () => {
+    reorderColumns.mockResolvedValue({ ...mkProject(), columns: [COLUMNS[1], COLUMNS[0], COLUMNS[2]] });
+    const r = await edit('Idea');
+    expect((r.getByLabelText('Move Idea left') as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(r.getByLabelText('Move Idea right'));
+    await vi.waitFor(() => expect(reorderColumns).toHaveBeenCalledWith('project:1', [COLUMNS[1], COLUMNS[0], COLUMNS[2]]));
+    await vi.waitFor(() => expect(document.activeElement).toBe(r.getByLabelText('Move Idea right')));
+    expect(r.getByLabelText('Status name')).toBeTruthy();
+  });
+  it('focus lost to the move itself does not close the editor; leaving it does', async () => {
+    let saved!: (p: ProjectDoc) => void;
+    reorderColumns.mockReturnValueOnce(new Promise<ProjectDoc>(r => { saved = r; }));
+    const r = await edit('Idea');
+    await fireEvent.click(r.getByLabelText('Move Idea right'));
+    await fireEvent.focusOut(r.getByLabelText('Move Idea right'), { relatedTarget: null });
+    expect(r.queryByLabelText('Status name')).toBeTruthy();
+    saved(mkProject());
+    await vi.waitFor(() => expect(document.activeElement).toBe(r.getByLabelText('Move Idea right')));
+    await fireEvent.focusOut(r.getByLabelText('Move Idea right'), { relatedTarget: null });
+    await vi.waitFor(() => expect(r.queryByLabelText('Status name')).toBeNull());
+  });
+
+  it('changing which status is last asks first', async () => {
+    const { confirmAction } = await import('../src/lib/confirm');
+    vi.mocked(confirmAction).mockClear().mockResolvedValueOnce(false);
+    reorderColumns.mockClear();
+    const r = await edit('In Process');
+    await fireEvent.click(r.getByLabelText('Move In Process right'));
+    await vi.waitFor(() => expect(confirmAction).toHaveBeenCalledWith(expect.stringContaining('what counts as done'), expect.anything()));
+    expect(reorderColumns).not.toHaveBeenCalled();
+  });
+  it('a move that fails says so', async () => {
+    reorderColumns.mockRejectedValueOnce(new Error('x'));
+    const r = await edit('Idea');
+    await fireEvent.click(r.getByLabelText('Move Idea right'));
+    await vi.waitFor(() => expect(showError).toHaveBeenCalledWith('Could not reorder statuses. Please try again.'));
+  });
+});
+
 describe('KanbanBoard archive Undo', () => {
   afterEach(() => { for (const t of get(undoToasts)) dismissUndo(t.key); });
 
   it('archiving a card offers Undo, which restores it', async () => {
+    for (const t of get(undoToasts)) dismissUndo(t.key);
     const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
     const menu = await openCardMenu(container);
     const archive = [...menu.querySelectorAll('.card-menu-item')].find(b => b.textContent!.trim() === 'Archive') as HTMLButtonElement;
@@ -418,8 +511,7 @@ describe('a filtered Board', () => {
 });
 
 it('a status dropped on another status\'s cards moves it', async () => {
-  const { reorderColumns } = await import('../src/lib/db');
-  vi.mocked(reorderColumns).mockResolvedValueOnce(mkProject());
+  reorderColumns.mockClear().mockResolvedValueOnce(mkProject());
   const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
   const data = { effectAllowed: '', setData() {}, types: [] };
   await fireEvent.dragStart(container.querySelectorAll('.col-header')[0], { dataTransfer: data });
@@ -439,6 +531,22 @@ describe('dragging a card', () => {
     await vi.waitFor(() => expect(updateTask).toHaveBeenCalled());
     await tick();
     expect(card().classList.contains('dragging')).toBe(false);
+  });
+
+  it('a drop on another status offers Undo; a new place in the same one does not', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const data = { effectAllowed: '', setData() {}, types: [] };
+    const drop = async (list: number) => {
+      for (const t of get(undoToasts)) dismissUndo(t.key);
+      updateTask.mockClear();
+      await fireEvent.dragStart(container.querySelector('.card')!, { dataTransfer: data });
+      await fireEvent.drop(container.querySelectorAll('.card-list')[list], { dataTransfer: data });
+      await vi.waitFor(() => expect(updateTask).toHaveBeenCalled());
+      await new Promise(r => setTimeout(r, 20));
+      return get(undoToasts).map(t => t.msg);
+    };
+    expect(await drop(0)).toEqual([]);
+    expect(await drop(1)).toEqual(['Moved "Movable task" to In Process']);
   });
 
   it('clears the fade when a drag is canceled', async () => {

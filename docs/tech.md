@@ -172,7 +172,7 @@ src/
     watch.svelte.ts   watch(deps, body): runs body before paint when deps change
     touch.ts          nonpassive(): a touch listener that may preventDefault()
     syncCrypto.ts     End-to-end sync encryption
-    completion.ts     COMPLETION_FIELDS: what a status change rewrites; Undo restores it
+    completion.ts     COMPLETION_FIELDS: what a status change rewrites; Undo restores it. finishOnce(): one finish per double click
     openEdits.ts      Open editors save when the window is left, on Quit and before an update
     modalStack.ts     closeOnBack(); a window Escape handler acts only if isTopLayer()
     lockThrottle.ts   Wrong-PIN count and pause, in localStorage (a restart resets neither)
@@ -198,7 +198,7 @@ src/
       shortcuts.ts, backButton.ts, undoDelete.ts   Window keys, Android Back, Undo after a delete
       ProjectHeader, ShortcutsPanel, Toasts, UpdateBanner, StartScreen, QuickAddFab .svelte
 
-    shared/           Pieces both shells use
+    shared/           Pieces both shells use (cardOrder.ts: a status's cards and Move up/down; blockers.ts)
       iconPaths.ts        The one icon set: one shape per meaning, never redrawn per shell
       privacyPoints.ts    The short privacy page + policy URLs; change with privacy.md
       savedFilters.ts     The only access path to saved filters (meta:filter:)
@@ -226,7 +226,8 @@ src/
           `.tree-section`), ProjectRow, NewProjectForm,
           SidebarFooter (History/Recycle bin/Settings/sync buttons), projectOrder.ts
       KanbanBoard.svelte + kanban/  ColumnGap, ColumnHeader, CardList, BoardCard, CardMenu .svelte;
-          boardDrag.svelte.ts (card, status and touch drag), cardActions.ts (a card's ⋯ actions)
+          boardDrag.svelte.ts (card, status and touch drag), cardActions.ts (a card's ⋯ actions);
+                             Undo for a task change: desktop/taskUndo.ts
       ListView.svelte + listview/  ListToolbar (search, Archived, View menu), BulkBar, ListHead (sort,
           column drag), ListRowCells (one row's cells; the keyed row and its flip stay in ListView),
           RowCheck; pure listSort.ts and listColumns.ts (tests/listSort.test.ts)

@@ -250,6 +250,8 @@
             class:today={dStr === today}
             class:out-month={!inCurrentMonth(day)}
             class:selected={dStr === selectedDay}
+            aria-pressed={dStr === selectedDay}
+            aria-current={dStr === today ? 'date' : undefined}
             onclick={() => toggleSelectedDay(dStr)}
           >
             <div class="month-daynum-row">
