@@ -67,8 +67,8 @@
      since that state is meaningful without hovering. The (hover: none)
      query further down shows them on touch screens. */
   .proj-pin-btn {
-    background: none; border: none; cursor: pointer; padding: .15rem .35rem;
-    color: var(--faint); display: flex; align-items: center; border-radius: 4px;
+    background: none; border: none; cursor: pointer; padding: .15rem .35rem; min-width: 24px; min-height: 24px;
+    color: var(--faint); display: flex; align-items: center; justify-content: center; border-radius: 4px;
     opacity: 0; transition: opacity var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
     flex-shrink: 0;
   }
@@ -90,9 +90,9 @@
     visibility: hidden;
   }
   /* The name fades out under the buttons rather than sitting behind a box. */
-  .project-row:hover .project-btn, .project-row:focus-within .project-btn {
+  @media (hover: hover) { .project-row:hover .project-btn, .project-row:focus-within .project-btn {
     mask-image: linear-gradient(to right, black calc(100% - 92px), transparent calc(100% - 70px));
-  }
+  } }
   .project-row:hover .proj-actions, .project-row:focus-within .proj-actions { visibility: visible; }
   .proj-pinned-mark { display: flex; color: var(--accent); padding: 0 .35rem; flex-shrink: 0; }
   .project-row:hover .proj-pinned-mark, .project-row:focus-within .proj-pinned-mark { visibility: hidden; }
@@ -108,7 +108,7 @@
 
   .proj-delete-btn {
     background: none; border: none; cursor: pointer;
-    color: var(--faint); font-size: var(--fs-xl); padding: .15rem .35rem;
+    color: var(--faint); font-size: var(--fs-xl); padding: .15rem .35rem; min-width: 24px; min-height: 24px;
     border-radius: 4px;
     opacity: 0; transition: opacity var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
     line-height: 1;
@@ -121,7 +121,7 @@
     .proj-pin-btn:not(.pinned) { opacity: .7; }
     /* No hover to reveal the overlay: the buttons sit inline instead. */
     .proj-actions { position: static; visibility: visible; padding: 0; }
-    .project-row .project-btn { mask-image: none; }
+    .proj-pin-btn, .proj-delete-btn { min-width: 32px; min-height: 32px; }
     .proj-pinned-mark { display: none; }
   }
 </style>

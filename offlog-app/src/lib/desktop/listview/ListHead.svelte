@@ -42,15 +42,17 @@
     dragCol = null;
   }
 
+  const sorted = (col: string) => { const i = sortIcons[col] ?? ''; return i.startsWith('↑') ? ', sorted ascending' : i.startsWith('↓') ? ', sorted descending' : ''; };
   function onColDragEnd() { dragCol = null; dragOverCol = null; dragOverSide = null; }
 </script>
 
+<!-- A grid of buttons, not a table, so the order is part of each name. -->
 <div class="grid-head" bind:this={headEl} style="grid-template-columns:{gridTemplate}">
   {#if selectionMode}
     <RowCheck head checked={allSelected} label="Select all visible tasks" onclick={onselectall} />
   {/if}
   <span class="head-spacer"></span>
-  <button class="th-btn" title="Click to sort. Shift+click to add as a secondary sort." onclick={(e) => onsort('title', e.shiftKey)}>Title <span class="sort-icon" class:idle={sortIcons.title === '↕'}>{sortIcons.title}</span></button>
+  <button class="th-btn" aria-label="Title{sorted('title')}" title="Click to sort. Shift+click to add as a secondary sort." onclick={(e) => onsort('title', e.shiftKey)}>Title <span class="sort-icon" class:idle={sortIcons.title === '↕'}>{sortIcons.title}</span></button>
   {#each visibleOrder as key (key)}
     {@const sortKey = sortKeyFor(key)}
     <button
@@ -58,6 +60,7 @@
       class:drag-over-left={dragOverCol === key && dragOverSide === 'left'}
       class:drag-over-right={dragOverCol === key && dragOverSide === 'right'}
       class:dragging={dragCol === key}
+      aria-label="{colLabel(key)}{sortKey ? sorted(sortKey) : ''}"
       draggable="true"
       ondragstart={() => { dragCol = key; }}
       ondragover={(e) => { e.preventDefault(); onColDragOver(e, key); }}
@@ -93,7 +96,7 @@
   .th-btn.dragging { opacity: .4; }
   .th-btn.drag-over-left { box-shadow: inset 3px 0 0 var(--accent); }
   .th-btn.drag-over-right { box-shadow: inset -3px 0 0 var(--accent); }
-  .sort-icon { font-size: var(--fs-2xs); opacity: .6; }
+  .sort-icon { font-size: var(--fs-2xs); color: var(--text); }
   /* An unsorted column's ↕ shows only on hover or keyboard focus. */
   .sort-icon.idle { visibility: hidden; }
   .th-btn:hover .sort-icon.idle, .th-btn:focus-visible .sort-icon.idle { visibility: visible; }

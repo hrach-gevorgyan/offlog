@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
 const h = vi.hoisted(() => ({
-  locked: false, enabled: true, stopped: false, tasks: {} as Record<string, unknown>, on: false, done: [] as { id: string; date: string }[],
+  locked: false, enabled: true, stopped: false, tasks: {} as Record<string, unknown>, on: false, blocked: false, done: [] as { id: string; date: string }[],
   show: vi.fn(), hide: vi.fn(), stop: vi.fn(), saved: vi.fn(), complete: vi.fn(), permit: vi.fn(),
 }));
 vi.mock('@capacitor/core', () => ({ registerPlugin: () => ({
-  state: async () => ({ on: h.on, stopped: h.stopped, done: h.done }), show: h.show, hide: h.hide, stop: h.stop, saved: h.saved, addListener: vi.fn(),
+  state: async () => ({ on: h.on, blocked: h.blocked, stopped: h.stopped, done: h.done }), show: h.show, hide: h.hide, stop: h.stop, saved: h.saved, addListener: vi.fn(),
 }) }));
 vi.mock('../src/lib/db', () => ({
   getProjects: async () => [{ _id: 'project:p', columns: [{ id: 'col:a' }, { id: 'col:z' }] }],
@@ -17,7 +17,7 @@ vi.mock('../src/lib/notifications', async () => {
   const { writable } = await import('svelte/store');
   return { completeTaskFromNotification: h.complete, requestPermission: h.permit, notificationActionError: writable('') };
 });
-import { focusCardOn, refreshFocusCard, showFocusCard, stopFocusCard, switchFocusCard } from '../src/lib/focusCard';
+import { focusCardBlocked, focusCardOn, refreshFocusCard, showFocusCard, stopFocusCard, switchFocusCard } from '../src/lib/focusCard';
 import { notificationActionError } from '../src/lib/notifications';
 import { saveFocusLock, today } from '../src/lib/focusLock';
 
@@ -27,7 +27,7 @@ beforeEach(async () => {
   await stopFocusCard();
   for (const f of [h.show, h.hide, h.stop, h.saved, h.complete]) f.mockReset().mockResolvedValue(undefined);
   h.permit.mockReset().mockResolvedValue('granted');
-  Object.assign(h, { locked: false, enabled: true, stopped: false, on: false, done: [], tasks: { 'task:A': task('task:A', { column_id: 'col:z' }), 'task:B': task('task:B') } });
+  Object.assign(h, { locked: false, enabled: true, stopped: false, on: false, blocked: false, done: [], tasks: { 'task:A': task('task:A', { column_id: 'col:z' }), 'task:B': task('task:B') } });
   notificationActionError.set('');
   saveFocusLock({ date: today(), taskIds: ['task:A', 'task:B'] });
 });
@@ -38,6 +38,15 @@ describe('showFocusCard', () => {
     expect(h.show.mock.calls[0][0].force).toBe(true);
     expect(shown()).toEqual({ date: today(), locked: false, tasks: [{ id: 'task:A', t: 'A', done: true }, { id: 'task:B', t: 'B', done: false }] });
     expect(get(focusCardOn)).toBe(true);
+  });
+
+  it('knows when Android keeps it off the screen', async () => {
+    h.blocked = true;
+    await showFocusCard();
+    expect(get(focusCardBlocked)).toBe(true);
+    h.blocked = false;
+    await refreshFocusCard();
+    expect(get(focusCardBlocked)).toBe(false);
   });
 
   it('with App Lock on, no task name or id leaves the app', async () => {

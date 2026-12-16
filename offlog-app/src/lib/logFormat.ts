@@ -77,6 +77,8 @@ export function describeField(field: string, from: unknown, to: unknown): string
   if (field === 'columns') return 'Statuses updated';
   if (field === 'related') return 'Related tasks changed';
   if (field === 'blocked_by') return 'Blocked by tasks updated';
+  if (field === 'repaired') return 'Fixed by Check and repair';
+  if (field === 'conflict') return 'Version chosen after a sync conflict';
   return `${FIELD_LABEL[field] ?? field} changed`;
 }
 
@@ -105,13 +107,17 @@ export function isRealDiff(d: LogDiff): boolean {
 
 const MAX_CLAUSES = 3;
 
-// Bookkeeping that rides along with a visible change (archived) and means
-// nothing on its own to a reader.
-const HIDDEN_FIELDS = new Set(['archivedWithProject']);
+// Bookkeeping that rides along with a visible change (archived, a move) and
+// means nothing on its own to a reader.
+const HIDDEN_FIELDS = new Set(['archivedWithProject', 'space_id', 'position', 'default_view', 'repeat_day', 'snoozed_from', 'last_done']);
+
+// What a person should read of an entry's diffs. Both History views use this.
+export function visibleDiffs(diffs: Record<string, LogDiff>): [string, LogDiff][] {
+  return Object.entries(diffs).filter(([field, d]) => !HIDDEN_FIELDS.has(field) && isRealDiff(d));
+}
 
 function fmtDiffs(diffs: Record<string, LogDiff>): string {
-  const clauses = Object.entries(diffs)
-    .filter(([field, d]) => !HIDDEN_FIELDS.has(field) && isRealDiff(d))
+  const clauses = visibleDiffs(diffs)
     .map(([field, d]) => describeField(field, d.from, d.to));
   if (clauses.length === 0) return 'Details updated';
   if (clauses.length > MAX_CLAUSES) {
@@ -159,7 +165,7 @@ export function describeLog(log: LogEntry): string {
   if (log.diffs) {
     // A lone pin/archive change is a verb on the item (Archived "X"), not a
     // change "on" it, which reads like a date or a place.
-    const real = Object.entries(log.diffs).filter(([f, d]) => !HIDDEN_FIELDS.has(f) && isRealDiff(d));
+    const real = visibleDiffs(log.diffs);
     if (real.length === 1 && VERB_FIELDS.has(real[0][0]) && who) return `${describeField(real[0][0], real[0][1].from, real[0][1].to)} ${who}`;
     return fmtDiffs(log.diffs) + (who ? ` on ${who}` : '');
   }
@@ -175,6 +181,10 @@ export function describeLog(log: LogEntry): string {
     const from  = fmtVal(log.field, log.from);
     const to    = fmtVal(log.field, log.to);
     const on    = who ? ` on ${who}` : '';
+    if (log.field === 'color' || log.field === 'icon') return `${label} changed${on}`;
+    if (log.field === 'position') return `Order changed${on}`;
+    // Older entries hold the space's id in place of its name.
+    if (log.field === 'space_id') return `Moved ${who ?? 'project'} to ${typeof log.to === 'string' && log.to && !log.to.startsWith('space:') ? `"${log.to}"` : 'another space'}`;
     if (VERB_FIELDS.has(log.field) && who) return `${describeField(log.field, log.from, log.to)} ${who}`;
     return from === '—' ? `${label} set to ${to}${on}` : `${label}: ${from} → ${to}${on}`;
   }

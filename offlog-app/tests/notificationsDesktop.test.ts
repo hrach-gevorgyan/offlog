@@ -139,3 +139,15 @@ describe('a reminder put off from its toast', () => {
     expect(Math.round((new Date(next.reminder_at!).getTime() - new Date(at).getTime()) / 864e5)).toBe(7);
   });
 });
+
+describe('a reminder further off than a timer can count', () => {
+  it('is not shown at once', async () => {
+    invoke.mockImplementation(async (cmd: string) => cmd === 'check_desktop_notification_setting' ? true : undefined);
+    const p = await createProject('space:unsorted', 'P');
+    const t = await createTask(p._id, 'space:unsorted', p.columns[0].id, 'In two months');
+    await updateTask(t._id!, { reminder_at: new Date(Date.now() + 60 * 864e5).toISOString() });
+    await rescheduleAll();
+    await new Promise(r => setTimeout(r, 50));
+    expect(sends()).toHaveLength(0);
+  });
+});

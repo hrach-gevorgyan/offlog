@@ -2028,10 +2028,10 @@ describe('retention pruning', () => {
     await deleteTask(oldTask._id!);
     await deleteTask(recentTask._id!);
 
-    const oldTs = new Date();
-    oldTs.setMonth(oldTs.getMonth() - 4);
-    const oldDoc = await db.get<any>(oldTask._id!);
-    await db.put({ ...oldDoc, updated_at: oldTs.toISOString() });
+    // Either side of the three months the Recycle bin promises.
+    const daysAgo = async (id: string, days: number) => db.put({ ...await db.get<any>(id), updated_at: new Date(Date.now() - days * 864e5).toISOString() });
+    await daysAgo(oldTask._id!, 95);
+    await daysAgo(recentTask._id!, 85);
     invalidateTaskCache();
 
     const removed = await pruneOldDeletedTasks();

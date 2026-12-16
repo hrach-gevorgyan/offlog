@@ -100,6 +100,7 @@ Each is one finder in the workflow. Every finder also hunts the classes in
 7. **Interaction and state** — touch fallbacks for hover-only controls, every modal closes on
    Escape and Back, the `closeOnBack()` `{#key}` rule, double submits, focus return after close,
    drag on both shells, Undo everywhere a destructive action happens.
+   Text selection: only in text fields and notes, never over the app like a web page.
 8. **Motion** — motion.md tokens only, no state left behind after an animation (faded, offset,
    stuck open), reduced motion honored, nothing animates layout on every keystroke.
 9. **Accessibility** — WCAG 2.2 AA: names on icon buttons, roles, focus order and visibility,
@@ -176,12 +177,14 @@ Not covered here: clean-checkout builds (CI) and incremental Android builds (own
 - [ ] **Deep links / widget URLs** — a hostile `com.offlog.app://` URL can't reach `eval`,
   `Function` or an unguarded property lookup.
 - [ ] **`localStorage`** — nothing sensitive beyond documented tradeoffs.
-- [ ] **`src-tauri/` unsafe** — exactly five kinds (count kinds, not occurrences):
+- [ ] **`src-tauri/` unsafe** — exactly seven kinds (count kinds, not occurrences):
   `TerminateJobObject` FFI in `sidecar.rs`; console calls in `sync_host.rs`'s `stop_gracefully`;
   DPAPI in `secure_storage.rs`; `ShellExecuteW` in `open_web_link` (only `is_web_link`-checked
   http(s)) and `open_attachment` (only the temp copy it just wrote, name through
   `safe_attachment_name`; any file type by design, decisions.md); the overlay window in
-  `snap_layout.rs`. `debug_capture.rs` is debug-only. A sixth kind is a finding; none may take
+  `snap_layout.rs`; `DwmSetWindowAttribute` in `quick_add.rs`; the keyboard-layout question in
+  `shortcuts.rs`. `debug_capture.rs` is debug-only; the installer (`setup/src/engine.rs`) has one
+  of its own. Another kind is a finding; none may take
   attacker-controlled input. `pairing.rs` logs outcomes, never codes or credentials.
 - [ ] **Sync requests** — credentials never interpolated into anything executed, logged in full,
   or thrown into the UI.
@@ -219,7 +222,8 @@ without approval.
    `offlog-desktop/`, sidecar spawn → pairing code → `/pair` → credentials returned.
 4. Justify every modified test. Summarize each changed file in one line.
 5. The owner's device round: the draft APK on the phone and the installer on the PC, light and
-   dark, using the report's list of what changed.
+   dark, using the report's list of what changed. Once over a fresh install too: the first-launch
+   page must open once and end.
 
 ## Phase 5 — Documentation and handoff
 

@@ -130,6 +130,14 @@
     unlock();
   }
 
+  // The button just used is gone with its side; the other side's field, or its
+  // one button, takes the focus.
+  async function goRecovery(on: boolean) {
+    showRecovery = on; recoveryError = ''; recoveryCode = '';
+    await tick();
+    document.querySelector<HTMLElement>('.lock-card input, .lock-card button')?.focus();
+  }
+
   function onRecoveryKey(e: KeyboardEvent) {
     if (e.key === 'Enter') { e.preventDefault(); submitRecovery(); }
   }
@@ -152,12 +160,13 @@
           class="lock-input lock-input-code"
           placeholder="XXXXX-XXXXX"
           bind:value={recoveryCode}
+          oninput={() => (recoveryError = '')}
           onkeydown={onRecoveryKey}
           aria-label="Recovery code"
         />
         {#if recoveryError}<div class="lock-hint lock-hint-error">{recoveryError}</div>{/if}
         <div class="lock-confirm-row">
-          <button class="lock-cancel" onclick={() => { showRecovery = false; recoveryError = ''; recoveryCode = ''; }}>Cancel</button>
+          <button class="lock-cancel" onclick={() => goRecovery(false)}>Cancel</button>
           <button class="lock-submit" onclick={submitRecovery} disabled={!recoveryCode.trim() || recoverySaving}>Continue</button>
         </div>
       {:else}
@@ -166,7 +175,7 @@
           lock without it. Double-check the hint above, or ask on another device if this data
           also syncs there.
         </div>
-        <button class="lock-cancel" onclick={() => showRecovery = false}>Back</button>
+        <button class="lock-cancel" onclick={() => goRecovery(false)}>Back</button>
       {/if}
     </div>
   {:else}
@@ -205,7 +214,7 @@
         {#if hint && !showHint}
           <button class="lock-forgot" onclick={() => showHint = true}>Show hint</button>
         {/if}
-        <button class="lock-forgot" onclick={() => showRecovery = true}>Forgot PIN?</button>
+        <button class="lock-forgot" onclick={() => goRecovery(true)}>Forgot PIN?</button>
       </div>
     </div>
   {/if}

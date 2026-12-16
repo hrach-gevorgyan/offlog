@@ -5,7 +5,7 @@ import { getSyncUrl, getSyncCredentials, isSyncEnabled, getSyncKey, getPairedHos
 import { importSyncKey } from '../syncCrypto';
 import { isLanUrl } from '../pairingQr';
 import { encryptedFetch, EncryptedSyncError } from './encryptedFetch';
-import { db, invalidateTaskCache, now } from './core';
+import { db, invalidateTaskCache, logChange, now } from './core';
 import { PRISTINE_DEFAULTS, NOTE_PREFIX, FOCUS_DOC_ID, getFocusRecord, mergeColumns, type PristineDoc } from './entities';
 import type { Source, Column, ProjectDoc } from '../types';
 
@@ -648,6 +648,16 @@ async function mergeLosingSides(docId: string, chosen: ConflictContent, otherRev
   return fields.length === (chosen.fields as unknown[]).length ? null : { fields };
 }
 
+// History for a change no one typed: the task, project or space it happened to,
+// and how. Other records have no History of their own.
+export async function logTaskOrProject(id: string, how: 'repaired' | 'conflict'): Promise<void> {
+  const name = id.startsWith('task:') ? 'task_title' : id.startsWith('project:') ? 'project_name' : id.startsWith('space:') ? 'space_name' : null;
+  if (!name) return;
+  let label: string | undefined;
+  try { const d = await db.get<{ title?: string; name?: string }>(id); label = d.title ?? d.name; } catch { /* logged without its name */ }
+  await logChange(id, 'update', undefined, undefined, undefined, { [name]: label, diffs: { [how]: { from: false, to: true } } });
+}
+
 export async function resolveConflict(docId: string, keep: 'current' | 'other', otherRev?: string, shownRevs?: string[]): Promise<void> {
   const doc = await db.get<ConflictContent>(docId, { conflicts: true });
   const losingRevs: string[] = doc._conflicts ?? [];
@@ -680,6 +690,7 @@ export async function resolveConflict(docId: string, keep: 'current' | 'other', 
   for (const rev of losingRevs) {
     try { await db.remove(docId, rev); } catch {}
   }
+  await logTaskOrProject(docId, 'conflict');
   invalidateTaskCache();
   await scanConflicts();
 }

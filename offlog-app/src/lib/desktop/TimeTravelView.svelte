@@ -13,7 +13,8 @@
     move: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     delete: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON.trash}</svg>`,
   };
-  import { fmtDay, localDateStr } from '../utils';
+  import { daysDiff, fmtDay, localDateStr } from '../utils';
+  import { today } from '../today';
   import { getDeviceName } from '../../config';
   // This PC's own changes show only a time; another device's name is kept.
   const thisDevice = getDeviceName();
@@ -114,14 +115,10 @@
   // "tomorrow" for anyone west of UTC.
   const dayKey = (ts: string) => localDateStr(new Date(ts));
 
-  const todayKey = dayKey(new Date().toISOString());
-  const yesterdayDate = new Date();
-  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  const yesterdayKey = dayKey(yesterdayDate.toISOString());
-
-  function dayLabel(key: string): string {
-    if (key === todayKey) return 'Today';
-    if (key === yesterdayKey) return 'Yesterday';
+  function dayLabel(key: string, today: string): string {
+    const ago = daysDiff(key, today);
+    if (ago === 0) return 'Today';
+    if (ago === -1) return 'Yesterday';
     const [y, m, d] = key.split('-').map(Number);
     return fmtDay(new Date(y, m - 1, d), { weekday: true });
   }
@@ -138,7 +135,7 @@
     for (const [key, entries] of map) {
       const counts: Record<string, number> = {};
       for (const e of entries) counts[e.action] = (counts[e.action] ?? 0) + 1;
-      out.push({ key, label: dayLabel(key), entries, counts });
+      out.push({ key, label: dayLabel(key, $today), entries, counts });
     }
     return out; // insertion order already matches getRecentLogs' descending order
   })());
@@ -164,12 +161,12 @@
       const task = await getTaskById(log.ref);
       if (!task) { showError('This task no longer exists.'); return; }
       const proj = $projects.find(p => p._id === task.project_id);
-      if (!proj) { showError('Could not open this task right now.'); return; }
+      if (!proj) { showError('Could not open this task. Please try again.'); return; }
       detailOpenSession++;
       detailTask = task;
       detailProject = proj;
     } catch {
-      showError('Could not open this task right now.');
+      showError('Could not open this task. Please try again.');
     }
   }
 
@@ -178,12 +175,12 @@
       const task = await getTaskById(id);
       if (!task) { showError('This task no longer exists.'); return; }
       const proj = $projects.find(p => p._id === task.project_id);
-      if (!proj) { showError('Could not open this task right now.'); return; }
+      if (!proj) { showError('Could not open this task. Please try again.'); return; }
       detailOpenSession++;
       detailTask = task;
       detailProject = proj;
     } catch {
-      showError('Could not open this task right now.');
+      showError('Could not open this task. Please try again.');
     }
   }
 </script>

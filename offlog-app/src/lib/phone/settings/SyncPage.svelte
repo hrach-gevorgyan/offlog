@@ -168,7 +168,7 @@
       pairingFailCount = 0;
     } catch (e) {
       pairingFailCount++;
-      pairingError = e instanceof Error ? e.message : 'Could not pair.';
+      pairingError = e instanceof Error ? e.message : 'Could not connect. Please try again.';
       if (pairingFailCount >= 3) pairingError += ' Check the code on your computer, or open Connect a phone there again for a new one.';
     } finally {
       pairingBusy = false;

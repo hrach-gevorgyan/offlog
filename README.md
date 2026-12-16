@@ -127,6 +127,7 @@ gets its own layout, with Home, Today, Agenda and Search tabs.
   overdue, then due soon). **Today** on the phone shows what's due.
 - **Dashboard** on Windows: the projects that need you first, and what you
   finished this week.
+- **Notes** for each project, saved as you type.
 - Project templates, pinning, and archive (a task, a project or a whole
   status).
 
@@ -134,7 +135,7 @@ gets its own layout, with Home, Today, Agenda and Search tabs.
 - Markdown notes, priority, due date, checklists, tags, your own
   **Fields**, and attachments up to 10 MB.
 - **Reminders** with Done and Snooze in the notification, quiet hours and
-  a default reminder time.
+  a default reminder time. Snooze can also mean tomorrow morning.
 - Related tasks, dependencies ("blocked by"), and **Duplicate**.
 - **Recurring tasks** reset in place instead of piling up copies. Skip one
   time when needed.
@@ -144,7 +145,8 @@ gets its own layout, with Home, Today, Agenda and Search tabs.
 - **Ctrl+K** searches titles, notes, tags, checklist text and attachment
   names.
 - **Ctrl+N** opens Quick Add from anywhere. It reads dates, `#tags`,
-  `!priority` and `@project` from what you type.
+  `!priority` and `@project` from what you type. On Windows,
+  **Ctrl+Alt+N** opens it over any other app.
 
 **Not losing things**
 - Undo everywhere, plus a **Recycle bin**.
@@ -175,10 +177,11 @@ a small CouchDB-protocol server, and sets it up on first launch.
 - Keyboard-operable with WCAG AA contrast. Known gaps are in
   [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - **Android**: phone layout in portrait and landscape, a Quick actions
-  widget (Focus, Quick Add, Home) and a Today widget, haptics, and a
-  privacy screen for App Lock.
+  widget (Focus, Quick Add, Home) and a Today widget, sharing text into
+  Offlog from any app, haptics, and a privacy screen for App Lock.
 - **Windows**: lives in the tray, opens with `Ctrl+Alt+O` from anywhere,
-  can start with Windows, and uses native notifications.
+  can start with Windows, uses native notifications, prints a project, takes
+  files dropped on a task, and sizes its text with `Ctrl +` and `Ctrl -`.
 
 ## Who it's for
 

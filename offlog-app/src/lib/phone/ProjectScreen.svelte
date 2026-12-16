@@ -146,7 +146,7 @@
 
 <style>
   /* Not positioned: the list's bulk bar anchors to the screen, not this scroller. */
-  .scr { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(var(--menu-end) + 72px); scrollbar-width: none; }
+  .scr { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(var(--menu-end) + 72px); scroll-padding: calc(var(--p-bar) + 8px) 0 calc(var(--menu-end) + 8px); scrollbar-width: none; }
   .scr::-webkit-scrollbar { display: none; }
   @media (orientation: landscape) and (max-height: 500px) {
     .scr { --p-edge: var(--side); padding-inline: var(--side); padding-bottom: calc(var(--menu-end) + 12px); }

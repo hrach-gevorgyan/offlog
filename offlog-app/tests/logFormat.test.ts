@@ -30,6 +30,24 @@ describe('describeLog (regression: raw "deleted: Yes → No" instead of "Restore
   });
 });
 
+describe('describeLog: nothing internal reaches a reader', () => {
+  const project = (field: string, from: unknown, to: unknown) => describeLog({ action: 'update', field, from, to, project_name: 'Work', ref: 'project:1' });
+  it('names a space, and reads old entries that hold its id', () => {
+    expect(project('space_id', 'Unsorted', 'Home')).toBe('Moved "Work" to "Home"');
+    expect(project('space_id', 'space:unsorted', 'space:k3j9x')).toBe('Moved "Work" to another space');
+  });
+  it('color, icon and order say what changed, not the value', () => {
+    expect(project('color', '#aa3322', '#33aa22')).toBe('Color changed on "Work"');
+    expect(project('icon', 'a', 'b')).toBe('Icon changed on "Work"');
+    expect(project('position', 2, 7)).toBe('Order changed on "Work"');
+  });
+  it('says a repair or a chosen version changed it', () => {
+    const t = (how: string) => describeLog({ action: 'update', task_title: 'T', ref: 'task:1', diffs: { [how]: { from: false, to: true } } });
+    expect(t('repaired')).toBe('Fixed by Check and repair on "T"');
+    expect(t('conflict')).toBe('Version chosen after a sync conflict on "T"');
+  });
+});
+
 describe('describeLog: note edits, excerpted and full-body', () => {
   const ex = 'A'.repeat(120) + '…';
 

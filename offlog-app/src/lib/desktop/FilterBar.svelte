@@ -114,6 +114,7 @@
     search = f.search; filterCol = f.filterCol; filterPrio = f.filterPrio; filterTag = f.filterTag;
     customFieldFilters = f.customFieldFilters ?? [];
     showFilterMenu = false;
+    document.querySelector<HTMLElement>('.filter-menu-wrap > button')?.focus();
   }
 
   async function deleteSavedFilter(name: string) {
@@ -129,6 +130,8 @@
     // dispatched click can target `document` itself), and .closest() only
     // exists on Element — guard instead of assuming, since this fires on
     // every window click.
+    // Clear filters removes its own button before the click gets here.
+    if (e.target instanceof Node && !e.target.isConnected) return;
     if (!(e.target instanceof Element) || !e.target.closest('.filter-menu-wrap')) showFilterMenu = false;
   }
   function onMenuKey(e: KeyboardEvent) {

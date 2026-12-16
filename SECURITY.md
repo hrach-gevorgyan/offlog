@@ -70,15 +70,12 @@ version.
 `npm audit` and `cargo audit` are rechecked at every maintenance pass.
 Accepted standing warnings:
 
-- **`glib` iterator unsoundness** (moderate, `offlog-desktop/src-tauri/Cargo.lock`),
-  pulled in by Tauri's Linux-only GTK stack (`gtk`/`libappindicator` →
-  `atk` → `glib`). Cargo lists it because it resolves every platform Tauri
-  *could* target, but it is **not compiled into the Windows build that
-  ships**: `cargo tree -i glib --target x86_64-pc-windows-msvc` returns
-  nothing. No newer compatible version exists upstream.
-- **Unmaintained crates**: the `unic-*` crates come through Tauri's own
-  `tauri-utils`, so only a Tauri release can drop them; `proc-macro-error`
-  is not compiled into the Windows build.
+- **Unmaintained crates**: `zbus_names`, `zvariant` and `zvariant_derive`
+  (D-Bus, for Linux). Cargo lists them because it resolves every platform
+  Tauri *could* target; none is compiled into the Windows build that ships
+  (`cargo tree -i zvariant --target x86_64-pc-windows-msvc` returns
+  nothing). They matter only for the planned Linux app. No known
+  vulnerability is open.
 
 The maintenance checklist also scans the **built output** for secrets,
 because a source-only scan can miss credentials compiled into a build.

@@ -178,10 +178,9 @@ export function dueInk(due: string | null, done = false, today = TODAY()): strin
 
 // Last-synced display, shared by Sidebar.svelte and SettingsPanel.svelte.
 // Same-day shows just the time, otherwise a short date + time.
-export function fmtLastSynced(ts: string): string {
+export function fmtLastSynced(ts: string, today = TODAY()): string {
   const d = new Date(ts);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return sameDay ? fmtTime(d) : `${fmtDay(d)} ${fmtTime(d)}`;
+  return localDateStr(d) === today ? fmtTime(d) : `${fmtDay(d)} ${fmtTime(d)}`;
 }
 
 // Full created/updated/history timestamps, shared by CardDetail.svelte and

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { watch } from '../watch.svelte';
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import AppearanceSettings from '../shared/AppearanceSettings.svelte';
   import NotificationSettings from './settings/NotificationSettings.svelte';
   import SyncSettings from './settings/SyncSettings.svelte';
@@ -24,8 +24,10 @@
   import { LazyModal } from './settings/lazyModal.svelte';
   import { subscribe as subscribeDb, startSync, cancelSync } from '../db';
   import { projects as projectsStore, spaces as spacesStore } from '../store';
-  import { getSyncUrl, setSyncUrl, clearPairedHost, getSyncCredentials, setSyncCredentials, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, isTauri as isTauriCheck, APP_LOCK_CHANGED } from '../../config';
-  import { fmtLastSynced } from '../utils';
+  import { getSyncUrl, setSyncUrl, clearPairedHost, getSyncCredentials, setSyncCredentials, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, getPairedHostUuid, syncsWithOwnSidecar, isTauri as isTauriCheck, APP_LOCK_CHANGED } from '../../config';
+  import { fmtLastSynced, fmtTime } from '../utils';
+  import { confirmAction } from '../confirm';
+  import { prefersReducedMotion } from '../theme';
   import { checkExactAlarmPermission } from '../notifications';
   import { showError, modalOpen, announceSyncHost } from '../store';
   import { closeOnBack, isTopLayer } from '../modalStack';
@@ -108,7 +110,7 @@
     if (!popDetailLayer) {
       popDetailLayer = closeOnBack(() => { activeCategory = null; popDetailLayer = null; });
     }
-    if (!panelEl || !fromHeight) return;
+    if (!panelEl || !fromHeight || prefersReducedMotion()) return;
     await tick();
     const toHeight = panelEl.getBoundingClientRect().height;
     if (Math.abs(toHeight - fromHeight) < 1) return;
@@ -167,21 +169,30 @@
 
   // ── Sync ────────────────────────────────────────────────────────────────
   let syncUrl = $state.raw(getSyncUrl());
+  // "Your own server" shows only a server set by hand: never this PC's built-in
+  // one or a paired computer, whose details nobody here typed.
+  const ownServer = () => !!getSyncUrl() && !syncsWithOwnSidecar() && !getPairedHostUuid();
+  let serverUrl = $state(ownServer() ? getSyncUrl() : '');
   // getSyncCredentials() is async (platform-appropriate secure storage,
   // not a synchronous localStorage read) -- seeded empty here, populated
   // in the onMount below rather than blocking component init.
   let credentialUser = $state('');
   let credentialPass = $state('');
   // As stored, so Save & restart sync shows only once something differs.
-  let savedUser = $state(''), savedPass = $state('');
-  let serverEdited = $derived(syncUrl !== getSyncUrl() || credentialUser !== savedUser || credentialPass !== savedPass);
+  let savedUrl = $state(untrack(() => serverUrl)), savedUser = $state(''), savedPass = $state('');
+  let serverEdited = $derived(serverUrl !== savedUrl || credentialUser !== savedUser || credentialPass !== savedPass);
+  async function loadServer() {
+    savedUrl = serverUrl = ownServer() ? getSyncUrl() : '';
+    ({ user: credentialUser, pass: credentialPass } = ownServer() ? await getSyncCredentials() : { user: '', pass: '' });
+    [savedUser, savedPass] = [credentialUser, credentialPass];
+  }
+  // Only Advanced's own button saves these: leaving the page drops them.
+  function dropServerEdits() { [serverUrl, credentialUser, credentialPass] = [savedUrl, savedUser, savedPass]; }
+  watch(() => activeCategory, () => { if (activeCategory !== 'advanced') dropServerEdits(); });
   onMount(async () => {
     // A secure-storage read can fail on a platform quirk; leave the fields
     // empty rather than letting the rejection escape unhandled.
-    try {
-      ({ user: credentialUser, pass: credentialPass } = await getSyncCredentials());
-      [savedUser, savedPass] = [credentialUser, credentialPass];
-    } catch { /* seeded empty above */ }
+    try { await loadServer(); } catch { /* seeded empty above */ }
   });
   let deviceName = $state.raw(getDeviceName());
   let syncEnabled = $state.raw(isSyncEnabled());
@@ -201,8 +212,7 @@
   // restart sync" overwrites the just-paired credentials with the old ones.
   async function onPaired() {
     syncUrl = getSyncUrl();
-    ({ user: credentialUser, pass: credentialPass } = await getSyncCredentials());
-    [savedUser, savedPass] = [credentialUser, credentialPass];
+    await loadServer();
   }
 
   // Renaming this device only affects new writes' `source` field, from the
@@ -242,36 +252,35 @@
   // page reload for nothing — and with App Lock on it re-triggers the
   // cold-start lock check, which reads as "Save opens the PIN screen".
   async function saveSettings() {
-    let storedUser = '', storedPass = '';
-    try {
-      ({ user: storedUser, pass: storedPass } = await getSyncCredentials());
-    } catch {
-      // Secure-storage read failed (e.g. a Tauri/Android platform quirk)
-      // -- fall through treating it as "nothing stored yet" so a save
-      // still goes through rather than getting stuck.
-    }
-    const syncChanged = syncUrl !== getSyncUrl() || credentialUser !== storedUser || credentialPass !== storedPass;
-    if (syncChanged) {
-      // A server typed in by hand syncs readable; initTauriSyncDefaults gives
-      // the key back on reload if this is still the built-in one.
-      if (syncUrl !== getSyncUrl()) clearPairedHost();
-      setSyncUrl(syncUrl);
+    if (serverEdited) {
+      const next = serverUrl.trim();
+      // Emptied: back to this PC's built-in server, which the reload sets up.
+      if (next && !/^https?:\/\/\S+$/i.test(next)) { showError('Enter the full server address, starting with http:// or https://'); return; }
+      if (next && !ownServer() && (syncsWithOwnSidecar() || getPairedHostUuid()) && !(await confirmAction(
+        'Use this server instead? Your other devices stop syncing with this one until they use it too, and your tasks reach it readable, without end-to-end encryption.',
+        { confirmLabel: 'Use this server', danger: true },
+      ))) return;
       try {
         await setSyncCredentials(credentialUser, credentialPass);
       } catch {
         showError('Could not save sync credentials securely. Please try again.');
         return;
       }
+      // A server typed in by hand syncs readable; initTauriSyncDefaults gives
+      // the key back on reload if this is still the built-in one.
+      if (next !== getSyncUrl()) clearPairedHost();
+      setSyncUrl(next);
       requestClose();
       location.reload();
       return;
     }
     requestClose();
   }
+  const clock = (hm: string) => fmtTime(new Date(`1970-01-01T${hm}`));
   // One line per tile on the Settings home: how that topic stands right now.
   let tileStatus = $derived({
     appearance: `${prefs.themeMode === 'system' ? 'System' : prefs.themeMode === 'dark' ? 'Dark' : 'Light'} · ${prefs.weekStartsMonday ? 'Monday' : 'Sunday'} · ${prefs.timeFormat24h ? '24h' : '12h'}`,
-    notifications: !prefs.notificationsEnabled ? 'Off' : prefs.quietHours.enabled ? `On · quiet ${prefs.quietHours.start}–${prefs.quietHours.end}` : 'On',
+    notifications: !prefs.notificationsEnabled ? 'Off' : prefs.quietHours.enabled ? `On · quiet ${clock(prefs.quietHours.start)}–${clock(prefs.quietHours.end)}` : 'On',
     sync: !syncUrl ? 'Not set up' : !syncEnabled ? 'Off' : sync.status === 'syncing' ? 'Syncing…' : sync.status === 'offline' ? 'Offline' : sync.status === 'error' ? 'Needs attention' : 'Up to date',
     organize: `${$spacesStore.length} space${$spacesStore.length === 1 ? '' : 's'} · ${$projectsStore.length} project${$projectsStore.length === 1 ? '' : 's'}`,
     data: !backup.autoBackupEnabled ? 'Automatic backup off' : backup.lastAutoBackupAt ? `Last backup ${fmtLastSynced(backup.lastAutoBackupAt)}` : 'Automatic backup on',
@@ -392,7 +401,7 @@
                 autoUpdateCheckEnabled={advanced.autoUpdateCheckEnabled} toggleAutoUpdateCheck={advanced.toggleAutoUpdateCheck} appVersion={advanced.appVersion}
                 globalShortcutEnabled={advanced.globalShortcutEnabled} toggleGlobalShortcut={advanced.toggleGlobalShortcut} quickShortcutEnabled={advanced.quickShortcutEnabled} toggleQuickShortcut={advanced.toggleQuickShortcut}
                 updateChecking={advanced.updateChecking} updateStatus={advanced.updateStatus} onCheckForUpdate={advanced.onCheckForUpdate}
-                {syncEnabled} bind:syncUrl bind:credentialUser bind:credentialPass
+                {syncEnabled} bind:syncUrl={serverUrl} bind:credentialUser bind:credentialPass
                 syncError={sync.error} lastErrorAt={sync.lastErrorAt} resetBusy={advanced.resetBusy} resetPcTestData={advanced.resetPcTestData}
               />
             {/if}

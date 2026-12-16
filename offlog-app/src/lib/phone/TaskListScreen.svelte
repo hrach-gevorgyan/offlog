@@ -112,7 +112,7 @@
   {#if kind === 'late' && (movable.length || finishable.length)}<button class="ib" onclick={openAll} disabled={busyAll} aria-label="Overdue actions">{@html I.more}</button>{/if}
 </TopBar>
 {#if kind === 'today' && lateCount}
-  <button class="late-row" onclick={() => push({ k: 'late' })} aria-label="Open Overdue: {lateCount} overdue {lateCount === 1 ? 'task' : 'tasks'}">
+  <button class="late-row" onclick={() => push({ k: 'late' })} aria-label="{lateCount} Overdue tasks">
     <span class="n" aria-hidden="true">{lateCount}</span><span class="lbl">Overdue tasks</span>{@html I.chev}
   </button>
 {/if}

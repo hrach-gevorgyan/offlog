@@ -7,7 +7,8 @@
   import { showError } from '../../store';
   import { describeLog, fmt, entityLabel } from '../../logFormat';
   import { confirmAction } from '../../confirm';
-  import { fmtDay, localDateStr } from '../../utils';
+  import { daysDiff, fmtDay, localDateStr } from '../../utils';
+  import { today } from '../../today';
   import TopBar from '../TopBar.svelte';
   import { actions } from '../nav';
 
@@ -46,12 +47,10 @@
   // Local calendar day: ts is stored in UTC, so slicing the ISO string would
   // put late-evening changes under tomorrow west of UTC.
   const dayKey = localDateStr;
-  const todayKey = dayKey(new Date());
-  const y = new Date(); y.setDate(y.getDate() - 1);
-  const yesterdayKey = dayKey(y);
-  function dayLabel(key: string): string {
-    if (key === todayKey) return 'Today';
-    if (key === yesterdayKey) return 'Yesterday';
+  function dayLabel(key: string, today: string): string {
+    const ago = daysDiff(key, today);
+    if (ago === 0) return 'Today';
+    if (ago === -1) return 'Yesterday';
     const [yy, m, d] = key.split('-').map(Number);
     return fmtDay(new Date(yy, m - 1, d), { weekday: true });
   }
@@ -65,7 +64,7 @@
       const key = dayKey(new Date(log.ts));
       (map.get(key) ?? map.set(key, []).get(key)!).push(log);
     }
-    return [...map].map(([key, entries]) => ({ key, label: dayLabel(key), entries }));
+    return [...map].map(([key, entries]) => ({ key, label: dayLabel(key, $today), entries }));
   })());
 
   // Short for the two commonest entries, so they fit one line; the rest read
@@ -84,7 +83,7 @@
       if (!task) { showError('This task no longer exists.'); return; }
       actions.openTask(task);
     } catch {
-      showError('Could not open this task right now.');
+      showError('Could not open this task. Please try again.');
     }
   }
 

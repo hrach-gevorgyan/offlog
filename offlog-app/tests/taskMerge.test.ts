@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import db, { createProject, createTask, saveTaskEdits, updateTask, moveTaskToProject, deleteTask } from '../src/lib/db';
-import { mergeSteps } from '../src/lib/db/entities/taskMerge';
+import db, { createProject, createTask, duplicateTask, saveTaskEdits, saveTaskNote, getProjectNote, putProjectNote, updateTask, moveTaskToProject, deleteTask } from '../src/lib/db';
+import { mergeSteps, mergeText } from '../src/lib/db/entities/taskMerge';
 import type { TaskDoc } from '../src/lib/types';
 
 // An editor saves against the task it opened; what another device changed in
@@ -22,6 +22,54 @@ describe('mergeSteps', () => {
   ])('%s', (_n, base, mine, theirs, out) => {
     const l = (s: string) => S(...s.split(' ').filter(Boolean));
     expect(names(mergeSteps(l(base), l(mine), l(theirs)))).toBe(out);
+  });
+});
+
+describe('mergeText', () => {
+  it.each([
+    ['only here', 'a', 'b', 'a', 'b'],
+    ['only there', 'a', 'a', 'b', 'b'],
+    ['different lines', 'a|b|c', 'A|b|c', 'a|b|C', 'A|b|C'],
+    ['different lines, the other way', 'a|b|c', 'a|b|C', 'A|b|c', 'A|b|C'],
+    ['both added at the end', 'a', 'a|mine', 'a|theirs', 'a|mine|theirs'],
+    ['the same line', 'milk', 'milk and eggs', 'milk and tea', 'milk and eggs|milk and tea'],
+    ['both wrote a first note', '', 'mine', 'theirs', 'mine|theirs'],
+    ['what I removed stays removed', 'a|b|c', 'c', 'a|b!|c', 'b!|c'],
+    ['removed there, untouched here', 'a|b', 'A|b', 'a', 'A'],
+  ])('%s', (_n, base, mine, theirs, out) => {
+    const l = (s: string) => s.replaceAll('|', '\n');
+    expect(mergeText(l(base), l(mine), l(theirs))).toBe(l(out));
+  });
+});
+
+describe('notes edited on two devices', () => {
+  it('a task note and a project note keep both texts', async () => {
+    const p = await createProject('space:unsorted', 'Notes');
+    const t = await createTask(p._id, p.space_id, p.columns[0].id, 'T', { body: 'one' });
+    await updateTask(t._id!, { body: 'one\nfrom the PC' });
+    expect((await saveTaskNote(t._id!, 'one', 'one\nfrom the phone')).body).toBe('one\nfrom the phone\nfrom the PC');
+    expect((await saveTaskEdits(t._id!, { ...t, body: 'one' }, { body: 'ONE' }, p)).body).toContain('from the PC');
+
+    await putProjectNote(p._id, 'wifi');
+    await putProjectNote(p._id, 'wifi\nfrom the PC');
+    expect(await putProjectNote(p._id, 'wifi\nfrom the phone', 'wifi')).toBe('wifi\nfrom the phone\nfrom the PC');
+    expect(await getProjectNote(p._id)).toBe('wifi\nfrom the phone\nfrom the PC');
+  });
+});
+
+describe('repeating tasks', () => {
+  it('a copy of one finished today is not itself finished', async () => {
+    const p = await createProject('space:unsorted', 'Repeat');
+    const t = await createTask(p._id, p.space_id, p.columns[0].id, 'Gym', { due_date: '2026-03-02', recurrence: 'daily' });
+    expect((await updateTask(t._id!, { column_id: p.columns.at(-1)!.id })).last_done).toBeTruthy();
+    expect((await duplicateTask(t._id!)).last_done).toBeUndefined();
+  });
+  it('a reminder that follows the due date keeps its own time, whichever device finishes it', async () => {
+    const p = await createProject('space:unsorted', 'Repeat');
+    const at = new Date('2026-03-02T07:15:00').toISOString();
+    const t = await createTask(p._id, p.space_id, p.columns[0].id, 'Gym', { due_date: '2026-03-02', recurrence: 'daily' });
+    await updateTask(t._id!, { remindOnDue: true, reminder_at: at });
+    expect((await updateTask(t._id!, { column_id: p.columns.at(-1)!.id })).reminder_at).toBe(new Date('2026-03-03T07:15:00').toISOString());
   });
 });
 

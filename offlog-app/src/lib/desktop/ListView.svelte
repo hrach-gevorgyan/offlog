@@ -1,6 +1,6 @@
 <script lang="ts">
   import { watch } from '../watch.svelte';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { slide } from 'svelte/transition';
   import { toastIn, toastOut, revealIn, revealOut, reflow } from '../motion';
   import { flip } from 'svelte/animate';
@@ -11,6 +11,7 @@
   import { reloadTasks, showError, projects } from '../store';
   import { filterTasks, type CustomFieldFilter } from '../utils';
   import CardDetail from './CardDetail.svelte';
+  import { fabRoom } from './fabRoom';
   import { hapticToggle } from '../haptics';
   import ListToolbar from './listview/ListToolbar.svelte';
   import BulkBar from './listview/BulkBar.svelte';
@@ -177,7 +178,7 @@
     const t = await getTaskById(id);
     if (!t) { showError('This task no longer exists.'); return; }
     const proj = $projects.find(p => p._id === t.project_id);
-    if (!proj) { showError('Could not open this task right now.'); return; }
+    if (!proj) { showError('Could not open this task. Please try again.'); return; }
     detailOpenSession++;
     detailTask = t;
     detailProjectOverride = proj;
@@ -229,6 +230,13 @@
       showError('Could not undo. Please try again.');
     }
   }
+  // Rows glide for something done to a task. While typing or filtering they
+  // just appear: a list sliding on every key is hard to read.
+  let query = $derived(JSON.stringify([search, filterCol, filterPrio, filterTag, customFieldFilters]));
+  let settledQuery = untrack(() => query);
+  watch(() => query, () => { const q = query; setTimeout(() => { settledQuery = q; }, 50); });
+  const calm = (m: { readonly duration: number; easing: (t: number) => number }) => ({ get duration() { return untrack(() => query) === settledQuery ? m.duration : 0; }, easing: m.easing });
+  const rowIn = calm(revealIn), rowOut = calm(revealOut), rowMove = calm(reflow);
   let filtered = $derived(filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters));
   let sorted = $derived(sortTasks(filtered, sortSpec, pinnedFirst, colName, customFields));
   watch(() => sorted, () => { shown = sorted; });
@@ -272,7 +280,7 @@
   {/if}
 
   <!-- Data grid -->
-  <div class="grid-scroll grid-scroll--main">
+  <div class="grid-scroll grid-scroll--main" use:fabRoom>
     <div class="grid-card grid-card--flush">
       <ListHead {gridTemplate} {selectionMode} {allSelected} {sortIcons} {colOrder} {visibleOrder} {colLabel} bind:headEl
         onselectall={() => { selected = allSelected ? new Set() : new Set(sorted.map(t => t._id!)); }}
@@ -288,8 +296,8 @@
           tabindex="0"
           onclick={() => selectionMode ? toggleRowSelect(task._id!) : openDetail(task)}
           onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectionMode ? toggleRowSelect(task._id!) : openDetail(task); } }}
-          in:slide={revealIn} out:slide={revealOut}
-          animate:flip={reflow}
+          in:slide={rowIn} out:slide={rowOut}
+          animate:flip={rowMove}
         >
           <ListRowCells {task} {selectionMode} selected={selected.has(task._id!)} done={task.column_id === lastColId()} {visibleOrder} {colName} {tagColor}
             ontoggle={() => toggleRowSelect(task._id!)} onmarkdone={() => markDone(task)} />

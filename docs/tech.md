@@ -108,7 +108,7 @@ stack of screens.
   a gesture.
 - **Routing.** Widget and notification jumps use `nav.navigate()`, which
   waits for `closeAll()`'s history jump before pushing. Widget deep links
-  (`com.offlog.app://focus|quickadd|dashboard|agenda|project`) arrive via
+  (`com.offlog.app://focus|quickadd|dashboard|agenda|project|today|overdue|task`) arrive via
   `@capacitor/app` (`getLaunchUrl()` cold, `appUrlOpen` warm); a quick add
   is queued until the shell has mounted. Android's Share menu (`ACTION_SEND`,
   text only) comes the same way: `MainActivity` rewrites it as
@@ -134,8 +134,27 @@ stack of screens.
   import `MarkdownEditor.svelte` statically.
 - **Styles.** `phone.css`, scoped under `.phone-shell`/`.psheet`. Grid tokens:
   `--p-edge` 16px, `--p-in` 16px, `--p-lead` 34px; gaps `--p-gap-s/m/l`
-  8/16/24. Screen-only margins use `:not(:where(.psheet .x))` so a
+  8/12/16. Screen-only margins use `:not(:where(.psheet .x))` so a
   component's own rule wins; the `.i` icon rule stays at two classes.
+
+## PC windows over the page
+
+- **Order.** A task window is at 600, above the panels, so a task opened from
+  History covers it. A panel opened *after* a task (Settings, Search, Quick
+  Add, History, the Recycle bin, shortcuts) must cover the task: it calls
+  `panelOpened()` (`desktop/openPanels.ts`) and the task steps down to 190.
+- **Text size.** Ctrl with + − 0 sets the WebView's zoom, 80–150%, kept per
+  device (`desktop/textSize.ts`). The snap overlay multiplies by it.
+- **The + button's room.** `fabRoom` adds 64px under a list only when it
+  scrolls.
+- **Keyboard.** A global shortcut whose keys type a letter on any installed
+  layout starts off (`shortcuts.rs`).
+
+## Licenses
+
+`node scripts/notices.js` writes `public/licenses.txt` (npm packages that
+ship, Windows crates, Android libraries, the font); Settings → Privacy shows
+it. `tests/notices.test.ts` fails when a dependency is missing from it.
 
 ## Source File Map
 

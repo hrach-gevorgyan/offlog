@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import type { SharedDraft } from '../share';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, quickAddIn, quickAddOut, exitMs } from '../motion';
   import { projects, reloadTasks, spaces, showError, activeProjectId } from '../store';
   import { findTasksByTitleInProject } from '../db';
   import { closeOnBack, isTopLayer } from '../modalStack';
+  import { panelOpened } from './openPanels';
   import { trapFocus } from '../focusTrap';
   import { createQuickTask, QuickAddError, type QuickTask } from '../quickCreate';
   import QuickAddForm from './QuickAddForm.svelte';
@@ -39,6 +40,7 @@
   //
   // The duration is read HERE, at close time, so Reduce Motion is honoured
   // even if it was switched on after this modal opened.
+  onDestroy(panelOpened()); // over a task already open
   const requestClose = closeOnBack(() => {
     __introReady = false;
     onclosing?.();

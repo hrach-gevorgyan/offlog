@@ -5,7 +5,7 @@
 import { getDefaultReminderTime } from '../../../config';
 import type { ProjectDoc, TaskDoc } from '../../types';
 import { wordSet, wordSetSimilarity, localDateStr, advanceDate } from '../../utils';
-import { mergeEdits } from './taskMerge';
+import { mergeEdits, mergeText } from './taskMerge';
 import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, queueTaskWrite } from '../core';
 
 // Filters the in-memory task list rather than querying a Mango index: an
@@ -100,7 +100,7 @@ function computeRecurrenceReset(doc: TaskDoc, proj: ProjectDoc): Partial<TaskDoc
   const monthDay = doc.recurrence === 'monthly' ? doc.repeat_day ?? Number(baseDate.slice(8)) : undefined;
 
   let nextReminder: string | null = null;
-  if (doc.remindOnDue) {
+  if (doc.remindOnDue && !doc.reminder_at) {
     const [h, m] = getDefaultReminderTime().split(':').map(Number);
     const d = new Date(`${nextDate}T00:00:00`);
     d.setHours(h, m, 0, 0);
@@ -167,6 +167,12 @@ export function saveTaskEdits(id: string, base: TaskDoc, edits: Partial<TaskDoc>
     const merged = mergeEdits(base, edits, now, project, to);
     return Object.keys(merged).length ? updateTaskImpl(id, merged) : now;
   });
+}
+
+// The phone's note: `text` was typed over `base`, which may no longer be what
+// is stored.
+export function saveTaskNote(id: string, base: string, text: string): Promise<TaskDoc> {
+  return updateTaskFrom(id, doc => ({ body: mergeText(base, text, doc.body ?? '') }));
 }
 
 // Clears a fired or stale reminder only if the task still holds the reminder
@@ -275,6 +281,9 @@ export async function duplicateTask(id: string): Promise<TaskDoc> {
     archived: false,
     pinned: false,
     reminder_at: null,
+    // A copy of a repeating task finished today is not itself finished.
+    last_done: undefined,
+    snoozed_from: undefined,
     created_at: ts,
     updated_at: ts,
     source: currentSource(),

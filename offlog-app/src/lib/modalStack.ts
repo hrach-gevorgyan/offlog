@@ -96,6 +96,14 @@ function closeFrom(i: number) {
   for (let k = gone.length - 1; k >= 0; k--) gone[k].close();
 }
 
+// How many slots of layers already gone the browser still stands on above this
+// entry's own: leaving the entry has to step over them too.
+function inertAbove(id: number): number {
+  let at = (history.state as { offlogId?: number } | null)?.offlogId, n = 0;
+  while (at !== undefined && at !== id && dropped.has(at)) { at = dropped.get(at); n++; }
+  return at === id ? n : 0;
+}
+
 function ensureListening() {
   if (listening || typeof window === 'undefined') return;
   listening = true;
@@ -137,7 +145,8 @@ export function closeOnBack(close: CloseFn): CloseFn {
   entry.request = () => {
     if (requested) return;
     requested = true;
-    history.back();
+    const inert = inertAbove(id);
+    if (inert) history.go(-1 - inert); else history.back();
     // Fallback: history.back() is a request, not a guarantee — Android
     // WebView sometimes never delivers the resulting 'popstate' at all, and
     // the single-fire guard above means a stuck entry could never be retried,
@@ -226,7 +235,10 @@ export function closeTop(): boolean {
 // history slot is still there, unused — the layer above it may need one
 // extra back press to unwind past it, which is fine, it's inert either way.
 export function discardTop(): void {
-  stack.pop();
+  const gone = stack.pop();
+  // Remembered, or landing on its slot would read as "nothing here is ours"
+  // and close the layers underneath as well.
+  if (gone) dropped.set(gone.id, stack.at(-1)?.id);
   sync();
 }
 

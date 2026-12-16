@@ -22,6 +22,7 @@ import { rankPicker } from '../src/lib/shared/focusRank';
 import { projects, showError } from '../src/lib/store';
 import { localDateStr } from '../src/lib/utils';
 import { get, type Writable } from 'svelte/store';
+import { focusCardBlocked, focusCardEnabled, focusCardOn } from '../src/lib/focusCard';
 import { toast, push, stack } from '../src/lib/phone/nav';
 
 const KEY = 'offlog_focus_lock';
@@ -84,6 +85,17 @@ describe('phone Focus', () => {
     await findByText('0 of 2 done');
     expect(getAllByText('Reset')).toHaveLength(1);
     expect(container.querySelectorAll('.meter .lk')).toHaveLength(2);
+  });
+
+  it('a lock screen card Android hides offers its settings, not "Remove"', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ date: TODAY, taskIds: ['task:Taxes'] }));
+    focusCardEnabled.set(true); focusCardOn.set(true); focusCardBlocked.set(true);
+    const r = render(FocusScreen);
+    await waitFor(() => r.getByText('Open Android settings'));
+    expect(r.queryByText('Remove from lock screen')).toBeNull();
+    focusCardBlocked.set(false);
+    await waitFor(() => r.getByText('Remove from lock screen'));
+    focusCardEnabled.set(false); focusCardOn.set(false);
   });
 
   it('picks not yet committed survive opening a task and coming back', async () => {

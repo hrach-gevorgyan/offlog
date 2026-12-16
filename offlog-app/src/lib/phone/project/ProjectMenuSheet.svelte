@@ -5,7 +5,8 @@
   // entry must be gone before a screen is pushed or popped.
   import { onMount, untrack } from 'svelte';
   import type { ProjectDoc, TaskDoc } from '../../types';
-  import { getArchivedTasksForProject, unarchiveTask, archiveProject, unarchiveProject, deleteProject, findProjectsByName } from '../../db';
+  import { getArchivedTasksForProject, unarchiveTask, archiveProject, unarchiveProject, deleteProject } from '../../db';
+  import { projectNameHint } from '../../shared/projectNameHint';
   import { activeProjectId, projects, spaces, reloadTasks, showError } from '../../store';
   import { soften } from '../../tagColors';
   import { I } from '../icons';
@@ -125,18 +126,9 @@
     }
   }
   // ── Rename ──
-  let newName = $state(untrack(() => project.name)), dupHint = $state(''), seq = 0;
-  async function checkDup(value: string) {
-    const n = value.trim(), mine = ++seq;
-    if (!n || n === project.name) { dupHint = ''; return; }
-    try {
-      const matches = await findProjectsByName(n, project._id);
-      if (mine !== seq) return;
-      const where = [...new Set(matches.map(p => $spaces.find(x => x._id === p.space_id)?.name ?? 'another space'))];
-      dupHint = matches.length ? `“${n}” already exists in ${where.join(', ')}.` : '';
-    } catch { dupHint = ''; }
-  }
-  watch(() => [view, newName], () => { if (view === 'rename') checkDup(newName); });
+  let newName = $state(untrack(() => project.name)), dupHint = $state('');
+  const checkDup = projectNameHint(hint => (dupHint = hint));
+  watch(() => [view, newName], () => { if (view === 'rename') checkDup(newName, { id: project._id, name: project.name }); });
   async function rename() {
     const n = newName.trim();
     const { _id, name } = project;

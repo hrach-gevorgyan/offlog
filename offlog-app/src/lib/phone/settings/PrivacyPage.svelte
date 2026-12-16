@@ -5,6 +5,7 @@
   import { PRIVATE, LIMITS } from '../../shared/privacyPoints';
   import { openLink, PRIVACY_URL } from '../openLink';
   import TopBar from '../TopBar.svelte';
+  import Licenses from '../../shared/Licenses.svelte';
 </script>
 
 <TopBar title="Privacy" />
@@ -27,8 +28,10 @@
     <span class="chev">{@html I.ext}</span>
   </button>
 </div>
+<div class="p-group lic"><Licenses /></div>
 
 <style>
+  .lic { padding: 0 var(--p-in); font-size: var(--p-fs-m); }
   .ri { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--col-bg); }
   .pt { cursor: default; align-items: flex-start; }
   .p-row.pt:active { background: none; }

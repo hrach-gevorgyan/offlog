@@ -15,6 +15,9 @@ static LAUNCHED_HIDDEN: AtomicBool = AtomicBool::new(false);
 // the --minimized login start. Never DECORATIONS: the frame is always off
 // (tauri.conf.json), and a state file saved with the native frame would
 // otherwise bring it back.
+// A dev build shares the folder with the installed app, so it keeps its own.
+pub(crate) const WINDOW_STATE_FILE: &str = if cfg!(debug_assertions) { ".window-state.dev.json" } else { ".window-state.json" };
+
 pub(crate) fn window_state_flags() -> StateFlags {
     StateFlags::all() & !StateFlags::VISIBLE & !StateFlags::DECORATIONS
 }

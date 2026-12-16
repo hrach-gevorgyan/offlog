@@ -181,7 +181,7 @@ describe('UpdateModal error', () => {
   it('surfaces the failure text instead of failing silently', async () => {
     const { container } = await show({ phase: 'error', error: 'network unreachable' });
 
-    expect(heading(container)).toBe('Update failed');
+    expect(heading(container)).toBe('Offlog was not updated');
     expect(hint(container)).toBe('network unreachable');
 
     await fireEvent.click(btn(container, 'Close'));

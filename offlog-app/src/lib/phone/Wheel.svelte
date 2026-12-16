@@ -2,6 +2,7 @@
   // One scroll wheel: the item that snaps to the middle is the value. Arrow
   // keys step it for keyboard users; tapping an item scrolls it into the middle.
   import { onMount, onDestroy } from 'svelte';
+  import { prefersReducedMotion } from '../theme';
 
   interface Props {
     items: { value: number; label: string }[];
@@ -31,7 +32,7 @@
 
   function go(i: number) {
     i = Math.min(items.length - 1, Math.max(0, i));
-    el.scrollTo?.({ top: i * ITEM, behavior: 'smooth' });
+    el.scrollTo?.({ top: i * ITEM, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     if (items[i].value !== value) { value = items[i].value; onchange?.(value); }
   }
   function onKey(e: KeyboardEvent) {

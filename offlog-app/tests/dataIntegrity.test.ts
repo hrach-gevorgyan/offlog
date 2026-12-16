@@ -12,6 +12,7 @@ import { catchUpWeb } from '../src/lib/notifications';
 import { isBackupDue } from '../src/lib/autoBackup';
 import { setSyncEnabled, setSyncUrl } from '../src/config';
 import type { TaskDoc } from '../src/lib/types';
+import { describeLog } from '../src/lib/logFormat';
 
 beforeEach(async () => {
   localStorage.clear();
@@ -136,6 +137,22 @@ describe('resolveConflict acts only on the versions the screen showed', () => {
     const doc = await db.get<any>('task:c2', { conflicts: true });
     expect(doc.title).toBe(current);
     expect(doc._conflicts ?? []).toEqual([]);
+    expect((await getRecentLogs(5)).filter(l => l.ref === 'task:c2').map(describeLog)).toEqual([`Version chosen after a sync conflict on "${current}"`]);
+  });
+
+  it('a delete reads as a delete in History, whichever way it was made', async () => {
+    const { p } = await projectWithTask();
+    const t = await createTask(p._id!, 'space:unsorted', p.columns[0].id, 'Gone');
+    await updateTask(t._id!, { deleted: true });
+    expect(describeLog((await getRecentLogs(10)).find(l => l.ref === t._id && l.action !== 'create')!)).toBe('Moved "Gone" to the Recycle bin');
+  });
+
+  it('a repaired task says so in History', async () => {
+    const { p } = await projectWithTask();
+    const t = await createTask(p._id!, 'space:unsorted', 'col:gone', 'Lost');
+    const { issues } = await checkIntegrity();
+    await repairDatabase(issues);
+    expect((await getRecentLogs(10)).filter(l => l.ref === t._id).map(describeLog)).toContain('Fixed by Check and repair on "Lost"');
   });
 
   it('getConflicts never loads the log range', async () => {

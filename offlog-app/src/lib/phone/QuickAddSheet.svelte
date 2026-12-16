@@ -346,7 +346,7 @@
           {:else if k === 'priority'}
             <button class="p-chip" class:on={!!priority} aria-expanded={panel === 'priority'} onclick={() => onChip('priority')} aria-label="Priority: {priority ? PRIORITY_LABEL[priority] : 'not set'}">{@html I.flag}{priority ? PRIORITY_LABEL[priority] : 'Priority'}</button>
           {:else}
-            <button class="p-chip" class:on={tags.length > 0} aria-expanded={panel === 'tags'} onclick={() => onChip('tags')} aria-label="Tags: {tags.length ? tags.join(', ') : 'none'}">{@html I.tag}{tagText}</button>
+            <button class="p-chip" class:on={tags.length > 0} aria-expanded={panel === 'tags'} onclick={() => onChip('tags')} aria-label="{tagText}{tags.length ? `. Tags: ${tags.join(', ')}` : ', none set'}">{@html I.tag}{tagText}</button>
           {/if}
         {/each}
       </div>

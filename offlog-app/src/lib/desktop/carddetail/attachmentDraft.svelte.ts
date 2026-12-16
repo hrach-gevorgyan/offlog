@@ -153,7 +153,7 @@ export class AttachmentDraft {
         // with that exact `.name` once wrapped, so the message is checked too.
         const isQuota = e instanceof Error && (e.name === 'QuotaExceededError' || /quota/i.test(e.message));
         errors.push(isQuota
-          ? `"${p.filename}" — your device is out of storage space. Free some up (see Settings → Data) and try again.`
+          ? `"${p.filename}" — this device is out of storage space. Remove files you no longer need, or empty the Recycle bin, and try again.`
           : `"${p.filename}" — could not be attached.`);
       }
     }

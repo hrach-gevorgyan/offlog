@@ -27,8 +27,12 @@
     try { return localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'list'; } catch { return 'list'; }
   }
   let mode = $state.raw(readMode());
+  let top = $state<HTMLElement>();
   function setMode(m: 'list' | 'month') {
     mode = m;
+    // The calendar sits at the top; the list's scroll would hide it.
+    const scr = top?.closest('.screen');
+    if (scr) scr.scrollTop = 0;
     try { localStorage.setItem(VIEW_KEY, m); } catch { /* preference only */ }
   }
 
@@ -121,7 +125,7 @@
 </script>
 
 <TopBar panel title="Agenda" root>
-  <div class="p-seg mode" role="group" aria-label="Agenda view" style="--n:2;--i:{mode === 'list' ? 0 : 1}">
+  <div class="p-seg mode" bind:this={top} role="group" aria-label="Agenda view" style="--n:2;--i:{mode === 'list' ? 0 : 1}">
     <button aria-pressed={mode === 'list'} class:on={mode === 'list'} onclick={() => setMode('list')}>List</button>
     <button aria-pressed={mode === 'month'} class:on={mode === 'month'} onclick={() => setMode('month')}>Month</button>
   </div>

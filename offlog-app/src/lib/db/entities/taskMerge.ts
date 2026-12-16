@@ -40,6 +40,29 @@ export function mergeSteps(base: Step[], mine: Step[], theirs: Step[]): Step[] {
   return keys.map(merged).filter((s): s is Step => !!s);
 }
 
+// Where one side's lines differ from the base: lines start..end became `put`.
+function changedLines(base: string[], now: string[]) {
+  const most = Math.min(base.length, now.length);
+  let start = 0, tail = 0;
+  while (start < most && base[start] === now[start]) start++;
+  while (tail < most - start && base.at(-1 - tail) === now.at(-1 - tail)) tail++;
+  return { start, end: base.length - tail, put: now.slice(start, now.length - tail) };
+}
+
+// Two edits of one note, line by line. Where both changed the same lines, ours
+// stand and theirs follow them: typed text is never dropped without a word.
+export function mergeText(base: string, mine: string, theirs: string): string {
+  if (theirs === base || theirs === mine) return mine;
+  if (mine === base) return theirs;
+  const b = base.split('\n'), m = changedLines(b, mine.split('\n')), t = changedLines(b, theirs.split('\n'));
+  const join = (x: typeof m, y: typeof m) => [...b.slice(0, x.start), ...x.put, ...b.slice(x.end, y.start), ...y.put, ...b.slice(y.end)].join('\n');
+  if (m.end <= t.start && m.start < t.start) return join(m, t);
+  if (t.end <= m.start && t.start < m.start) return join(t, m);
+  const known = new Set([...b, ...m.put]);
+  const extra = t.put.filter(l => l.trim() && !known.has(l));
+  return [...b.slice(0, m.start), ...m.put, ...extra, ...b.slice(m.end)].join('\n');
+}
+
 function mergeTags(base: string[], mine: string[], theirs: string[]): string[] {
   const kept = theirs.filter(t => mine.includes(t) || !base.includes(t));
   return [...kept, ...mine.filter(t => !base.includes(t) && !kept.includes(t))];
@@ -68,6 +91,7 @@ export function mergeEdits(base: TaskDoc, edits: Partial<TaskDoc>, now: TaskDoc,
   const out = { ...edits };
   if (edits.checklist) out.checklist = mergeSteps(base.checklist ?? [], edits.checklist, now.checklist ?? []);
   if (edits.tags) out.tags = mergeTags(base.tags ?? [], edits.tags, now.tags ?? []);
+  if (edits.body !== undefined) out.body = mergeText(base.body ?? '', edits.body, now.body ?? '');
   if (edits.custom_values) out.custom_values = mergeValues(base.custom_values ?? {}, edits.custom_values, now.custom_values ?? {});
   if (edits.column_id && to) {
     out.column_id = statusNow(edits.column_id, from, to);

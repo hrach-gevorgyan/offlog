@@ -60,6 +60,8 @@
   onMount(() => { if (!q) input?.focus({ preventScroll: true }); });
   let ql = $derived(q.trim().toLowerCase());
   let matchedProjects = $derived(ql ? $projects.filter(p => p.name.toLowerCase().includes(ql)) : []);
+  let hits = $derived(matchedProjects.length + notes.length + results.length);
+  let found = $derived(hits ? `${hits} ${hits === 1 ? 'result' : 'results'}` : 'No matches');
   const colorOf = (spaceId: string) => { const c = $spaces.find(s => s._id === spaceId)?.color; return c ? soften(c) : 'var(--faint)'; };
 </script>
 
@@ -70,6 +72,8 @@
   {#if q}<button class="p-ib clr" onclick={clear} aria-label="Clear search">{@html I.x}</button>{/if}
 </label>
 
+<!-- Always mounted: a live region inserted already filled is often not read. -->
+<div class="p-sr" role="status">{ql ? found : ''}</div>
 {#if !ql}
   <Empty title="Search everything" text="Tasks, notes, steps, tags and projects." />
 {:else}

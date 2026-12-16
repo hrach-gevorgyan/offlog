@@ -249,7 +249,7 @@ describe('phone Quick add', () => {
   it('tags toggle in their panel alongside typed ones; a new tag is normalised', async () => {
     const { getByLabelText, getByRole, findByRole, findByLabelText } = render(QuickAddSheet);
     await type(getByLabelText, 'Buy milk #gym');
-    await fireEvent.click(getByLabelText('Tags: gym'));
+    await fireEvent.click(getByLabelText('#gym. Tags: gym'));
     expect(getByRole('button', { name: '#gym' }).getAttribute('aria-pressed')).toBe('true');
     await fireEvent.click(getByRole('button', { name: '#gym' }));
     await fireEvent.click(await findByRole('button', { name: '#errand' }));
@@ -261,7 +261,7 @@ describe('phone Quick add', () => {
     expect(getByRole('button', { name: '#gym' }).getAttribute('aria-pressed')).toBe('false');
     expect(createTask).not.toHaveBeenCalled();
     await fireEvent.click(getByRole('button', { name: 'Done' }));
-    await findByLabelText('Tags: errand, big-shop');
+    await findByLabelText('#errand +1. Tags: errand, big-shop');
     await fireEvent.click(getByLabelText('Add'));
     await waitFor(() => expect(createTask).toHaveBeenCalledWith('project:q', 'space:w', 'col:q1', 'Buy milk', {
       priority: undefined, due_date: null, reminder_at: null, tags: ['errand', 'big-shop'],
@@ -335,7 +335,7 @@ describe('phone Quick add', () => {
 
   it('the scrim closes the panel, then the sheet', async () => {
     const { getByLabelText, queryByLabelText } = render(QuickAddSheet);
-    await fireEvent.click(getByLabelText('Tags: none'));
+    await fireEvent.click(getByLabelText('Tag, none set'));
     await fireEvent.click(document.querySelector('.psheet-scrim')!);
     // Through history, not the sheet's 400ms no-popstate fallback.
     await waitFor(() => expect(sheetClosing()).toBe(true), { timeout: 250 });
@@ -450,7 +450,7 @@ describe('phone Quick add', () => {
     it('tags stay open while toggling; Done returns to the title', async () => {
       const { getByLabelText, getByRole, findByRole } = render(QuickAddSheet);
       const input = getByLabelText('Task title');
-      await fireEvent.click(getByLabelText('Tags: none'));
+      await fireEvent.click(getByLabelText('Tag, none set'));
       await fireEvent.click(await findByRole('button', { name: '#gym' }));
       await new Promise(r => setTimeout(r, 30));
       expect(panelOpen('Tags')).toBe(true);
@@ -524,11 +524,11 @@ describe('phone Quick add', () => {
 
     it('set chips come first, Reminder right after Date', async () => {
       const { getByLabelText } = render(QuickAddSheet);
-      expect(chipLabels()).toEqual(['Due', 'Reminder', 'Priority', 'Tags']);
+      expect(chipLabels()).toEqual(['Due', 'Reminder', 'Priority', 'Tag, none set']);
       await type(getByLabelText, 'Stretch #gym !low');
-      expect(chipLabels()).toEqual(['Priority', 'Tags', 'Due', 'Reminder']);
+      expect(chipLabels()).toEqual(['Priority', '#gym. Tags', 'Due', 'Reminder']);
       await type(getByLabelText, 'Stretch #gym tomorrow 11:59pm');
-      expect(chipLabels()).toEqual(['Due', 'Reminder', 'Tags', 'Priority']);
+      expect(chipLabels()).toEqual(['Due', 'Reminder', '#gym. Tags', 'Priority']);
     });
 
     it('tapping a recognised word offers to keep it as text, which escapes it in place', async () => {

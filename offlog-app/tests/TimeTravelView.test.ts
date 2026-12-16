@@ -316,7 +316,7 @@ describe('TimeTravelView opening an entry', () => {
     await fireEvent.click(entries(container)[0]);
 
     await waitFor(() =>
-      expect(vi.mocked(showError)).toHaveBeenCalledWith('Could not open this task right now.'));
+      expect(vi.mocked(showError)).toHaveBeenCalledWith('Could not open this task. Please try again.'));
   });
 
   it('surfaces an error when the lookup throws', async () => {
@@ -326,7 +326,7 @@ describe('TimeTravelView opening an entry', () => {
     await fireEvent.click(entries(container)[0]);
 
     await waitFor(() =>
-      expect(vi.mocked(showError)).toHaveBeenCalledWith('Could not open this task right now.'));
+      expect(vi.mocked(showError)).toHaveBeenCalledWith('Could not open this task. Please try again.'));
   });
 });
 

@@ -27,6 +27,7 @@
   import { scrimIn, scrimOut } from '../../motion';
   import { I } from '../icons';
   import TopBar from '../TopBar.svelte';
+  import { importSummary } from '../../shared/importSummary';
   import Sheet from '../Sheet.svelte';
   import Pick from '../task/Pick.svelte';
   import LockPage from './LockPage.svelte';
@@ -614,13 +615,15 @@
               <p class="fname"><strong>{importFileName}</strong>{#if importFileModified}&nbsp;— modified {importFileModified}{/if}</p>
             {/if}
             <p class="p-say">
-              Will restore <strong>{preview.byType.space}</strong> space{preview.byType.space === 1 ? '' : 's'},
-              <strong>{preview.byType.project}</strong> project{preview.byType.project === 1 ? '' : 's'},
-              <strong>{preview.byType.task}</strong> task{preview.byType.task === 1 ? '' : 's'}{#if preview.toSkip > 0} — <strong>{preview.toSkip}</strong> unrecognized entr{preview.toSkip === 1 ? 'y' : 'ies'} will be skipped{/if}.
-              Anything you already have that is also in this backup goes back to the backup's version, not a copy, so changes made to it since are replaced.
+              {#if preview.toCreate}
+          Will restore {importSummary(preview)}
+          Anything you already have that is also in this backup goes back to the backup's version, not a copy, so changes made to it since are replaced.
               Anything created after the backup stays as it is.
+          {:else}
+          Nothing in this file can be restored. Please pick a backup made by Offlog.
+          {/if}
             </p>
-            <button class="p-go" onclick={() => confirmImport(close)}>Import {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>
+            {#if preview.toCreate}<button class="p-go" onclick={() => confirmImport(close)}>Import {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>{/if}
             <button class="p-tbtn wide" onclick={close}>Cancel</button>
           </div>
                   {/snippet}

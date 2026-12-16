@@ -60,7 +60,7 @@ export class AdvancedTools {
     const state = get(updateState);
     if (state.phase === 'available') { showUpdateModal.set(true); }
     else if (state.phase === 'idle') { this.updateStatus = "You're on the latest version."; }
-    else if (state.phase === 'error') { this.updateStatus = state.error ?? 'Could not check for updates right now.'; }
+    else if (state.phase === 'error') { this.updateStatus = state.error ?? 'Could not check for updates. Please try again.'; }
   };
   toggleAutoUpdateCheck = () => {
     this.autoUpdateCheckEnabled = !this.autoUpdateCheckEnabled;

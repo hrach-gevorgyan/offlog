@@ -153,7 +153,7 @@
     const t = await getTaskById(id);
     if (!t) { showError('This task no longer exists.'); return; }
     const proj = $projects.find(p => p._id === t.project_id);
-    if (!proj) { showError('Could not open this task right now.'); return; }
+    if (!proj) { showError('Could not open this task. Please try again.'); return; }
     detailOpenSession++;
     detailTask = t;
     detailProject = proj;
@@ -293,7 +293,7 @@
                 onclick={() => openDetail(t)}
                 onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
               >
-                <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
+                <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
                 <div class="task-body">
                   <span class="task-title">{t.title}</span>
                   <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -329,7 +329,7 @@
               onclick={() => openDetail(t)}
               onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -353,7 +353,7 @@
               onclick={() => openDetail(t)}
               onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -376,7 +376,7 @@
               onclick={() => openDetail(t)}
               onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -399,7 +399,7 @@
               onclick={() => openDetail(t)}
               onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -423,7 +423,7 @@
               onclick={() => openDetail(t)}
               onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done"></button>
+              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
                 <span class="task-title">{t.title}</span>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
@@ -698,9 +698,11 @@
   .circle {
     width: 18px; height: 18px; border-radius: 50%;
     background: none; padding: 0;
-    border: 1.5px solid var(--border-strong); flex-shrink: 0; cursor: pointer;
+    border: 1.5px solid var(--border-strong); flex-shrink: 0; cursor: pointer; position: relative;
     transition: border-color var(--dur-hover) var(--ease-hover); display: block;
   }
+  /* A wider tap area than the circle looks, as in List. */
+  .circle::before { content: ''; position: absolute; inset: -10px -8px; }
   .circle:hover { border-color: var(--accent); }
 
   /* Title, then the project on the same line: one short row per task. */

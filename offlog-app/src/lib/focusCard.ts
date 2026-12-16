@@ -10,7 +10,7 @@ import { completeTaskFromNotification, notificationActionError, requestPermissio
 import type { TaskDoc } from './types';
 
 const Card = registerPlugin<{
-  state(): Promise<{ on: boolean; stopped: boolean; done: { id: string; date: string }[] }>;
+  state(): Promise<{ on: boolean; blocked: boolean; stopped: boolean; done: { id: string; date: string }[] }>;
   show(o: { data: string; force: boolean }): Promise<void>;
   hide(): Promise<void>;
   stop(): Promise<void>;
@@ -21,6 +21,8 @@ const Card = registerPlugin<{
 // The setting, and whether the card is up right now.
 export const focusCardEnabled = writable(isFocusCardEnabled());
 export const focusCardOn = writable(false);
+// Android keeps it off the screen: notifications, or this kind, are off.
+export const focusCardBlocked = writable(false);
 
 const alive = (t: TaskDoc | null): t is TaskDoc => !!t && !t.deleted && !t.archived;
 async function lastCols() { return new Map((await getProjects()).map(p => [p._id, p.columns.at(-1)?.id])); }
@@ -51,6 +53,7 @@ let sent = '';
 async function pass() {
   const s = await Card.state();
   focusCardOn.set(s.on);
+  focusCardBlocked.set(s.blocked);
   if (s.done.length) {
     try { await finish(s.done); }
     catch { notificationActionError.set('Could not mark that task done. Please try again.'); }
@@ -88,6 +91,7 @@ export async function showFocusCard(): Promise<void> {
   await Card.show({ data, force: true });
   sent = data;
   focusCardOn.set(true);
+  focusCardBlocked.set((await Card.state()).blocked);
 }
 
 // For the rest of the day.

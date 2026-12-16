@@ -8,7 +8,8 @@
   import { PRIORITY_LABEL } from '../constants';
   import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, FOCUS_CHANGED, type FocusLock } from '../focusLock';
   import { onNewDay } from '../today';
-  import { focusCardEnabled, focusCardOn, showFocusCard, stopFocusCard } from '../focusCard';
+  import { focusCardBlocked, focusCardEnabled, focusCardOn, showFocusCard, stopFocusCard } from '../focusCard';
+  import { openAppSettings } from '../localNetwork';
   import { actions, showToast, memo, sealUndo } from './nav';
   import { rankPicker, type Reason } from '../shared/focusRank';
   import { I } from './icons';
@@ -198,7 +199,12 @@
       <p class="mhint">Add {room === MAX ? 'up to three' : room === 1 ? 'one more' : `up to ${room} more`} from below.</p>
     {/if}
     {#if active && !allDone && !picks.length && $focusCardEnabled}
-      <button class="p-tbtn more" aria-pressed={$focusCardOn} onclick={toggleCard}>{$focusCardOn ? 'Remove from lock screen' : 'Show on lock screen'}</button>
+      {#if $focusCardOn && $focusCardBlocked}
+        <p class="mhint">Android is hiding this from the lock screen. Allow notifications for Offlog, and its Focus notifications.</p>
+        <button class="p-tbtn more" onclick={openAppSettings}>Open Android settings</button>
+      {:else}
+        <button class="p-tbtn more" aria-pressed={$focusCardOn} onclick={toggleCard}>{$focusCardOn ? 'Remove from lock screen' : 'Show on lock screen'}</button>
+      {/if}
     {/if}
   </div>
 {/if}

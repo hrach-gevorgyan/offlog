@@ -66,7 +66,7 @@
 {#if $showUpdateModal}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="update-scrim" onclick={(e) => { if (e.target === e.currentTarget) close(); }} in:fade={scrimIn} out:fade={scrimOut}></div>
-  <div class="update-panel" role="dialog" aria-modal="true" use:trapFocus in:dialogIn out:dialogOut>
+  <div class="update-panel" role="dialog" aria-modal="true" aria-label="Offlog update" use:trapFocus in:dialogIn out:dialogOut>
     {#if $updateState.phase === 'available'}
       <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Offlog {$updateState.version} is available</p></div>
       {#if $updateState.body}
@@ -92,10 +92,11 @@
         <button class="primary-btn" onclick={installUpdate}>Restart to install</button>
       </div>
     {:else if $updateState.phase === 'error'}
-      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Update failed</p></div>
+      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Offlog was not updated</p></div>
       <p class="update-hint">{$updateState.error}</p>
       <div class="update-actions">
-        <button class="primary-btn" onclick={close}>Close</button>
+        <button class={$updateState.retry ? 'later-btn' : 'primary-btn'} onclick={close}>Close</button>
+        {#if $updateState.retry}<button class="primary-btn" onclick={downloadUpdate}>Try again</button>{/if}
       </div>
     {/if}
   </div>

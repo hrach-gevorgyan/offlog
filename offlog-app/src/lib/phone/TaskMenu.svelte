@@ -31,5 +31,7 @@
 </script>
 
 {#if project && tasks}
-  <CardMenuSheet task={fresh} {project} {tasks} onclose={() => onclose?.()} />
+  <!-- Nothing shown as neighbours: up and down would reorder the project's
+       board, not the mixed list on screen. -->
+  <CardMenuSheet task={fresh} {project} {tasks} shown={[]} onclose={() => onclose?.()} />
 {/if}

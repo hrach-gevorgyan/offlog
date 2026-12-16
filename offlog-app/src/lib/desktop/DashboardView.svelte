@@ -10,6 +10,7 @@
   import { today, onNewDay } from '../today';
   import type { TaskDoc, ProjectDoc } from '../types';
   import CardDetail from './CardDetail.svelte';
+  import { fabRoom } from './fabRoom';
   import { loadFocusLock, focusDone, FOCUS_CHANGED, type FocusLock } from '../focusLock';
 
   interface Props {
@@ -122,7 +123,7 @@
     const t = await getTaskById(id);
     if (!t) { showError('This task no longer exists.'); return; }
     const proj = data?.allProjects.find(p => p._id === t.project_id) ?? null;
-    if (!proj) { showError('Could not open this task right now.'); return; }
+    if (!proj) { showError('Could not open this task. Please try again.'); return; }
     detailOpenSession++;
     detailTask = t;
     detailProject = proj;
@@ -227,7 +228,7 @@
         </div>
 
         <!-- Right: Today (with pinned tasks) + Overdue -->
-        <div class="col-tasks">
+        <div class="col-tasks" use:fabRoom>
           {#if data.todayTasks.length > 0 || pinnedRest.length > 0}
             <section class="section">
               <div class="section-title">Today <span class="section-count">{data.todayOpenCount}</span></div>

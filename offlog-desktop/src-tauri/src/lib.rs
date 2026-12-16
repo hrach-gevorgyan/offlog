@@ -56,7 +56,7 @@ pub fn run() {
         bring_to_front(app);
     }));
     builder
-        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(window::window_state_flags()).with_denylist(&[quick_add::QUICK_WINDOW]).build())
+        .plugin(tauri_plugin_window_state::Builder::default().with_filename(window::WINDOW_STATE_FILE).with_state_flags(window::window_state_flags()).with_denylist(&[quick_add::QUICK_WINDOW]).build())
         // Backup/Export can't use a blob URL + `<a download>`: WebView2 has
         // no download manager to hand the file off to, so the download is
         // silently inert. These two give the frontend a real native
@@ -130,7 +130,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sync_commands::get_sync_info, sync_commands::get_device_name, sync_commands::is_debug_build, sync_commands::generate_pairing_code, sync_commands::cancel_pairing_code, sidecar::reset_sync_data, window::show_main_window, window::show_main_window_at_start, window::save_window_state, tray::quit_now, shortcuts::get_global_shortcut_enabled, shortcuts::set_global_shortcut_enabled, quick_add::open_quick_add, quick_add::show_quick_add, quick_add::size_quick_add, quick_add::hide_quick_add, notifications::send_task_notification, notifications::check_desktop_notification_setting, open_external::open_web_link, open_external::open_attachment, sidecar::get_detected_other_hosts, sidecar::get_sync_data_set_aside, sync_commands::store_sync_secret, sync_commands::get_sync_secret, snap_layout::set_snap_overlay])
+        .invoke_handler(tauri::generate_handler![sync_commands::get_sync_info, sync_commands::get_device_name, sync_commands::is_debug_build, sync_commands::generate_pairing_code, sync_commands::cancel_pairing_code, sidecar::reset_sync_data, sidecar::stop_sync_server, window::show_main_window, window::show_main_window_at_start, window::save_window_state, tray::quit_now, shortcuts::get_global_shortcut_enabled, shortcuts::set_global_shortcut_enabled, quick_add::open_quick_add, quick_add::show_quick_add, quick_add::size_quick_add, quick_add::hide_quick_add, notifications::send_task_notification, notifications::check_desktop_notification_setting, open_external::open_web_link, open_external::open_attachment, sidecar::get_detected_other_hosts, sidecar::get_sync_data_set_aside, sync_commands::store_sync_secret, sync_commands::get_sync_secret, snap_layout::set_snap_overlay])
         .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {

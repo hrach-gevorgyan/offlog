@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { getLogsForTask } from '../db';
   import { timeAgo, fmtFullTimestamp, ACTION_COLOR } from '../utils';
-  import { describeField, isRealDiff } from '../logFormat';
+  import { describeField, visibleDiffs } from '../logFormat';
   import type { LogEntry } from '../logFormat';
 
   interface Props {
@@ -17,7 +17,7 @@
 
   const ACTION_LABEL: Record<string, string> = { create: 'Created', update: 'Edited', move: 'Moved', delete: 'Deleted' };
 
-  // describeField/isRealDiff come from logFormat.ts, the single source
+  // describeField/visibleDiffs come from logFormat.ts, the single source
   // this panel and TimeTravelView share — never re-implement them here, or
   // the two views disagree about what counts as a real change. describeLog()
   // below stays local: its create/move/delete phrasing is deliberately
@@ -29,8 +29,7 @@
     if (log.action === 'delete') return 'Task deleted';
     if (log.action === 'move') return `Moved from "${log.from}" to "${log.to}"`;
     if (log.diffs) {
-      const clauses = Object.entries(log.diffs)
-        .filter(([, d]) => isRealDiff(d))
+      const clauses = visibleDiffs(log.diffs)
         .map(([f, d]) => describeField(f, d.from, d.to));
       if (clauses.length === 0) return 'Details updated';
       if (clauses.length > MAX_CLAUSES) {
@@ -38,7 +37,8 @@
       }
       return clauses.join('; ');
     }
-    return 'Task updated';
+    if (log.field === 'deleted') return 'Restored from the Recycle bin';
+    return log.field ? describeField(log.field, log.from, log.to) : 'Task updated';
   }
 
 </script>

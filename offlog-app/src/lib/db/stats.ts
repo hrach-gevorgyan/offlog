@@ -36,6 +36,12 @@ export async function getStorageBreakdown(): Promise<StorageBreakdown> {
   return { activeTasks, archivedTasks, deletedTasks, logEntries: logRows.rows.length, attachmentCount, attachmentBytes };
 }
 
+// The Recycle bin's count alone, from the task cache: the breakdown above also
+// reads every History entry.
+export async function getDeletedTaskCount(): Promise<number> {
+  return (await getAllTasksRaw()).filter(t => t.deleted).length;
+}
+
 // Shared by getDashboardData()/searchAllTasks() to exclude an archived
 // project's leftover done tasks -- see archiveProject() for why those can
 // still carry archived:false.

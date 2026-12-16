@@ -3,6 +3,7 @@
   import { openLayers } from '../modalStack';
   import { showError } from '../store';
   import { invokeTauri } from '../../config';
+  import { storedZoom } from './textSize';
 
   // Sidebar portals its logo row into `left` and its footer buttons into
 
@@ -30,7 +31,9 @@
   function placeSnapOverlay() {
     if (!maxBtn) return;
     const r = maxBtn.getBoundingClientRect();
-    invokeTauri('set_snap_overlay', { x: r.left, y: r.top, width: r.width, height: r.height }).catch(() => {});
+    // The window's scale does not know the page's own zoom.
+    const z = storedZoom();
+    invokeTauri('set_snap_overlay', { x: r.left * z, y: r.top * z, width: r.width * z, height: r.height * z }).catch(() => {});
   }
 
   onMount(() => {

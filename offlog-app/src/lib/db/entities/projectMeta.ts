@@ -3,6 +3,7 @@
 // on another device.
 import type { ProjectDoc, SavedFilterDoc } from '../../types';
 import { db, currentSource, now, logChange, queueTaskWrite } from '../core';
+import { mergeText } from './taskMerge';
 
 // Saved filters: one doc per project and name, so two devices saving
 // different filters never touch the same doc. Deleting keeps the doc with
@@ -46,18 +47,22 @@ export async function getProjectNote(projectId: string): Promise<string> {
   return (await noteDoc(projectId))?.body ?? '';
 }
 
-export function putProjectNote(projectId: string, body: string): Promise<void> {
+// `base` is the text the editor started from: what another device saved since
+// is merged in. Resolves to the text stored.
+export function putProjectNote(projectId: string, typed: string, base?: string): Promise<string> {
   const _id = NOTE_PREFIX + projectId;
   return queueTaskWrite(_id, async () => {
     let project: ProjectDoc;
     // Text still unsaved when its project is deleted goes with it.
     try { project = await db.get<ProjectDoc>(projectId); }
-    catch (e) { if ((e as { status?: number }).status === 404) return; throw e; }
+    catch (e) { if ((e as { status?: number }).status === 404) return typed; throw e; }
     const old = await noteDoc(projectId);
     const from = old?.body ?? '';
-    if (from === body) return;
+    const body = base === undefined ? typed : mergeText(base, typed, from);
+    if (from === body) return body;
     await db.put({ _id, _rev: old?._rev, type: 'meta', project_id: projectId, body, updated_at: now(), source: currentSource() });
     await logChange(projectId, 'update', undefined, undefined, undefined, { project_name: project.name, diffs: { body: { from, to: body } } });
+    return body;
   });
 }
 

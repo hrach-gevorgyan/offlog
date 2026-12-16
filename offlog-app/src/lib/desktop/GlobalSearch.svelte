@@ -1,6 +1,6 @@
 <script lang="ts">
   import { watch } from '../watch.svelte';
-  import { onMount, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, searchIn, searchOut, exitMs } from '../motion';
   import { searchAllTasks, searchProjectNotes, type TaskSearchMatch } from '../db';
@@ -10,6 +10,7 @@
   import { PRIORITY_LABEL, SEARCH_RESULT_LIMIT, searchCapNote } from '../constants';
   import { ICON } from '../shared/iconPaths';
   import { closeOnBack, discardTop, isTopLayer } from '../modalStack';
+  import { panelOpened } from './openPanels';
   import { trapFocus } from '../focusTrap';
   import { localDateStr, escapeHtml, snippetAround, fmtDay, dayOf } from '../utils';
   import { showError } from '../store';
@@ -44,6 +45,7 @@
   //
   // The duration is read HERE, at close time, so Reduce Motion is honoured
   // even if it was switched on after this modal opened.
+  onDestroy(panelOpened()); // over a task already open
   const requestClose = closeOnBack(() => {
     __introReady = false;
     onclosing?.();
@@ -297,6 +299,7 @@
       {/each}
     {/if}
 
+    <div class="sr-only" role="status">{query.trim() && !searching ? combinedLength ? `${combinedLength} ${combinedLength === 1 ? 'result' : 'results'}` : 'No results' : ''}</div>
     {#if searching}
       <div class="hint"><span class="spinner"></span>Searching…</div>
     {:else if query.trim() && combinedLength === 0}
@@ -313,6 +316,7 @@
 {/if}
 
 <style>
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* .scrim is defined globally in app.css */
 
   .search-panel {

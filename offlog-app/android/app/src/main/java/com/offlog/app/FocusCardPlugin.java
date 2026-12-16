@@ -32,7 +32,7 @@ public class FocusCardPlugin extends Plugin {
 
     @PluginMethod
     public void state(PluginCall call) {
-        call.resolve(new JSObject().put("on", FocusCard.isOn(getContext())).put("stopped", FocusCard.isStopped(getContext())).put("done", FocusCard.done(getContext())));
+        call.resolve(new JSObject().put("on", FocusCard.isOn(getContext())).put("blocked", FocusCard.isBlocked(getContext())).put("stopped", FocusCard.isStopped(getContext())).put("done", FocusCard.done(getContext())));
     }
 
     // Without force, a card stopped today stays gone.

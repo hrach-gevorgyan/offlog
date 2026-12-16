@@ -7,8 +7,8 @@ import { getSavedFilters, putSavedFilter, removeSavedFilter } from '../../shared
 export interface Filter { search: string; col: string; prio: number; tag: string; fields: CustomFieldFilter[] }
 export const EMPTY: Filter = { search: '', col: '', prio: 0, tag: '', fields: [] };
 
-// How List orders its rows.
-export const SORTS = ['Status', 'Due', 'Priority', 'Title'] as const;
+// How List orders its rows. The last two run newest first.
+export const SORTS = ['Status', 'Due', 'Priority', 'Title', 'Newest', 'Last changed'] as const;
 export type Sort = typeof SORTS[number];
 
 export function applyFilter(tasks: TaskDoc[], f: Filter): TaskDoc[] {

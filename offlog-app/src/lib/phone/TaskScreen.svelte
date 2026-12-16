@@ -9,7 +9,7 @@
   import type { TaskPlace } from '../db';
   import { COMPLETION_FIELDS } from '../completion';
   import {
-    getTaskById, updateTask, deleteTask, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, subscribe,
+    getTaskById, updateTask, saveTaskNote, deleteTask, archiveTask, unarchiveTask, duplicateTask, skipRecurrence, subscribe,
     getCustomFieldDefs, getTagColorOverrides, findTasksByTitleInProject, findSimilarNotes,
     getRelatedTasks, getBlockingTasks, isBlockerResolved, moveTaskToProject,
   } from '../db';
@@ -104,7 +104,7 @@
   let pending = 0;
   // `undoable`: the caller offers Undo for this write; any other write seals
   // the Undo group (nav.ts sealUndo).
-  async function save(changes: Partial<TaskDoc>, err = 'Could not save this change. Please try again.', undoable = false): Promise<boolean> {
+  async function save(changes: Partial<TaskDoc>, err = 'Could not save this change. Please try again.', undoable = false, write: (id: string) => Promise<unknown> = id => updateTask(id, changes)): Promise<boolean> {
     if (!task) return false;
     const tid = task._id;
     const prev: Partial<TaskDoc> = {};
@@ -112,7 +112,7 @@
     task = { ...task, ...changes };
     pending++;
     try {
-      await updateTask(tid, changes);
+      await write(tid);
     } catch {
       pending--;
       if (task?._id === tid) {
@@ -206,9 +206,11 @@
 
   // noteDirty: the user typed. A remote edit that arrived while the note was
   // only focused must not be overwritten by the stale local text.
-  let noteDirty = false;
+  // noteBase is the text it was typed over, for merging in such an edit.
+  let noteDirty = false, noteBase = '';
   function queueNote(text: string) {
     if (!task || text === (task.body ?? '')) return;
+    if (!noteDirty) noteBase = task.body ?? '';
     noteDirty = true;
     clearTimeout(noteTimer);
     noteTimer = setTimeout(flushNote, 3000);
@@ -219,7 +221,8 @@
     if (!noteDirty) return;
     noteDirty = false;
     if (task && body !== (task.body ?? '')) {
-      save({ body }, 'Could not save the note. Please try again.').then(ok => { if (!ok) noteDirty = true; });
+      const base = noteBase, text = body;
+      save({ body: text }, 'Could not save the note. Please try again.', false, tid => saveTaskNote(tid, base, text)).then(ok => { if (!ok) noteDirty = true; });
     }
   }
 
@@ -403,7 +406,8 @@
   function fadeCheck(bar: HTMLElement) {
     const set = () => { stFade = bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1; };
     set(); bar.addEventListener('scroll', set, { passive: true });
-    return { destroy: () => bar.removeEventListener('scroll', set) };
+    window.addEventListener('resize', set);
+    return { destroy: () => { bar.removeEventListener('scroll', set); window.removeEventListener('resize', set); } };
   }
 
   // The bar shows the title once the title field has scrolled
@@ -514,7 +518,7 @@
         <span class="p-ico">{@html I.repeat}</span><span class="p-k"><span>{repeatText}</span></span>
       </button>
     {/if}
-    <button class="p-row" aria-label="Priority: {PRIORITY_LABEL[task.priority]}" onclick={() => openSheet('prio')}>
+    <button class="p-row" aria-label="{PRIORITY_LABEL[task.priority]} priority" onclick={() => openSheet('prio')}>
       <span class="p-ico">{@html I.flag}</span>
       <span class="p-k"><span><span class="p-dot" style:background={soften(PRIORITY_COLOR[task.priority])}></span>{PRIORITY_LABEL[task.priority]} priority</span></span>
     </button>
@@ -670,7 +674,7 @@
   .note.note :global(.md-content) { font-size: var(--p-fs-m); padding: 4px 0; }
   /* 5px padding: room inside the scroll clip for the selected glow. */
   /* The desktop task window's status pills: no track around them. */
-  .stbar { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -10px 11px; padding: 5px 10px; scroll-behavior: smooth; }
+  .stbar { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -10px 11px; padding: 5px 10px; scroll-behavior: var(--scroll, smooth); }
   .stbar::-webkit-scrollbar { display: none; }
   .stbar.fade-end {
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);

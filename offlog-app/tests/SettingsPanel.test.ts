@@ -16,6 +16,7 @@ const setSyncCredentials = vi.fn().mockResolvedValue(undefined);
 const getSyncCredentials = vi.fn().mockImplementation(async () => storedCreds);
 // Flipped per test to render the Windows-only controls.
 let tauri = false;
+const server = vi.hoisted(() => ({ builtIn: false, paired: null as string | null }));
 const invokeTauri = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('../src/config', () => ({
@@ -23,6 +24,7 @@ vi.mock('../src/config', () => ({
   getCalendarDots: () => 'priority', setCalendarDots: () => {}, CALENDAR_DOTS_CHANGED: 'offlog:calendar-dots-changed',
   setSyncUrl: (...a: unknown[]) => setSyncUrl(...(a as [string])),
   clearPairedHost: () => clearPairedHost(),
+  syncsWithOwnSidecar: () => server.builtIn, getPairedHostUuid: () => server.paired,
   getSyncCredentials: (...a: unknown[]) => getSyncCredentials(...a),
   setSyncCredentials: (...a: unknown[]) => setSyncCredentials(...a),
   getDeviceId: () => 'dev:me',
@@ -149,6 +151,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   storedUrl = 'http://old.local:5984/offlog';
   storedCreds = { user: 'olduser', pass: 'oldpass' };
+  getSyncCredentials.mockReset().mockImplementation(async () => storedCreds);
+  Object.assign(server, { builtIn: false, paired: null });
   vi.stubGlobal('location', { reload, href: 'http://localhost/' });
   getStorageBreakdown.mockResolvedValue(null);
   getAutoBackupUsage.mockResolvedValue(null);
@@ -207,12 +211,10 @@ describe('SettingsPanel sync save', () => {
   // A secure-storage *read* failure must not wedge the panel: the save
   // falls through treating it as "nothing stored yet".
   it('still saves when the stored credentials cannot be read back', async () => {
+    getSyncCredentials.mockRejectedValue(new Error('read failed'));
     const { container } = render(SettingsPanel, { initialCategory: 'advanced' });
     await openAdvancedTab(container);
-    // queued after mount, so it lands on saveSettings' read rather than the
-    // one onMount performs
-    getSyncCredentials.mockRejectedValueOnce(new Error('read failed'));
-
+    await fireEvent.input(container.querySelector('input[placeholder="offlog"]')!, { target: { value: 'newuser' } });
     await fireEvent.click(saveButton(container));
 
     expect(setSyncUrl).toHaveBeenCalled();
@@ -236,6 +238,39 @@ describe('SettingsPanel sync save', () => {
 // modals, the import preview) -- the PIN entry form was missing from that
 // list, so Escape fell through to the final `else requestClose()` and
 // closed all of Settings mid-PIN-entry instead of just dismissing the form.
+describe('SettingsPanel your own server', () => {
+  it('shows nothing nobody typed while the built-in server is used, and asks before replacing it', async () => {
+    server.builtIn = true;
+    const { container } = render(SettingsPanel, { initialCategory: 'advanced' });
+    await openAdvancedTab(container);
+    expect(urlInput(container).value).toBe('');
+    expect((container.querySelector('input[placeholder="offlog"]') as HTMLInputElement).value).toBe('');
+    await fireEvent.input(urlInput(container), { target: { value: 'nonsense' } });
+    await fireEvent.click(saveButton(container));
+    expect(showError).toHaveBeenCalledWith(expect.stringContaining('http://'));
+    await fireEvent.input(urlInput(container), { target: { value: 'http://mine:5984/offlog' } });
+    const { confirmRequest } = await import('../src/lib/confirm');
+    const answer = async (yes: boolean) => { await waitFor(() => expect(get(confirmRequest)).toBeTruthy()); get(confirmRequest)!.resolve(yes); await new Promise(r => setTimeout(r, 10)); confirmRequest.set(null); };
+    await fireEvent.click(saveButton(container));
+    await answer(false);
+    expect(setSyncUrl).not.toHaveBeenCalled();
+    await fireEvent.click(saveButton(container));
+    await answer(true);
+    await waitFor(() => expect(setSyncUrl).toHaveBeenCalledWith('http://mine:5984/offlog'));
+  });
+
+  it('an edit left behind on Advanced is dropped, not saved by Done elsewhere', async () => {
+    const { container, getByRole } = render(SettingsPanel, { initialCategory: 'advanced' });
+    await openAdvancedTab(container);
+    await fireEvent.input(urlInput(container), { target: { value: 'http://new.local:5984/offlog' } });
+    await fireEvent.click([...container.querySelectorAll('.settings-panel button')].find(b => /Back|All settings/i.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))!);
+    await waitFor(() => getByRole('button', { name: 'Done' }));
+    await fireEvent.click(getByRole('button', { name: 'Done' }));
+    expect(setSyncUrl).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
 describe('SettingsPanel Done', () => {
   it('tabs that apply live say Done, not Save', () => {
     const { getByText, queryByText } = render(SettingsPanel, { initialCategory: 'appearance' });

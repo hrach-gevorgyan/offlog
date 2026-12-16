@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { ICON } from '../../shared/iconPaths';
-  import { syncState, getStorageBreakdown, type StorageBreakdown, subscribe as subscribeDb } from '../../db';
+  import { syncState, getDeletedTaskCount, subscribe as subscribeDb } from '../../db';
   import { staleHostAlert } from '../../discovery';
   import { fmtLastSynced } from '../../utils';
+  import { today } from '../../today';
   import { isNativePlatform, getSyncUrl, isSyncEnabled } from '../../../config';
   import { portal } from '../portal';
 
@@ -26,17 +27,10 @@
   let retryCount = $state.raw(syncState.retryCount);
   let conflictCount = $state.raw(syncState.conflictCount);
 
-  // Storage breakdown — just for the "Deleted N" count badge in the bottom
-  // nav row. Kept live (not just loaded when Settings opens) so the badge
-  // stays accurate as tasks get deleted/restored anywhere in the app.
-  // SettingsPanel loads its own copy for the Data tab — cheap query, not
-  // worth threading through props/events to share one instance.
-  let breakdown = $state.raw<StorageBreakdown | null>(null);
-  async function loadBreakdown() { breakdown = await getStorageBreakdown(); }
-  onMount(() => {
-    loadBreakdown();
-    return subscribeDb(() => { loadBreakdown(); });
-  });
+  // For the Recycle bin's tooltip, kept live as tasks are deleted and restored.
+  let inBin = $state(0);
+  async function countBin() { try { inBin = await getDeletedTaskCount(); } catch { /* the last count stays */ } }
+  onMount(() => { countBin(); return subscribeDb(countBin); });
 
   // A mobile-only user who has never paired a PC host structurally can't
   // sync yet -- there's no URL to retry against, so the sync button would
@@ -69,7 +63,7 @@
     : syncStatus === 'offline' ? 'Offline. Syncs by itself when your computer is in reach'
     : syncStatus === 'syncing' ? 'Syncing…'
     : syncStatus === 'error' ? (syncError ?? 'Sync error') + (retryCount > 1 ? ` (retry ${retryCount})` : '')
-    : lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'Not synced yet');
+    : lastSynced ? `Synced ${fmtLastSynced(lastSynced, $today)}` : 'Not synced yet');
 
   // Status color for the sync icon: green synced, red error, accent
   // syncing, amber conflicts. Mutually exclusive by construction (a
@@ -96,7 +90,7 @@
     <button class="icon-btn" class:glass-chip={!inBar} onclick={onhistory} title="History" aria-label="History">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.history}</svg>
     </button>
-    <button class="icon-btn" class:glass-chip={!inBar} onclick={ontrash} title="Recycle bin{breakdown && breakdown.deletedTasks > 0 ? ` (${breakdown.deletedTasks})` : ''}" aria-label="Recycle bin{breakdown && breakdown.deletedTasks > 0 ? `, ${breakdown.deletedTasks} item${breakdown.deletedTasks === 1 ? '' : 's'}` : ''}">
+    <button class="icon-btn" class:glass-chip={!inBar} onclick={ontrash} title="Recycle bin{inBin ? ` (${inBin})` : ''}" aria-label="Recycle bin{inBin ? `, ${inBin} item${inBin === 1 ? '' : 's'}` : ''}">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg>
     </button>
     <button class="icon-btn" class:glass-chip={!inBar} onclick={() => onsettings(null)} title="Settings" aria-label="Settings">
@@ -123,7 +117,8 @@
         aria-label="Sync. {syncTooltip}"
       >
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.sync}</svg>
-        {#if conflictCount > 0}<span class="conflict-badge">{conflictCount}</span>{/if}
+        {#if conflictCount > 0}<span class="conflict-badge">{conflictCount}</span>
+        {:else if syncGlowState === 'error'}<span class="conflict-badge error-badge">!</span>{/if}
         {#if $staleHostAlert}<span class="conflict-badge stale-host-badge">!</span>{/if}
       </button>
     {/if}
@@ -206,6 +201,7 @@
     border: 1.5px solid var(--sidebar-bg);
     background: var(--due-soon-ink);
   }
+  .error-badge { background: var(--danger); }
 
   @media (max-height: 480px) {
     .bottom { padding-top: .5rem; gap: .3rem; }

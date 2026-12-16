@@ -63,7 +63,7 @@ describe('phone task lists', () => {
     await findByText('Now');
     expect(queryByText('Old')).toBeNull();
     expect(container.querySelector('.p-sec.late')).toBeNull();
-    const row = getByLabelText('Open Overdue: 2 overdue tasks');
+    const row = getByLabelText('2 Overdue tasks');
     expect(row.compareDocumentPosition(container.querySelector('.card')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.querySelector('.pill')).toBeNull();
     await fireEvent.click(row);
@@ -204,11 +204,11 @@ describe('phone task lists', () => {
       const { findByText, queryByText, findByLabelText, queryByLabelText } = render(TaskListScreen, { kind: 'today' });
       await findByText('Now');
       expect(queryByText('Next')).toBeNull();
-      expect(queryByLabelText(/Open Overdue/)).toBeNull();
+      expect(queryByLabelText(/Overdue task/)).toBeNull();
 
       await vi.advanceTimersByTimeAsync(61_000);
       await findByText('Next');
-      expect(await findByLabelText('Open Overdue: 1 overdue task')).toBeTruthy();
+      expect(await findByLabelText('1 Overdue tasks')).toBeTruthy();
       expect(queryByText('Now')).toBeNull();
     } finally { vi.useRealTimers(); }
   });
@@ -229,6 +229,13 @@ describe('phone task lists', () => {
       vi.useRealTimers();
       await waitFor(() => expect(getByText('Pin')).toBeTruthy());
       expect(getTasksForProject).toHaveBeenCalledWith('project:p');
+      // The list mixes projects, so moving up or down would show nothing.
+      expect(document.querySelector('.psheet')!.textContent).not.toMatch(/Move (up|down)/);
+      const back = vi.spyOn(history, 'back');
+      // Lifting the finger can land a click on the background: not a tap there.
+      await fireEvent.click(document.querySelector('.psheet-scrim')!, { detail: 1 });
+      expect(back).not.toHaveBeenCalled();
+      back.mockRestore();
       await fireEvent.click(getByText('Pin'));
       await waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:Now', { pinned: true }));
     } finally { vi.useRealTimers(); }

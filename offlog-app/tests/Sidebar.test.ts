@@ -345,7 +345,7 @@ describe('Sidebar project rename', () => {
     await fireEvent.click(getByLabelText('Rename or move Draft'));
     await fireEvent.input(getByLabelText('Project name'), { target: { value: 'Groceries' } });
 
-    expect(await findByText('A project named "Groceries" already exists in Work.')).toBeTruthy();
+    expect(await findByText('“Groceries” already exists in Work.')).toBeTruthy();
     expect(findProjectsByName).toHaveBeenLastCalledWith('Groceries', 'project:1');
   });
 });

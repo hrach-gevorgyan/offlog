@@ -35,8 +35,9 @@ on:
   push:
     tags: ['v*.*.*']
 
+# Read by default; only the two jobs that write the draft release ask for more.
 permissions:
-  contents: write  # needed to create the draft release + upload assets
+  contents: read
 
 jobs:
   # Nothing here is built or published until the tagged commit passes the
@@ -55,6 +56,8 @@ jobs:
         working-directory: offlog-app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
@@ -92,6 +95,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
@@ -178,6 +183,8 @@ jobs:
 
   build-desktop-windows:
     needs: verify
+    permissions:
+      contents: write  # tauri-action uploads to the draft release
     environment: release
     runs-on: windows-latest
     steps:
@@ -193,6 +200,8 @@ jobs:
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
@@ -310,6 +319,8 @@ jobs:
 
   draft-release:
     needs: [build-android, build-desktop-windows]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8

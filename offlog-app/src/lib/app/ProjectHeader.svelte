@@ -48,7 +48,7 @@
 </script>
 
 <div class="fluid-stage">
-<header class="board-header fluid fluid-panel view-head">
+<header class="board-header fluid fluid-panel view-head" class:beside-notes={notesOpen}>
   <button class="hamburger" onclick={onmenu} aria-label="Menu">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">{@html ICON.menu}</svg>
   </button>
@@ -185,6 +185,13 @@
   /* A white pill on the rail; .is-selected adds the glow. */
   .view-btn.active { background: var(--surface); color: var(--text); }
   .view-btn:not(.active):hover { color: var(--text); background: var(--rail-hover); }
+
+  /* Open notes take the width the project's name needs: the buttons give up
+     their words first (each keeps its tooltip and spoken name). */
+  @media (max-width: 1200px) {
+    .board-header.beside-notes { gap: 8px; padding-inline: 16px; }
+    .beside-notes .view-label { display: none; }
+  }
 
   /* Second condition mirrors Sidebar.svelte's own: a phone in landscape needs
      the same off-canvas hamburger even though its width often exceeds 768px. */

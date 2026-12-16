@@ -141,6 +141,7 @@
   ></textarea>
 </div>
 
+{#if !projects.length}<p class="say">Create a project first, then add tasks to it.</p>{/if}
 {#if parsed.raw}<p class="say">Quoted, so nothing in it is read as a date or tag</p>{/if}
 {#if body}<p class="say cut">{body}</p>{/if}
 {#if error}<p class="say err" role="alert">{error}</p>{/if}
@@ -154,7 +155,7 @@
     {#if priority}<i style:background={PRIORITY_COLOR[priority]}></i>{PRIORITY_LABEL[priority]}
     {:else}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.flag}</svg>Priority{/if}
   </button>
-  <button type="button" class="go" onclick={submit} disabled={!parsed.title || saving} title="Add task (Enter)" aria-label="Add task">
+  <button type="button" class="go" onclick={submit} disabled={!parsed.title || !projectId || saving} title="Add task (Enter)" aria-label="Add task">
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
   </button>
 </div>

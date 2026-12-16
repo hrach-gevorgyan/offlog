@@ -6,6 +6,7 @@ import type { ProjectDoc, TaskDoc } from '../src/lib/types';
 const db = vi.hoisted(() => ({
   getTaskById: vi.fn(),
   updateTask: vi.fn(),
+  saveTaskNote: vi.fn(),
   deleteTask: vi.fn(),
   archiveTask: vi.fn(),
   unarchiveTask: vi.fn(),
@@ -98,7 +99,8 @@ async function addDetail(label: string) {
 const ADD: Record<string, string> = { Reminder: 'reminder', Repeat: 'repeat', 'Blocked by': 'blocked by', Related: 'related', Attachments: 'attachment', Fields: 'field' };
 // A set detail opens from its row, an unset one through Add.
 async function detail(name: string) {
-  const r = screen.queryByRole('button', { name: new RegExp(`^${name}:`) });
+  // Priority is named as its row reads: "Medium priority".
+  const r = screen.queryByRole('button', { name: new RegExp(`^${name}:|^\\w+ ${name.toLowerCase()}$`) });
   if (r) await fireEvent.click(r);
   else await addDetail(`Add ${ADD[name]}`);
 }
@@ -566,9 +568,9 @@ describe('phone TaskScreen', () => {
     const ed = await waitFor(() => editorEl());
     typeAtEnd(ed, 'Grey, matte');
     await new Promise(res => setTimeout(res, 50));
-    expect(db.updateTask).not.toHaveBeenCalled();
+    expect(db.saveTaskNote).not.toHaveBeenCalled();
     r.unmount();
-    expect(db.updateTask).toHaveBeenCalledWith('task:t', { body: 'Grey, matte' });
+    expect(db.saveTaskNote).toHaveBeenCalledWith('task:t', '', 'Grey, matte');
     expect(db.updateTask).toHaveBeenCalledWith('task:t', { title: 'Order grey tiles' });
   });
 
@@ -792,11 +794,11 @@ describe('phone TaskScreen', () => {
 
     it('note', async () => {
       const r = await open();
-      db.updateTask.mockRejectedValue(new Error('boom'));
+      db.saveTaskNote.mockRejectedValue(new Error('boom'));
       const ed = await waitFor(() => editorEl());
       typeAtEnd(ed, 'Grey, matte');
       r.unmount();
-      expect(db.updateTask).toHaveBeenCalledWith('task:t', { body: 'Grey, matte' });
+      expect(db.saveTaskNote).toHaveBeenCalledWith('task:t', '', 'Grey, matte');
       await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not save the note. Please try again.'));
     });
 

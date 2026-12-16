@@ -60,7 +60,7 @@
       // Full storage fails the same way on retry, so it gets its own advice.
       const quota = e instanceof Error && (e.name === 'QuotaExceededError' || /quota/i.test(e.message));
       return quota
-        ? `"${file.name}" — your device is out of storage space. Free some up (see Settings → Data) and try again.`
+        ? `"${file.name}" — this device is out of storage space. Remove files you no longer need, or empty the Recycle bin, and try again.`
         : `"${file.name}" — could not be attached.`;
     }
   }

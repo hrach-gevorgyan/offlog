@@ -27,7 +27,7 @@ async function open(text: string) {
 }
 const settle = () => new Promise(r => setTimeout(r, 20));
 
-beforeEach(() => { vi.clearAllMocks(); putProjectNote.mockReset().mockResolvedValue(undefined); });
+beforeEach(() => { vi.clearAllMocks(); putProjectNote.mockReset().mockImplementation(async (_id: string, text: string) => text); });
 afterEach(() => { vi.useRealTimers(); cleanup(); });
 
 describe('ProjectNote', () => {
@@ -43,12 +43,12 @@ describe('ProjectNote', () => {
     const n = await open('a');
     await n.type('b'); await settle();
     n.blur();
-    expect(putProjectNote).toHaveBeenLastCalledWith('project:p', 'ab');
+    expect(putProjectNote).toHaveBeenLastCalledWith('project:p', 'ab', 'a');
     await n.type('c');
-    await waitFor(() => expect(putProjectNote).toHaveBeenLastCalledWith('project:p', 'abc'), { timeout: 4000 });
+    await waitFor(() => expect(putProjectNote).toHaveBeenLastCalledWith('project:p', 'abc', 'ab'), { timeout: 4000 });
     await n.type('d'); await settle();
     n.unmount();
-    expect(putProjectNote).toHaveBeenLastCalledWith('project:p', 'abcd');
+    expect(putProjectNote).toHaveBeenLastCalledWith('project:p', 'abcd', 'abc');
     expect(putProjectNote).toHaveBeenCalledTimes(3);
   }, 15_000); // waits out the real three-second pause
 
@@ -71,6 +71,38 @@ describe('ProjectNote', () => {
     expect(container.querySelector('.md-content')).toBeNull();
     unmount();
     expect(putProjectNote).not.toHaveBeenCalled();
+  });
+
+  it('what another device added is shown once the save merged it in', async () => {
+    putProjectNote.mockResolvedValueOnce('one!\ntheirs');
+    const n = await open('one');
+    await n.type('!'); await settle();
+    n.blur();
+    await waitFor(() => expect(n.text()).toBe('one!\ntheirs'));
+    n.blur();
+    expect(putProjectNote).toHaveBeenCalledTimes(1);
+  });
+
+  it('text typed here never goes to a project switched to meanwhile', async () => {
+    const n = await open('one');
+    await n.type('!'); await settle();
+    await n.rerender({ projectId: 'project:other' });
+    n.blur();
+    expect(putProjectNote).toHaveBeenLastCalledWith('project:p', 'one!', 'one');
+  });
+
+  it('a read that overlaps a save never brings the older text back', async () => {
+    const n = await open('one');
+    await n.type('!'); await settle();
+    let saved!: (t: string) => void, read!: (t: string) => void;
+    putProjectNote.mockImplementationOnce(() => new Promise(r => { saved = r; }));
+    n.blur();
+    getProjectNote.mockImplementationOnce(() => new Promise(r => { read = r; }));
+    feed!();
+    getProjectNote.mockResolvedValue('one!');
+    saved('one!'); await settle();
+    read('one'); await settle();
+    expect(n.text()).toBe('one!');
   });
 
   it('an edit from another device shows, but never over unsaved typing', async () => {

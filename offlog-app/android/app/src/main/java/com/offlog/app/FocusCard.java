@@ -50,6 +50,13 @@ public class FocusCard extends BroadcastReceiver {
         return load(context) != null;
     }
 
+    // Drawn, but kept off the screen: notifications, or this kind, are off.
+    static boolean isBlocked(Context context) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return true;
+        NotificationChannel channel = context.getSystemService(NotificationManager.class).getNotificationChannel(CHANNEL);
+        return channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE;
+    }
+
     static boolean isStopped(Context context) {
         return today().equals(prefs(context).getString(STOPPED, ""));
     }

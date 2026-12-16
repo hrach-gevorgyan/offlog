@@ -4,7 +4,7 @@ name: CI
 # before every commit -- type-check, build, and the vitest suite -- so a
 # broken build shows up as a red X on GitHub instead of only being caught
 # by hand later. Scoped to offlog-app/ only; offlog-desktop (Tauri/Rust)
-# has its own separate build story and isn't covered here yet.
+# is desktop-ci.yml's.
 on:
   push:
     branches: [main]
@@ -33,6 +33,8 @@ jobs:
         working-directory: offlog-app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:

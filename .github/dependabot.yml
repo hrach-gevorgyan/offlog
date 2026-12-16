@@ -2,10 +2,8 @@ version: 2
 
 # Grouped and monthly on purpose. Two reasons:
 #
-# 1. docs/roadmap.md's bugfix/audit track already states the real policy --
-#    "Dependabot: batched roughly monthly into whichever patch is next" --
-#    but this file still said weekly. Config now matches the documented
-#    intent instead of quietly contradicting it.
+# 1. Dependency updates go out in batches, roughly monthly, with whichever
+#    release is next (docs/security.md, section 12).
 #
 # 2. The project is in maintenance mode with one part-time maintainer.
 #    Six separate PRs in one batch is exactly the
@@ -22,8 +20,10 @@ version: 2
 #
 # Security advisories are NOT affected by any of this: Dependabot's
 # security updates are a separate mechanism and still open immediately,
-# off-schedule, which is what docs/roadmap.md promises ("a security advisory
-# with a real fix ships immediately instead").
+# off-schedule.
+#
+# Android's own libraries (variables.gradle) have no entry here: they move with
+# Capacitor, by hand, and the maintenance pass checks them.
 #
 # Standing reminder for whoever reviews these: CI runs tsc + build +
 # vitest, but NOT `npx cap sync android`. Any bump touching build

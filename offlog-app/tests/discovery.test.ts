@@ -180,6 +180,20 @@ describe('pairWithHost', () => {
   });
 });
 
+describe('what pairing does around the reply', () => {
+  it('clears the sample data before anything points at the computer', async () => {
+    const order: string[] = [];
+    clearLocalSeedBeforeFirstPair.mockImplementationOnce(async () => { order.push('clear'); });
+    setSyncUrl.mockImplementationOnce(() => { order.push('url'); });
+    startSync.mockImplementationOnce(async () => { order.push('sync'); });
+    vi.spyOn(crypto, 'getRandomValues').mockImplementationOnce(a => { (a as Uint8Array).set(Uint8Array.from(atob(FIXTURE.nonceB64), c => c.charCodeAt(0))); return a; });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ iv: FIXTURE.ivB64, ciphertext: FIXTURE.ciphertextB64 }))));
+    await pairWithHost(host, FIXTURE.code);
+    expect(order).toEqual(['clear', 'url', 'sync']);
+    vi.unstubAllGlobals(); vi.restoreAllMocks();
+  });
+});
+
 describe('pairFromQr', () => {
   const offer = { code: FIXTURE.code, name: 'PC', port: 5000, addresses: ['10.0.0.1', '10.0.0.2', '10.0.0.3'] };
   const urls = (f: ReturnType<typeof vi.fn>) => f.mock.calls.map(c => c[0]);

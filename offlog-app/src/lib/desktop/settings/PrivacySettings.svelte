@@ -5,6 +5,7 @@
   import { PRIVATE, LIMITS, PRIVACY_URL } from '../../shared/privacyPoints';
   import { showError } from '../../store';
   import { openWebLink } from '../openWebLink';
+  import Licenses from '../../shared/Licenses.svelte';
 
   let copied = $state(false);
   async function copyAddress() {
@@ -38,6 +39,7 @@
                   <button class="export-btn" onclick={copyAddress}>{copied ? 'Copied' : 'Copy'}</button>
                 </div>
               </div>
+              <div class="setting-group"><Licenses /></div>
 
 <style>
   .pv-row { display: flex; gap: 12px; align-items: flex-start; }

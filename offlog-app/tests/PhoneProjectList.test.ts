@@ -152,6 +152,15 @@ describe('phone Project screen — list', () => {
     expect(rowTitles(r.container)).toEqual(['d']);
   });
 
+  it('Newest and Last changed run newest first', async () => {
+    const at = (created: number, updated: number) => ({ created_at: `2026-01-0${created}`, updated_at: `2026-01-0${updated}` });
+    const r = list({}, [['a', 1, 4], ['b', 2, 3], ['c', 3, 2]].map(([t, c, u]) => ({ ...tasks[0], _id: `task:${t}`, title: t as string, ...at(c as number, u as number) })));
+    await sortBy(r, 'Status', 'Newest');
+    expect(rowTitles(r.container)).toEqual(['c', 'b', 'a']);
+    await sortBy(r, 'Newest', 'Last changed');
+    expect(rowTitles(r.container)).toEqual(['a', 'b', 'c']);
+  });
+
   it('closing the search clears it and shows every task again', async () => {
     const r = list();
     expect(r.queryByLabelText('Search tasks')).toBeNull();

@@ -61,6 +61,13 @@ pub(crate) fn terminate_nyxdb(app_handle: &tauri::AppHandle) {
     }
 }
 
+// Right before the updater's installer runs: the plugin ends this process
+// itself, past the exits above, and the installer replaces NyxDB's file.
+#[tauri::command]
+pub(crate) fn stop_sync_server(app: tauri::AppHandle) {
+    terminate_nyxdb(&app);
+}
+
 // NyxDB's flush takes milliseconds; this only bounds a quit when it hangs.
 const NYXDB_STOP_GRACE: Duration = Duration::from_millis(1500);
 

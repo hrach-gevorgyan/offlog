@@ -2,7 +2,8 @@
   import { watch } from '../../watch.svelte';
   import { soften } from '../../tagColors';
   import { spaces, projects, activeSpaceId, activeProjectId, showError } from '../../store';
-  import { updateProject, findProjectsByName } from '../../db';
+  import { updateProject } from '../../db';
+  import { projectNameHint } from '../../shared/projectNameHint';
   import type { ProjectDoc } from '../../types';
   import CustomSelect from '../CustomSelect.svelte';
   import { offerUndo, shortTitle } from '../../undoToast';
@@ -27,19 +28,10 @@
   let editName = $state(''), editSpace = $state('');
   function startEditProject(p: ProjectDoc) { editingProjectId = p._id; editName = p.name; editSpace = p.space_id; }
   // Same nudge as creating: a rename can make a duplicate just as easily.
-  let editDupHint = $state(''), editDupSeq = 0;
-  async function checkEditDuplicate(id: string, name: string, current: string) {
-    const n = name.trim(), mine = ++editDupSeq;
-    if (!n || n === current) { editDupHint = ''; return; }
-    try {
-      const matches = await findProjectsByName(n, id);
-      if (mine !== editDupSeq) return;
-      const where = [...new Set(matches.map(p => $spaces.find(s => s._id === p.space_id)?.name ?? 'another space'))];
-      editDupHint = matches.length ? `A project named "${n}" already exists in ${where.join(', ')}.` : '';
-    } catch { editDupHint = ''; }
-  }
+  let editDupHint = $state('');
+  const checkEditDuplicate = projectNameHint(hint => (editDupHint = hint));
   let editingProject = $derived($projects.find(p => p._id === editingProjectId));
-  watch(() => [editingProject, editName], () => { if (editingProject) checkEditDuplicate(editingProject._id, editName, editingProject.name); else editDupHint = ''; });
+  watch(() => [editingProject, editName], () => { if (editingProject) checkEditDuplicate(editName, { id: editingProject._id, name: editingProject.name }); else editDupHint = ''; });
   async function saveEditProject(p: ProjectDoc) {
     const name = editName.trim();
     if (!name) return;

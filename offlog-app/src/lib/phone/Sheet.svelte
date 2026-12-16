@@ -64,6 +64,11 @@
     startY = null;
     if (dragY > 90) requestClose(); else dragY = 0;
   }
+  // The finger whose hold opened the sheet is still down; lifting it can land
+  // a click on the scrim, which is no tap on the background.
+  let pressed = false;
+  function scrimTap(e: MouseEvent) { if (pressed || e.detail === 0) requestClose(); }
+
   // A confirm raised from inside the sheet owns Escape while it is open.
   function onKey(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented || (!raised && get(confirmRequest))) return;
@@ -113,7 +118,7 @@
 
 {#if open}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="psheet-scrim" class:raised class:soft={float} onclick={requestClose} in:fade={scrimIn} out:fade={scrimOut}></div>
+  <div class="psheet-scrim" class:raised class:soft={float} onpointerdown={() => (pressed = true)} onclick={scrimTap} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div
     class="psheet glass solid" class:raised class:float class:dragging class:kbjump={kbJump} role="dialog" aria-modal="true" aria-label={label || title || 'Sheet'} tabindex="-1" bind:this={panel}
     onscroll={() => (scrolled = panel.scrollTop > 4)}

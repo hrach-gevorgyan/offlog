@@ -213,7 +213,9 @@
   /* Rows fade out before Android's own buttons or swipe line. */
   .phone-shell:not(.kb)::after { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--menu-y) + var(--menu-h) / 2); z-index: 4; pointer-events: none; background: linear-gradient(transparent, var(--bg) calc(100% - var(--menu-y))); }
   .screens { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-  .screen { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(var(--menu-end) + 72px); background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); scrollbar-width: none; }
+  .screen { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: 0 16px calc(var(--menu-end) + 72px); background: var(--wash) 0 var(--wash-y) / 100% var(--wash-h) no-repeat var(--bg); scrollbar-width: none;
+    /* The line being typed and a focused row stop clear of the two bars. */
+    scroll-padding: calc(var(--p-bar) + 8px) 0 calc(var(--menu-end) + 8px); }
   .screen::-webkit-scrollbar { display: none; }
   .screen.flush { padding: 0; overflow: hidden; }
   .screen.board { padding: 0; display: flex; flex-direction: column; overflow: hidden; }

@@ -229,6 +229,34 @@ either collides with it or leaves an empty strip; both, and icons in the
 title line, were built and rejected. Bottom middle clears it on every phone
 and matches upright.
 
+### Some things are on one shell only, on purpose
+- **PC only:** Dashboard, the Ctrl+K palette, tray, global shortcuts, Quick
+  Add's own window, print, List columns, and List sorting by own fields,
+  source or in reverse (the phone sorts by status, date, priority, title,
+  newest or last change): they need a keyboard, a mouse or the width.
+- **Phone only:** widgets, Focus on the lock screen, sharing into Offlog,
+  scanning a pairing code, haptics: they are Android's own.
+- **PC Quick Add has no reminder or tag picker and no "Keep as text":**
+  there you type, and what was understood lights up as you do. Quotes around
+  the title, or a \\ before a word, keep it as text.
+- **Tablets get the PC layout** without the lock-screen Focus switch or code
+  scanning; the pairing code can be typed, and the Focus card has its own
+  Stop. Reopen if someone uses Offlog on a tablet.
+
+### A typed "tomorrow" means the day it was typed
+Text typed before midnight and added after keeps the date it was read as.
+Reading it again at Add would change what the person saw lit up and chose.
+
+### A reminder that follows the due date keeps its own time
+Changing the default reminder time moves no reminder already set, and a
+repeating task keeps its time whichever device finishes it. The task shows
+the time that will ring.
+
+### Two devices editing one note: both texts are kept
+Changes to different lines are combined; where both changed the same line,
+this device's stands and the other's follows it (`mergeText`). A title keeps
+the last save, and History has the other.
+
 ### Calendar sync (.ics), live-subscribe or one-shot export: declined
 A live feed works only while the host PC is on and reachable, and Android
 can't host it; a one-shot export serves too rare a case. Reopen only for a

@@ -1,5 +1,5 @@
 // Entity CRUD, one module per entity. Imports between them run one way:
-//   tombstone (no imports); projects, projectMeta, customFields, syncHost,
+//   tombstone, taskMerge (no imports); projects, projectMeta, customFields, syncHost,
 //   tasks, taskAttachments <- core only
 //   spaces <- projects;  seed <- spaces;  taskLinks <- tasks, projects
 //   trash <- tasks, projects;  focus <- taskLinks, projects
@@ -17,7 +17,7 @@ export type { SavedFilterRecord } from './projectMeta';
 export * from './syncHost';
 export * from './focus';
 export * from './customFields';
-export { getTasksForProject, findTasksByTitleInProject, findSimilarNotes, createTask, skipRecurrence, updateTask, saveTaskEdits, clearReminderIfUnchanged, duplicateTask, moveTaskToProject, getArchivedTasksForProject, unarchiveTask, archiveTask, archiveColumnTasks, getTaskById } from './tasks';
+export { getTasksForProject, findTasksByTitleInProject, findSimilarNotes, createTask, skipRecurrence, updateTask, saveTaskEdits, saveTaskNote, clearReminderIfUnchanged, duplicateTask, moveTaskToProject, getArchivedTasksForProject, unarchiveTask, archiveTask, archiveColumnTasks, getTaskById } from './tasks';
 export type { TaskPlace } from './tasks';
 export { getRelatedTasks, getTaskIdsWithRelatedLinks, searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, getBlockingTasks, isBlockerResolved, getTaskIdsBlocked, linkBlockedBy, unlinkBlockedBy } from './taskLinks';
 export * from './taskAttachments';

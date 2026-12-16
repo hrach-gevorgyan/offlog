@@ -65,6 +65,8 @@
   function cmp(s: Sort, a: TaskDoc, b: TaskDoc): number {
     if (s === 'Due') return byDue(a, b);
     if (s === 'Priority') return b.priority - a.priority || byDue(a, b);
+    if (s === 'Newest') return b.created_at.localeCompare(a.created_at);
+    if (s === 'Last changed') return b.updated_at.localeCompare(a.updated_at);
     if (s === 'Title') return a.title.localeCompare(b.title);
     return a.position - b.position;
   }

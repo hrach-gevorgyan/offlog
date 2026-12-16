@@ -37,7 +37,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CameraPermissionPlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(FocusCardPlugin.class);
-        // A restored activity gets its first intent again; that share is done with.
+        // A restored activity gets its first intent again; that share or
+        // widget tap is done with.
         setIntent(shareAsLink(getIntent(), savedInstanceState != null));
         super.onCreate(savedInstanceState);
         fontScale = getResources().getConfiguration().fontScale;
@@ -51,12 +52,16 @@ public class MainActivity extends BridgeActivity {
 
     private static final int SHARE_MAX_CHARS = 20000;
 
-    // `stale`: Android is replaying an old share, so just open the app. The
-    // same goes for one reopened from Recents, and for one with no text.
+    // `stale`: Android is replaying an old share or widget tap, so just open
+    // the app. The same goes for one reopened from Recents, and for a share
+    // with no text.
     private Intent shareAsLink(Intent intent, boolean stale) {
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return intent;
+        if (intent == null) return null;
+        boolean share = Intent.ACTION_SEND.equals(intent.getAction());
+        if (!share && !Intent.ACTION_VIEW.equals(intent.getAction())) return intent;
         Intent plain = new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN);
         if (stale || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return plain;
+        if (!share) return intent;
         String text, subject;
         try {
             text = extra(intent, Intent.EXTRA_TEXT);

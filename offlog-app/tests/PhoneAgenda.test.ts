@@ -57,6 +57,15 @@ describe('phone Agenda', () => {
     vi.mocked(showError).mockClear();
   });
 
+  it('opening Month goes back to the top, where the calendar is', async () => {
+    const screen = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'screen' }));
+    const { getByText } = render(AgendaScreen, { target: screen } as never);
+    screen.scrollTop = 300;
+    await fireEvent.click(getByText('Month'));
+    expect(screen.scrollTop).toBe(0);
+    screen.remove();
+  });
+
   it('starts at Tomorrow; overdue and today are one row that opens the Today tab', async () => {
     const { container, findByText, queryByText } = render(AgendaScreen);
     await findByText('Next');

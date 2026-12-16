@@ -2,6 +2,7 @@
 // The sync URL is also stored in localStorage so it can be changed in-app.
 
 import { writable } from 'svelte/store';
+import { createSubscriber } from 'svelte/reactivity';
 import { encryptedDbName } from './lib/syncCrypto';
 
 // Vite loads `.env.local` for EVERY build mode, not just `npm run dev`, so
@@ -567,7 +568,16 @@ export function localeTimeFormat24h(): boolean {
   }
 }
 
+// Whatever shows a time re-renders when the format changes: reading it in a
+// template or derived subscribes to this event, and does nothing elsewhere.
+export const TIME_FORMAT_CHANGED = 'offlog:time-format';
+const trackTimeFormat = createSubscriber(update => {
+  window.addEventListener(TIME_FORMAT_CHANGED, update);
+  return () => window.removeEventListener(TIME_FORMAT_CHANGED, update);
+});
+
 export function getTimeFormat24h(): boolean {
+  trackTimeFormat();
   settleDateDefaults();
   const stored = localStorage.getItem(TIME_FORMAT_24H_KEY);
   return stored === null ? (locale24h ??= localeTimeFormat24h()) : stored === 'true';
@@ -575,6 +585,7 @@ export function getTimeFormat24h(): boolean {
 
 export function setTimeFormat24h(is24h: boolean) {
   localStorage.setItem(TIME_FORMAT_24H_KEY, String(is24h));
+  window.dispatchEvent(new Event(TIME_FORMAT_CHANGED));
 }
 
 // Tactile feedback on checkbox/drag/toggle actions. Defaults ON (unlike App

@@ -72,7 +72,7 @@
       pairingFailCount = 0;
     } catch (e) {
       pairingFailCount++;
-      pairingError = e instanceof Error ? e.message : 'Could not pair.';
+      pairingError = e instanceof Error ? e.message : 'Could not connect. Please try again.';
       if (pairingFailCount >= 3) pairingError += ' Check the code on your computer, or open Connect a phone there again for a new one.';
     } finally {
       pairingBusy = false;
@@ -122,7 +122,10 @@
     }
     // Settings can close during the read above; onDestroy has already run.
     if (settingsGone) return;
+    const started = Date.now();
     pcPollTimer = setInterval(async () => {
+      // A phone paired before brings no new name, so this ends by itself.
+      if (Date.now() - started > 5 * 60 * 1000) { stopPcPairPoll(); return; }
       try {
         const now = await getDeviceLastSeen();
         const found = now.find(d => !before.has(d.device));

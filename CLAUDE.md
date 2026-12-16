@@ -87,7 +87,7 @@ tech.md). **Always import from `./db`**; only a test needing a private internal 
 - **Ordering** uses fractional positions (`posBetween`).
 - Every mutation writes a `log:` doc via `logChange()` (create/update/move/delete). Exceptions: tag
   rename/delete, a project's tasks following it to another space, position and space reordering,
-  the retention prunes.
+  the retention prunes, restoring a backup, Focus picks, saved filters.
 - `_id` prefixes are the type system (`space:` `project:` `task:` `log:` `meta:` `tag:`); range
   scans depend on them. Never change them.
 - **`column_id` is a string id** — `p.columns[i].id`, never `p.columns[i]`, or the task vanishes
@@ -146,7 +146,7 @@ store inside the factory and import it back.
 
 ## Android gotchas
 
-- **Status bar**: targetSdk 36 is edge-to-edge; `StatusBar.setBackgroundColor()` is a no-op. Use
+- **Status bar**: targetSdk 36+ is edge-to-edge; `StatusBar.setBackgroundColor()` is a no-op. Use
   `.status-bar-fill` in App.svelte + `env(safe-area-inset-top)`. `position: fixed` full-screen
   elements need their own `padding-top: env(safe-area-inset-top)`.
 - **Notification icons** must be white silhouettes on transparency.

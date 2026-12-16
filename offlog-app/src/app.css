@@ -185,13 +185,13 @@
   :root {
     --dur-hover: 0ms; --dur-small: 0ms; --dur-medium: 0ms; --dur-large: 0ms;
     --dur-small-out: 0ms; --dur-medium-out: 0ms; --dur-large-out: 0ms;
-    --dur: 0s;
+    --dur: 0s; --scroll: auto;
   }
 }
 body.reduce-motion {
   --dur-hover: 0ms; --dur-small: 0ms; --dur-medium: 0ms; --dur-large: 0ms;
   --dur-small-out: 0ms; --dur-medium-out: 0ms; --dur-large-out: 0ms;
-  --dur: 0s;
+  --dur: 0s; --scroll: auto;
 }
 
 /* Dark mode — charcoal + brighter indigo, not pure black */

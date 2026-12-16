@@ -13,6 +13,7 @@
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-start-dragging",
+    "core:webview:allow-set-webview-zoom",
     "log:default",
     "dialog:default",
     {
@@ -124,6 +125,7 @@
     "allow-generate-pairing-code",
     "allow-cancel-pairing-code",
     "allow-reset-sync-data",
+    "allow-stop-sync-server",
     "allow-show-main-window",
     "allow-show-main-window-at-start",
     "allow-save-window-state",

@@ -6,7 +6,7 @@ import { getProjects, getArchivedProjects, getSpaces, getCustomFieldDefs, create
 import { ATTACHMENT_MAX_BYTES } from '../attachments';
 // repairDatabase() re-scans for conflicts after rewriting docs. maintenance ->
 // sync is the one edge beyond core <- entities; sync never imports back.
-import { scanConflicts, conflictBearingRows, syncState } from './sync';
+import { scanConflicts, conflictBearingRows, syncState, logTaskOrProject } from './sync';
 import { hasSavedSyncUrl, isSyncEnabled } from '../../config';
 
 // ── Log retention ────────────────────────────────────────────────────────────
@@ -509,6 +509,7 @@ export async function repairDatabase(known?: IntegrityIssue[]): Promise<{ fixed:
   const syncing = status !== 'idle' || (isSyncEnabled() && hasSavedSyncUrl() && !syncState.lastSynced);
   for (const issue of issues) {
     if (syncing && WAITS_FOR_SYNC.has(issue.type)) { skipped++; continue; }
+    const before = fixed;
     try {
       if (issue.type === 'orphaned_task') {
         const doc = await db.get<TaskDoc>(issue.docId);
@@ -580,6 +581,7 @@ export async function repairDatabase(known?: IntegrityIssue[]): Promise<{ fixed:
     } catch {
       skipped++;
     }
+    if (fixed > before) await logTaskOrProject(issue.docId, 'repaired');
   }
 
   invalidateTaskCache();

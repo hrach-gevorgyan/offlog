@@ -1,7 +1,7 @@
 // Project reads, creation, edits and status-list changes. Anything that also
 // rewrites the project's tasks through the task layer is in projectCascade.ts,
 // so this module never imports tasks.ts (which reads projects from here).
-import type { ProjectDoc, Column } from '../../types';
+import type { ProjectDoc, SpaceDoc, Column } from '../../types';
 import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, bulkWrite, queueTaskWrite } from '../core';
 
 export async function getProjects(spaceId?: string): Promise<ProjectDoc[]> {
@@ -61,11 +61,13 @@ async function updateProjectImpl(id: string, changesOrFn: ProjectChanges): Promi
   const updated = { ...doc, ...changes, updated_at: now(), source: currentSource() };
   await db.put(updated);
   if (changes.space_id && changes.space_id !== doc.space_id) await moveProjectTasksToSpace(new Set([id]), changes.space_id);
-  const skip = new Set(['updated_at', 'source', 'default_view']);
+  const skip = new Set(['updated_at', 'source', 'default_view', 'position']);
+  const spaceName = async (id: string) => { try { return (await db.get<SpaceDoc>(id)).name; } catch { return id; } };
   for (const key of Object.keys(changes) as (keyof ProjectDoc)[]) {
     if (skip.has(key)) continue;
     if (JSON.stringify(doc[key]) === JSON.stringify(changes[key])) continue;
-    await logChange(id, 'update', key, doc[key], changes[key], { project_name: doc.name });
+    const named = key === 'space_id';
+    await logChange(id, 'update', key, named ? await spaceName(doc.space_id) : doc[key], named ? await spaceName(updated.space_id) : changes[key], { project_name: doc.name });
   }
   return updated;
 }

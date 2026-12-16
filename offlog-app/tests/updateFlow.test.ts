@@ -80,7 +80,7 @@ describe('update flow', () => {
     up.check.mockResolvedValue(fakeUpdate([], { downloadFails: true }));
     await u.checkForUpdate();
     await u.downloadUpdate();
-    expect(get(u.updateState)).toMatchObject({ phase: 'error', error: 'Download failed — try again later.' });
+    expect(get(u.updateState)).toMatchObject({ phase: 'error', error: 'Could not download the update. Please try again.' });
   });
 
   it('install marks the relaunch, saves the window, installs, then relaunches', async () => {
@@ -95,7 +95,7 @@ describe('update flow', () => {
     await u.checkForUpdate();
     await u.downloadUpdate();
     await u.installUpdate();
-    expect(order).toEqual(['mark:true', 'save_window_state', 'install', 'relaunch']);
+    expect(order).toEqual(['mark:true', 'save_window_state', 'stop_sync_server', 'install', 'relaunch']);
   });
 
   it('a failed install clears the relaunch marker and says so; a failed window save does not stop it', async () => {
@@ -105,7 +105,7 @@ describe('update flow', () => {
     await u.checkForUpdate();
     await u.installUpdate();
     expect(up.mark.mock.calls).toEqual([[true], [false]]);
-    expect(get(u.updateState)).toMatchObject({ phase: 'error', error: 'Could not install the update — try restarting the app manually.' });
+    expect(get(u.updateState)).toMatchObject({ phase: 'error', error: 'Could not install the update. Please restart Offlog and try again.' });
     expect(up.relaunch).not.toHaveBeenCalled();
   });
 
@@ -125,7 +125,7 @@ describe('update flow', () => {
     u.updateState.set({ phase: 'idle' });
     up.check.mockRejectedValue(new Error('offline'));
     await u.checkForUpdate();
-    expect(get(u.updateState)).toEqual({ phase: 'error', error: 'Could not check for updates right now.' });
+    expect(get(u.updateState)).toEqual({ phase: 'error', error: 'Could not check for updates. Please try again.' });
   });
 });
 

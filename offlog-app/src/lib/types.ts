@@ -119,10 +119,9 @@ export interface TaskDoc {
   // cascade that ran before this field existed cannot be told apart, so they
   // stay archived and must be restored by hand.
   archivedWithProject?: boolean;
-  // When true, reminder_at is derived from due_date + config.ts's
-  // getDefaultReminderTime() rather than set independently — CardDetail
-  // recomputes it whenever due_date (or the default time) changes while
-  // this is on. Optional/undefined on old docs = manual reminder, same as
+  // When true, reminder_at moves with due_date. It takes config.ts's
+  // getDefaultReminderTime() when switched on or when the date is picked anew;
+  // changing that default later moves no reminder already set. Optional/undefined on old docs = manual reminder, same as
   // always.
   remindOnDue?: boolean;
   // Keyed by CustomFieldDef.id, not name — a field rename doesn't

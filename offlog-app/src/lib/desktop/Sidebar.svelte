@@ -138,7 +138,7 @@
   // width with no transition at all.
   let expanding = $state(false);
   function expandToSpace(spaceId: string) {
-    expanding = true;
+    expanding = !prefersReducedMotion();
     window.setTimeout(() => {
       collapsed = false;
       pendingCollapsed = false;
@@ -147,7 +147,7 @@
       const firstProject = projectsForSpace(spaceId, $projects)[0];
       if (firstProject) goToProject(firstProject);
       expanding = false;
-    }, 200);
+    }, expanding ? 200 : 0);
   }
 
   // Drag-to-resize the width itself. mousemove/mouseup listen on the
@@ -180,8 +180,8 @@
 
   // History, Recycle bin and Settings are full separate screens only opened
   // from the footer (or App.svelte's shortcuts), loaded on first open to keep
-  // them out of the main bundle. LazyModal refuses a second open until the
-  // first instance has fully closed: two overlapping instances would each
+  // them out of the main bundle. LazyModal opens a second one only
+  // after the first instance has fully closed: two overlapping instances would each
   // pop history, and the one left waiting on a popstate that never comes is
   // stuck open with no working close control.
   const timeTravel = new LazyModal(async () => (await import('./TimeTravelView.svelte')).default, 'Could not open History. Please try again.');
@@ -200,7 +200,7 @@
   export function openTimeTravel() { return timeTravel.open(); }
   export function openTrash() { return trash.open(); }
   export async function openSettings(initialCategory: 'sync' | null = null) {
-    if (settings.active) return;
+    if (settings.staying) return;
     settingsInitialCategory = initialCategory;
     await settings.open();
   }

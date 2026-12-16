@@ -5,7 +5,8 @@
   // another project's (optionally with its open tasks). A matching name is
   // a hint, never a block. Mount behind a {#key} bumped per open (Sheet rule).
   import type { ProjectDoc } from '../types';
-  import { createProject, createProjectFromTemplate, findProjectsByName } from '../db';
+  import { createProject, createProjectFromTemplate } from '../db';
+  import { projectNameHint } from '../shared/projectNameHint';
   import { projects, spaces, showError } from '../store';
   import { soften } from '../tagColors';
   import Sheet from './Sheet.svelte';
@@ -41,17 +42,7 @@
   const colorOf = (spaceId: string) => { const c = $spaces.find(x => x._id === spaceId)?.color; return c ? soften(c) : 'var(--faint)'; };
   function choose(id: string) { template = id; if (!id) copyTasks = false; picking = false; }
 
-  let seq = 0;
-  async function checkDup(value: string) {
-    const n = value.trim(), mine = ++seq;
-    if (!n) { dupHint = ''; return; }
-    try {
-      const matches = await findProjectsByName(n);
-      if (mine !== seq) return;
-      const where = [...new Set(matches.map(p => $spaces.find(s => s._id === p.space_id)?.name ?? 'another space'))];
-      dupHint = matches.length ? `“${n}” already exists in ${where.join(', ')}.` : '';
-    } catch { dupHint = ''; }
-  }
+  const checkDup = projectNameHint(hint => (dupHint = hint));
   watch(() => name, () => checkDup(name));
 
   async function create() {

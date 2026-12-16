@@ -281,12 +281,15 @@ is treated as untrusted:
 
 - It's parsed in a try/catch; a malformed link does nothing.
 - Outside links reach only **five** destinations: `quickadd`, `agenda`,
-  `focus`, `dashboard`, `project`. The app compares the destination
+  `focus`, `dashboard`, `project`, `today`, `overdue`, `task`, and `share`,
+  which only the app itself can send. The app compares the destination
   against a fixed list; nothing is looked up or run from the incoming
   text.
 - A **project id** is checked against your actual projects before use.
   The Today widget's task link opens only an id that is a task; anything
   else opens nothing.
+- **A link is used once**: Android hands the last one over again when it
+  restores the app, and that copy is dropped.
 - **Text shared from another app** (Android's Share menu) only fills in
   Quick Add: nothing is saved until you press Add, nothing in it is read as
   a date, tag or project, and it's cut at 20,000 characters. It waits
@@ -418,6 +421,8 @@ start.
   - opening an attachment copy (section 8), only the file just written
     (`open_external.rs`);
   - rounding the window's corners on Windows 11 (`quick_add.rs`);
+  - asking Windows whether your keyboard types a letter with a shortcut's
+    keys (`shortcuts.rs`; nothing you type is read);
   - the invisible window over the maximize button for Windows 11 snap
     layouts (`snap_layout.rs`; takes only a position and size).
 
@@ -430,15 +435,18 @@ start.
 ## 12. How the project itself is kept honest
 
 - **Every automated build step is pinned by full checksum**, not a label
-  that could be moved.
+  that could be moved; so is the Gradle download that builds the Android
+  app.
 - **Each automation has minimum permissions**, almost all read-only. The
   exceptions: the release publisher, the code scanners (upload results),
   the website deploy, and the trigger that refreshes the website after a
   release.
-- **One install-time patch:** `scripts/patch-capacitor-app.js`, run by
-  `npm install`, edits one line of `@capacitor/app`'s Android code so Back
-  reaches the app. It's in this repository, touches nothing else, and
-  fails the install if it no longer applies.
+- **One install-time script, two one-line patches:**
+  `scripts/patch-capacitor-app.js`, run by `npm install`, edits one line of
+  `@capacitor/app`'s Android code so Back reaches the app (the install fails
+  if it no longer applies), and one build setting of `capacitor-zeroconf`
+  that the current Android tools removed. It's in this repository and
+  touches nothing else.
 - **Nothing publishes without tests passing on the tagged commit**: the
   version check, type check and full test suite run before anything is
   built.

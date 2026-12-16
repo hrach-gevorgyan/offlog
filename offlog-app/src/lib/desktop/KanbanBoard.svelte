@@ -131,7 +131,7 @@
     const t = await getTaskById(id);
     if (!t) { showError('This task no longer exists.'); return; }
     const proj = $projects.find(p => p._id === t.project_id);
-    if (!proj) { showError('Could not open this task right now.'); return; }
+    if (!proj) { showError('Could not open this task. Please try again.'); return; }
     detailOpenSession++;
     detailTask = t;
     detailProjectOverride = proj;

@@ -16,6 +16,7 @@
   import { getCommands, printCommand, projectCommands } from './lib/desktop/commands';
   import { printGroups } from './lib/desktop/printGroups';
   import { installNativeFeel, isTextField } from './lib/desktop/nativeFeel';
+  import { panelOpened } from './lib/desktop/openPanels';
   // Type-only: the desktop views load through desktopViews.ts (see below).
   import type Sidebar from './lib/desktop/Sidebar.svelte';
   import ConfirmDialog from './lib/desktop/ConfirmDialog.svelte';
@@ -126,7 +127,7 @@
     const task = await getTaskById(id);
     if (!task) { showError('This task no longer exists.'); return; }
     const proj = get(projects).find(p => p._id === task.project_id);
-    if (!proj) { showError('Could not open this task right now.'); return; }
+    if (!proj) { showError('Could not open this task. Please try again.'); return; }
     openSearchDetail(task, proj);
   }
 
@@ -200,6 +201,7 @@
   }));
 
   onMount(() => isTauri() ? installNativeFeel() : undefined);
+  onMount(() => { if (isTauri()) import('./lib/desktop/textSize').then(m => m.installTextSize()).catch(() => {}); });
   onMount(() => lock.install());
 
   // The phone shell is its own chunk, fetched only on a phone-sized screen:
@@ -254,7 +256,8 @@
   let paletteCommands = $derived(canPrint ? [...commands, printCommand(printProject)] : commands);
   watch(() => showShortcuts, () => {
     if (showShortcuts && !popShortcutsLayer) {
-      popShortcutsLayer = closeOnBack(() => { showShortcuts = false; popShortcutsLayer = null; });
+      const closed = panelOpened(); // over a task already open
+      popShortcutsLayer = closeOnBack(() => { closed(); showShortcuts = false; popShortcutsLayer = null; });
     }
   });
   // Held while locked and opened on unlock, rather than behind the lock.

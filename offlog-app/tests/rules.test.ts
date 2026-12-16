@@ -317,3 +317,15 @@ describe('CLAUDE.md rules', () => {
     expect([...offenders]).toEqual([]);
   });
 });
+
+describe('controls that appear on hover', () => {
+  it('have a way to show on touch, which cannot hover', () => {
+    // Hidden at rest, shown by :hover, and no (hover: none) rule in the file.
+    const offenders = files(path.join(src, 'lib')).filter(f => f.endsWith('.svelte')).filter(f => {
+      const css = read(f).split('<style>')[1] ?? '';
+      const hidden = [...css.matchAll(/([^{}]+)\{[^{}]*\bopacity: 0;/g)].flatMap(m => [...m[1].matchAll(/\.([a-z][\w-]+)(?=[^.\s]*\s*$)/gm)].map(c => c[1]));
+      return hidden.some(c => new RegExp(`:hover[^{},]*\\.${c}\\b[^{}]*\\{[^{}]*opacity: (1|\\.\\d)`).test(css)) && !/@media \(hover: none\)/.test(css);
+    });
+    expect(offenders.map(rel)).toEqual([]);
+  });
+});

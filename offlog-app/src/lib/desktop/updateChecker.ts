@@ -15,6 +15,7 @@ interface UpdateState {
   body?: string; // release notes, from latest.json's `notes` field
   progress?: number; // 0-100, only meaningful during 'downloading'
   error?: string;
+  retry?: boolean; // the download can be started again
 }
 
 export const updateState: Writable<UpdateState> = writable({ phase: 'idle' });
@@ -50,7 +51,7 @@ export async function checkForUpdate(): Promise<void> {
     pendingUpdate = update;
     updateState.set({ phase: 'available', version: update.version, body: update.body });
   } catch {
-    updateState.set({ phase: 'error', error: 'Could not check for updates right now.' });
+    updateState.set({ phase: 'error', error: 'Could not check for updates. Please try again.' });
   }
 }
 
@@ -59,7 +60,7 @@ export async function downloadUpdate(): Promise<void> {
   let contentLength = 0;
   let downloaded = 0;
   const current = get(updateState);
-  updateState.set({ ...current, phase: 'downloading', progress: 0 });
+  updateState.set({ ...current, phase: 'downloading', progress: 0, error: undefined, retry: undefined });
   try {
     await pendingUpdate.download((event) => {
       if (event.event === 'Started') {
@@ -73,7 +74,7 @@ export async function downloadUpdate(): Promise<void> {
       }
     });
   } catch {
-    updateState.update(s => ({ ...s, phase: 'error', error: 'Download failed — try again later.' }));
+    updateState.update(s => ({ ...s, phase: 'error', error: 'Could not download the update. Please try again.', retry: true }));
   }
 }
 
@@ -83,12 +84,15 @@ export async function installUpdate(): Promise<void> {
     markUpdateRelaunch(true);
     await saveOpenEdits(true); // install() ends the process
     await invokeTauri('save_window_state').catch(() => {});
+    // The installer replaces the sync server's file too. Nothing starts it
+    // again, so a failed install asks for a restart.
+    await invokeTauri('stop_sync_server').catch(() => {});
     await pendingUpdate.install();
     const { relaunch } = await import('@tauri-apps/plugin-process');
     await relaunch();
   } catch {
     markUpdateRelaunch(false);
-    updateState.update(s => ({ ...s, phase: 'error', error: 'Could not install the update — try restarting the app manually.' }));
+    updateState.update(s => ({ ...s, phase: 'error', error: 'Could not install the update. Please restart Offlog and try again.' }));
   }
 }
 

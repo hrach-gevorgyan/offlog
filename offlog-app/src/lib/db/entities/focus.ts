@@ -38,10 +38,9 @@ export function putFocusRecord(rec: FocusRecord): Promise<void> {
 }
 
 // Focus view is a daily commitment lock, not an auto-computed priority list:
-// the user picks up to 3 tasks a day. The lock itself (which 3, which day)
-// lives in localStorage (FocusView.svelte), not a PouchDB doc — ephemeral
-// per-day UI state, not data worth syncing. This function supports only the
-// picker: a flat list of open tasks, using the same "done = last column"
+// the user picks up to 3 tasks a day. The lock (which 3, which day) is read
+// from localStorage (focusLock.ts) and synced through the record above. This
+// function supports only the picker: a flat list of open tasks, using the same "done = last column"
 // exclusion as getAllTasksDue()/searchAllTasks().
 export async function getOpenTasksForFocusPicker(): Promise<(TaskDoc & { project_name?: string })[]> {
   const [all, allProjects] = await Promise.all([getAllTasksRaw(), getProjects()]);

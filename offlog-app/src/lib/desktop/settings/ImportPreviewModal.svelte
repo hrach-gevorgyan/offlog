@@ -2,6 +2,7 @@
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, dialogIn, dialogOut } from '../../motion';
   import { trapFocus } from '../../focusTrap';
+  import { importSummary } from '../../shared/importSummary';
 
   // What a picked backup would restore, before anything is written.
   interface Props {
@@ -31,16 +32,18 @@
           </p>
         {/if}
         <p class="setting-hint">
-          Will restore <strong>{preview.byType.space}</strong> space{preview.byType.space === 1 ? '' : 's'},
-          <strong>{preview.byType.project}</strong> project{preview.byType.project === 1 ? '' : 's'},
-          <strong>{preview.byType.task}</strong> task{preview.byType.task === 1 ? '' : 's'}{#if preview.toSkip > 0} — <strong>{preview.toSkip}</strong> unrecognized entr{preview.toSkip === 1 ? 'y' : 'ies'} will be skipped{/if}.
+          {#if preview.toCreate}
+          Will restore {importSummary(preview)}
           Anything you already have that is also in this backup goes back to the backup's version, not a copy, so changes made to it since are replaced.
           Anything created after the backup stays as it is.
+          {:else}
+          Nothing in this file can be restored. Please pick a backup made by Offlog.
+          {/if}
         </p>
       </div>
       <div class="mini-modal-actions">
         <button class="export-btn" onclick={oncancel}>Cancel</button>
-        <button class="btn-primary" onclick={onconfirm}>Import {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>
+        {#if preview.toCreate}<button class="btn-primary" onclick={onconfirm}>Import {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>{/if}
       </div>
     </div>
   </div>

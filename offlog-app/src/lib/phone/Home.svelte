@@ -32,6 +32,7 @@
   let loadSeq = 0;
   async function load() {
     const mine = ++loadSeq;
+    hour = new Date().getHours();
     try {
       const d = await getDashboardData();
       const lock = loadFocusLock();
@@ -91,6 +92,8 @@
   function letGo() { clearTimeout(release); release = setTimeout(() => (held = false), 400); }
   onDestroy(() => clearTimeout(release));
   let todayStr = $state.raw(localDateStr(new Date()));
+  // Read again with every load, so the morning does not open on last night's greeting.
+  let hour = $state.raw(new Date().getHours());
 
   // The top bar is see-through over the hero, then turns into the regular
   // page-coloured bar across the last 40px before the hero's lowest point
@@ -182,12 +185,12 @@
       <div class="hpanel glass">
       {#if firstRun}
         <button class="hbody" onclick={() => actions.quickAdd()}>
-          <span class="hi">{greeting()} <span>· {shortDate(todayStr)}</span></span>
+          <span class="hi">{greeting(hour)} <span>· {shortDate(todayStr)}</span></span>
           <span class="none">Add your first task</span>
         </button>
       {:else}
       <button class="hbody" class:pending={!data} onclick={() => push({ k: 'today' })} aria-label={total ? `Open Today: ${left} left, ${doneToday} of ${total} done${late ? `, ${late} overdue` : ''}` : `Open Today: nothing due${late ? `, ${late} overdue` : ''}`}>
-        <span class="hi">{greeting()} <span>· {shortDate(todayStr)}</span></span>
+        <span class="hi">{greeting(hour)} <span>· {shortDate(todayStr)}</span></span>
         {#if total || !data}
           <span class="count"><b>{left}</b><span>left today</span></span>
           <span class="track">{#each Array(dashN) as _, i}<i class:on={i < dashOn}></i>{/each}</span>
@@ -250,7 +253,7 @@
 
 <style>
   .home { position: absolute; inset: 0; overflow: hidden; }
-  .scr { position: absolute; inset: 0; overflow-y: auto; padding: 0 16px calc(var(--menu-end) + 72px); scrollbar-width: none; }
+  .scr { position: absolute; inset: 0; overflow-y: auto; padding: 0 16px calc(var(--menu-end) + 72px); scroll-padding: calc(var(--p-bar) + 8px) 0 calc(var(--menu-end) + 8px); scrollbar-width: none; }
   .scr::-webkit-scrollbar { display: none; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 

@@ -40,7 +40,7 @@
   class="circle"
   class:done
   title="Mark done"
-  aria-label="Mark done"
+  aria-label="Mark done: {task.title}"
   onclick={(e) => { e.stopPropagation(); onmarkdone(); }}
 >
   {#if done}

@@ -56,6 +56,11 @@ Remove-Path (Join-Path $roaming "sync-host.dev.json") "debug sync-host config"
 Remove-Path (Join-Path $roaming "sync-secret.dev.enc") "debug stored sync credential"
 Remove-Path (Join-Path $roaming "nyxdb-data-dev") "debug NyxDB data"
 Remove-Path (Join-Path $roaming "auto-backups-dev") "debug daily safety copies"
+Remove-Path (Join-Path $roaming ".window-state.dev.json") "debug window size and place"
+Remove-Path (Join-Path $roaming "global-shortcut-off.dev") "debug Ctrl+Alt+O switch"
+Remove-Path (Join-Path $roaming "global-shortcut-off.dev.on") "debug Ctrl+Alt+O switch"
+Remove-Path (Join-Path $roaming "quick-add-shortcut-off.dev") "debug Ctrl+Alt+N switch"
+Remove-Path (Join-Path $roaming "quick-add-shortcut-off.dev.on") "debug Ctrl+Alt+N switch"
 # Stale pre-swap CouchDB data dirs, if any -- distinct names from
 # NyxDB's own ("nyxdb-data[-dev]" above), never reused (sled can't read
 # CouchDB's on-disk format).

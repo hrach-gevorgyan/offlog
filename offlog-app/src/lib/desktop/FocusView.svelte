@@ -169,7 +169,7 @@
     const t = await getTaskById(id);
     if (!t) { showError('This task no longer exists.'); return; }
     const proj = $projects.find(p => p._id === t.project_id);
-    if (!proj) { showError('Could not open this task right now.'); return; }
+    if (!proj) { showError('Could not open this task. Please try again.'); return; }
     detailOpenSession++;
     detailTask = t;
     detailProject = proj;
@@ -297,7 +297,7 @@
           onclick={() => openDetail(t)}
           onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
         >
-          <button class="circle" class:done onclick={(e) => { e.stopPropagation(); markDone(t); }} title={done ? 'Mark not done' : 'Mark done'} aria-label={done ? 'Mark not done' : 'Mark done'}>
+          <button class="circle" class:done onclick={(e) => { e.stopPropagation(); markDone(t); }} title={done ? 'Mark not done' : 'Mark done'} aria-label="{done ? 'Mark not done' : 'Mark done'}: {t.title}">
             {#if done}<svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6.5 5,9.5 10,3"/></svg>{/if}
           </button>
           <div class="task-body">
@@ -513,6 +513,8 @@
     border: 1.5px solid var(--border-strong); flex-shrink: 0; cursor: pointer;
     transition: border-color var(--dur-hover) var(--ease-hover);
   }
+  .circle { position: relative; }
+  .circle::before { content: ''; position: absolute; inset: -10px -8px; }
   .circle:hover { border-color: var(--accent); }
   .circle.done { border-color: var(--accent); }
   .task-title.done { text-decoration: line-through; color: var(--muted); }

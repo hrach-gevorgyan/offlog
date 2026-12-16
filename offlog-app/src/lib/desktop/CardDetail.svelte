@@ -9,6 +9,7 @@
   import { confirmAction } from '../confirm';
   import { closeOnBack, isTopLayer, releaseLayer } from '../modalStack';
   import { holdModal } from '../modalHold';
+  import { underPanel } from './openPanels';
   import { trapFocus } from '../focusTrap';
   import { keepOnLeave } from '../openEdits';
   import { localDateStr, dueDateShort } from '../utils';
@@ -34,6 +35,7 @@
   // See docs/motion.md.
   let __introReady = $state(false);
   onMount(() => { __introReady = true; });
+  const covered = underPanel();
 
   // Kept as opened: while this instance still saves on its way out, the parent's
   // value may already be the next task, or none.
@@ -628,7 +630,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if __introReady}
-<div class="overlay" ondragovercapture={onFileDragOver} ondragleave={onFileDragLeave} ondropcapture={onFileDrop} onclick={(e) => { if (e.target === e.currentTarget) finish(); }} in:fade={scrimIn} out:fade={scrimOut}>
+<div class="overlay" class:card-under={$covered} ondragovercapture={onFileDragOver} ondragleave={onFileDragLeave} ondropcapture={onFileDrop} onclick={(e) => { if (e.target === e.currentTarget) finish(); }} in:fade={scrimIn} out:fade={scrimOut}>
   <div class="panel" class:dropping role="dialog" aria-modal="true" aria-label="Edit task" onscroll={closeMoveList} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
     <div class="panel-header">
       <textarea class="title-input" bind:value={title} aria-label="Task title" placeholder="Task title" rows="1" {@attach fitTitle} oninput={(e) => fitTitle(e.currentTarget)}></textarea>
@@ -691,6 +693,9 @@
        button opens one on top of itself. */
     z-index: 600;
   }
+  /* Settings, History or the Recycle bin opened over it (openPanels.ts):
+     above the page and its + button's 300 stays hidden, below those. */
+  .card-under { z-index: 190; }
   /* Solid, not see-through: over the scrim, see-through glass turns grey. */
   .panel {
     background: var(--surface);

@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "generate_pairing_code",
     "cancel_pairing_code",
     "reset_sync_data",
+    "stop_sync_server",
     "show_main_window",
     "show_main_window_at_start",
     "save_window_state",

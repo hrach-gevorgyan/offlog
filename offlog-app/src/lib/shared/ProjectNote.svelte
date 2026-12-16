@@ -3,7 +3,7 @@
   // One project's note: loads it, saves as you type, follows other devices.
   // Mount it behind {#key projectId}. The editor comes in as a prop because
   // the phone loads it lazily (phone/noteEditor.ts).
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import { getProjectNote, putProjectNote, subscribe } from '../db';
   import { showError } from '../store';
   import { keepOnLeave } from '../openEdits';
@@ -17,19 +17,25 @@
 
   let { projectId, editor, onLink }: Props = $props();
 
+  // Read once: text typed here belongs to the project it was opened for, also
+  // when the last save runs after the screen has moved to another one.
+  const id = untrack(() => projectId);
+
   let body = $state('');
   // The text as stored; null until read, and then nothing may be typed or
   // saved, or an unread note would be replaced by an empty one.
   let saved = $state<string | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let writes = 0;
+  let writes = 0, missed = false;
 
   async function load() {
     const at = writes;
     try {
-      const text = await getProjectNote(projectId);
-      // Unsaved typing stays; a read older than our own save is dropped.
-      if (at !== writes || (saved !== null && body !== saved)) return;
+      const text = await getProjectNote(id);
+      // Unsaved typing stays; a read that overlaps our own save may be older
+      // than it, so it is dropped and repeated after.
+      if (at !== writes) { missed = true; return; }
+      if ((saved !== null && body !== saved)) return;
       saved = body = text;
     } catch {
       if (saved === null) showError('Could not open the notes. Please try again.');
@@ -48,12 +54,16 @@
     saved = text;
     writes++;
     try {
-      await putProjectNote(projectId, text);
+      const stored = await putProjectNote(id, text, before);
+      // Merged with another device's edit; typing that went on keeps its own base.
+      if (body === text && saved === text) saved = body = stored;
     } catch {
       // Unsaved again, so the next pause or blur retries.
       if (saved === text) saved = before;
       showError('Could not save the notes. Please try again.');
     }
+    writes++;
+    if (missed) { missed = false; load(); }
   }
 
   onMount(() => {

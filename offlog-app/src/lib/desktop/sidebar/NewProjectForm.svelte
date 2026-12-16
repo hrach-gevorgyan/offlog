@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { spaces, projects, showError } from '../../store';
-  import { createProject, createProjectFromTemplate, findProjectsByName } from '../../db';
+  import { projects, showError } from '../../store';
+  import { createProject, createProjectFromTemplate } from '../../db';
+  import { projectNameHint } from '../../shared/projectNameHint';
+  import { prefersReducedMotion } from '../../theme';
   import CustomSelect from '../CustomSelect.svelte';
 
   interface Props {
@@ -11,20 +13,8 @@
   let { spaceId, onclose }: Props = $props();
 
   let newProjectName = $state('');
-  // Duplicate-name nudge — never blocks creation, just a hint dismissed
-  // by typing something else. Checked
-  // on every keystroke rather than debounced: findProjectsByName() is a
-  // single in-memory array scan (getProjects() is already cached-cheap
-  // at this app's scale), not worth debouncing.
   let duplicateProjectHint = $state('');
-  async function checkProjectNameDuplicate(name: string) {
-    const trimmed = name.trim();
-    if (!trimmed) { duplicateProjectHint = ''; return; }
-    const matches = await findProjectsByName(trimmed);
-    if (!matches.length) { duplicateProjectHint = ''; return; }
-    const spaceNames = matches.map(p => $spaces.find(s => s._id === p.space_id)?.name ?? 'another space');
-    duplicateProjectHint = `A project named "${trimmed}" already exists in ${[...new Set(spaceNames)].join(', ')}.`;
-  }
+  const checkProjectNameDuplicate = projectNameHint(hint => (duplicateProjectHint = hint));
   // Template mode is a separate explicit step (not folded into the
   // blur-to-submit input above) — the template CustomSelect's own click
   // would otherwise blur the name input and prematurely submit a blank
@@ -86,7 +76,7 @@
       // layout viewport -- scrolling immediately on focus races
       // that resize and can measure the pre-keyboard geometry.
       const el = e.currentTarget as HTMLElement;
-      setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+      setTimeout(() => el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }), 300);
     }}
   />
   {#if duplicateProjectHint}<p class="dup-name-hint">{duplicateProjectHint}</p>{/if}

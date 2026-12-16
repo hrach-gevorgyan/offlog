@@ -464,9 +464,9 @@ describe('phone Sync page', () => {
     await fireEvent.click(getByText('Connect'));
     await waitFor(() => getByText('Wrong code.'));
     await fireEvent.click(getByText('Connect'));
-    await waitFor(() => getByText('Could not pair.'));
+    await waitFor(() => getByText('Could not connect. Please try again.'));
     await fireEvent.click(getByText('Connect'));
-    await waitFor(() => getByText('Could not pair. Check the code on your computer, or open Connect a phone there again for a new one.'));
+    await waitFor(() => getByText('Could not connect. Please try again. Check the code on your computer, or open Connect a phone there again for a new one.'));
     expect(pairWithHost).toHaveBeenCalledTimes(3);
     expect(queryByText(/Connected to/)).toBeNull();
   });
