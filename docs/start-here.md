@@ -76,7 +76,7 @@ Why each piece was chosen: [decisions.md](decisions.md). How it works inside:
 | Sync | `src/lib/db/sync.ts` and `encryptedFetch.ts`; the PC's server in `offlog-desktop/src-tauri/src/sync_host.rs` |
 | Pairing a phone with the PC | `desktop/settings/ConnectDeviceModal.svelte`, `phone/settings/SyncPage.svelte`, and `pairing.rs` in the PC app |
 | Reminders | `src/lib/notifications.ts` |
-| Saved preferences | `src/config.ts` |
+| Saved preferences | `src/config/` (import from `src/config.ts`) |
 | The Windows app itself | `offlog-desktop/src-tauri/src/`: `lib.rs` starts it; one file per job (`window.rs`, `tray.rs`, `sidecar.rs` for the sync server, `open_external.rs` …). The installer window is `offlog-desktop/setup/` |
 | Android-only behavior, widgets | `offlog-app/android/` |
 | The website | `site/` |

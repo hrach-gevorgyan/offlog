@@ -170,7 +170,7 @@ Not covered here: clean-checkout builds (CI) and incremental Android builds (own
 ### Security
 
 - [ ] **Secrets in `dist/`** — after building, grep `dist/` for every value in `.env.local`; must
-  be empty. Confirm `src/config.ts` still gates env reads on `import.meta.env.DEV`.
+  be empty. Confirm `src/config/env.ts` still gates env reads on `import.meta.env.DEV`.
 - [ ] **XSS** — every `{@html}` value is a fixed internal constant or escaped
   (`shared/markdownLive.ts`); grep `eval(`, `new Function(`, `innerHTML =` elsewhere.
 - [ ] **`npm audit`** — per advisory: reachable from the shipped bundle, or build-only?

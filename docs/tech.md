@@ -168,7 +168,10 @@ the rest are listed by name.
 src/
   App.svelte          Root: picks the shell, hosts the views, overlays and lock gate; logic in lib/app/
   app.css             All color tokens (light + dark)
-  config.ts           Settings in localStorage + secure sync credentials
+  config.ts           Barrel over config/; always import from here
+  config/             Settings in localStorage, one module per subject: platform,
+                      sync, credentials (secure storage), device, display,
+                      reminders, updates, appLock; env.ts for local development
   quickadd.ts         Entry of quickadd.html, the Windows Quick Add window
   main.ts, vite-env.d.ts
 

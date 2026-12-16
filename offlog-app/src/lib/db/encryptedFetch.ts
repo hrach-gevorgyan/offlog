@@ -40,6 +40,157 @@ function rebuild(res: Response, body: BodyInit, contentType?: string): Response 
   return new Response(body, { status: res.status, statusText: res.statusText, headers });
 }
 const asJson = (res: Response, value: unknown) => rebuild(res, JSON.stringify(value));
+const notFound = (reason: string) => new Response(JSON.stringify({ error: 'not_found', reason }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+
+// What every request of one sync shares.
+interface Session {
+  keys: SyncKeys;
+  /** Counts a document the server sent that does not open under this key. */
+  reject: (serverId: string, revs?: unknown[]) => void;
+  /** Opened, or null once rejected. */
+  openDoc: (doc: Doc) => Promise<Doc | null>;
+  inner: FetchFn;
+}
+// One request, taken apart.
+interface Ask {
+  url: string;
+  init: RequestInit;
+  method: string;
+  body: any;
+  /** Below the database, still encoded. */
+  rawPath: string;
+  params: URLSearchParams;
+  /** To the server: another path below the database, with a new body if given. */
+  send: (path: string, newBody?: unknown) => Promise<Response>;
+}
+
+async function checkpoint({ keys, inner }: Session, { url, init, method, body, rawPath, send }: Ask): Promise<Response> {
+  if (method === 'PUT' && body) return send(rawPath, await sealLocal(keys, { ...body, _id: decodeURIComponent(rawPath) }));
+  if (method !== 'GET') return refuse('this checkpoint request');
+  const res = await inner(url, init);
+  if (!res.ok) return res;
+  const opened = await openLocal(keys, await res.json() as Doc);
+  return opened ? asJson(res, opened) : notFound('Checkpoint could not be read.');
+}
+
+async function bulkDocs({ keys }: Session, { body, rawPath, send }: Ask): Promise<Response> {
+  if (body?.new_edits !== false) return refuse('a write that is not a replication');
+  // One at a time: a batch with photos would otherwise hold every
+  // copy of every attachment at once, which a phone may not survive.
+  const docs = [];
+  for (const d of body.docs as Doc[]) docs.push(await encryptDoc(keys, d));
+  const res = await send(rawPath, { ...body, docs });
+  if (!res.ok) return res;
+  const out = await res.json() as Json[];
+  return asJson(res, await Promise.all(out.map(async r => ({ ...r, id: typeof r.id === 'string' ? (await decryptId(keys, r.id)) ?? r.id : r.id }))));
+}
+
+async function revsDiff({ keys }: Session, { body, rawPath, send }: Ask): Promise<Response> {
+  const back = new Map<string, string>();
+  const sealed: Json = {};
+  for (const [id, revs] of Object.entries(body as Json)) { const sid = await encryptId(keys, id); back.set(sid, id); sealed[sid] = revs; }
+  const res = await send(rawPath, sealed);
+  if (!res.ok) return res;
+  const out = await res.json() as Json;
+  return asJson(res, Object.fromEntries(Object.entries(out).map(([sid, v]) => [back.get(sid) ?? sid, v])));
+}
+
+async function bulkGet({ keys, reject, openDoc }: Session, { body, rawPath, send }: Ask): Promise<Response> {
+  const docs = await Promise.all((body.docs as Json[]).map(async d => ({ ...d, id: await encryptId(keys, d.id as string) })));
+  const res = await send(rawPath, { ...body, docs });
+  if (!res.ok) return res;
+  const out = await res.json() as { results: { id: string; docs: Json[] }[] };
+  const results = [];
+  for (const r of out.results) {
+    const id = await decryptId(keys, r.id);
+    if (id === null) { reject(r.id, r.docs.map(d => (d.ok as Doc | undefined)?._rev)); continue; }
+    const opened = [];
+    for (const d of r.docs) {
+      if (!d.ok) { opened.push(d); continue; }
+      const doc = await openDoc(d.ok as Doc);
+      if (doc) opened.push({ ok: doc });
+    }
+    results.push({ ...r, id, docs: opened });
+  }
+  return asJson(res, { ...out, results });
+}
+
+async function changes({ keys, reject, openDoc, inner }: Session, { url, init, method }: Ask): Promise<Response> {
+  // A POST carries real ids or a selector to filter by; never sent.
+  if (method !== 'GET') return refuse('a filtered changes feed');
+  const res = await inner(url, init);
+  if (!res.ok) return res;
+  const out = await res.json() as { results: (Json & { id: string; doc?: Doc; changes?: { rev: string }[] })[] };
+  const results = [];
+  for (const row of out.results ?? []) {
+    const id = await decryptId(keys, row.id);
+    if (id === null) { reject(row.id, (row.changes ?? []).map(c => c.rev)); continue; }
+    const next = { ...row, id };
+    if (row.doc) { const doc = await openDoc(row.doc); if (!doc) continue; next.doc = doc; }
+    results.push(next);
+  }
+  return asJson(res, { ...out, results });
+}
+
+async function allDocs({ keys, reject, openDoc, inner }: Session, { url, init, method, params }: Ask): Promise<Response> {
+  // Keys and ranges would go out as real ids, and ranges mean nothing
+  // over encrypted ones.
+  if (method !== 'GET' || ['key', 'keys', 'startkey', 'endkey', 'start_key', 'end_key'].some(p => params.has(p))) return refuse('a keyed document listing');
+  const res = await inner(url, init);
+  if (!res.ok) return res;
+  const out = await res.json() as { rows: (Json & { id: string; doc?: Doc })[] };
+  const rows = [];
+  for (const row of out.rows ?? []) {
+    const id = await decryptId(keys, row.id);
+    if (id === null) { reject(row.id); continue; }
+    const next = { ...row, id, key: id };
+    if (row.doc) { const doc = await openDoc(row.doc); if (!doc) continue; next.doc = doc; }
+    rows.push(next);
+  }
+  return asJson(res, { ...out, rows });
+}
+
+// The only endpoints let through; any other is refused.
+const ENDPOINTS: Record<string, (session: Session, ask: Ask) => Promise<Response>> = {
+  _bulk_docs: bulkDocs, _revs_diff: revsDiff, _bulk_get: bulkGet, _changes: changes, _all_docs: allDocs,
+};
+
+async function attachmentOf({ keys, reject }: Session, { method, params, send }: Ask, sid: string, path: string, attachment: string): Promise<Response> {
+  const res = await send(path);
+  if (!res.ok || method !== 'GET') return res;
+  const plain = await decryptAttachment(keys, sid, decodeURIComponent(attachment), new Uint8Array(await res.arrayBuffer()));
+  if (!plain) {
+    reject(`${sid}/${attachment}`, [params.get('rev') ?? '']);
+    return notFound('Attachment could not be read.');
+  }
+  const type = plain.type || 'application/octet-stream';
+  // The bytes, not a Blob: the type travels in Content-Type either way,
+  // and Node 22's Response can't read a Blob from another realm (jsdom).
+  const opened = rebuild(res, plain.bytes as BodyInit, type);
+  // PouchDB's Node build reads attachments through response.buffer()
+  // (node-fetch); browsers and WebViews read the Blob.
+  const NodeBuffer = (globalThis as { Buffer?: { from(b: Uint8Array): unknown } }).Buffer;
+  if (NodeBuffer) Object.assign(opened, { buffer: async () => NodeBuffer.from(plain.bytes) });
+  return opened;
+}
+
+async function oneDocument({ openDoc }: Session, { method, send }: Ask, path: string): Promise<Response> {
+  const res = await send(path);
+  if (!res.ok || method !== 'GET') return res;
+  const out = await res.json() as Doc | Json[];
+  if (Array.isArray(out)) {
+    const opened = [];
+    for (const d of out) {
+      if (!d.ok) { opened.push(d); continue; }
+      const doc = await openDoc(d.ok as Doc);
+      if (doc) opened.push({ ok: doc });
+    }
+    return asJson(res, opened);
+  }
+  const doc = await openDoc(out);
+  if (!doc) return notFound('Document could not be read.');
+  return asJson(res, doc);
+}
 
 export function encryptedFetch(dbUrl: string, keys: SyncKeys, onRejected: (count: number) => void, inner: FetchFn = (u, i) => fetch(u, i)): FetchFn {
   const baseUrl = new URL(dbUrl.replace(/\/+$/, ''));
@@ -58,7 +209,7 @@ export function encryptedFetch(dbUrl: string, keys: SyncKeys, onRejected: (count
     if (!opened) reject(doc._id, [doc._rev]);
     return opened as Doc | null;
   }
-  const notFound = (reason: string) => new Response(JSON.stringify({ error: 'not_found', reason }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+  const session: Session = { keys, reject, openDoc, inner };
 
   return async function (url: string, init: RequestInit = {}): Promise<Response> {
     const target = new URL(url);
@@ -79,89 +230,9 @@ export function encryptedFetch(dbUrl: string, keys: SyncKeys, onRejected: (count
     // The database itself: PouchDB's info() and its create-if-missing setup.
     if (rawPath === '') return method === 'GET' || method === 'HEAD' || (method === 'PUT' && !init.body) ? inner(url, init) : refuse('a write to the database itself');
 
-    if (rawPath.startsWith('_local/')) {
-      if (method === 'PUT' && body) return send(rawPath, await sealLocal(keys, { ...body, _id: decodeURIComponent(rawPath) }));
-      if (method !== 'GET') return refuse('this checkpoint request');
-      const res = await inner(url, init);
-      if (!res.ok) return res;
-      const opened = await openLocal(keys, await res.json() as Doc);
-      return opened ? asJson(res, opened) : notFound('Checkpoint could not be read.');
-    }
-
-    switch (rawPath) {
-      case '_bulk_docs': {
-        if (body?.new_edits !== false) return refuse('a write that is not a replication');
-        // One at a time: a batch with photos would otherwise hold every
-        // copy of every attachment at once, which a phone may not survive.
-        const docs = [];
-        for (const d of body.docs as Doc[]) docs.push(await encryptDoc(keys, d));
-        const res = await send(rawPath, { ...body, docs });
-        if (!res.ok) return res;
-        const out = await res.json() as Json[];
-        return asJson(res, await Promise.all(out.map(async r => ({ ...r, id: typeof r.id === 'string' ? (await decryptId(keys, r.id)) ?? r.id : r.id }))));
-      }
-      case '_revs_diff': {
-        const back = new Map<string, string>();
-        const sealed: Json = {};
-        for (const [id, revs] of Object.entries(body as Json)) { const sid = await encryptId(keys, id); back.set(sid, id); sealed[sid] = revs; }
-        const res = await send(rawPath, sealed);
-        if (!res.ok) return res;
-        const out = await res.json() as Json;
-        return asJson(res, Object.fromEntries(Object.entries(out).map(([sid, v]) => [back.get(sid) ?? sid, v])));
-      }
-      case '_bulk_get': {
-        const docs = await Promise.all((body.docs as Json[]).map(async d => ({ ...d, id: await encryptId(keys, d.id as string) })));
-        const res = await send(rawPath, { ...body, docs });
-        if (!res.ok) return res;
-        const out = await res.json() as { results: { id: string; docs: Json[] }[] };
-        const results = [];
-        for (const r of out.results) {
-          const id = await decryptId(keys, r.id);
-          if (id === null) { reject(r.id, r.docs.map(d => (d.ok as Doc | undefined)?._rev)); continue; }
-          const opened = [];
-          for (const d of r.docs) {
-            if (!d.ok) { opened.push(d); continue; }
-            const doc = await openDoc(d.ok as Doc);
-            if (doc) opened.push({ ok: doc });
-          }
-          results.push({ ...r, id, docs: opened });
-        }
-        return asJson(res, { ...out, results });
-      }
-      case '_changes': {
-        // A POST carries real ids or a selector to filter by; never sent.
-        if (method !== 'GET') return refuse('a filtered changes feed');
-        const res = await inner(url, init);
-        if (!res.ok) return res;
-        const out = await res.json() as { results: (Json & { id: string; doc?: Doc; changes?: { rev: string }[] })[] };
-        const results = [];
-        for (const row of out.results ?? []) {
-          const id = await decryptId(keys, row.id);
-          if (id === null) { reject(row.id, (row.changes ?? []).map(c => c.rev)); continue; }
-          const next = { ...row, id };
-          if (row.doc) { const doc = await openDoc(row.doc); if (!doc) continue; next.doc = doc; }
-          results.push(next);
-        }
-        return asJson(res, { ...out, results });
-      }
-      case '_all_docs': {
-        // Keys and ranges would go out as real ids, and ranges mean nothing
-        // over encrypted ones.
-        if (method !== 'GET' || ['key', 'keys', 'startkey', 'endkey', 'start_key', 'end_key'].some(p => target.searchParams.has(p))) return refuse('a keyed document listing');
-        const res = await inner(url, init);
-        if (!res.ok) return res;
-        const out = await res.json() as { rows: (Json & { id: string; doc?: Doc })[] };
-        const rows = [];
-        for (const row of out.rows ?? []) {
-          const id = await decryptId(keys, row.id);
-          if (id === null) { reject(row.id); continue; }
-          const next = { ...row, id, key: id };
-          if (row.doc) { const doc = await openDoc(row.doc); if (!doc) continue; next.doc = doc; }
-          rows.push(next);
-        }
-        return asJson(res, { ...out, rows });
-      }
-    }
+    const ask: Ask = { url, init, method, body, rawPath, params: target.searchParams, send };
+    if (rawPath.startsWith('_local/')) return checkpoint(session, ask);
+    if (Object.hasOwn(ENDPOINTS, rawPath)) return ENDPOINTS[rawPath](session, ask);
     if (rawPath.startsWith('_') && !rawPath.startsWith('_design/')) return refuse(`the ${rawPath.split('/')[0]} endpoint`);
 
     // A document, or one of its attachments: /{id} or /{id}/{attachment}.
@@ -174,39 +245,6 @@ export function encryptedFetch(dbUrl: string, keys: SyncKeys, onRejected: (count
 
     if (method !== 'GET' && method !== 'HEAD') return refuse('a write that is not a replication');
 
-    if (attachment !== null) {
-      const res = await send(path);
-      if (!res.ok || method !== 'GET') return res;
-      const plain = await decryptAttachment(keys, sid, decodeURIComponent(attachment), new Uint8Array(await res.arrayBuffer()));
-      if (!plain) {
-        reject(`${sid}/${attachment}`, [target.searchParams.get('rev') ?? '']);
-        return notFound('Attachment could not be read.');
-      }
-      const type = plain.type || 'application/octet-stream';
-      // The bytes, not a Blob: the type travels in Content-Type either way,
-      // and Node 22's Response can't read a Blob from another realm (jsdom).
-      const opened = rebuild(res, plain.bytes as BodyInit, type);
-      // PouchDB's Node build reads attachments through response.buffer()
-      // (node-fetch); browsers and WebViews read the Blob.
-      const NodeBuffer = (globalThis as { Buffer?: { from(b: Uint8Array): unknown } }).Buffer;
-      if (NodeBuffer) Object.assign(opened, { buffer: async () => NodeBuffer.from(plain.bytes) });
-      return opened;
-    }
-
-    const res = await send(path);
-    if (!res.ok || method !== 'GET') return res;
-    const out = await res.json() as Doc | Json[];
-    if (Array.isArray(out)) {
-      const opened = [];
-      for (const d of out) {
-        if (!d.ok) { opened.push(d); continue; }
-        const doc = await openDoc(d.ok as Doc);
-        if (doc) opened.push({ ok: doc });
-      }
-      return asJson(res, opened);
-    }
-    const doc = await openDoc(out);
-    if (!doc) return notFound('Document could not be read.');
-    return asJson(res, doc);
+    return attachment !== null ? attachmentOf(session, ask, sid, path, attachment) : oneDocument(session, ask, path);
   };
 }
