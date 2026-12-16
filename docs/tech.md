@@ -489,7 +489,10 @@ runs on the same ref.
 Seed scripts (`offlog-app/scripts/`) run in the DevTools console.
 `scripts/audit-shots.js` (Node) drives a demo build in headless Edge from a
 JSON plan for the deep audit's scenario sweep: page-only PNGs plus a layout
-report. Sync is off and every request outside the preview page is failed.
+report (`audit-page.js`, the part that runs in the page). Android text sizes,
+touch, rotation and the PC title bar are options; the header lists them. Sync
+is off and every request outside the preview page is failed. `--self-test`
+checks it against planted faults.
 
 | Source | Gives | Wipes first (`WIPE_EXISTING`) |
 |---|---|---|

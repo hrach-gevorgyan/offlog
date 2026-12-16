@@ -1,10 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
 // CLAUDE.md rules that can be read straight off the source. Each check is
 // kept narrow enough to have no false positives; a rule that needs judgment
 // stays a written rule only.
+// Reads and parses every source file, several times over.
+vi.setConfig({ testTimeout: 30_000 });
 const root = path.resolve(__dirname, '..');
 const src = path.join(root, 'src');
 const files = (dir: string, ext = /\.(ts|svelte|css)$/): string[] => fs.readdirSync(dir, { withFileTypes: true })

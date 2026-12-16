@@ -21,6 +21,8 @@ import { projects } from '../src/lib/store';
 import { closeAll, openLayers } from '../src/lib/modalStack';
 import { pendingOpenTaskId } from '../src/lib/notifications';
 
+// Every test here starts the whole app, which takes seconds on a busy computer.
+vi.setConfig({ testTimeout: 30_000 });
 async function renderReady(locked: boolean) {
   lockOn = locked;
   const r = render(App);

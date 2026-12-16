@@ -214,7 +214,9 @@ describe('GlobalSearch result cap', () => {
     const { container } = render(GlobalSearch, { props: { commands: [], onnotes } });
     await typeQuery(container, 'report');
     await waitFor(() => expect(rows(container)).toHaveLength(101));
-    for (let i = 0; i < 99; i++) await fireEvent.keyDown(input(container), { key: 'ArrowDown' });
+    // Held down: redrawn once at the end, not 99 times.
+    for (let i = 0; i < 98; i++) input(container).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await fireEvent.keyDown(input(container), { key: 'ArrowDown' });
     expect(selectedRow(container).textContent).toContain('Report 99');
     await fireEvent.keyDown(input(container), { key: 'ArrowDown' });
     await fireEvent.keyDown(input(container), { key: 'ArrowDown' }); // clamps on the last row

@@ -50,7 +50,7 @@ describe('ProjectNote', () => {
     n.unmount();
     expect(putProjectNote).toHaveBeenLastCalledWith('project:p', 'abcd');
     expect(putProjectNote).toHaveBeenCalledTimes(3);
-  });
+  }, 15_000); // waits out the real three-second pause
 
   it('a failed save says so, keeps the text and is retried', async () => {
     putProjectNote.mockRejectedValueOnce(new Error('full'));

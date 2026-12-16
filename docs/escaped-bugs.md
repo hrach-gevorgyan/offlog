@@ -18,7 +18,14 @@ below across the whole app, not just where it was first seen.
 | **Wording** | Raw data, inconsistent names or unclear copy shown to a person | Dimension 10; wording rules in `rules.test.ts` |
 | **Data path** | A merge, restore, conflict or retention path that loses or misfiles data | Dimensions 1 and 2; `db.test.ts`, `replication.test.ts`, `backupRestore.test.ts` |
 | **Platform glue** | The Windows app behaving like a web page, scrollbars, title bar, packaging | Dimension 15; desktop CI release build |
-| **Test blind spot** | A test environment that hides a real problem (warnings, leaked sync) | Vitest run must print no warnings (maintenance Phase 0) |
+| **Test blind spot** | A test environment that hides a real problem (warnings, leaked sync, a sweep setting that does nothing) | Vitest run must print no warnings; `audit-shots.js --self-test` (maintenance Phase 0) |
+| **Typed text lost** | A way out of an open editor drops what was typed, or overwrites what synced in meanwhile | `CardDetail.test.ts` (every exit), `taskMerge.test.ts` |
+| **No way back** | Something is moved, changed or removed with no Undo and no question, on one shell or both | Undo tests per surface; dimension 7 |
+| **Acts twice** | A double click, a late tap or a retry does the same thing again | `finishOnce.test.ts`, `notificationsActions.test.ts` |
+| **False status** | The app says something that isn't so: a count, a lock, a failure, a sync state | `DashboardView.test.ts` totals, `lockGate.test.ts`; sweep reports every error shown |
+| **Silent to assistive tech** | Something looks selected, changed or gone, but a keyboard or screen reader user can't tell | `Toasts`, `CustomSelect` and `CalendarPicker` tests; dimension 9 |
+| **Setting ignored** | A default or setting doesn't reach a screen, or start-up reads it in the wrong order | Start-up order test in `config.test.ts`; dimension 11 |
+| **Protection gap** | A lock, code or hidden name covers one way in or out but not all | `lockGate`, `discoveryWatch`, `layout` (window commands) tests, `lan_server.rs`; dimension 16 |
 
 ## Ledger
 

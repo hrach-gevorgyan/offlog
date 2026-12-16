@@ -49,8 +49,10 @@ have caught it. A class of bug may escape once, never twice.
 4. List commits since the last pass; areas they touched get extra attention.
 5. Build the demo app for the scenario sweep: `npx vite build --mode demo --outDir <scratch>`.
    `scripts/audit-shots.js` drives it in headless Edge from a JSON plan and saves page-only PNGs
-   plus a layout report (clipped text, targets under 24px, sideways scrolling, console errors).
-   It switches sync off and blocks every request outside the preview page.
+   plus a layout report (clipped, covered or overlapping text, targets under 24px, rings with no
+   room, sideways scrolling) and every error, shown or logged. It switches sync off and blocks
+   every request outside the preview page. Run `node scripts/audit-shots.js --self-test` first:
+   a sweep by a tool that misses its own planted faults proves nothing.
 6. A failing gate is reported first; the audit continues so the report is complete.
 
 ## Phase 1 — Analysis (no changes)
