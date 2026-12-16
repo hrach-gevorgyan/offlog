@@ -452,6 +452,8 @@ start.
   built.
 - **CodeQL scanning** covers the TypeScript, Rust, Android Java/Kotlin and
   automation files, on every change and weekly.
+- **Known vulnerabilities are looked up every week** for both apps
+  (`audit.yml`).
 - **Dependency updates are batched monthly** so they get read; security
   advisories open immediately.
 - **A recurring manual audit** ([maintenance.md](maintenance.md)) includes

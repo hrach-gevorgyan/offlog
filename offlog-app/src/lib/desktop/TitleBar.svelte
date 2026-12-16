@@ -5,14 +5,12 @@
   import { invokeTauri } from '../../config';
   import { storedZoom } from './textSize';
 
-  // Sidebar portals its logo row into `left` and its footer buttons into
-
-  // The bar sits above the lock screen so the window can still be moved and
-
   interface Props {
+    // Sidebar portals its logo row into `left` and its footer buttons into
     // `right` (see portal.ts).
     left?: HTMLElement | null;
     right?: HTMLElement | null;
+    // The bar sits above the lock screen so the window can still be moved and
     // closed, so the app's own buttons must go inert with it.
     locked?: boolean;
     onsearch?: () => void;

@@ -4,6 +4,7 @@
   import { itemIn, itemOut, reflow, formIn, formOut } from '../../motion';
   import type { Column, TaskDoc } from '../../types';
   import type { BoardDrag } from './boardDrag.svelte';
+  import { Grows } from '../../shared/grows.svelte';
   import BoardCard from './BoardCard.svelte';
   import CardMenu from './CardMenu.svelte';
 
@@ -38,6 +39,9 @@
     menuTriggerEl = $bindable(), menuPanelEl = $bindable(), quickOpen, quickTitle = $bindable(),
     onmenu, onmenukey, onopen, onquickopen, onquickadd, onquickclose,
   }: Props = $props();
+
+  const long = new Grows();
+  const cardIn = { ...itemIn, get duration() { return long.revealing ? 0 : itemIn.duration; } };
 </script>
 
 <!-- Card list — drop zone for cards -->
@@ -49,11 +53,11 @@
   ondragover={(e) => drag.onCardListDragOver(e, col.id)}
   ondrop={(e) => drag.onCardListDrop(e, col.id)}
 >
-  {#each cards as task, idx (task._id)}
+  {#each long.of(cards) as task, idx (task._id)}
     <!-- The menu sits beside the card, not inside it: a button inside
          the card's own role="button" is a control nested in a control,
          which screen readers can't reach reliably. -->
-    <div class="card-slot" in:scale={itemIn} out:fade={itemOut} animate:flip={reflow}>
+    <div class="card-slot" in:scale={cardIn} out:fade={itemOut} animate:flip={reflow}>
       <BoardCard {task} colId={col.id} {idx} doneId={columns.at(-1)?.id} {drag} {relatedIds} {blockedIds} {tagColor} {onopen} />
       <CardMenu
         {task}
@@ -69,6 +73,8 @@
       />
     </div>
   {/each}
+
+  {#if long.more(cards)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
 
   {#if quickOpen}
     <!-- svelte-ignore a11y_autofocus -->

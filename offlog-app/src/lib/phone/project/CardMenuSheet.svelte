@@ -11,11 +11,10 @@
   import { I } from '../icons';
   import Sheet from '../Sheet.svelte';
 
-  // Every task in the project, filtered-out ones included: positions are
-
   interface Props {
     task: TaskDoc;
     project: ProjectDoc;
+    // Every task in the project, filtered-out ones included: positions are
     // computed against these, so a move never lands before a hidden card.
     tasks: TaskDoc[];
     // The tasks on show; Move up/down step past the visible neighbour.

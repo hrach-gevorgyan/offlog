@@ -381,7 +381,7 @@ describe('phone Quick add', () => {
   it('an empty title cannot be added; the ? shows the syntax help', async () => {
     const { getByLabelText, getByText } = render(QuickAddSheet);
     expect((getByLabelText('Add') as HTMLButtonElement).disabled).toBe(true);
-    await fireEvent.click(getByLabelText('Quick add syntax help'));
+    await fireEvent.click(getByLabelText('Quick Add syntax help'));
     expect(getByText(/turn parsing off/)).toBeTruthy();
   });
 
@@ -463,7 +463,7 @@ describe('phone Quick add', () => {
     it('Add and ? keep the title focused on press', async () => {
       const { getByLabelText } = render(QuickAddSheet);
       await type(getByLabelText, 'x');
-      for (const l of ['Add', 'Quick add syntax help']) {
+      for (const l of ['Add', 'Quick Add syntax help']) {
         const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
         getByLabelText(l).dispatchEvent(ev);
         expect(ev.defaultPrevented).toBe(true);

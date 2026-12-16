@@ -477,6 +477,17 @@ describe('moving a status without dragging', () => {
   });
 });
 
+describe('the keyboard keeps its place on the Board', () => {
+  it('after renaming with Enter, on that status; a click elsewhere keeps its own', async () => {
+    const r = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    await fireEvent.click(r.getByLabelText('Rename or move Idea'));
+    const box = r.getByLabelText('Status name');
+    box.focus();
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(r.getByLabelText('Rename or move Idea')));
+  });
+});
+
 describe('KanbanBoard archive Undo', () => {
   afterEach(() => { for (const t of get(undoToasts)) dismissUndo(t.key); });
 

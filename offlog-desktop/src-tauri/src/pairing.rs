@@ -423,6 +423,10 @@ mod tests {
         state.generate_code();
         state.lock().as_mut().unwrap().expires_at = Instant::now();
         assert!(!state.has_live_code());
+        // Checked again where the code is spent, for one that ran out between.
+        let late = state.generate_code();
+        state.lock().as_mut().unwrap().expires_at = Instant::now();
+        assert!(state.try_consume(&nonce, &derive_key(&late, &nonce, b"auth")).is_none());
         let closed = state.generate_code();
         state.cancel_code();
         assert!(!state.has_live_code());

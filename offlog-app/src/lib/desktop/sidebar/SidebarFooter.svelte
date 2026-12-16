@@ -118,7 +118,8 @@
       >
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.sync}</svg>
         {#if conflictCount > 0}<span class="conflict-badge">{conflictCount}</span>
-        {:else if syncGlowState === 'error'}<span class="conflict-badge error-badge">!</span>{/if}
+        {:else if syncGlowState === 'error'}<span class="conflict-badge error-badge">!</span>
+        {:else if syncGlowState === 'syncing'}<span class="sync-dot"></span>{/if}
         {#if $staleHostAlert}<span class="conflict-badge stale-host-badge">!</span>{/if}
       </button>
     {/if}
@@ -202,6 +203,8 @@
     background: var(--due-soon-ink);
   }
   .error-badge { background: var(--danger); }
+  /* Syncing, without relying on the icon's color. */
+  .sync-dot { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
   @media (max-height: 480px) {
     .bottom { padding-top: .5rem; gap: .3rem; }

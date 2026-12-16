@@ -1,8 +1,7 @@
 <script lang="ts">
   import { watch } from '../watch.svelte';
-  // The pairing QR. Dark on white in both themes: some scanners miss an
-
   interface Props {
+    // The pairing QR. Dark on white in both themes: some scanners miss an
     // inverted code. If it can't be drawn, the typed code beside it still works.
     text: string;
   }

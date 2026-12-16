@@ -18,7 +18,7 @@ describe('licenses of what ships', () => {
     const crates = [...cargo.matchAll(/^([a-z][a-z0-9_-]*) = /gm)].map(m => m[1]);
     expect(crates.length).toBeGreaterThan(15);
     expect(crates.filter(c => !new RegExp(`\\b${c} \\d`).test(file))).toEqual([]);
-    for (const n of ['The Hanken Grotesk Project Authors', 'SIL OPEN FONT LICENSE', 'svelte 5', 'pouchdb 9', 'AndroidX']) expect(file).toContain(n);
+    for (const n of ['The Hanken Grotesk Project Authors', 'SIL OPEN FONT LICENSE', 'svelte 5', 'pouchdb 9', 'AndroidX', 'NyxDB v']) expect(file).toContain(n);
   });
 });
 

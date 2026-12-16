@@ -84,9 +84,9 @@
   // already pushed for the whole panel) — so hardware/gesture back and
   // Escape both step from the topic back to the tiles first, and
   // only close Settings entirely on a second press. See modalStack.ts.
-  // Lets a caller (e.g. the post-first-run sync invite) open Settings
 
   interface Props {
+    // Lets a caller (e.g. the post-first-run sync invite) open Settings
     // straight into a specific tab instead of on the tiles.
     initialCategory?: Category | null;
     onclose?: () => void;

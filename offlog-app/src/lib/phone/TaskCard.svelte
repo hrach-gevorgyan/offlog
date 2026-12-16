@@ -14,8 +14,6 @@
   import { I } from './icons';
   import { toggleDone, canFinish } from './project/actions';
 
-  // A line under the title saying where a search matched: the matched text
-
   interface Props {
     task: TaskDoc & { project_name?: string };
     // The date the surrounding section stands for; a date repeating it is hidden.
@@ -29,6 +27,7 @@
     finished?: boolean;
     // Search text to mark in the title.
     highlight?: string;
+    // A line under the title saying where a search matched: the matched text
     // with its hit marked, or just the place ("Matched in steps").
     note?: { pre: string; hit?: string; post?: string } | null;
     onopen?: (detail: TaskDoc) => void;

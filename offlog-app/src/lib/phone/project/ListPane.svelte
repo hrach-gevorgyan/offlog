@@ -1,6 +1,7 @@
 <script lang="ts">
   import { watch } from '../../watch.svelte';
   import Empty from '../Empty.svelte';
+  import { Grows } from '../../shared/grows.svelte';
   import { PRIORITY_COLOR, PRIORITY_LABEL } from '../../constants';
   // Dense rows with a search field, a sort, Pinned first and Select. In
   // Select mode a floating bar changes status, priority or tags in bulk, and
@@ -79,6 +80,12 @@
       .filter(g => g.rows.length)
     : [{ id: '', name: '', rows: [...tasks].sort((a, b) => pinCmp(pinnedFirst, a, b) || cmp(sort, a, b)) }].filter(g => g.rows.length));
   let rows = $derived(groups.flatMap(g => g.rows));
+  // One length for all the groups together: those past it wait their turn.
+  const long = new Grows();
+  let drawn = $derived.by(() => {
+    let left = long.shown;
+    return groups.map(g => { const rows = g.rows.slice(0, Math.max(0, left)); left -= rows.length; return { ...g, rows, count: g.rows.length }; }).filter(g => g.rows.length);
+  });
   const statusOf = (t: TaskDoc) => project.columns[colIdx[t.column_id]]?.name ?? '';
 
   // The check fills on the tap, before the write lands.
@@ -189,8 +196,8 @@
   </div>
 {/if}
 
-{#each groups as g (g.id)}
-  {#if g.name}<div class="p-lab gh">{g.name}<span>{g.rows.length}</span></div>{/if}
+{#each drawn as g (g.id)}
+  {#if g.name}<div class="p-lab gh">{g.name}<span>{g.count}</span></div>{/if}
   <div class="rows">
     {#each g.rows as t (t._id)}
       {@const done = t.column_id === lastCol}
@@ -224,6 +231,7 @@
 {:else}
   {#if filtered}<Empty title="Nothing matches" text="Try another filter or search." />{:else}<Empty title="No tasks yet" text="Tap + to add the first one." />{/if}
 {/each}
+{#if long.more(rows)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
 
 {#if selecting}
   <div class="bulkbar glass pop p-float" role="toolbar" aria-label="Selected tasks" in:fly={popIn} out:fly={popOut}>

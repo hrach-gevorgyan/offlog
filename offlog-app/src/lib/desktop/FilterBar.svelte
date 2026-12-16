@@ -18,10 +18,6 @@
   import { popIn, popOut } from '../motion';
   import CustomSelect from './CustomSelect.svelte';
 
-  // `tasks` is used only to compute the distinct values a chosen custom
-  // field actually has (same "dropdown of what's really in use" pattern as
-  // allTags above). customFieldFilters is a list: every row must match
-
   // Each row's field dropdown excludes fields already chosen in another
   // row (plus itself, so its own current value stays selectable) --
   // filtering the same field twice at once is never meaningful.
@@ -42,8 +38,6 @@
   function onFieldFilterFieldChange(i: number, fieldId: string) {
     customFieldFilters = customFieldFilters.map((f, idx) => idx === i ? { fieldId, value: '' } : f);
   }
-  // Icon-only, no "Filters" text label — for tight icon-button pills
-
   interface Props {
     project: ProjectDoc;
     allTags?: string[];
@@ -51,10 +45,12 @@
     filterCol?: string;
     filterPrio?: number;
     filterTag?: string;
-    // (AND), stacking with Status/Tag/Priority.
     customFields?: CustomFieldDef[];
+    // Only for the values a chosen field really has, as allTags is for tags.
     tasks?: TaskDoc[];
+    // Every row must match, on top of Status, Tag and Priority.
     customFieldFilters?: CustomFieldFilter[];
+    // Icon-only, no "Filters" text label — for tight icon-button pills
     // (App.svelte's board header) rather than List's roomier toolbar row.
     compact?: boolean;
   }

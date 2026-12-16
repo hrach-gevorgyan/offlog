@@ -84,7 +84,7 @@
 {#if __introReady}
 <div class="scrim soft" onclick={() => requestClose()} in:fade={scrimIn} out:fade={scrimOut}></div>
 
-<div class="panel glass" role="dialog" aria-modal="true" aria-label="Quick add task" use:trapFocus in:quickAddIn out:quickAddOut>
+<div class="panel glass" role="dialog" aria-modal="true" aria-label="Quick Add" use:trapFocus in:quickAddIn out:quickAddOut>
   <QuickAddForm bind:this={form} projects={$projects} spaces={$spaces} activeProjectId={$activeProjectId} {initialDueDate} {shared} {saving} {isDuplicate}
     onadd={(v) => add(v)} />
 </div>

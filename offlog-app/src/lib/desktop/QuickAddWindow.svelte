@@ -69,7 +69,7 @@
 <svelte:window onkeydown={onKey} onblur={hide} />
 
 {#if data}
-  <div class="box" role="dialog" aria-label="Quick add task" use:fit>
+  <div class="box" role="dialog" aria-label="Quick Add" use:fit>
     {#key session}
       <QuickAddForm bind:this={form} projects={data.projects} spaces={data.spaces} activeProjectId={data.activeProjectId} {saving} {error}
         onadd={(v) => add(v)} />

@@ -38,7 +38,7 @@ Newest first. "Missed because" is honest: which check should have seen it and wh
 | 2026-12-11 | A dragged card stayed faded after the drop | Stuck state | Drag state held in a deep `$state` proxy; no test looked after drop | `KanbanBoard.test.ts` drop assertions |
 | 2026-12-11 | Card and status buttons invisible on touch screens | Touch only | Hover rule order hid them; only checked with a mouse | CSS-order test in `KanbanBoard.test.ts` |
 | 2026-12-09 | Reminders didn't wake a sleeping phone | Android lifecycle | Only tested with the screen on | Exact alarm path; owner's device round checks sleep |
-| 2026-12-09 | First-launch page looped on an update check | Android lifecycle | Only tested on an existing install | Fresh-install case in the device round |
+| 2026-12-09 | First-launch page looped on an update check | Android lifecycle | Only tested on an existing install | `firstLaunch.test.ts`; fresh-install case in the device round |
 | 2026-12-09 | A conflict showed raw field data | Wording | No check of conflict copy | Conflict view names fields in plain words |
 | 2026-12-07 | Lock screen Enter, card menu, Settings and phone Focus issues in the 7.3.0 test round | Layout edge | Found only by hand on the device | Scenario sweep covers these screens |
 | 2026-12-07 | The clock became unreadable when the phone turned | Android lifecycle | Landscape never checked | Landscape in the scenario matrix |

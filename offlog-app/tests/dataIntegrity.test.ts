@@ -177,6 +177,11 @@ describe('a one-project backup', () => {
 });
 
 describe('a restore the database refuses as a whole', () => {
+  it('a hand-edited task without a title or with nonsense in it still opens', async () => {
+    await importJSON([{ _id: 'task:odd', type: 'task', project_id: 'project:x', title: 7, tags: 'a', position: null }] as never);
+    expect(await db.get<TaskDoc>('task:odd')).toMatchObject({ title: 'Untitled task', tags: [], priority: 0, position: 0 });
+  });
+
   it('still saves what can be saved, one by one', async () => {
     const spy = vi.spyOn(db, 'bulkDocs').mockRejectedValueOnce(new Error('missing_stub'));
     const doc = (id: string) => ({ _id: id, type: 'task', project_id: 'project:x', title: id });

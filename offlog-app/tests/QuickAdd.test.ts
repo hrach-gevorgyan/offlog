@@ -94,9 +94,9 @@ describe('QuickAdd create pipeline', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('is announced as a dialog named Quick add task', () => {
+  it('is announced as a dialog named Quick Add', () => {
     const { getByRole } = render(QuickAdd);
-    expect(getByRole('dialog', { name: 'Quick add task' })).toBeTruthy();
+    expect(getByRole('dialog', { name: 'Quick Add' })).toBeTruthy();
   });
 
   it('creates a task in the first column of the default project', async () => {

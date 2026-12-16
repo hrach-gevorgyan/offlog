@@ -11,11 +11,10 @@
   import TimeWheels from '../TimeWheels.svelte';
   import { I } from '../icons';
 
-  // Quick add's picked due day ('YYYY-MM-DD'): a new reminder starts on it,
-
   interface Props {
     // An ISO instant, or null for none.
     value: string | null;
+    // Quick add's picked due day ('YYYY-MM-DD'): a new reminder starts on it,
     // and "On the due date" leads the shortcuts.
     dueDate?: string | null;
     onset?: (detail: string) => void;

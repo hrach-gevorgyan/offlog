@@ -10,9 +10,9 @@
   // (Up/Down/Enter/Escape) and closes on an outside click; Escape here
   // stops propagation so it only closes this popover, not a parent modal
   // it happens to be opened inside of.
-  // dotColor is optional and additive -- every existing caller omits it and
 
   interface Props {
+    // dotColor is optional and additive -- every existing caller omits it and
     // renders exactly as before. Only priority currently sets it.
     options?: { value: string; label: string; group?: string; dotColor?: string }[];
     value: string;

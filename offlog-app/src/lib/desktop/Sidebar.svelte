@@ -16,13 +16,12 @@
 
   import { onMount, onDestroy, tick, untrack } from 'svelte';
 
-  // Set in the Windows app: the logo row and the footer buttons move into
-
   interface Props {
     showAgenda?: boolean;
     showDashboard?: boolean;
     showFocus?: boolean;
     open?: boolean;
+    // Set in the Windows app: the logo row and the footer buttons move into
     // the title bar (TitleBar.svelte).
     titleBarLeft?: HTMLElement | null;
     titleBarRight?: HTMLElement | null;

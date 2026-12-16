@@ -13,6 +13,7 @@
   import { filterTasks, type CustomFieldFilter } from '../utils';
   import CardDetail from './CardDetail.svelte';
   import { fabRoom } from './fabRoom';
+  import { Grows } from '../shared/grows.svelte';
   import { hapticToggle } from '../haptics';
   import ListToolbar from './listview/ListToolbar.svelte';
   import BulkBar from './listview/BulkBar.svelte';
@@ -234,7 +235,9 @@
   let query = $derived(JSON.stringify([search, filterCol, filterPrio, filterTag, customFieldFilters]));
   let settledQuery = untrack(() => query);
   watch(() => query, () => { const q = query; setTimeout(() => { settledQuery = q; }, 50); });
-  const calm = (m: { readonly duration: number; easing: (t: number) => number }) => ({ get duration() { return untrack(() => query) === settledQuery ? m.duration : 0; }, easing: m.easing });
+  const long = new Grows();
+  watch(() => project._id, () => long.restart());
+  const calm = (m: { readonly duration: number; easing: (t: number) => number }) => ({ get duration() { return !long.revealing && untrack(() => query) === settledQuery ? m.duration : 0; }, easing: m.easing });
   const rowIn = calm(revealIn), rowOut = calm(revealOut), rowMove = calm(reflow);
   let filtered = $derived(filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters));
   let sorted = $derived(sortTasks(filtered, sortSpec, pinnedFirst, colName, customFields));
@@ -291,7 +294,7 @@
         onsort={(col, additive) => { sortSpec = nextSort(sortSpec, col, additive); }}
         onreorder={reorderCols} />
 
-      {#each sorted as task (task._id)}
+      {#each long.of(sorted) as task (task._id)}
         <div
           class="grid-row"
           class:row-selected={selected.has(task._id!)}
@@ -303,6 +306,8 @@
             onopen={() => selectionMode ? toggleRowSelect(task._id!) : openDetail(task)} ontoggle={() => toggleRowSelect(task._id!)} onmarkdone={() => markDone(task)} />
         </div>
       {/each}
+
+      {#if long.more(sorted)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
 
       {#if sorted.length === 0}
         <div class="empty">

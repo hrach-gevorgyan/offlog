@@ -15,12 +15,11 @@
   import type { QuickTask } from '../quickCreate';
   import CalendarPicker from './CalendarPicker.svelte';
 
-  // Seeds the due date when opened from Month view's "Add task" on a
-
   interface Props {
     projects: ProjectDoc[];
     spaces: SpaceDoc[];
     activeProjectId?: string;
+    // Seeds the due date when opened from Month view's "Add task" on a
     // tapped day. A typed date phrase (parsed.due_date) still wins.
     initialDueDate?: string | null;
     // Shared from another app (a tablet shows this layout): the title, plus a note.

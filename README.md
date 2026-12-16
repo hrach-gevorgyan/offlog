@@ -191,7 +191,7 @@ it. It is **not** built for teams: no accounts, no per-user permissions,
 and sync with the PC app happens only on your local network.
 
 Offlog is actively maintained. Every release passes a zero-warning build,
-a clean type check and **<!--DYN:test_count-->2206<!--/DYN--> tests** in
+a clean type check and **<!--DYN:test_count-->2211<!--/DYN--> tests** in
 CI, and the code has been through
 <!--DYN:maintenance_passes-->34<!--/DYN--> structured maintenance audits
 ([what each one found](docs/archive/maintenance.md)). Open work is in

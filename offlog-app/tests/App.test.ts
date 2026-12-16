@@ -48,7 +48,7 @@ describe('App Lock keeps overlays shut', () => {
     await fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     await waitFor(() => expect(container.ownerDocument.querySelector('.search-panel')).toBeTruthy());
     await fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
-    await waitFor(() => expect(container.ownerDocument.querySelector('[role="dialog"][aria-label="Quick add task"]')).toBeTruthy());
+    await waitFor(() => expect(container.ownerDocument.querySelector('[role="dialog"][aria-label="Quick Add"]')).toBeTruthy());
   });
 
   it('opens search from Ctrl+F instead of the browser engine find bar', async () => {
@@ -67,7 +67,7 @@ describe('App Lock keeps overlays shut', () => {
     await fireEvent.keyDown(document.body, { key: '?' });
     await new Promise(r => setTimeout(r, 50));
     expect(doc.querySelector('.search-panel')).toBeNull();
-    expect(doc.querySelector('[role="dialog"][aria-label="Quick add task"]')).toBeNull();
+    expect(doc.querySelector('[role="dialog"][aria-label="Quick Add"]')).toBeNull();
     expect(doc.querySelector('.shortcuts-panel')).toBeNull();
   });
 
@@ -208,7 +208,7 @@ describe('App Lock "Immediately"', () => {
 describe('keyboard shortcuts', () => {
   it('Ctrl+N again keeps what was typed in Quick Add', async () => {
     await renderReady(false);
-    const box = () => document.querySelector<HTMLTextAreaElement>('[role="dialog"][aria-label="Quick add task"] .title-input');
+    const box = () => document.querySelector<HTMLTextAreaElement>('[role="dialog"][aria-label="Quick Add"] .title-input');
     await fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
     await waitFor(() => expect(box()).toBeTruthy());
     await fireEvent.input(box()!, { target: { value: 'Half typed' } });

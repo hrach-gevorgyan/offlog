@@ -145,6 +145,9 @@ stack of screens.
   `panelOpened()` (`desktop/openPanels.ts`) and the task steps down to 190.
 - **Text size.** Ctrl with + − 0 sets the WebView's zoom, 80–150%, kept per
   device (`desktop/textSize.ts`). The snap overlay multiplies by it.
+- **Long lists** (Board and List, both shells) draw 60 rows and 60 more as the
+  end comes near (`shared/grows.svelte.ts`): 3,000 tasks in one project used to
+  freeze the first open for 0.8 s, now 0.07 s.
 - **The + button's room.** `fabRoom` adds 64px under a list only when it
   scrolls.
 - **Keyboard.** A global shortcut whose keys type a letter on any installed

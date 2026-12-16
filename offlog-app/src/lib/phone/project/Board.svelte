@@ -10,6 +10,7 @@
   import { leaves, returns } from '../rowMotion';
   import { actions } from '../nav';
   import { columnTasks } from '../../shared/cardOrder';
+  import { Grows } from '../../shared/grows.svelte';
   import { I } from '../icons';
   import { sideways } from '../sideways';
   import BoardCard from './BoardCard.svelte';
@@ -41,6 +42,8 @@
 
   let cols = $derived(project.columns);
   watch(() => [ci, cols], () => { if (ci > cols.length - 1) ci = Math.max(0, cols.length - 1); });
+  const long = new Grows();
+  watch(() => ci, () => long.restart());
   let col = $derived(cols[ci]);
   let shown = $derived(col ? columnTasks(tasks, col.id, cols) : []);
   let counts = $derived(Object.fromEntries(cols.map(c => [c.id, columnTasks(tasks, c.id, cols).length])));
@@ -125,14 +128,16 @@
 <!-- The one view that gains from width: every status side by side. -->
 <div class="cols">
   {#each cols as c (c.id)}
+    {@const own = columnTasks(tasks, c.id, cols)}
     <section aria-label={c.name}>
       <h2>{c.name} <i>{counts[c.id]}</i></h2>
-      {#each columnTasks(tasks, c.id, cols) as t (t._id)}
+      {#each long.of(own) as t (t._id)}
         <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}>
           <BoardCard task={t} {project} {tagColors} blocked={blockedIds.has(t._id)} related={relatedIds.has(t._id)}
             onopen={() => onopen?.(t)} onmenu={() => onmenu?.(t)} />
         </div>
       {/each}
+      {#if long.more(own)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
     </section>
   {/each}
 </div>
@@ -151,7 +156,7 @@
       {#key col.id}
         <div class="pane" class:dragging style:transform={dx ? `translateX(${dx}px)` : null}
           in:paneIn={{ dir, from, gap: GAP }} out:paneOut={{ dir, from, gap: GAP }}>
-          {#each shown as t (t._id)}
+          {#each long.of(shown) as t (t._id)}
             <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}>
               <BoardCard task={t} {project} {tagColors} blocked={blockedIds.has(t._id)} related={relatedIds.has(t._id)}
                 onopen={() => onopen?.(t)} onmenu={() => onmenu?.(t)} />
@@ -168,6 +173,7 @@
               {/if}
             </div>
           {/each}
+          {#if long.more(shown)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
         </div>
       {/key}
     </div>

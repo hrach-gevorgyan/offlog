@@ -4,7 +4,8 @@
 // change (tests/notices.test.ts says when a package is missing):
 //   node scripts/notices.js        needs cargo, for the Windows app's crates
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 const app = resolve(import.meta.dirname, '..');
@@ -44,17 +45,33 @@ for (const [path, p] of Object.entries(lock)) {
   add(`${name} ${p.version}`, p.license, texts(join(app, path)), typeof author === 'string' ? author : author?.name);
 }
 
-const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--locked', '--filter-platform', 'x86_64-pc-windows-msvc'],
-  { cwd: resolve(app, '../offlog-desktop/src-tauri'), maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }));
-const packages = new Map(meta.packages.map(p => [p.id, p])), nodes = new Map(meta.resolve.nodes.map(n => [n.id, n]));
-const seen = new Set(), walk = id => {
-  if (seen.has(id)) return;
-  seen.add(id);
-  for (const d of nodes.get(id).deps) if (d.dep_kinds.some(k => k.kind === null)) walk(d.pkg);
-};
-walk(meta.resolve.root);
-for (const p of [...seen].map(id => packages.get(id)).filter(p => p.source))
-  add(`${p.name} ${p.version}`, p.license, texts(dirname(p.manifest_path)), p.authors.join(', '));
+function addCrates(dir) {
+  const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--locked', '--filter-platform', 'x86_64-pc-windows-msvc'],
+    { cwd: dir, maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }));
+  const packages = new Map(meta.packages.map(p => [p.id, p])), nodes = new Map(meta.resolve.nodes.map(n => [n.id, n]));
+  const seen = new Set(), walk = id => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    for (const d of nodes.get(id).deps) if (d.dep_kinds.some(k => k.kind === null)) walk(d.pkg);
+  };
+  for (const id of meta.resolve.root ? [meta.resolve.root] : meta.workspace_members) walk(id);
+  for (const p of [...seen].map(id => packages.get(id)).filter(p => p.source))
+    add(`${p.name} ${p.version}`, p.license, texts(dirname(p.manifest_path)), p.authors.join(', '));
+}
+addCrates(resolve(app, '../offlog-desktop/src-tauri'));
+
+// NyxDB, the sync server inside the Windows app, with its own crates: built from
+// the commit fetch-nyxdb-win.ps1 pins.
+const ps = readFileSync(resolve(app, '../offlog-desktop/scripts/fetch-nyxdb-win.ps1'), 'utf8');
+const pin = name => ps.match(new RegExp(`\\$${name} = "([^"]+)"`))[1];
+const src = mkdtempSync(join(tmpdir(), 'nyxdb-'));
+try {
+  execFileSync('git', ['clone', '--quiet', '--depth', '1', '--branch', pin('Ref'), pin('RepoUrl'), src], { stdio: 'ignore' });
+  const at = execFileSync('git', ['-C', src, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  if (at !== pin('Commit')) throw new Error(`NyxDB ${pin('Ref')} is at ${at}, not the pinned commit`);
+  add(`NyxDB ${pin('Ref')}`, 'MIT', texts(src));
+  addCrates(src);
+} finally { rmSync(src, { recursive: true, force: true }); }
 
 const apache = texts(join(app, 'node_modules/pouchdb-find'))[0];
 for (const name of ANDROID) add(name, 'Apache-2.0', [apache]);

@@ -12,9 +12,9 @@
   // phone picks on phone/Month.svelte). Two value formats, chosen by `withTime`:
   //   withTime=false: 'YYYY-MM-DD'       (as <input type=date>)
   //   withTime=true:  'YYYY-MM-DDTHH:mm' (as <input type=datetime-local>)
-  // Emits 'change' with the new string in that same format; the parent
 
   interface Props {
+    // Emits 'change' with the new string in that same format; the parent
     // owns the actual field (due_date/reminder_at).
     value?: string;
     withTime?: boolean;

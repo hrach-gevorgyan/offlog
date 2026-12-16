@@ -319,7 +319,7 @@
       <button class="proj" class:on={projectSet} aria-expanded={panel === 'project'} onclick={() => onChip('project')} aria-label="Project: {project?.name ?? 'none'}">
         {#if space}<span class="p-dot" style="background:{soften(space.color)}"></span>{/if}<span class="pname">{project?.name ?? 'No project'}</span>{@html I.chev}
       </button>
-      <button class="help" class:on={showHelp} onmousedown={holdFocus} onclick={() => (showHelp = !showHelp)} aria-label="Quick add syntax help" aria-expanded={showHelp}>?</button>
+      <button class="help" class:on={showHelp} onmousedown={holdFocus} onclick={() => (showHelp = !showHelp)} aria-label="Quick Add syntax help" aria-expanded={showHelp}>?</button>
     </div>
 
     <div class="field" bind:this={field}>

@@ -9,18 +9,14 @@
   // dropdowns. Value and emitted format are always 'HH:MM' (24h,
   // zero-padded); only the *displayed* hour dropdown and the AM/PM
   // toggle follow getTimeFormat24h(). Keep it that way — a nicer-looking
-
-  // What the time is for ("Quiet hours start"), so each part is announced
-
-  const part = (p: string) => (label ? `${label}, ${p}` : undefined);
-  // Forwarded to each CustomSelect: a picker near the bottom of a
-
+  // scroll wheel or a picker library costs either fidelity or ~100KB.
   interface Props {
-    // scroll wheel or a picker library costs either fidelity or ~100KB.
     value?: string;
     disabled?: boolean;
+    // What the time is for ("Quiet hours start"), so each part is announced
     // as "…, hour" rather than a bare "10".
     label?: string;
+    // Forwarded to each CustomSelect: a picker near the bottom of a
     // scrollable panel must open upward or its dropdown renders clipped.
     placement?: 'up' | 'down';
     onchange?: (detail: string) => void;
@@ -33,6 +29,8 @@
     placement = 'down',
     onchange
   }: Props = $props();
+
+  const part = (p: string) => (label ? `${label}, ${p}` : undefined);
 
   const pad = (n: number) => String(n).padStart(2, '0');
   const HOURS_24 = Array.from({ length: 24 }, (_, h) => ({ value: pad(h), label: pad(h) }));

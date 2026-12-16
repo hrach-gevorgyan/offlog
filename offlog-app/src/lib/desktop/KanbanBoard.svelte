@@ -1,7 +1,7 @@
 <script lang="ts">
   import { taskToOpen } from './openTask';
   import { nonpassive } from '../touch';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { fade, scale } from 'svelte/transition';
   import { itemIn, itemOut, reflow, formIn, formOut } from '../motion';
   import { flip } from 'svelte/animate';
@@ -194,7 +194,14 @@
         showError('Could not rename status. Please try again.');
       }
     }
+    // Enter took the editor away with the focus; a click elsewhere keeps its own.
+    const lost = !document.activeElement || document.activeElement === document.body || !!document.activeElement.closest('.col-edit');
     editingColId = null;
+    if (lost) focusStatus(name || project.columns.find(c => c.id === colId)?.name);
+  }
+  async function focusStatus(name: string | undefined) {
+    await tick();
+    if (name) [...drag.boardEl?.querySelectorAll<HTMLElement>('.col-rename') ?? []].find(b => b.getAttribute('aria-label') === `Rename or move ${name}`)?.focus();
   }
 
   async function doAddCol() {
@@ -206,6 +213,7 @@
       newColName = '';
       addingCol = false;
       addColBefore = null;
+      focusStatus(name);
     } catch {
       showError('Could not add status. Please try again.');
     }
