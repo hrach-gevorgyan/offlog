@@ -20,6 +20,10 @@ export default defineConfig({
     environmentOptions: { jsdom: { url: 'http://localhost/' } },
     setupFiles: ['./tests/setup.ts'],
     globals: true,
+    // comeHome.e2e.test.ts switches a real sync server off mid-request, and
+    // PouchDB can leave that failure to no one; src/lib/app/connectionLost.ts
+    // makes the same exception in the app.
+    onUnhandledError: e => !(e.name === 'TypeError' && e.message === 'fetch failed'),
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,svelte}'],

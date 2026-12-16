@@ -43,7 +43,7 @@
     const ext = attachmentExtension(file.name);
     if (!isAttachmentExtensionAllowed(file.name)) {
       return (ext === 'heic' || ext === 'heif')
-        ? `"${file.name}" — HEIC/HEIF photos aren’t supported yet, please share or convert as JPEG first.`
+        ? `"${file.name}" — HEIC/HEIF photos aren't supported yet, please share or convert as JPEG first.`
         : `"${file.name}" — unsupported file type: .${ext || '?'}`;
     }
     let out: { filename: string; base64Data: string; size: number };

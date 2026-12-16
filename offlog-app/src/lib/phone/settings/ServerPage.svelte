@@ -31,9 +31,9 @@
   onDestroy(() => syncState.listeners.delete(onSync));
 
   let card = $derived(!inUse
-    ? { tone: 'idle', title: 'Not in use', text: pairedName || getPairedHostUuid() ? `This phone syncs with ${pairedName ?? 'your computer'}. Saving a server here replaces it.` : 'This phone isn’t syncing with anything yet.' }
+    ? { tone: 'idle', title: 'Not in use', text: pairedName || getPairedHostUuid() ? `This phone syncs with ${pairedName ?? 'your computer'}. Saving a server here replaces it.` : "This phone isn't syncing with anything yet." }
     : status === 'error'
-      ? { tone: 'bad', title: 'Can’t reach it', text: `Check the address and that the server is on.${lastErrorAt ? ` Last tried ${fmtLastSynced(lastErrorAt)}.` : ''}` }
+      ? { tone: 'bad', title: "Can't reach it", text: `Check the address and that the server is on.${lastErrorAt ? ` Last tried ${fmtLastSynced(lastErrorAt)}.` : ''}` }
       : status === 'offline'
         ? { tone: 'idle', title: 'Offline', text: 'Sync picks up again when this phone is back online.' }
         : { tone: 'ok', title: status === 'syncing' ? 'Syncing…' : 'Connected', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'Waiting for the first sync' });

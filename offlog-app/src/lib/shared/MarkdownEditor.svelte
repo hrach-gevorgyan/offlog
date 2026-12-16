@@ -347,7 +347,7 @@
     border-radius: 4px; padding: .05em .3em;
   }
   .md-content :global(.md-link) { color: var(--accent); text-decoration: underline; }
-  .md-content :global(.md-link-url) { opacity: .4; font-size: .88em; }
+  .md-content :global(.md-link-url) { color: var(--muted); font-size: .88em; }
   .md-content :global(.md-list) { color: var(--faint); }
   .md-content :global(.md-hr) { color: var(--border-strong); letter-spacing: .1em; }
 

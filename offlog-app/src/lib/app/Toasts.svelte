@@ -56,7 +56,9 @@
 {/if}
 
 <style>
-  .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Fixed: after the page in the flow, one pixel of it would give the window a
+     scrollbar. */
+  .announce { position: fixed; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .error-toast {
     position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
     /* --on-accent, not hardcoded #fff — --danger is a light red-pink in

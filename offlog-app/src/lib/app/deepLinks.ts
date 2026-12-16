@@ -9,6 +9,7 @@ import { projects } from '../store';
 import { pendingOpenTaskId } from '../notifications';
 import { closeAll } from '../modalStack';
 import { isPhone, actions as phoneActions, navigate, tab as phoneTab } from '../phone/nav';
+import { reopen } from '../phone/reopen';
 import { draftFromUrl, type SharedDraft } from '../share';
 import type { Router } from './router.svelte';
 
@@ -57,6 +58,7 @@ export function handleWidgetUrl(url: string | undefined | null, t: LinkTarget): 
 // The phone shell navigates through its own tab stacks instead of the
 // desktop view booleans.
 function handlePhoneWidgetUrl(host: string, url: string): boolean {
+  if (host === 'restore') { reopen(); return true; }
   if (host === 'quickadd') { navigate(get(phoneTab), undefined, () => phoneActions.quickAdd()); return false; }
   if (host === 'agenda') { navigate('agenda'); return true; }
   if (host === 'today') { navigate('today'); return true; }

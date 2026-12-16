@@ -1,8 +1,10 @@
-// Wrong-PIN counting shared by both lock screens. Kept in localStorage, so
+// Wrong-PIN counting shared by both lock screens and by the PIN asked for in
+// Settings. Kept in localStorage, so
 // closing and reopening the app neither resets the count nor ends a pause.
 const KEY = 'offlog_app_lock_misses';
 const MISSES_BEFORE_PAUSE = 3;
 export const PAUSE_MS = 3000;
+export const WAIT = 'Too many attempts. Wait a few seconds, then try again.';
 
 type State = { misses: number; until: number };
 

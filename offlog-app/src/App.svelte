@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { taskToOpen } from './lib/desktop/openTask';
   import { watch } from './lib/watch.svelte';
   import { ICON } from './lib/shared/iconPaths';
   import { onMount, tick, untrack } from 'svelte';
@@ -13,7 +14,7 @@
   import { releasePointerHolds } from './lib/undoToast';
   import { saveOpenEdits } from './lib/openEdits';
   import { getThemeMode, setThemeMode, isEffectivelyDark, setStatusBarSuppressed, setStatusBarOnHero } from './lib/theme';
-  import { getCommands, printCommand, projectCommands } from './lib/desktop/commands';
+  import { getCommands, printCommand, projectCommands, syncCommand } from './lib/desktop/commands';
   import { printGroups } from './lib/desktop/printGroups';
   import { installNativeFeel, isTextField } from './lib/desktop/nativeFeel';
   import { panelOpened } from './lib/desktop/openPanels';
@@ -124,11 +125,8 @@
   }
 
   async function openRelatedTask(id: string) {
-    const task = await getTaskById(id);
-    if (!task) { showError('This task no longer exists.'); return; }
-    const proj = get(projects).find(p => p._id === task.project_id);
-    if (!proj) { showError('Could not open this task. Please try again.'); return; }
-    openSearchDetail(task, proj);
+    const to = await taskToOpen(id);
+    if (to) openSearchDetail(to.task, to.project);
   }
 
   // The shortcuts panel is a plain boolean in this always-mounted component,
@@ -243,9 +241,6 @@
     openSettings: () => sidebarRef?.openSettings(),
     openTimeTravel: () => sidebarRef?.openTimeTravel(),
     openTrash: () => sidebarRef?.openTrash(),
-    // Paused sync stays paused; an unreachable server is a quiet no-op here
-    // (the sync status shows it), not the global "Something went wrong".
-    syncNow: () => { if (isSyncEnabled()) syncNow().catch(() => {}); },
   }), ...projectCommands($projects, $spaces, view.openProject)]);
   watch(() => [view.ready, view.showDashboard, view.showAgenda, view.showFocus, $activeProjectId, view.currentView], () => { if (view.ready) view.save(); });
   let kbAllTags = $derived([...new Set($projectTasks.flatMap(t => t.tags))].sort());
@@ -253,7 +248,9 @@
   let inProject = $derived(!!Desktop && !$isPhone && !view.showDashboard && !view.showFocus && !view.showAgenda && !!$activeProject);
   let canPrint = $derived(inProject && !isNativePlatform());
   watch(() => $activeProjectId, () => loadHasNote($activeProjectId));
-  let paletteCommands = $derived(canPrint ? [...commands, printCommand(printProject)] : commands);
+  // Read at each open: sync is switched in Settings. An unreachable server is a
+  // quiet no-op here (the sync status shows it), not "Something went wrong".
+  let paletteCommands = $derived([...commands, ...(showSearch && isSyncEnabled() ? [syncCommand(() => { syncNow().catch(() => {}); })] : []), ...(canPrint ? [printCommand(printProject)] : [])]);
   watch(() => showShortcuts, () => {
     if (showShortcuts && !popShortcutsLayer) {
       const closed = panelOpened(); // over a task already open

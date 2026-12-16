@@ -34,7 +34,7 @@
   // tell you anything the way the others do).
   let filledCount = $derived(customFields.filter(f => {
     const v = customValues[f.id];
-    return v !== null && v !== undefined && v !== '';
+    return v !== null && v !== undefined && String(v).trim() !== '';
   }).length);
 </script>
 
@@ -62,6 +62,7 @@
                         <input
                           type={field.type === 'number' ? 'number' : 'text'}
                           bind:value={() => customValues[field.id], (v) => setValue(field.id, v)}
+                          onblur={() => { const v = customValues[field.id]; if (typeof v === 'string' && v !== v.trim()) setValue(field.id, v.trim() || null); }}
                         />
                       {/if}
                     </label>

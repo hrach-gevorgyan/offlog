@@ -248,7 +248,7 @@ describe('AgendaView header and overdue rows', () => {
     const { container } = render(AgendaView);
     await waitFor(() => expect(container.querySelector('.due-chip.overdue')).not.toBeNull());
     const chip = container.querySelector('.due-chip.overdue')!;
-    expect(chip.firstChild!.textContent).toBe('2d overdue');
+    expect(chip.firstChild!.textContent).toBe('2 days overdue');
     expect(chip.querySelector('.due-date')!.textContent).toBe(' · Mon 9 Mar');
   });
 });
@@ -256,7 +256,7 @@ describe('AgendaView header and overdue rows', () => {
 describe('AgendaView mark done', () => {
   // Enter on the circle belongs to the circle: the row's own Enter (open the
   // task) must not catch it and cancel the button's click.
-  it('Enter on Mark done does not open the task; Enter on the row does', async () => {
+  it('Mark done and the title are two buttons side by side, never one inside the other', async () => {
     getAllTasksDue.mockResolvedValueOnce([mkTask('task:a', '2026-03-11')]);
     const { container } = render(AgendaView);
     const circle = await waitFor(() => {
@@ -264,11 +264,9 @@ describe('AgendaView mark done', () => {
       if (!b) throw new Error('no task rendered');
       return b;
     });
-    const enter = (el: Element) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    expect(enter(circle)).toBe(true);
-    await new Promise(r => setTimeout(r, 0));
-    expect(document.querySelector('[role=dialog]')).toBeNull();
-    enter(circle.closest('[role=button]')!);
+    expect(container.querySelectorAll(':is(button, [role=button]) :is(button, [role=button])')).toHaveLength(0);
+    expect(circle.getAttribute('aria-label')).toMatch(/^Mark done: ./);
+    await fireEvent.click(container.querySelector('.task-row .task-title')!);
     await waitFor(() => expect(document.querySelector('[role=dialog]')).not.toBeNull());
   });
 

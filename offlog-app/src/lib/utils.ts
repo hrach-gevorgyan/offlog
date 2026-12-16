@@ -18,6 +18,13 @@ export function fmtTime(d: Date): string {
   return d.toLocaleTimeString(undefined, { hour: getTimeFormat24h() ? '2-digit' : 'numeric', minute: '2-digit', hour12: !getTimeFormat24h() });
 }
 
+// The halves of the day as this region writes them ("AM", "am"), for a picker
+// beside times from fmtTime.
+export function dayHalves(): [string, string] {
+  const half = (h: number) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', hour12: true }).formatToParts(new Date(2026, 0, 1, h)).find(p => p.type === 'dayPeriod')?.value;
+  return [half(9) ?? 'AM', half(15) ?? 'PM'];
+}
+
 // The stretch of text around the first match, split for marking. `q` is lowercase.
 export function snippetAround(text: string, q: string, around = 28): [string, string, string] | null {
   const i = text.toLowerCase().indexOf(q);
@@ -112,7 +119,7 @@ export function timeAgo(iso: string): string {
   return fmtDay(new Date(iso));
 }
 
-const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MO_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -120,13 +127,13 @@ const MO_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
 // like the rest of the UI. The year is added when it isn't this year (a date
 // a year out must not read as this year), or always with `year: true`.
 // `long`: a heading's full form, "Saturday, 28 November".
-export function fmtDay(d: Date, opts: { weekday?: boolean; year?: boolean; long?: boolean } = {}): string {
+export function fmtDay(d: Date, opts: { weekday?: boolean; year?: boolean; long?: boolean } = {}, today = new Date()): string {
   if (opts.long) {
     const l = `${WD_LONG[d.getDay()]}, ${d.getDate()} ${MO_LONG[d.getMonth()]}`;
-    return opts.year || d.getFullYear() !== new Date().getFullYear() ? `${l} ${d.getFullYear()}` : l;
+    return opts.year || d.getFullYear() !== today.getFullYear() ? `${l} ${d.getFullYear()}` : l;
   }
   const s = `${opts.weekday ? `${WD[d.getDay()]} ` : ''}${d.getDate()} ${MO[d.getMonth()]}`;
-  return opts.year || d.getFullYear() !== new Date().getFullYear() ? `${s} ${d.getFullYear()}` : s;
+  return opts.year || d.getFullYear() !== today.getFullYear() ? `${s} ${d.getFullYear()}` : s;
 }
 // A bare 'YYYY-MM-DD' at local noon, so no time zone tips it into another day.
 export const dayOf = (ymd: string) => new Date(`${ymd.slice(0, 10)}T12:00:00`);
@@ -143,10 +150,15 @@ export function dueLabel(due: string | null, fallback = '', done = false, today 
   return short;
 }
 
+// "3 days overdue", the one phrase for it on both shells.
+export function overdueBy(days: number): string {
+  return days > 30 ? '30+ days overdue' : `${days} ${days === 1 ? 'day' : 'days'} overdue`;
+}
+
 export function dueLabelLong(due: string, today = TODAY()): string {
   const days = daysDiff(due, today);
   const short = fmtDay(dayOf(due), { weekday: true });
-  if (days < 0) return `${Math.abs(days)}d overdue · ${short}`;
+  if (days < 0) return `${overdueBy(-days)} · ${short}`;
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
   return short;
@@ -162,10 +174,10 @@ export function dueDateShort(due: string): string {
 
 export function dueRelative(due: string, today = TODAY()): string {
   const days = daysDiff(due, today);
-  if (days < 0) return `${Math.abs(days)}d overdue`;
+  if (days < 0) return overdueBy(-days);
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
-  return `in ${days}d`;
+  return `in ${days} days`;
 }
 
 export function dueInk(due: string | null, done = false, today = TODAY()): string {

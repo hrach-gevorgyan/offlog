@@ -120,7 +120,7 @@ describe('project + task CRUD', () => {
   it('creates a project with the default four statuses', async () => {
     await seedSpace();
     const project = await createProject('space:unsorted', 'Test Project');
-    expect(project.columns.map(c => c.name)).toEqual(['Idea', 'Task', 'In Process', 'Completed']);
+    expect(project.columns.map(c => c.name)).toEqual(['Idea', 'Task', 'In Progress', 'Completed']);
     const found = await getProjects('space:unsorted');
     expect(found.map(p => p._id)).toContain(project._id);
   });

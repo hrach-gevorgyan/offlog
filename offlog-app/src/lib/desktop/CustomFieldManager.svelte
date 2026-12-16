@@ -158,7 +158,7 @@
             <div class="row">
               <button class="row-text row-edit-trigger" onclick={() => startEdit(field)} title="Edit field" aria-label="Edit field {field.name}">
                 <span class="name">{field.name}</span>
-                <span class="type">{typeLabel(field.type)}{#if field.type === 'select' && field.options?.length} · {field.options.join(', ')}{/if}</span>
+                <span class="type">{typeLabel(field.type)}{field.type === 'select' && field.options?.length ? ` · ${field.options.join(', ')}` : ''}</span>
               </button>
               <button class="delete-btn" onclick={() => remove(field)} title="Remove field" aria-label="Remove field {field.name}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.trash}</svg></button>
             </div>

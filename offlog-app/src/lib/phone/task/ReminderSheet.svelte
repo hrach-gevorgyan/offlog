@@ -64,7 +64,7 @@
     {#if $permissionState === 'unsupported'}
       Reminders can't pop up here.
     {:else if $permissionState === 'denied'}
-      Android is blocking reminders, so this one won’t pop up.
+      Android is blocking reminders, so this one won't pop up.
       <button class="p-tbtn" onclick={() => requestPermission()}>Allow</button>
     {:else}
       Reminders can't pop up yet.

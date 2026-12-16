@@ -211,7 +211,7 @@
     <button class="p-row cancel" onclick={() => view = 'main'}>Cancel</button>
   {:else}
     <p class="p-say">
-      Deletes <b>{project.name}</b>{#if total}{' and its '}<b>{total} {total === 1 ? 'task' : 'tasks'}</b>{#if archived.length}, archived ones included{/if}{/if}. Can’t be undone.
+      Deletes <b>{project.name}</b>{#if total}{' and its '}<b>{total} {total === 1 ? 'task' : 'tasks'}</b>{#if archived.length}, archived ones included{/if}{/if}. Can't be undone.
     </p>
     <button class="p-go danger" disabled={busy} onclick={remove}>Delete project</button>
     <button class="p-row cancel" onclick={() => view = 'main'}>Cancel</button>

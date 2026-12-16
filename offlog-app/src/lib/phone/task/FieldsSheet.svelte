@@ -30,9 +30,9 @@
   }
 
   function fromInput(f: CustomFieldDef, raw: string): string | number | null {
-    if (raw === '') return null;
+    if (!raw.trim()) return null;
     if (f.type === 'number') { const n = Number(raw); return Number.isFinite(n) ? n : null; }
-    return raw;
+    return raw.trim();
   }
 </script>
 

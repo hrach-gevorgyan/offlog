@@ -33,7 +33,7 @@ beforeEach(async () => {
 });
 
 describe('showFocusCard', () => {
-  it('hands over the day’s tasks with what is done', async () => {
+  it("hands over the day's tasks with what is done", async () => {
     await showFocusCard();
     expect(h.show.mock.calls[0][0].force).toBe(true);
     expect(shown()).toEqual({ date: today(), locked: false, tasks: [{ id: 'task:A', t: 'A', done: true }, { id: 'task:B', t: 'B', done: false }] });
@@ -57,7 +57,7 @@ describe('showFocusCard', () => {
 });
 
 describe('refreshFocusCard', () => {
-  it('comes up by itself with the day’s picks, and redraws only on a change', async () => {
+  it("comes up by itself with the day's picks, and redraws only on a change", async () => {
     await refreshFocusCard();
     h.on = true;
     await refreshFocusCard();
@@ -118,7 +118,7 @@ describe('switchFocusCard', () => {
     expect(h.show).not.toHaveBeenCalled();
   });
 
-  it('on shows today’s at once, even after Stop', async () => {
+  it("on shows today's at once, even after Stop", async () => {
     h.enabled = false; h.stopped = true;
     expect(await switchFocusCard(true)).toBe(true);
     expect(h.show.mock.calls[0][0].force).toBe(true);

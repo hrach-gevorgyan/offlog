@@ -45,7 +45,7 @@ export class AttachmentDraft {
     const ext = attachmentExtension(file.name);
     if (!isAttachmentExtensionAllowed(file.name)) {
       return (ext === 'heic' || ext === 'heif')
-        ? `"${file.name}" — HEIC/HEIF photos aren’t supported yet, please share or convert as JPEG first.`
+        ? `"${file.name}" — HEIC/HEIF photos aren't supported yet, please share or convert as JPEG first.`
         : `"${file.name}" — unsupported file type: .${ext || '?'}`;
     }
     try {
@@ -55,6 +55,7 @@ export class AttachmentDraft {
       if (out.size > ATTACHMENT_MAX_BYTES) {
         return `"${file.name}" — too large (max ${ATTACHMENT_MAX_BYTES / (1024 * 1024)}MB).`;
       }
+      if (this.gone) return null; // the task closed meanwhile
       const key = `pending:${this.seq++}`;
       const content_type = attachmentMimeType(out.filename);
       this.pending = [...this.pending, { key, filename: out.filename, content_type, size: out.size, base64Data: out.base64Data }];

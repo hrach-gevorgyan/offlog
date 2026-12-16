@@ -91,10 +91,8 @@ pub(crate) fn start_reveal_fallback(app: &tauri::App) {
     LAUNCHED_HIDDEN.store(launched_hidden, Ordering::SeqCst);
     let timeout_handle = app.handle().clone();
     if !launched_hidden {
-        tauri::async_runtime::spawn(async move {
-            // std::thread::sleep, not an async sleep -- same pattern
-            // sync_host::wait_ready uses, and avoids taking tokio as a
-            // direct dependency for one sleep.
+        // A thread of its own: the async runtime has only a few workers.
+        std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(5));
             if let Some(w) = timeout_handle.get_webview_window("main") {
                 let _ = w.show();

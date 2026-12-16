@@ -1,6 +1,7 @@
 <script lang="ts">
   import CustomSelect from './CustomSelect.svelte';
   import { getTimeFormat24h } from '../../config';
+  import { dayHalves } from '../utils';
 
   // Themed replacement for native <input type="time">, which renders as
   // the unstyleable OS picker on Android and ignores the app's own
@@ -38,7 +39,8 @@
   // Clock order (12, 1, 2, ... 11), not numeric — matches how a 12h
   // dropdown is normally read.
   const HOURS_12 = [12, ...Array.from({ length: 11 }, (_, i) => i + 1)].map(h => ({ value: pad(h), label: String(h) }));
-  const PERIODS = [{ value: 'AM', label: 'AM' }, { value: 'PM', label: 'PM' }];
+  const [AM, PM] = dayHalves();
+  const PERIODS = [{ value: 'AM', label: AM }, { value: 'PM', label: PM }];
   // Every minute, not 5-minute steps — coarser steps can't express an
   // exact minute.
   const MINUTES = Array.from({ length: 60 }, (_, m) => ({ value: pad(m), label: pad(m) }));

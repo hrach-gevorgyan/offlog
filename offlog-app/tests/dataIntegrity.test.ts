@@ -166,6 +166,27 @@ describe('resolveConflict acts only on the versions the screen showed', () => {
   });
 });
 
+describe('a one-project backup', () => {
+  it('takes the colors of its tags along', async () => {
+    const { p } = await projectWithTask();
+    await createTask(p._id!, 'space:unsorted', p.columns[0].id, 'Tagged', { tags: ['garden'] });
+    await db.put({ _id: 'tag:garden', type: 'tag_color', color: '#33aa22' } as never);
+    await db.put({ _id: 'tag:other', type: 'tag_color', color: '#112233' } as never);
+    expect((await exportProjectDocs(p._id!)).filter(d => String(d._id).startsWith('tag:')).map(d => d._id)).toEqual(['tag:garden']);
+  });
+});
+
+describe('a restore the database refuses as a whole', () => {
+  it('still saves what can be saved, one by one', async () => {
+    const spy = vi.spyOn(db, 'bulkDocs').mockRejectedValueOnce(new Error('missing_stub'));
+    const doc = (id: string) => ({ _id: id, type: 'task', project_id: 'project:x', title: id });
+    const r = await importJSON([doc('task:r1'), doc('task:r2')] as never);
+    spy.mockRestore();
+    expect(r.ok).toBe(2);
+    expect((await db.get<TaskDoc>('task:r2')).title).toBe('task:r2');
+  });
+});
+
 describe('restoring an older backup keeps newer custom fields', () => {
   it('merges field definitions by id, so Repair keeps values of fields made after the backup', async () => {
     const { p } = await projectWithTask();

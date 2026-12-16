@@ -138,7 +138,8 @@
     padding: 0 0 2px;
     transition: color var(--dur-hover) var(--ease-hover);
   }
-  .tag-remove:hover { color: var(--danger); }
+  :global(body.dark) .tag-remove { color: var(--text); } /* --muted sinks into the chip's color */
+  .tag-remove:hover, :global(body.dark) .tag-remove:hover { color: var(--danger); }
   .tag-input {
     border: none; background: none; outline: none; min-height: 24px;
     font-size: var(--fs-m); color: var(--text); min-width: 80px; flex: 1;

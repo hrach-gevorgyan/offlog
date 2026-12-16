@@ -800,7 +800,7 @@ describe('phone Project screen — project menu', () => {
     await fireEvent.click(r.getByLabelText('Delete project'));
     expect(deleteProject).not.toHaveBeenCalled();
     expect(r.container.ownerDocument.querySelector('.psheet .p-say')?.textContent?.replace(/\s+/g, ' ').trim())
-      .toBe('Deletes House and its 4 tasks. Can’t be undone.');
+      .toBe("Deletes House and its 4 tasks. Can't be undone.");
     await fireEvent.click(r.getByText('Delete project', { selector: '.p-go' }));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not delete this project. Please try again.'));
     expect(get(stack).map(s => s.k)).toEqual(['home', 'project']);
@@ -818,6 +818,6 @@ describe('phone Project screen — project menu', () => {
     await waitFor(() => expect(getArchivedTasksForProject).toHaveBeenCalled());
     await fireEvent.click(r.getByLabelText('Delete project'));
     await waitFor(() => expect(r.container.ownerDocument.querySelector('.psheet .p-say')?.textContent?.replace(/\s+/g, ' ').trim())
-      .toBe('Deletes House and its 2 tasks, archived ones included. Can’t be undone.'));
+      .toBe("Deletes House and its 2 tasks, archived ones included. Can't be undone."));
   });
 });

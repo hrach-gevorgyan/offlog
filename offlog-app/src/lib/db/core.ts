@@ -210,6 +210,8 @@ export function computeGroupDropPosition<T extends { _id?: string; position: num
 // The starter columns a fresh install seeds with. Shared: entities/seed.ts seeds
 // them, sync.ts's pristine-default check compares against them, and
 // maintenance.ts falls back to them for an imported project with no columns.
+// Never reword one: an older app would take the new Draft for an edited one, and
+// its own for another edit. New projects say "In Progress" (projects.ts).
 export const DEFAULT_COLS = [
   { id: 'col:idea',      name: 'Idea' },
   { id: 'col:task',      name: 'Task' },

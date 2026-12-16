@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, afterEach } from 'vitest';
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/svelte';
 
 const release = vi.fn();
@@ -12,6 +12,8 @@ function renderWelcome() {
   return { ...utils, start, connect };
 }
 
+// jsdom plays no animations: without Reduce Motion the exit never ends.
+beforeEach(() => localStorage.setItem('reduce_motion', '1'));
 afterEach(cleanup);
 
 describe('phone Welcome (first launch)', () => {

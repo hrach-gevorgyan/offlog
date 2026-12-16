@@ -35,7 +35,7 @@
 
   // Statuses: one row that opens a short list — the default set, or the same
   // statuses as an existing project (named by what they contain).
-  const DEFAULT_NAMES = 'Idea · Task · In Process · Completed';
+  const DEFAULT_NAMES = 'Idea · Task · In Progress · Completed';
   let picking = $state(false);
   let source = $derived($projects.find(p => p._id === template) ?? null);
   let sources = $derived([...$projects].sort((a, b) => a.name.localeCompare(b.name)));

@@ -70,6 +70,9 @@
       // While a write is in flight the local task is ahead of the database;
       // the reload that follows the last write brings them back in line.
       if (pending) return;
+      // Deleted elsewhere while a note was being typed: saved first, so
+      // restoring the task brings the words back too.
+      if ((!t || t.deleted) && noteDirty && task) { flushNote(); return; }
       task = t && !t.deleted ? t : null;
       if (task) {
         if (!titleFocused || !titleDirty) title = task.title;
@@ -686,7 +689,7 @@
   /* Related rows: the line starts at the text, after the icon. */
   .p-group.vals :global(.p-row + .p-row) { border-top: 0; background-image: linear-gradient(var(--line), var(--line)); background-size: calc(100% - 50px) 1px; background-position: 50px 0; background-repeat: no-repeat; }
   .p-group.vals :global(.p-row) { min-height: 46px; padding-block: 10px; }
-  .vals .p-k > span { display: flex; align-items: center; gap: 6px; }
+  .vals :not(.add) > .p-k > span { display: flex; align-items: center; gap: 6px; }
   .vals .p-k.late, .vals .p-k.today { font-weight: 600; }
   .vals .p-k.late { color: var(--overdue-ink); }
   /* Colour is for Overdue only; Today is bold text, as on the Board cards. */

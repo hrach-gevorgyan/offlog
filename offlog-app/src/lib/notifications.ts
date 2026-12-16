@@ -577,9 +577,9 @@ async function putOffFromNotification(taskId: string, until: 'snooze' | 'tomorro
   const task = await getTaskById(taskId);
   if (!task || turnIsOver(task, due)) return;
   const from = task.snoozed_from ?? task.reminder_at ?? undefined;
-  const at = new Date();
-  if (until === 'snooze') at.setHours(at.getHours() + 1);
-  else {
+  // An hour of real time: the clock hour repeats when the clocks go back.
+  const at = new Date(Date.now() + (until === 'snooze' ? 3_600_000 : 0));
+  if (until === 'tomorrow') {
     const set = from ? new Date(from) : at;
     const [h, m] = [set.getHours(), set.getMinutes()];
     at.setDate(at.getDate() + 1);

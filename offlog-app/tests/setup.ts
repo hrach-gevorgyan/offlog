@@ -70,6 +70,11 @@ if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = function () {};
 }
 
+// jsdom lays nothing out, so nothing ever resizes; bind:clientWidth needs the class.
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+}
+
 if (!Element.prototype.animate) {
   Element.prototype.animate = function () {
     return {

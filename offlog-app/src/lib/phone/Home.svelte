@@ -240,7 +240,7 @@
       </div>
     {/each}
     {#if data?.completedLast7Days}
-      <p class="stat">{data.completedLast7Days} finished this past week{data.busiestProjectName ? ` · busiest: ${data.busiestProjectName}` : ''}</p>
+      <p class="stat">{data.completedLast7Days} finished in the past 7 days{data.busiestProjectName ? ` · busiest: ${data.busiestProjectName}` : ''}</p>
     {/if}
   </div>
 </div>

@@ -22,7 +22,7 @@ export async function runSyncNow() {
   } catch {
     // Away from the computer is no failure. If it is on this network after
     // all, the look finds it, and the card says what is wrong.
-    if (syncState.status === 'offline') { showToast('Your computer isn’t in reach. This syncs by itself when it is.'); lookForHost().catch(() => {}); }
+    if (syncState.status === 'offline') { showToast("Your computer isn't in reach. This syncs by itself when it is."); lookForHost().catch(() => {}); }
     else showError('Could not sync. Please try again.');
   } finally {
     clearTimeout(timer);

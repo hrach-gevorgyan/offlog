@@ -21,7 +21,7 @@ vi.mock('../src/lib/db', () => ({
   startSync: () => { m.order.push('startSync'); return m.startSync(); },
   subscribe: (cb: () => void) => { m.subscribeCb = cb; },
   maybePruneOldLogs: () => {}, maybePruneOldDeletedTasks: () => {},
-  scanConflicts: async () => {},
+  scanAtStart: () => {},
   putSyncHostRecord: (id: string, name: string) => m.putSyncHostRecord(id, name),
   syncNow: () => m.syncNow(),
 }));

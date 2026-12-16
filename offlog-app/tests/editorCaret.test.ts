@@ -53,6 +53,17 @@ describe('pointAt and readText round trip', () => {
   });
 });
 
+describe('EditHistory in two places', () => {
+  it('typing somewhere else within the half second is its own step', () => {
+    const h = new EditHistory(500, () => 0);
+    const at = (text: string, i: number) => ({ text, start: i, end: i });
+    h.record(at('one two', 3), 'type', 's');
+    h.record(at('ones two', 8), 'type', 's');
+    expect(h.undo(at('ones twos', 9))!.text).toBe('ones two');
+    expect(h.undo(at('ones two', 8))!.text).toBe('one two');
+  });
+});
+
 describe('EditHistory', () => {
   const snap = (text: string, at = text.length) => ({ text, start: at, end: at });
   it('groups a typing burst, splits on a pause and at a word break', () => {

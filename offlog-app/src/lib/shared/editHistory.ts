@@ -1,6 +1,7 @@
 // Undo/redo for the note editor. Typing and deleting group into one step
 // while keys come within `delay` ms of each other; a space typed after a
-// word starts a new step, so undo takes back a word at a time.
+// word starts a new step, so undo takes back a word at a time. Typing somewhere
+// else starts one too.
 
 export interface Snapshot { text: string; start: number; end: number }
 export type EditKind = 'type' | 'delete' | 'other';
@@ -12,6 +13,7 @@ export class EditHistory {
   private undone: Snapshot[] = [];
   private lastKind: EditKind | '' = '';
   private lastAt = 0;
+  private caret = -1; // where the last edit left the cursor
 
   constructor(private delay = 500, private now: () => number = () => Date.now()) {}
 
@@ -19,7 +21,8 @@ export class EditHistory {
   record(before: Snapshot, kind: EditKind, inserted = ''): void {
     const t = this.now();
     const wordBreak = kind === 'type' && /^\s/.test(inserted) && /\S$/.test(before.text.slice(0, before.start));
-    const join = kind !== 'other' && kind === this.lastKind && t - this.lastAt < this.delay && !wordBreak && this.done.length > 0;
+    const join = kind !== 'other' && kind === this.lastKind && t - this.lastAt < this.delay && !wordBreak
+      && (kind === 'type' ? before.start === this.caret : Math.abs(before.start - this.caret) <= 1) && this.done.length > 0;
     if (!join) {
       this.done.push(before);
       if (this.done.length > LIMIT) this.done.shift();
@@ -27,6 +30,7 @@ export class EditHistory {
     this.undone = [];
     this.lastKind = kind;
     this.lastAt = t;
+    this.caret = kind === 'type' ? before.start + inserted.length : before.start;
   }
 
   undo(current: Snapshot): Snapshot | null {

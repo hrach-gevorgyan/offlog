@@ -12,6 +12,7 @@
 //   "mobile": true, "theme": "dark", "fontScale": 1.3, "reducedMotion": true,
 //   "titleBar": false, "steps": [...] }]
 //   fontScale  Android's text size, 1.3 or 2
+//   scale      pixels per point in the picture, 1.5 for the README's phone
 //   titleBar   the Windows app's own title bar, over a stand-in for Windows
 // Steps, each with an optional "wait" (ms) for after it:
 //   { "click": "Agenda" }    by aria-label, then text, then text prefix;
@@ -41,7 +42,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stop = message => { console.error(message); process.exit(2); };
 
 const STEPS = ['click', 'tap', 'hold', 'press', 'type', 'scroll', 'resize', 'eval', 'shot', 'wait'];
-const OPTIONS = ['name', 'width', 'height', 'mobile', 'theme', 'fontScale', 'reducedMotion', 'titleBar', 'steps'];
+const OPTIONS = ['name', 'width', 'height', 'mobile', 'theme', 'fontScale', 'reducedMotion', 'titleBar', 'scale', 'steps'];
 // A misspelled step or option would otherwise do nothing and look fine.
 function checkPlan(plan) {
   const wrong = [], names = new Set();
@@ -192,7 +193,7 @@ async function runJourney(j) {
   const { s, run, call } = page;
   await s('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   const size = (width, height) => s('Emulation.setDeviceMetricsOverride', {
-    width, height, deviceScaleFactor: 1, mobile: !!j.mobile,
+    width, height, deviceScaleFactor: j.scale ?? 1, mobile: !!j.mobile,
     screenOrientation: width > height ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 },
   });
   const width = j.width ?? 1280, height = j.height ?? 800, theme = j.theme ?? 'light';
@@ -267,6 +268,7 @@ async function runSelfTest() {
     ['offscreenControls', 'a button off the side', box('left:350px', '<button style="width:150px;height:40px">Far</button>')],
     ['covered', 'a list row under a floating button', box('height:200px;overflow-y:auto', '<div style="height:190px"></div><button style="width:180px;height:40px">Last row</button><script>document.currentScript.parentElement.scrollTop=999</script>') + '<button style="position:fixed;left:20px;top:150px;width:200px;height:70px" aria-label="Add"></button>'],
     ['overlaps', 'two labels printed over each other', box('', '<span style="position:absolute;left:0;top:0">Settings</span><span style="position:absolute;left:30px;top:2px">Backup</span>')],
+    ['pageScrolls', 'a page one pixel too tall', '<div style="height:601px"></div>'],
     ['cutRings', 'a ring with no room', box('overflow-x:auto', '<button style="width:90px;height:40px;border:0;margin:0;box-shadow:0 0 0 2px blue">On</button>')],
   ];
   const sound = box('', '<button style="width:120px;height:40px">Save</button><p>Plain text</p><div style="display:flex"><span style="width:90px;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">A long name cut short on purpose</span><span>Next</span></div><button style="width:18px;height:18px;padding:0;position:relative" aria-label="Done"><i style="position:absolute;inset:-13px"></i></button>');

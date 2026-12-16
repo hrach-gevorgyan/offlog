@@ -190,7 +190,7 @@ function retireAfterSync() {
 // Live sync pauses after every replicated batch, and a scan reads every
 // non-log doc, so a burst of pauses collapses into one scan. Only a pull can
 // bring a conflict in, so a settle with nothing pulled since the last scan
-// skips it (the first settle of a session always scans).
+// skips it.
 let _scanTimer: ReturnType<typeof setTimeout> | undefined;
 let _pulledSinceScan = true;
 function scheduleConflictScan() {
@@ -359,6 +359,11 @@ async function cleanPhantomsOnce(): Promise<void> {
   try {
     if (await removePhantomConflicts(db, await remote())) localStorage.setItem(PHANTOM_CLEANUP_KEY, now());
   } catch { /* credentials unreadable: tried again on the next settle */ }
+}
+
+export function scanAtStart(): void {
+  _pulledSinceScan = false;
+  cleanPhantomsOnce().finally(() => scanConflicts().catch(() => { _pulledSinceScan = true; }));
 }
 
 export async function scanConflicts(): Promise<number> {

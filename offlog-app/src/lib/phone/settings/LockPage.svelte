@@ -5,6 +5,7 @@
   // and every choice is a row.
   import { tick } from 'svelte';
   import { isNativePlatform, verifyAppLockPin } from '../../../config';
+  import { pauseLeft, recordMiss, clearMisses, WAIT } from '../../lockThrottle';
   import Sheet from '../Sheet.svelte';
   import Pick from '../task/Pick.svelte';
   import { I } from '../icons';
@@ -95,12 +96,14 @@
   watch(() => pinGateMode, () => { if (pinGateMode) { gatePin = ''; gateError = ''; } });
   async function checkGate(close: () => void) {
     if (gateBusy || !gatePin) return;
+    if (pauseLeft()) { gateError = WAIT; return; }
     gateBusy = true;
     const ok = await verifyAppLockPin(gatePin);
     gateBusy = false;
-    if (!ok) { gateError = "That isn't your PIN."; gatePin = ''; await tick(); gateInput?.focus(); return; }
+    if (!ok) { gateError = recordMiss() ? WAIT : "That isn't your PIN."; gatePin = ''; await tick(); gateInput?.focus(); return; }
     // The sheet closes first; onGateClosed then acts on the still-set mode,
     // and Change opens the PIN form sheet only after this one is gone.
+    clearMisses();
     gateOk = true;
     close();
   }

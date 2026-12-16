@@ -141,7 +141,7 @@
           </button>
         {/if}
         <button class="btn-primary" onclick={runMaintenance} disabled={maintRunning}>
-          {maintRunning ? 'Running…' : maintSteps.some(s => s.status === 'done') ? 'Run Again' : 'Run Maintenance'}
+          {maintRunning ? 'Running…' : maintSteps.some(s => s.status === 'done') ? 'Check again' : 'Check and repair'}
         </button>
       </div>
     </div>

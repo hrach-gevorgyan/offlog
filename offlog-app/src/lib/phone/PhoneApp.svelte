@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { tab, stack, arrival, switchTab, push, actions, TABS, toast, addContext, takeQueuedAdd, reselect, picking, showToast } from './nav';
+  import { keepOpen } from './reopen';
   import { fabScrollTracker } from './fabScroll';
   import { sideways } from './sideways';
   import { prefersReducedMotion } from '../theme';
@@ -32,6 +33,12 @@
   import StatusesScreen from './StatusesScreen.svelte';
   import NotesScreen from './NotesScreen.svelte';
   import SettingsPage from './settings/SettingsPage.svelte';
+
+  onMount(() => {
+    const onHide = () => { if (document.hidden) keepOpen(); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  });
 
   let top = $derived($stack[$stack.length - 1]);
   let key = $derived(`${$tab}:${$stack.length}:${top.k}:${'id' in top ? top.id : 'page' in top ? top.page : ''}`);

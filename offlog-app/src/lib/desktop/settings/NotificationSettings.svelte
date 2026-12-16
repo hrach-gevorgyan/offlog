@@ -77,6 +77,7 @@
                     <TimePicker value={quietHours.start} label="Quiet hours start" placement="up" onchange={(v) => saveQuietHours({ start: v })} />
                     <span class="setting-hint">to</span>
                     <TimePicker value={quietHours.end} label="Quiet hours end" placement="up" onchange={(v) => saveQuietHours({ end: v })} />
+                    {#if quietHours.start === quietHours.end}<p class="setting-hint setting-hint-warn" role="status">Start and end are the same, so no reminder is held back.</p>{/if}
                   </div>
                 {/if}
               </div>

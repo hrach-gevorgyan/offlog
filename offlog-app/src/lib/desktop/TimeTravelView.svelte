@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { taskToOpen } from './openTask';
   import { ICON } from '../shared/iconPaths';
   import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { panelIn, panelOut, panelScrimIn, panelScrimOut, exitMs } from '../motion';
-  import { getRecentLogs, getTaskById, clearLogs, subscribe } from '../db';
-  import { projects, showError } from '../store';
+  import { getRecentLogs, clearLogs, subscribe } from '../db';
+  import { showError } from '../store';
   import { describeLog, fmt, entityLabel, ACTION_LABEL } from '../logFormat';
   // Fixed icons per action (internal constants, never user text).
   const ACTION_ICON: Record<string, string> = {
@@ -13,6 +14,9 @@
     move: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     delete: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON.trash}</svg>`,
   };
+  // The name comes from a synced entry, so only our own four count.
+  const iconFor = (action: string) => Object.hasOwn(ACTION_ICON, action) ? ACTION_ICON[action] : ACTION_ICON.update;
+  const labelFor = (action: string) => Object.hasOwn(ACTION_LABEL, action) ? ACTION_LABEL[action] : 'Changed';
   import { daysDiff, fmtDay, localDateStr } from '../utils';
   import { today } from '../today';
   import { getDeviceName } from '../../config';
@@ -157,31 +161,15 @@
 
   async function openEntry(log: LogDoc) {
     if (entityLabel(log) !== 'task') return; // only tasks have a card to open
-    try {
-      const task = await getTaskById(log.ref);
-      if (!task) { showError('This task no longer exists.'); return; }
-      const proj = $projects.find(p => p._id === task.project_id);
-      if (!proj) { showError('Could not open this task. Please try again.'); return; }
-      detailOpenSession++;
-      detailTask = task;
-      detailProject = proj;
-    } catch {
-      showError('Could not open this task. Please try again.');
-    }
+    await openRelatedTask(log.ref);
   }
 
   async function openRelatedTask(id: string) {
-    try {
-      const task = await getTaskById(id);
-      if (!task) { showError('This task no longer exists.'); return; }
-      const proj = $projects.find(p => p._id === task.project_id);
-      if (!proj) { showError('Could not open this task. Please try again.'); return; }
-      detailOpenSession++;
-      detailTask = task;
-      detailProject = proj;
-    } catch {
-      showError('Could not open this task. Please try again.');
-    }
+    const to = await taskToOpen(id);
+    if (!to) return;
+    detailOpenSession++;
+    detailTask = to.task;
+    detailProject = to.project;
   }
 </script>
 
@@ -231,7 +219,7 @@
                 onclick={() => openEntry(log)}
                 onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openEntry(log); } }}
               >
-                <span class="action-ic {log.action}" title={ACTION_LABEL[log.action] ?? log.action} aria-hidden="true">{@html ACTION_ICON[log.action] ?? ACTION_ICON.update}</span>
+                <span class="action-ic {log.action}" title={labelFor(log.action)} aria-hidden="true">{@html iconFor(log.action)}</span>
                 <span class="entry-desc">{#if parts}{parts[0]}<span class="entry-name">{parts[1]}</span>{parts[2]}{:else}{desc}{/if}</span>
                 <span class="entry-meta">
                   {#if log.source !== thisDevice}<span class="entry-source">{log.source ?? 'Unknown device'}</span>{/if}
@@ -246,7 +234,7 @@
               <!-- role="listitem" matches entries-list's role="list" above;
                    never focusable since these entries have no click action. -->
               <div class="entry" role="listitem">
-                <span class="action-ic {log.action}" title={ACTION_LABEL[log.action] ?? log.action} aria-hidden="true">{@html ACTION_ICON[log.action] ?? ACTION_ICON.update}</span>
+                <span class="action-ic {log.action}" title={labelFor(log.action)} aria-hidden="true">{@html iconFor(log.action)}</span>
                 <span class="entry-desc">{#if parts}{parts[0]}<span class="entry-name">{parts[1]}</span>{parts[2]}{:else}{desc}{/if}</span>
                 <span class="entry-meta">
                   {#if log.source !== thisDevice}<span class="entry-source">{log.source ?? 'Unknown device'}</span>{/if}
@@ -304,7 +292,7 @@
   .clear-btn {
     border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent); border-radius: 999px;
     background: color-mix(in srgb, var(--danger) 10%, transparent);
-    cursor: pointer; font-size: var(--fs-s); font-weight: 600; color: var(--danger);
+    cursor: pointer; font-size: var(--fs-s); font-weight: 600; color: var(--overdue-ink);
     height: 32px; padding: 0 14px; transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
   .clear-btn:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); border-color: color-mix(in srgb, var(--danger) 62%, transparent); }

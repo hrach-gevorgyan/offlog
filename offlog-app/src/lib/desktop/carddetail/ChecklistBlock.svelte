@@ -127,7 +127,7 @@
                     {#if editing === i}
                       <input class="checklist-edit" bind:this={editInput} bind:value={editText} onkeydown={onEditKey} onblur={commitEdit} aria-label="Edit step" />
                     {:else}
-                      <button type="button" class="checklist-text" class:done={item.done} aria-label="Edit step: {item.text}" title="Click to edit, drag to move"
+                      <button type="button" class="checklist-text" class:done={item.done} aria-label="Edit step: {item.text}" title="Click to edit. Drag, or Alt+↑ and Alt+↓, to move"
                         onclick={() => onLabelClick(i)} onkeydown={e => onLabelKey(e, i)}
                         onpointerdown={e => onDown(e, i)} onpointermove={onMove} onpointerup={onUp} onpointercancel={onUp}
                         {@attach nonpassive('touchmove', (e) => { if (dragging !== null) e.preventDefault(); })}>{item.text}</button>

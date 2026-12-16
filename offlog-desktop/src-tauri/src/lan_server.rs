@@ -112,13 +112,15 @@ fn answer(mut stream: TcpStream, handler: &Handler) -> std::io::Result<()> {
     stream.write_all(reply.json.as_bytes())?;
     stream.flush()?;
     stream.shutdown(std::net::Shutdown::Write)?;
-    if let Some(sent) = reply.sent.take() {
-        sent();
-    }
     // Until the other side closes: closing first with bytes unread resets the
     // connection, which can take the reply with it.
     let mut rest = [0u8; 512];
     while read_before(&mut stream, until, &mut rest)? > 0 {}
+    // Closed in order, so the whole reply arrived. A connection that broke or
+    // went silent left above: writing alone would succeed with Wi-Fi gone.
+    if let Some(sent) = reply.sent.take() {
+        sent();
+    }
     Ok(())
 }
 
@@ -255,7 +257,20 @@ mod tests {
         });
         std::thread::sleep(Duration::from_millis(100));
         assert_eq!(sent.load(Ordering::SeqCst), 0);
-        send(port, "POST /pair HTTP/1.1\r\n\r\n");
-        assert_eq!(sent.load(Ordering::SeqCst), 1);
+        // Said only once the phone has the whole reply and hangs up, not when
+        // the bytes merely left here.
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.write_all(b"POST /pair HTTP/1.1\r\n\r\n").unwrap();
+        let _ = s.read_to_string(&mut String::new());
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(sent.load(Ordering::SeqCst), 0);
+        drop(s);
+        for _ in 0..100 {
+            if sent.load(Ordering::SeqCst) == 1 {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        panic!("the hook never ran");
     }
 }

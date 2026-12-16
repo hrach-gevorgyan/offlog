@@ -145,7 +145,7 @@ describe('PhoneLock (keypad lock screen)', () => {
     await fireEvent.click(await findByText('Forgot PIN?'));
     await fireEvent.input(getByLabelText('Recovery code'), { target: { value: 'nope' } });
     await fireEvent.click(getByText('Unlock with code'));
-    expect(await findByText('That code doesn’t match.')).toBeTruthy();
+    expect(await findByText("That code doesn't match.")).toBeTruthy();
     expect(unlocked).not.toHaveBeenCalled();
     expect(clearAppLockPin).not.toHaveBeenCalled();
   });

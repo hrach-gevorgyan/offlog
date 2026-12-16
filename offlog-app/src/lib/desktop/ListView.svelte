@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { taskToOpen } from './openTask';
   import { watch } from '../watch.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { slide } from 'svelte/transition';
@@ -6,9 +7,9 @@
   import { flip } from 'svelte/animate';
   import type { ProjectDoc, TaskDoc, CustomFieldDef } from '../types';
   import { completionSnapshot, type CompletionSnapshot, finishOnce } from '../completion';
-  import { updateTask, unarchiveTask, getArchivedTasksForProject, getCustomFieldDefs, getTaskById, getTagColorOverrides, subscribe } from '../db';
+  import { updateTask, unarchiveTask, getArchivedTasksForProject, getCustomFieldDefs, getTagColorOverrides, subscribe } from '../db';
   import { resolveTagColor, soften } from '../tagColors';
-  import { reloadTasks, showError, projects } from '../store';
+  import { reloadTasks, showError } from '../store';
   import { filterTasks, type CustomFieldFilter } from '../utils';
   import CardDetail from './CardDetail.svelte';
   import { fabRoom } from './fabRoom';
@@ -175,13 +176,11 @@
   function openDetail(task: TaskDoc) { detailOpenSession++; detailTask = task; detailProjectOverride = null; }
 
   async function openRelatedTask(id: string) {
-    const t = await getTaskById(id);
-    if (!t) { showError('This task no longer exists.'); return; }
-    const proj = $projects.find(p => p._id === t.project_id);
-    if (!proj) { showError('Could not open this task. Please try again.'); return; }
+    const to = await taskToOpen(id);
+    if (!to) return;
     detailOpenSession++;
-    detailTask = t;
-    detailProjectOverride = proj;
+    detailTask = to.task;
+    detailProjectOverride = to.project;
   }
 
   // Loaded regardless of showArchived (not just while the section is open)
@@ -246,16 +245,21 @@
   // which only drives that popover's badge/clear-button, not this text.
   let activeFilters = $derived((search ? 1 : 0) + (filterCol ? 1 : 0) + (filterPrio ? 1 : 0) + (filterTag ? 1 : 0)
     + customFieldFilters.filter(f => f.fieldId && f.value).length);
-  let titleColWidth = $derived(Math.min(480, Math.max(220, Math.ceil(
-    Math.max(0, ...sorted.map(t => measureTextWidth(t.title, TITLE_FONT))) + TITLE_ICON_BUFFER
-  ))));
+  let titleNeeds = $derived(Math.ceil(Math.max(0, ...sorted.map(t => measureTextWidth(t.title, TITLE_FONT))) + TITLE_ICON_BUFFER));
+  // Up to 480px in a narrow window; past that it takes only width the other
+  // columns leave free, and no more than its longest title needs.
+  let visibleOrder = $derived(colOrder.filter(k => cols[k]));
+  let panelWidth = $state(0);
+  // What is left for the title: the panel less the circle, the checkboxes, the
+  // other columns (at their widest), the 14px gaps and the row's own padding.
+  let titleRoom = $derived(panelWidth - 32 - 24 - (selectionMode ? 34 : 0) - visibleOrder.reduce((w, k) => w + 14 + Number(colWidth(k).match(/(\d+)px\)?$/)?.[1] ?? 130), 14));
+  let titleCol = $derived(`${Math.min(Math.max(220, titleNeeds), Math.max(480, Math.floor(titleRoom)))}px`);
   let sortIcons = $derived(Object.fromEntries(
     [...BUILTIN_SORT_COLS, ...customFields.map(f => f.id)].map(col => [col, sortIconFor(col, sortSpec)])
   ) as Record<string, string>);
   // Reactive, so the template repaints when the overrides arrive or change.
   let tagColor = $derived((tag: string) => soften(resolveTagColor(tag, tagColorOverrides)));
-  let visibleOrder = $derived(colOrder.filter(k => cols[k]));
-  let gridTemplate = $derived((selectionMode ? '20px ' : '') + `24px ${titleColWidth}px` + visibleOrder.map(k => ` ${colWidth(k)}`).join(''));
+  let gridTemplate = $derived((selectionMode ? '20px ' : '') + `24px ${titleCol}` + visibleOrder.map(k => ` ${colWidth(k)}`).join(''));
   watch(() => gridTemplate, () => fitSearch(gridTemplate));
   let allSelected = $derived(sorted.length > 0 && selected.size === sorted.length);
   // Selection references task ids from whatever was visible when picked —
@@ -270,7 +274,7 @@
 
 <div class="list-wrap">
   <!-- Toolbar + grid share one outer panel (single border/radius). -->
-  <div class="list-panel" bind:this={panelEl}>
+  <div class="list-panel" bind:this={panelEl} bind:clientWidth={panelWidth}>
   <ListToolbar {project} {tasks} {allTags} {customFields} bind:search bind:filterCol bind:filterPrio bind:filterTag bind:customFieldFilters
     bind:showArchived archivedCount={archivedTasksRaw.length} {selectionMode} {pinnedFirst} {cols} {colOrder} {colLabel} {searchWidth} bind:searchEl
     ontoggleselection={toggleSelectionMode} ontogglepinned={togglePinnedFirst} ontogglecol={toggleCol} onreorder={reorderCols} />
@@ -292,21 +296,17 @@
           class="grid-row"
           class:row-selected={selected.has(task._id!)}
           style="grid-template-columns:{gridTemplate}"
-          role="button"
-          tabindex="0"
-          onclick={() => selectionMode ? toggleRowSelect(task._id!) : openDetail(task)}
-          onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectionMode ? toggleRowSelect(task._id!) : openDetail(task); } }}
           in:slide={rowIn} out:slide={rowOut}
           animate:flip={rowMove}
         >
           <ListRowCells {task} {selectionMode} selected={selected.has(task._id!)} done={task.column_id === lastColId()} {visibleOrder} {colName} {tagColor}
-            ontoggle={() => toggleRowSelect(task._id!)} onmarkdone={() => markDone(task)} />
+            onopen={() => selectionMode ? toggleRowSelect(task._id!) : openDetail(task)} ontoggle={() => toggleRowSelect(task._id!)} onmarkdone={() => markDone(task)} />
         </div>
       {/each}
 
       {#if sorted.length === 0}
         <div class="empty">
-          {#if activeFilters > 0}No tasks match the current filters.{:else}No tasks yet — add one from the Board view.{/if}
+          {#if activeFilters > 0}No tasks match the current filters.{:else}No tasks yet. Click + to add the first one.{/if}
         </div>
       {/if}
     </div>
@@ -386,7 +386,7 @@
      and this wrapper scrolls once that's wider than the actual available
      space. Don't add a max-width here — it forces a scrollbar even when
      there's empty space to the right, since no track stretches to fill it.
-     Only a title longer than its capped track (titleColWidth, 480px)
+     Only a title longer than its track (titleCol)
      ellipsizes, with the full title on hover; nothing else in the grid does. */
   .grid-scroll {
     overflow-x: auto;

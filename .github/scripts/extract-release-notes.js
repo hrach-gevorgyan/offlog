@@ -27,4 +27,6 @@ const sections = md.split(/\n(?=## v)/);
 const section = sections.find(s => s.trim().startsWith(heading));
 const body = section ? section.replace(new RegExp('^' + heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*'), '').trim() : '';
 
-fs.appendFileSync(process.env.GITHUB_OUTPUT, `body<<EOF\n${body}\nEOF\n`);
+// A marker no line of the notes can match, or it would end them early.
+const end = `END_${require('crypto').randomUUID()}`;
+fs.appendFileSync(process.env.GITHUB_OUTPUT, `body<<${end}\n${body}\n${end}\n`);

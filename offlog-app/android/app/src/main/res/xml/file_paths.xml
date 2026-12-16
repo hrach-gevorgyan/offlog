@@ -10,5 +10,5 @@
          left as unused broad-grant surface. Note for future edits: XML
          comments forbid a literal double hyphen anywhere in the body,
          so this project's usual prose-dash convention doesn't apply here. -->
-    <cache-path name="my_cache_images" path="." />
+    <cache-path name="my_cache_images" path="share/" />
 </paths>

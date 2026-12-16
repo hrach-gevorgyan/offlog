@@ -12,9 +12,21 @@ import type { TaskDoc } from '../types';
 // Sidebar.svelte): a landscape phone is still a phone.
 export const PHONE_QUERY = '(max-width: 768px), (max-height: 500px) and (orientation: landscape)';
 
+// On Android it goes by the screen's shorter side, at Android's own line
+// between phone and tablet, so turning a small tablet never swaps the app for
+// another one mid-task. A sliver of a tablet's split screen is phone-sized.
+const PHONE_SIDE = 600, SLIVER = 480;
+export const phoneSized = (w: number, h: number, windowWidth: number): boolean => Math.min(w, h) < PHONE_SIDE || windowWidth < SLIVER;
+
 // Never in the desktop app: a narrow Tauri window keeps the desktop layout.
 export const isPhone = readable(false, set => {
   if (typeof window === 'undefined' || !window.matchMedia || window.__TAURI_INTERNALS__) return;
+  if (window.Capacitor?.isNativePlatform?.()) {
+    const check = () => set(phoneSized(screen.width, screen.height, window.innerWidth));
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }
   const mq = window.matchMedia(PHONE_QUERY);
   set(mq.matches);
   const on = (e: MediaQueryListEvent) => set(e.matches);

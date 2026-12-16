@@ -116,7 +116,7 @@
                     <span class="setting-label">To</span>
                     <span class="setting-value">{timeLabel(quietHours.end)}</span>
                   </button>
-                      <p class="setting-hint">Reminders in this window wait until it ends.</p>
+                      <p class="setting-hint" role="status">{quietHours.start === quietHours.end ? 'Start and end are the same, so no reminder is held back.' : 'Reminders in this window wait until it ends.'}</p>
                     </div>
                   {:else}
                     <p class="setting-hint compact-hint">No reminders at night, for example.</p>
@@ -132,7 +132,7 @@
                       <span class="toggle-knob"></span>
                     </button>
                   </div>
-                  <p class="setting-hint compact-hint">{$focusCardEnabled ? 'Your Focus tasks show there until they’re done.' : 'Turn on to see your Focus tasks there and finish them without opening Offlog.'}</p>
+                  <p class="setting-hint compact-hint">{$focusCardEnabled ? "Your Focus tasks show there until they're done." : 'Turn on to see your Focus tasks there and finish them without opening Offlog.'}</p>
                 </div>
               {/if}
 

@@ -112,7 +112,7 @@ jobs:
 
       - name: Cargo build (release profile, matches release.yml)
         working-directory: offlog-desktop/src-tauri
-        run: cargo build --release
+        run: cargo build --release --locked
 
       # The installer's own window; its full install test is local only.
       - name: Test and build the Setup window

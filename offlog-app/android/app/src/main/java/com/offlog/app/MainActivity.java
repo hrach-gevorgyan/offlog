@@ -37,30 +37,34 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CameraPermissionPlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(FocusCardPlugin.class);
-        // A restored activity gets its first intent again; that share or
-        // widget tap is done with.
-        setIntent(shareAsLink(getIntent(), savedInstanceState != null));
+        // Android closed the app in the background and is bringing it back, with
+        // its first intent again: that share or widget tap is done with, and
+        // the page puts back what was open (phone/reopen.ts).
+        setIntent(savedInstanceState != null
+            ? new Intent(Intent.ACTION_VIEW, Uri.parse("com.offlog.app://restore"), this, MainActivity.class)
+            : asLink(getIntent()));
         super.onCreate(savedInstanceState);
+        // capacitor.config.ts knows one color; the splash has one per theme.
+        if (bridge != null && bridge.getWebView() != null) bridge.getWebView().setBackgroundColor(getColor(R.color.splashBg));
         fontScale = getResources().getConfiguration().fontScale;
     }
 
     // Capacitor also calls this from onCreate(), with getIntent().
     @Override
     protected void onNewIntent(Intent intent) {
-        super.onNewIntent(shareAsLink(intent, false));
+        super.onNewIntent(asLink(intent));
     }
 
     private static final int SHARE_MAX_CHARS = 20000;
 
-    // `stale`: Android is replaying an old share or widget tap, so just open
-    // the app. The same goes for one reopened from Recents, and for a share
-    // with no text.
-    private Intent shareAsLink(Intent intent, boolean stale) {
+    // A share or widget tap reopened from Recents just opens the app, and so
+    // does a share with no text.
+    private Intent asLink(Intent intent) {
         if (intent == null) return null;
         boolean share = Intent.ACTION_SEND.equals(intent.getAction());
         if (!share && !Intent.ACTION_VIEW.equals(intent.getAction())) return intent;
         Intent plain = new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN);
-        if (stale || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return plain;
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return plain;
         if (!share) return intent;
         String text, subject;
         try {

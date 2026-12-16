@@ -161,7 +161,7 @@ describe('AppLock recovery flow', () => {
     await fireEvent.input(getByLabelText('Recovery code'), { target: { value: 'WRONG-CODE1' } });
     await fireEvent.click(getByText('Continue'));
 
-    expect(queryByText(/doesn’t match/)).toBeTruthy();
+    expect(queryByText(/doesn't match/)).toBeTruthy();
     expect(clearAppLockPin).not.toHaveBeenCalled();
     expect(unlocked).not.toHaveBeenCalled();
   });

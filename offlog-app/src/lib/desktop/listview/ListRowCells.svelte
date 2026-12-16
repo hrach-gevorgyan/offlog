@@ -18,10 +18,11 @@
     visibleOrder: ColKey[];
     colName: (id: string) => string;
     tagColor: (tag: string) => string;
+    onopen: () => void;
     ontoggle: () => void;
     onmarkdone: () => void;
   }
-  let { task, selectionMode, selected, done, visibleOrder, colName, tagColor, ontoggle, onmarkdone }: Props = $props();
+  let { task, selectionMode, selected, done, visibleOrder, colName, tagColor, onopen, ontoggle, onmarkdone }: Props = $props();
 
   // Only Overdue keeps its colour here; Today/Tomorrow read as plain dates.
   const listDueInk = (ink: string) => ink === 'var(--due-soon-ink)' ? 'var(--muted)' : ink;
@@ -34,20 +35,22 @@
 </script>
 
 {#if selectionMode}
-  <RowCheck checked={selected} label="Select {task.title}" onclick={(e) => { e.stopPropagation(); ontoggle(); }} />
+  <RowCheck checked={selected} label="Select {task.title}" onclick={ontoggle} />
 {/if}
 <button
   class="circle"
   class:done
   title="Mark done"
   aria-label="Mark done: {task.title}"
-  onclick={(e) => { e.stopPropagation(); onmarkdone(); }}
+  onclick={onmarkdone}
 >
   {#if done}
     <svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6.5 5,9.5 10,3"/></svg>
   {/if}
 </button>
-<span class="cell-title" title={task.title}>
+<!-- The row's one way in: ::after stretches it over the whole row, so the
+     circle beside it is not a button inside a button. -->
+<button class="cell-title" title={task.title} onclick={onopen}>
   {task.title}
   {#if task.pinned}<span class="pin-mark" title="Pinned" role="img" aria-label="Pinned"><PinStar size={11} filled={false} stroked /></span>{/if}
   {#if task.recurrence}
@@ -55,7 +58,7 @@
       <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.repeat}</svg>
     </span>
   {/if}
-</span>
+</button>
 {#each visibleOrder as key (key)}
   {#if key === 'status'}
     <span class="cell-status">{colName(task.column_id)}</span>
@@ -86,7 +89,7 @@
   /* Fully transparent at every state: only the border and checkmark pick
      up accent color when done, never a fill. */
   .circle {
-    position: relative;
+    position: relative; z-index: 1;
     width: 18px; height: 18px; border-radius: 50%;
     background: none; padding: 0;
     border: 1.5px solid var(--border-strong); flex-shrink: 0; cursor: pointer;
@@ -103,6 +106,8 @@
   /* Nothing in the grid truncates except a title longer than its capped
      track, which ellipsizes with the full title on hover. Long content
      makes the row (and the whole grid, which scrolls) wider instead. */
+  .cell-title { width: 100%; padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+  .cell-title::after { content: ''; position: absolute; inset: 0; }
   .cell-title { font-size: var(--fs-m); font-weight: 500; color: var(--text); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .recur-mark { display: inline-flex; align-items: center; color: var(--muted); opacity: .75; vertical-align: middle; margin-left: 4px; }
 

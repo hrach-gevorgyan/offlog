@@ -644,7 +644,6 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 | `--border-strong` | `#C7CBD6` | `#3F4657` | stronger dividers, scrollbar |
 | `--state-hover` / `--state-press` | `8%` / `12%` | same | hover / pressed tint alpha; `16%` / `22%` in high contrast |
 | `--hover` / `--press` | derived | derived | `color-mix(--text, --state-*, transparent)`: tint of the element's own ink, visible on any ground |
-| `--hover-on-surface` / `--hover-on-col` | derived | derived | opaque forms for a solid `--surface` / `--col-bg` rest fill |
 | `--text` | `#1F2937` | `#F3F4F6` | primary ink |
 | `--muted` | `#4B5563` | `#A3A9B7` | secondary ink |
 | `--faint` | `#5F6674` | `#8B93A5` | tertiary ink, placeholders |
@@ -665,7 +664,7 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 | `--due-soon-bg` / `-ink` | `#FAF3D4` / `#884826` | `#372F1A` / `#EFC365` | due today/tomorrow chips |
 | `--overdue-bg` / `-ink` | `#F8E4E4` / `#AB3730` | `#351A21` / `#EA7F8C` | late chips and counts |
 | `--toggle-knob` | `#FFFFFF` | `#FFFFFF` | fixed; the track carries the theme |
-| `--inverse-surface` / `--on-inverse` / `--inverse-accent` | `#2B313D` / `#F3F4F6` / `#A9B0F0` | `#353B49` / `#F3F4F6` / `#A9B0F0` | phone snackbar and bulk bar; raised gray in dark, never near-white |
+| `--inverse-surface` / `--on-inverse` | `#2B313D` / `#F3F4F6` | `#353B49` / `#F3F4F6` | the line shown while files are dragged over a task |
 | `--glass-fill` / `--glass-solid` | `--surface` 48% / `--surface` 96% + `--bg` | `--surface` 62% / same | glass see-through fill / solid fallback |
 | `--glass-edge` / `--glass-hi` | `--text` 7% / `--surface` 45% | `--text` 7% / `--text` 3.5% | glass hairline / inset top highlight |
 | `--glass-edge-hover` | `--text` 18% | `--text` 20% | hairline on hover (glass never grows a shadow) |

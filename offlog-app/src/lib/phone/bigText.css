@@ -1,7 +1,7 @@
 /* Android's larger font sizes (bigText.ts). All in one place, so the normal
    size is never touched: names wrap instead of being cut, and what sat side by
    side goes underneath. Where a box can't grow, the text stops growing. */
-.text-probe { position: absolute; visibility: hidden; pointer-events: none; font-size: 100px; line-height: 1; }
+.text-probe { position: fixed; top: 0; left: 0; visibility: hidden; pointer-events: none; font-size: 100px; line-height: 1; }
 
 /* Rows: a name wraps, its value takes a line of its own if it must. */
 body.big-text .phone-shell .p-row { flex-wrap: wrap; row-gap: 2px; }

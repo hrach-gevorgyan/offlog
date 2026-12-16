@@ -1,11 +1,13 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import { scrimIn, scrimOut } from '../motion';
+  // No exit: a screen still fading out could be brought back by the next lock
+  // with the right PIN already in its box.
+  import { scrimIn } from '../motion';
   import { onMount, tick } from 'svelte';
   import { verifyAppLockPin, clearAppLockPin, getAppLockHint, verifyAppLockRecoveryCode, hasAppLockRecoveryCode, isAppLockBiometricEnabled, isNativePlatform } from '../../config';
   import { trapFocus } from '../focusTrap';
   import { MARK_PATHS } from '../shared/mark';
-  import { pauseLeft, recordMiss, clearMisses } from '../lockThrottle';
+  import { pauseLeft, recordMiss, clearMisses, WAIT } from '../lockThrottle';
 
   interface Props {
     onunlocked?: () => void;
@@ -123,7 +125,7 @@
     const ok = await verifyAppLockRecoveryCode(recoveryCode);
     recoverySaving = false;
     if (!ok) {
-      recoveryError = 'That code doesn’t match.';
+      recoveryError = "That code doesn't match.";
       return;
     }
     clearAppLockPin();
@@ -144,7 +146,7 @@
 </script>
 
 {#if __introReady}
-<div class="lock-screen" use:trapFocus in:fade={scrimIn} out:fade={scrimOut}>
+<div class="lock-screen" use:trapFocus in:fade={scrimIn}>
   {#if showRecovery}
     <div class="lock-card glass flat" class:shake={!!recoveryError}>
       <div class="lock-title">Enter your recovery code</div>
@@ -171,9 +173,7 @@
         </div>
       {:else}
         <div class="lock-sub lock-sub-wide">
-          No recovery code was ever saved for this device, so there's no way to remove the PIN
-          lock without it. Double-check the hint above, or ask on another device if this data
-          also syncs there.
+          This device has no recovery code, so only your PIN opens Offlog.
         </div>
         <button class="lock-cancel" onclick={() => goRecovery(false)}>Back</button>
       {/if}
@@ -199,7 +199,7 @@
       />
 
       {#if cooldown}
-        <div class="lock-hint lock-hint-error">Too many attempts — try again in a few seconds</div>
+        <div class="lock-hint lock-hint-error">{WAIT}</div>
       {:else if wrong}
         <div class="lock-hint lock-hint-error" role="alert">That isn't your PIN.</div>
       {/if}

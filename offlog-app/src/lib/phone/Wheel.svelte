@@ -61,7 +61,7 @@
   .it {
     display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; scroll-snap-align: center;
     border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-size: 22px; color: var(--faint);
-    font-variant-numeric: tabular-nums; transition: color var(--dur-hover) var(--ease-hover), font-size var(--dur-hover) var(--ease-hover);
+    font-variant-numeric: tabular-nums; transition: color var(--dur-hover) var(--ease-hover), transform var(--dur-hover) var(--ease-hover);
   }
-  .it.on { font-size: 30px; font-weight: 600; color: var(--text); }
+  .it.on { transform: scale(1.36); font-weight: 600; color: var(--text); }
 </style>

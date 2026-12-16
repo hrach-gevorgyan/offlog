@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { taskToOpen } from './openTask';
   import { ICON } from '../shared/iconPaths';
   import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
   import { revealIn, revealOut } from '../motion';
-  import { getAllTasksDue, updateTask, subscribe, getTaskById } from '../db';
+  import { getAllTasksDue, updateTask, subscribe } from '../db';
   import { projects, spaces, showError } from '../store';
   import { calendarDots, calendarDotColor } from '../shared/calendarDots';
   import { PRIORITY_COLOR as PRIO_COLOR, PRIORITY_LABEL as PRIO_LABEL } from '../constants';
@@ -131,7 +132,7 @@
   let dueTomorrow = $derived(all.filter(t => t.due_date === tomorrow));
   let thisWeek  = $derived(all.filter(t => t.due_date! > tomorrow && t.due_date! <= weekEnd));
   let later     = $derived(all.filter(t => t.due_date! > tomorrow && t.due_date! > weekEnd));
-  // "3d overdue · Wed 25 Nov" → ["3d overdue", " · Wed 25 Nov"]: only the
+  // "3 days overdue · Wed 25 Nov" → ["3 days overdue", " · Wed 25 Nov"]: only the
   // first part carries the overdue colour.
   function lateParts(due: string, day: string): [string, string] {
     const [lateBy, ...when] = dueLabelLong(due, day).split(' · ');
@@ -150,13 +151,11 @@
   }
 
   async function openRelatedTask(id: string) {
-    const t = await getTaskById(id);
-    if (!t) { showError('This task no longer exists.'); return; }
-    const proj = $projects.find(p => p._id === t.project_id);
-    if (!proj) { showError('Could not open this task. Please try again.'); return; }
+    const to = await taskToOpen(id);
+    if (!to) return;
     detailOpenSession++;
-    detailTask = t;
-    detailProject = proj;
+    detailTask = to.task;
+    detailProject = to.project;
   }
 
   // Overdue's Move all to today and Complete all (shared/overdueActions.ts,
@@ -288,14 +287,10 @@
               <div
                 class="task-row"
                 title={PRIO_LABEL[t.priority]}
-                role="button"
-                tabindex="0"
-                onclick={() => openDetail(t)}
-                onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
               >
-                <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
+                <button class="circle" onclick={() => markDone(t)} title="Mark done" aria-label="Mark done: {t.title}"></button>
                 <div class="task-body">
-                  <span class="task-title">{t.title}</span>
+                  <button class="task-title" onclick={() => openDetail(t)}>{t.title}</button>
                   <span class="proj-badge">{t.project_name ?? '—'}</span>
                 </div>
                 {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
@@ -324,14 +319,10 @@
             <div
               class="task-row"
               title={PRIO_LABEL[t.priority]}
-              role="button"
-              tabindex="0"
-              onclick={() => openDetail(t)}
-              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
+              <button class="circle" onclick={() => markDone(t)} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
-                <span class="task-title">{t.title}</span>
+                <button class="task-title" onclick={() => openDetail(t)}>{t.title}</button>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
               </div>
               {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
@@ -348,14 +339,10 @@
             <div
               class="task-row"
               title={PRIO_LABEL[t.priority]}
-              role="button"
-              tabindex="0"
-              onclick={() => openDetail(t)}
-              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
+              <button class="circle" onclick={() => markDone(t)} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
-                <span class="task-title">{t.title}</span>
+                <button class="task-title" onclick={() => openDetail(t)}>{t.title}</button>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
               </div>
               {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
@@ -371,14 +358,10 @@
             <div
               class="task-row"
               title={PRIO_LABEL[t.priority]}
-              role="button"
-              tabindex="0"
-              onclick={() => openDetail(t)}
-              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
+              <button class="circle" onclick={() => markDone(t)} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
-                <span class="task-title">{t.title}</span>
+                <button class="task-title" onclick={() => openDetail(t)}>{t.title}</button>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
               </div>
               {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
@@ -394,14 +377,10 @@
             <div
               class="task-row"
               title={PRIO_LABEL[t.priority]}
-              role="button"
-              tabindex="0"
-              onclick={() => openDetail(t)}
-              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
+              <button class="circle" onclick={() => markDone(t)} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
-                <span class="task-title">{t.title}</span>
+                <button class="task-title" onclick={() => openDetail(t)}>{t.title}</button>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
               </div>
               {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
@@ -418,14 +397,10 @@
             <div
               class="task-row"
               title={PRIO_LABEL[t.priority]}
-              role="button"
-              tabindex="0"
-              onclick={() => openDetail(t)}
-              onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
             >
-              <button class="circle" onclick={(e) => { e.stopPropagation(); markDone(t); }} title="Mark done" aria-label="Mark done: {t.title}"></button>
+              <button class="circle" onclick={() => markDone(t)} title="Mark done" aria-label="Mark done: {t.title}"></button>
               <div class="task-body">
-                <span class="task-title">{t.title}</span>
+                <button class="task-title" onclick={() => openDetail(t)}>{t.title}</button>
                 <span class="proj-badge">{t.project_name ?? '—'}</span>
               </div>
               {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
@@ -682,14 +657,14 @@
   }
   .group-act:hover { color: var(--muted); background: var(--hover); }
   .group-act:disabled { opacity: .5; cursor: default; }
-  .badge-count { font-weight: 400; opacity: .8; font-variant-numeric: tabular-nums; }
+  .badge-count { font-weight: 400; font-variant-numeric: tabular-nums; }
 
   .task-row {
     /* Flex, not a grid: rows without a date keep priority at the right edge. */
     display: flex;
     align-items: center; gap: 12px;
     min-height: 44px; padding: 0 2px; border-top: 1px solid var(--line);
-    cursor: pointer; transition: background var(--dur-hover) var(--ease-hover);
+    cursor: pointer; transition: background var(--dur-hover) var(--ease-hover); position: relative;
   }
   .task-row:hover { background: var(--hover); }
   .row-prio { font-size: var(--fs-s); font-weight: 700; white-space: nowrap; }
@@ -698,7 +673,7 @@
   .circle {
     width: 18px; height: 18px; border-radius: 50%;
     background: none; padding: 0;
-    border: 1.5px solid var(--border-strong); flex-shrink: 0; cursor: pointer; position: relative;
+    border: 1.5px solid var(--border-strong); flex-shrink: 0; cursor: pointer; position: relative; z-index: 1;
     transition: border-color var(--dur-hover) var(--ease-hover); display: block;
   }
   /* A wider tap area than the circle looks, as in List. */
@@ -707,7 +682,10 @@
 
   /* Title, then the project on the same line: one short row per task. */
   .task-body { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+  /* The row's one way in, stretched over it; the circle sits above. */
+  .task-title::after { content: ''; position: absolute; inset: 0; }
   .task-title {
+    padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer;
     font-size: var(--fs-m); font-weight: 500; color: var(--text);
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }

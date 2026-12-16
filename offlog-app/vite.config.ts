@@ -1,5 +1,5 @@
 import { MARK_PATHS } from './src/lib/shared/mark.ts';
-import { defineConfig, type Plugin } from 'vite'
+import { createLogger, defineConfig, type Plugin } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 
 // Defense-in-depth against the {@html} sinks elsewhere in the app (all
@@ -40,7 +40,18 @@ function cspPlugin(): Plugin {
   }
 }
 
+// CI fails on any of Vite's own warnings too (svelte.config.js has Svelte's).
+const logger = createLogger(), say = logger.warn;
+logger.warn = logger.warnOnce = (message, options) => {
+  // pouchdb-utils names Node's "events" in code the app never reaches (the
+  // UMD PouchDB has its own), so the empty stand-in Vite puts there is right.
+  if (message.includes('Module "events" has been externalized') && message.includes('pouchdb-utils')) return;
+  if (process.env.CI) throw new Error(`Build warning: ${message}`);
+  say(message, options);
+};
+
 export default defineConfig({
+  customLogger: logger,
   plugins: [svelte(), launchCoverPlugin(), cspPlugin()],
   base: './',
   // quickadd.html is Quick Add's small window in the Windows app.

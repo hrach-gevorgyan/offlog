@@ -20,7 +20,7 @@ function renderGate(props: Record<string, unknown> = {}) {
   return { verified, cancel, ...utils };
 }
 
-beforeEach(() => verifyAppLockPin.mockReset());
+beforeEach(() => { localStorage.clear(); verifyAppLockPin.mockReset(); });
 afterEach(() => cleanup());
 
 describe('ConfirmPinGate', () => {
@@ -44,8 +44,20 @@ describe('ConfirmPinGate', () => {
     await fireEvent.click(g.getByText('Continue'));
 
     expect(g.verified).not.toHaveBeenCalled();
-    expect(g.queryByText('Current PIN is incorrect.')).toBeTruthy();
+    expect(g.queryByText("That isn't your PIN.")).toBeTruthy();
     expect(input.value).toBe('');
+  });
+
+  it('pauses after three wrong tries, as the lock screen does, even for the right PIN', async () => {
+    verifyAppLockPin.mockResolvedValue(false);
+    const g = renderGate();
+    const attempt = async (pin: string) => { await fireEvent.input(g.getByLabelText('Current PIN'), { target: { value: pin } }); await fireEvent.click(g.getByText('Continue')); await new Promise(r => setTimeout(r, 0)); };
+    for (const pin of ['1111', '2222', '3333']) await attempt(pin);
+    expect(g.queryByText(/^Too many attempts/)).toBeTruthy();
+    verifyAppLockPin.mockReset().mockResolvedValue(true);
+    await attempt('1234');
+    expect(verifyAppLockPin).not.toHaveBeenCalled();
+    expect(g.verified).not.toHaveBeenCalled();
   });
 
   it('strips non-digits and caps at 8, same as the lock screen', async () => {

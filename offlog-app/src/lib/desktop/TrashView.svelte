@@ -198,7 +198,7 @@
      solid) when it deletes. */
   .clear-btn {
     background: color-mix(in srgb, var(--danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent); border-radius: 999px;
-    cursor: pointer; font-size: var(--fs-s); font-weight: 600; color: var(--danger);
+    cursor: pointer; font-size: var(--fs-s); font-weight: 600; color: var(--overdue-ink);
     height: 32px; padding: 0 14px; transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover); flex-shrink: 0;
   }
   .clear-btn:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); border-color: color-mix(in srgb, var(--danger) 62%, transparent); }

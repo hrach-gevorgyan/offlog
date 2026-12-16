@@ -74,7 +74,10 @@ export function layoutReport() {
     return { left, right, top, bottom, width: right - left, height: bottom - top };
   };
   const scroller = e => { for (let p = e.parentElement; p; p = p.parentElement) if (scrolls(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 2) return p; return null; };
-  const out = { clipped: [], smallTargets: [], offscreenControls: [], covered: [], overlaps: [], cutRings: [] };
+  const out = { clipped: [], smallTargets: [], offscreenControls: [], covered: [], overlaps: [], cutRings: [], pageScrolls: [] };
+  // Only lists scroll in Offlog; the page itself is exactly the window.
+  const page = document.documentElement;
+  if (page.scrollHeight > page.clientHeight || page.scrollWidth > page.clientWidth) out.pageScrolls.push(`${page.scrollWidth}x${page.scrollHeight} in ${page.clientWidth}x${page.clientHeight}`);
 
   for (const e of texts) {
     const cs = getComputedStyle(e), r = textBox(e);

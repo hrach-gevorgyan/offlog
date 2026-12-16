@@ -3,7 +3,7 @@
   // over it. Same rules as the desktop AppLock: no Back, Escape or scrim way
   // out, only the right PIN, biometrics, or the one-time recovery code.
   import { fade } from 'svelte/transition';
-  import { scrimIn, scrimOut } from '../motion';
+  import { scrimIn } from '../motion';
   import { onMount, onDestroy } from 'svelte';
   import { verifyAppLockPin, clearAppLockPin, getAppLockHint, verifyAppLockRecoveryCode, hasAppLockRecoveryCode, isAppLockBiometricEnabled, isNativePlatform } from '../../config';
   import { trapFocus } from '../focusTrap';
@@ -116,7 +116,7 @@
     recoveryBusy = true;
     const ok = await verifyAppLockRecoveryCode(recoveryCode);
     recoveryBusy = false;
-    if (!ok) { recoveryError = 'That code doesn’t match.'; return; }
+    if (!ok) { recoveryError = "That code doesn't match."; return; }
     clearAppLockPin();
     unlock();
   }
@@ -128,7 +128,7 @@
 <svelte:window onkeydown={onKey} />
 
 {#if ready}
-<div class="lock" use:trapFocus in:fade={scrimIn} out:fade={scrimOut}>
+<div class="lock" use:trapFocus in:fade={scrimIn}>
   <div class="head">
     <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path d={d} />{/each}</svg>
     <h1>{showRecovery ? 'Enter your recovery code' : 'Offlog is locked'}</h1>

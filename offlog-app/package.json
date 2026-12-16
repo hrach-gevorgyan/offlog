@@ -64,13 +64,11 @@
     "qr": "^0.7.2"
   },
   "allowScripts": {
-    "sharp@0.32.6": true,
     "leveldown@5.6.0": true,
     "leveldown@6.1.1": true
   },
   "overrides": {
     "uuid": "^11.1.1",
-    "tar": "^8.0.5",
     "svelte-check": {
       "typescript": "$typescript"
     },

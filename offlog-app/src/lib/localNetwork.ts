@@ -12,7 +12,7 @@ type Asked = { state: string };
 const LocalNetwork = registerPlugin<{ check(): Promise<Asked>; request(): Promise<Asked>; openSettings(): Promise<void> }>('LocalNetwork');
 
 export const LAN_WHY = 'Android asks before an app can reach your computer over Wi-Fi. It calls this “Nearby devices”.';
-export const LAN_REFUSED = 'Offlog may not reach your computer. Allow “Nearby devices” for Offlog in Android’s settings, then try again.';
+export const LAN_REFUSED = "Offlog may not reach your computer. Allow “Nearby devices” for Offlog in Android's settings, then try again.";
 
 /** Android's page for Offlog, with its permissions and notifications. */
 export const openAppSettings = (): Promise<void> => LocalNetwork.openSettings().catch(() => {});

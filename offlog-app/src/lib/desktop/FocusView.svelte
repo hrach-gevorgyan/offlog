@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { taskToOpen } from './openTask';
   import { ICON } from '../shared/iconPaths';
   import { onMount } from 'svelte';
   import { getOpenTasksForFocusPicker, updateTask, getTaskById, subscribe } from '../db';
@@ -166,13 +167,11 @@
   }
 
   async function openRelatedTask(id: string) {
-    const t = await getTaskById(id);
-    if (!t) { showError('This task no longer exists.'); return; }
-    const proj = $projects.find(p => p._id === t.project_id);
-    if (!proj) { showError('Could not open this task. Please try again.'); return; }
+    const to = await taskToOpen(id);
+    if (!to) return;
     detailOpenSession++;
-    detailTask = t;
-    detailProject = proj;
+    detailTask = to.task;
+    detailProject = to.project;
   }
 
   // Remembers, per task, which column it was in right before markDone()

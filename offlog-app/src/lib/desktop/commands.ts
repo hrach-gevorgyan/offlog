@@ -32,7 +32,6 @@ export interface CommandContext {
   openSettings: () => void;
   openTimeTravel: () => void;
   openTrash: () => void;
-  syncNow: () => void;
 }
 
 // "Go to project" entries, so a board can be opened by name from Ctrl+K.
@@ -51,6 +50,10 @@ export function projectCommands(projects: ProjectDoc[], spaces: SpaceDoc[], open
   });
 }
 
+// Offered only while sync is on.
+export const syncCommand = (run: () => void): Command =>
+  ({ id: 'sync', label: 'Sync now', keywords: 'refresh couchdb nyxdb replicate', run, icon: 'sync' });
+
 // Offered only while a project is open.
 export const printCommand = (run: () => void): Command =>
   ({ id: 'print', label: 'Print this project', keywords: 'pdf paper save export', run, icon: 'print' });
@@ -65,6 +68,5 @@ export function getCommands(ctx: CommandContext): Command[] {
     { id: 'settings', label: 'Open settings', keywords: 'preferences config organize sync notifications', run: ctx.openSettings, opensOverlay: true, icon: 'gear' },
     { id: 'timetravel', label: 'Open History', keywords: 'history activity log journal retrospective', run: ctx.openTimeTravel, opensOverlay: true, icon: 'history' },
     { id: 'trash', label: 'Open Recycle bin', keywords: 'recycle bin deleted restore trash', run: ctx.openTrash, opensOverlay: true, icon: 'trash' },
-    { id: 'sync', label: 'Sync now', keywords: 'refresh couchdb nyxdb replicate', run: ctx.syncNow, icon: 'sync' },
   ];
 }

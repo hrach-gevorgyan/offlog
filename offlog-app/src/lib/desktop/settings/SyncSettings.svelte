@@ -3,7 +3,7 @@
   import { revealIn, revealOut } from '../../motion';
   import { getDeviceId, otherHostsDetected, syncDataSetAside } from '../../../config';
   import { timeAgo } from '../../utils';
-  import type { ConflictInfo } from '../../db';
+  import { syncNow, type ConflictInfo } from '../../db';
 
   interface Props {
     isAndroid: boolean;
@@ -42,6 +42,9 @@
   const myId = getDeviceId();
   let others = $derived(deviceLastSeen.filter(d => d.id !== myId && d.device !== deviceName));
   let canConnect = $derived(isAndroid || isTauri);
+  let syncing = $state(false);
+  // How it went shows in the line above, like every other sync.
+  async function syncAgain() { syncing = true; try { await syncNow(); } catch { /* shown there */ } finally { syncing = false; } }
   let connectLabel = $derived(isTauri ? 'Connect a phone' : 'Connect to my computer');
 </script>
 
@@ -94,6 +97,7 @@
                 {#if !isTauri || others.length || connectionStatus.tone === 'warn'}
                   <p class="setting-hint state" role="status" class:setting-hint-warn={connectionStatus.tone === 'warn'} class:success-hint={connectionStatus.tone === 'ok'}>{connectionStatus.text}</p>
                 {/if}
+                <button class="export-btn" onclick={syncAgain} disabled={syncing}>{syncing ? 'Syncing…' : 'Sync now'}</button>
                 {#if $syncDataSetAside}<p class="setting-hint setting-hint-warn">This PC couldn't open its sync data, so it started it fresh. Your devices are uploading their copies again, and nothing on them was lost. The old data is kept in {$syncDataSetAside}.</p>{/if}
                 {#if rejected > 0}<p class="setting-hint setting-hint-warn">Refused {rejected} item{rejected === 1 ? '' : 's'} from the sync server that none of your devices wrote. Nothing was changed.</p>{/if}
                 {#if isTauri && $otherHostsDetected.length}

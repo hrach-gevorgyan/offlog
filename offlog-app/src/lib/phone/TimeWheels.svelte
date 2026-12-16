@@ -3,6 +3,7 @@
   // Hour and minute wheels on one band, plus AM/PM when the 12-hour setting
   // is on. Emits the time as "HH:MM" whenever a wheel settles.
   import { getTimeFormat24h } from '../../config';
+  import { dayHalves } from '../utils';
   import Wheel from './Wheel.svelte';
 
   interface Props {
@@ -21,7 +22,7 @@
   const HOURS24 = Array.from({ length: 24 }, (_, i) => ({ value: i, label: pad(i) }));
   const HOURS12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(h => ({ value: h, label: String(h) }));
   const MINUTES = Array.from({ length: 60 }, (_, i) => ({ value: i, label: pad(i) }));
-  const HALVES = [{ value: 0, label: 'AM' }, { value: 1, label: 'PM' }];
+  const HALVES = dayHalves().map((label, value) => ({ value, label }));
 
   // The 12-hour wheels edit the same 0–23 hour.
   let h12 = $derived(hour % 12 || 12);

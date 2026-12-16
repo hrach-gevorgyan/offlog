@@ -30,13 +30,14 @@ the limits of each protection, is in [security.md](security.md).
 |---|---|
 | **Your tasks, projects and everything you create** | The app's own database on your device. Nothing is uploaded by default; the developer never has access. |
 | **Sync between your own devices** (optional) | Only to a server *you* run: the Windows app's built-in one over your local network, or your own server at the address you give. Nothing syncs to another device until you pair one or enter a server address. The desktop app syncs with its own built-in server on the same PC from the start, which never leaves the machine. No Offlog-operated server exists. |
-| **Automatic backups** (on by default; can be turned off) | About once a day, newest seven kept, in the app's private storage on your device. Never uploaded. Android's cloud backup is switched off for Offlog. |
+| **Automatic backups** (on by default; can be turned off) | About once a day, newest seven kept, in the app's private storage on your device. Never uploaded by Offlog. Android's cloud backup is switched off for Offlog. On Windows they sit in your profile's AppData\\Roaming folder, which some workplaces copy to their own server. |
 | **Files you share** (backup, CSV, attachment, phone) | Written to the app's private cache for the share sheet; the next share replaces it. |
 | **Device name** | Read once from your device (Android's device name or model; Windows' computer name) to tell devices apart in sync and History; you can change it. Stored with your data, so it goes only where your data goes. The PC app also announces its name on your local network so your phone can find it. |
 | **Camera** (Android) | Used only if you tap Scan to pair with your PC. The QR code is read on the phone itself; no picture is kept or sent. Typing the code works without it. |
 | **Reminders** | Scheduled and shown on the device by your system's notifications. Nothing goes through a server. |
 | **Update checks** (Windows app only; on by default, can be turned off in Settings → Advanced) | Ask GitHub, where releases are published, whether a newer version exists. GitHub sees your IP address, as with any web request, but none of your data. The Android app has no update check of its own; it updates through a newer APK or the Play Store. |
-| **Links** ("Full privacy policy", "Source code", "Report a bug or idea") | Open GitHub in your browser only when you tap them. The feedback email address is only copied for your own mail app; Offlog sends nothing. |
+| **Links** ("Full privacy policy", "Source code", "Report a bug or idea") | Open GitHub in your browser only when you tap them. A web address in your own notes also opens in your browser only when you tap it. The feedback email address is only copied for your own mail app; Offlog sends nothing. |
+| **Installing on Windows** | Offlog shows itself with Windows' own WebView2. On a PC without it, the installer downloads it from Microsoft. |
 
 **What a sync server holds.** With the Offlog PC app, what your devices
 send is end-to-end encrypted, so the server stores only scrambled data plus

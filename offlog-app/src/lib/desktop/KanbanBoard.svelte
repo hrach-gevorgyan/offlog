@@ -1,14 +1,15 @@
 <script lang="ts">
+  import { taskToOpen } from './openTask';
   import { nonpassive } from '../touch';
   import { onMount } from 'svelte';
   import { fade, scale } from 'svelte/transition';
   import { itemIn, itemOut, reflow, formIn, formOut } from '../motion';
   import { flip } from 'svelte/animate';
   import type { ProjectDoc, TaskDoc } from '../types';
-  import { createTask, addColumn, renameColumn, removeColumn, archiveColumnTasks, unarchiveTask, getTaskById, getTaskIdsWithRelatedLinks, getTaskIdsBlocked, getTagColorOverrides, ensureFreshTagColor, subscribe } from '../db';
+  import { createTask, addColumn, renameColumn, removeColumn, archiveColumnTasks, unarchiveTask, getTaskIdsWithRelatedLinks, getTaskIdsBlocked, getTagColorOverrides, ensureFreshTagColor, subscribe } from '../db';
   import { parseQuickAdd } from '../nlpParse';
   import { offerUndo } from '../undoToast';
-  import { reloadTasks, showError, projects } from '../store';
+  import { reloadTasks, showError } from '../store';
   import { confirmAction } from '../confirm';
   import CardDetail from './CardDetail.svelte';
   import ColumnGap from './kanban/ColumnGap.svelte';
@@ -128,13 +129,11 @@
   function openDetail(task: TaskDoc) { detailOpenSession++; detailTask = task; detailProjectOverride = null; }
 
   async function openRelatedTask(id: string) {
-    const t = await getTaskById(id);
-    if (!t) { showError('This task no longer exists.'); return; }
-    const proj = $projects.find(p => p._id === t.project_id);
-    if (!proj) { showError('Could not open this task. Please try again.'); return; }
+    const to = await taskToOpen(id);
+    if (!to) return;
     detailOpenSession++;
-    detailTask = t;
-    detailProjectOverride = proj;
+    detailTask = to.task;
+    detailProjectOverride = to.project;
   }
 
   // ── Card menu ──────────────────────────────────────────────────────────────

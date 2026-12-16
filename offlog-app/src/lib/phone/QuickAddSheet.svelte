@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { takeRestoredText, watchTyped } from './reopen';
   import { watch } from '../watch.svelte';
   import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { get } from 'svelte/store';
@@ -49,7 +50,8 @@
 
   let sheet = $state<Sheet>()!;
   let input = $state<HTMLTextAreaElement>()!;
-  let text = $state(untrack(() => shared ? literalTitle(shared.title, get(projects)) : ''));
+  let text = $state(untrack(() => shared ? literalTitle(shared.title, get(projects)) : takeRestoredText()));
+  onDestroy(watchTyped(() => text));
   let body = $state(untrack(() => shared?.body ?? ''));
   let saving = $state(false);
   let showHelp = $state(false);
@@ -59,7 +61,6 @@
   let panel = $state.raw<PanelKind | null>(null);
   let panelSession = $state(0);
   let panelRef = $state<Panel>();
-  let panelEl = $state<HTMLDivElement>()!;
   let afterPanel: (() => void) | null = null;
 
   // A value picked in a panel beats the same thing typed in the text;
@@ -68,8 +69,8 @@
   let pickedDue = $state<string | null>();
   let pickedPriority = $state<1 | 2 | 3 | null>();
   let pickedReminder = $state<string | null>();
-  let addedTags = $state<string[]>([]);
-  let removedTags = $state<string[]>([]);
+  let addedTags = $state.raw<string[]>([]);
+  let removedTags = $state.raw<string[]>([]);
 
   const exists = (id: string | null | undefined) => !!id && $projects.some(p => p._id === id);
   const remembered = lastProject();
@@ -84,7 +85,7 @@
   // row's edge; otherwise Reminder sits next to Date. A newly set chip
   // scrolls the row back to its start.
   const CHIP_ORDER: PanelKind[] = ['due', 'reminder', 'priority', 'tags'];
-  let chipOn = $state<Record<PanelKind, boolean>>()!;
+  let chipOn = $state.raw<Record<PanelKind, boolean>>()!;
   let chipsEl = $state<HTMLDivElement>()!;
   let setCount = 0, fadeEnd = $state(false);
   function revealSet(n: number) {
@@ -100,7 +101,8 @@
   // affects glyph placement (font, size, line-height, padding); the mirror
   // also makes the field as tall as the text wraps to.
   let field = $state<HTMLDivElement>()!;
-  // The chips changed, so may whether the row runs past its edge.
+  // The chips changed, so may whether the row runs past its edge. A plain
+  // $effect, not watch(): it has to measure after the new chips are drawn.
   $effect(() => {
     void [chipList, due, reminder, project, priority, tagText];
     updateFade();
@@ -202,8 +204,6 @@
   function onKeyCapture(e: KeyboardEvent) {
     if (e.key !== 'Escape' || !panel || e.defaultPrevented || get(confirmRequest)) return;
     e.preventDefault();
-    // An open calendar popover closes itself first.
-    if (panelEl?.querySelector('.cal-popover')) return;
     closePanel();
   }
   function onClickCapture(e: MouseEvent) {
@@ -381,7 +381,7 @@
     {/if}
 
     {#if panel}
-      <div class="pick" bind:this={panelEl} style:height="{pickHeight}px" in:fade={revealIn}>
+      <div class="pick" style:height="{pickHeight}px" in:fade={revealIn}>
         {#key panelSession}
           <Panel bind:this={panelRef} title={PANEL_TITLE[panel]} onclose={onPanelClosed} ondone={toTitle}>
             {#if panel === 'due'}

@@ -47,7 +47,7 @@ describe('local network permission', () => {
     expect(m.openSettings).not.toHaveBeenCalled();
   });
 
-  it('opens Android’s settings once it no longer shows the question', async () => {
+  it("opens Android's settings once it no longer shows the question", async () => {
     says(m.check, 'prompt'); says(m.request, 'denied');
     expect(await allowLan()).toBe(false);
     expect(m.openSettings).toHaveBeenCalledTimes(1);
@@ -75,7 +75,7 @@ describe('local network permission', () => {
     expect(m.startSync).not.toHaveBeenCalled();
   });
 
-  it('never bothers someone who doesn’t sync, or already said yes', async () => {
+  it("never bothers someone who doesn't sync, or already said yes", async () => {
     m.on = false; says(m.check, 'prompt');
     await offerLan();
     m.on = true; says(m.check, 'granted');
@@ -83,7 +83,7 @@ describe('local network permission', () => {
     expect(m.confirm).not.toHaveBeenCalled();
   });
 
-  it('syncs on coming back from Android’s settings with a yes', async () => {
+  it("syncs on coming back from Android's settings with a yes", async () => {
     says(m.check, 'denied');
     await checkLan();
     watchLan();

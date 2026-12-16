@@ -296,7 +296,8 @@ export async function exportProjectDocs(projectId: string): Promise<Array<Projec
   if (!ids.length) return [project, ...fields, ...filters, ...note];
   const r = await db.allDocs<TaskDoc>({ keys: ids, include_docs: true, attachments: true, binary: false });
   const tasks = r.rows.flatMap(row => 'doc' in row && row.doc && !row.doc.deleted ? [row.doc] : []);
-  return [project, ...fields, ...filters, ...note, ...tasks];
+  const colors = await Promise.all([...new Set(tasks.flatMap(t => t.tags))].map(tag => db.get('tag:' + tag).then(d => [d as ImportedDoc], () => [])));
+  return [project, ...fields, ...filters, ...note, ...colors.flat(), ...tasks];
 }
 
 // Field ids from every revision of the definitions doc, not only the winner:

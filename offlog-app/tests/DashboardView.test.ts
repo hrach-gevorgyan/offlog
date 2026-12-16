@@ -234,9 +234,9 @@ describe('DashboardView task sections', () => {
       overdueTasks: [mkTask('task:o', { title: 'Late', due_date: '2026-03-01' })],
     }));
     const due = sectionRows(container, 'Overdue').sec.querySelector('.task-due')!;
-    expect(due.querySelector('.overdue')!.textContent).toBe('10d overdue');
+    expect(due.querySelector('.overdue')!.textContent).toBe('10 days overdue');
     expect(due.textContent!.replace(/\s+/g, ' ').trim())
-      .toBe(`· 10d overdue · ${fmtDay(dayOf('2026-03-01'), { weekday: true })}`);
+      .toBe(`· 10 days overdue · ${fmtDay(dayOf('2026-03-01'), { weekday: true })}`);
   });
 
   it('lists a pinned task once: in Today or Overdue when due, else after Today\'s tasks', async () => {
@@ -427,12 +427,12 @@ describe('DashboardView summary', () => {
       completedLast7Days: 5, busiestProjectName: 'Test Project',
     }));
 
-    expect(text(container, '.dash-week')).toBe('5 tasks finished this week, mostly in Test Project.');
+    expect(text(container, '.dash-week')).toBe('5 tasks finished in the past 7 days, mostly in Test Project.');
   });
 
   it('says so when nothing was finished this week', async () => {
     const { container } = await renderDash(mkData({ completedLast7Days: 0 }));
 
-    expect(text(container, '.dash-week')).toBe('Nothing finished yet this week.');
+    expect(text(container, '.dash-week')).toBe('Nothing finished in the past 7 days.');
   });
 });

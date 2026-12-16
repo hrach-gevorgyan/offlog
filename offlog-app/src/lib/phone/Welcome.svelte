@@ -18,7 +18,9 @@
   let { onstart, onconnect }: Props = $props();
 
   // Back is the same as Start.
-  const requestClose = closeOnBack(() => { if (choice === 'start') onstart?.(); else onconnect?.(); });
+  const requestClose = closeOnBack(() => { ready = false; });
+  // Once it has faded: the parent removes this page the moment it hears.
+  function left() { if (choice === 'start') onstart?.(); else onconnect?.(); }
   let choice: 'start' | 'connect' = 'start';
   function leave(c: 'start' | 'connect') { choice = c; requestClose(); }
 
@@ -31,7 +33,7 @@
 </script>
 
 {#if ready}
-<div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" use:trapFocus in:fade={scrimIn} out:fade={scrimOut}>
+<div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" use:trapFocus in:fade={scrimIn} out:fade={scrimOut} onoutroend={left}>
   <div class="intro">
     <svg class="mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path d={d} />{/each}</svg>
     <h1 id="welcome-title">Welcome to Offlog</h1>

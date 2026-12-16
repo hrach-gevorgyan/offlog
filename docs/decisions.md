@@ -229,6 +229,10 @@ either collides with it or leaves an empty strip; both, and icons in the
 title line, were built and rejected. Bottom middle clears it on every phone
 and matches upright.
 
+### Status names scroll with a long PC Board
+Names that stay at the top while the cards pass under them were built and
+shown before/after; the owner rejected them. Don't re-propose.
+
 ### Some things are on one shell only, on purpose
 - **PC only:** Dashboard, the Ctrl+K palette, tray, global shortcuts, Quick
   Add's own window, print, List columns, and List sorting by own fields,
@@ -241,7 +245,13 @@ and matches upright.
   the title, or a \\ before a word, keep it as text.
 - **Tablets get the PC layout** without the lock-screen Focus switch or code
   scanning; the pairing code can be typed, and the Focus card has its own
-  Stop. Reopen if someone uses Offlog on a tablet.
+  Stop. A tablet is a screen at least 600 wide on its shorter side, either
+  way up, so turning it never swaps the layout; a narrow split-screen window
+  gets the phone's. Reopen if someone uses Offlog on a tablet.
+
+### "Home" on the phone, "Dashboard" on the PC
+Two different screens: what is left today with every project, and the
+projects that need attention first. Everything else has one name on both.
 
 ### A typed "tomorrow" means the day it was typed
 Text typed before midnight and added after keeps the date it was read as.

@@ -146,8 +146,8 @@
                 <div class="setting-group">
                   <div class="setting-section-title">Biometric unlock</div>
                   <div class="setting-row">
-                    <div class="setting-label">Unlock with fingerprint/face</div>
-                    <button class="toggle-btn" class:on={biometricEnabled} onclick={toggleBiometric} disabled={biometricBusy} aria-label="Toggle biometric unlock" role="switch" aria-checked={biometricEnabled}>
+                    <div class="setting-label">Unlock with fingerprint or face</div>
+                    <button class="toggle-btn" class:on={biometricEnabled} onclick={toggleBiometric} disabled={biometricBusy} aria-label="Unlock with fingerprint or face" role="switch" aria-checked={biometricEnabled}>
                       <span class="toggle-knob"></span>
                     </button>
                   </div>
@@ -161,8 +161,8 @@
                 <div class="setting-group">
                   <div class="setting-section-title">Privacy screen</div>
                   <div class="setting-row">
-                    <div class="setting-label">Hide preview when backgrounded</div>
-                    <button class="toggle-btn" class:on={privacyScreenEnabled} onclick={togglePrivacyScreen} aria-label="Toggle privacy screen" role="switch" aria-checked={privacyScreenEnabled}>
+                    <div class="setting-label">Hide Offlog in recent apps</div>
+                    <button class="toggle-btn" class:on={privacyScreenEnabled} onclick={togglePrivacyScreen} aria-label="Hide Offlog in recent apps" role="switch" aria-checked={privacyScreenEnabled}>
                       <span class="toggle-knob"></span>
                     </button>
                   </div>

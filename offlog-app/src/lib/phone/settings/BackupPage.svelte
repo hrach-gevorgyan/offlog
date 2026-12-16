@@ -73,7 +73,7 @@
   <div class="p-group">
     <button class="p-row" aria-label="Restore from a file" onclick={handleImport} disabled={importBusy}>
       <span class="ri">{@html I.restoreFile}</span>
-      <span class="p-k"><span>Restore from a file</span><span class="p-sub" role="status">{importStatus || 'See what’s inside first'}</span></span>
+      <span class="p-k"><span>Restore from a file</span><span class="p-sub" role="status">{importStatus || "See what's inside first"}</span></span>
       <span class="chev">{@html I.chev}</span>
     </button>
     {#each autoBackups as b (b.name)}
@@ -89,7 +89,7 @@
   <div class="p-group">
     <button class="p-row" aria-label="Export as spreadsheet" onclick={doExportCSV}>
       <span class="ri">{@html I.grid}</span>
-      <span class="p-k"><span>Export as spreadsheet</span><span class="p-sub">CSV for Excel. Can’t be restored</span></span>
+      <span class="p-k"><span>Export as spreadsheet</span><span class="p-sub">CSV for Excel. Can't be restored</span></span>
       <span class="chev">{@html I.chev}</span>
     </button>
   </div>

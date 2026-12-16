@@ -1,7 +1,7 @@
 <script lang="ts">
   // The camera, full screen, reading the PC's pairing QR on the phone itself:
   // no picture is kept or sent. Calls closeOnBack(), so mount behind a {#key}.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { closeOnBack } from '../../modalStack';
   import { holdModal } from '../../modalHold';
@@ -87,13 +87,15 @@
   // Light clock and icons over the dark camera, in both themes.
   const strip = claimStatusBar({ lightIcons: true });
   let release: (() => void) | undefined;
-  onMount(() => { release = holdModal(); box.focus(); start(); });
+  // Shown after mounting, or its entrance does not play (motion.md).
+  let ready = $state(false);
+  onMount(async () => { release = holdModal(); ready = true; await tick(); box?.focus(); if (open) start(); });
   onDestroy(() => { open = false; stop(); release?.(); strip.release(); });
 </script>
 
 <svelte:document onvisibilitychange={onHidden} onkeydowncapture={onKey} />
 
-{#if open}
+{#if open && ready}
   <div class="scan" role="dialog" aria-modal="true" aria-label="Scan the code" tabindex="-1" bind:this={box} use:trapFocus
     in:fade={scrimIn} out:fade={scrimOut} onoutroend={() => ondone?.(result)}>
     <!-- Unseen until it plays: Android draws a play symbol over an empty video. -->

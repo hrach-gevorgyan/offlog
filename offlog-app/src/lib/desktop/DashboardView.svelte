@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { taskToOpen } from './openTask';
   import { ICON } from '../shared/iconPaths';
   import { soften } from '../tagColors';
   import { onMount } from 'svelte';
   import { getDashboardData, getTaskById, subscribe } from '../db';
-  import { reloadTasks, showError } from '../store';
+  import { reloadTasks } from '../store';
   import { PRIORITY_COLOR } from '../constants';
   import PinStar from './PinStar.svelte';
-  import { fmtDay, dayOf, daysDiff } from '../utils';
+  import { fmtDay, dayOf, daysDiff, overdueBy } from '../utils';
   import { today, onNewDay } from '../today';
   import type { TaskDoc, ProjectDoc } from '../types';
   import CardDetail from './CardDetail.svelte';
@@ -49,8 +50,8 @@
     return 'Nothing due today.';
   }
   function weekSummary(done: number, busiest: string | null): string {
-    if (!done) return 'Nothing finished yet this week.';
-    return `${count(done, 'task')} finished this week${busiest ? `, mostly in ${busiest}` : ''}.`;
+    if (!done) return 'Nothing finished in the past 7 days.';
+    return `${count(done, 'task')} finished in the past 7 days${busiest ? `, mostly in ${busiest}` : ''}.`;
   }
   // Projects that need attention now: something overdue, pinned, or due
   // within a week. The rest are one click away ("All N projects").
@@ -120,13 +121,11 @@
   }
 
   async function openRelatedTask(id: string) {
-    const t = await getTaskById(id);
-    if (!t) { showError('This task no longer exists.'); return; }
-    const proj = data?.allProjects.find(p => p._id === t.project_id) ?? null;
-    if (!proj) { showError('Could not open this task. Please try again.'); return; }
+    const to = await taskToOpen(id);
+    if (!to) return;
     detailOpenSession++;
-    detailTask = t;
-    detailProject = proj;
+    detailTask = to.task;
+    detailProject = to.project;
   }
 </script>
 
@@ -294,7 +293,7 @@
                     <span class="prio-bar" style="background:color-mix(in srgb, {PRIORITY_COLOR[t.priority]} 85%, transparent)"></span>
                     <div class="task-body">
                       <span class="task-title">{t.title}</span>
-                      <span class="task-proj">{data.projCache[t.project_id] ?? '—'} <span class="task-due">· <span class="overdue">{Math.abs(daysDiff(t.due_date!, $today))}d overdue</span> · {fmtDay(dayOf(t.due_date!), { weekday: true })}</span></span>
+                      <span class="task-proj">{data.projCache[t.project_id] ?? '—'} <span class="task-due">· <span class="overdue">{overdueBy(-daysDiff(t.due_date!, $today))}</span> · {fmtDay(dayOf(t.due_date!), { weekday: true })}</span></span>
                     </div>
                   </div>
                 {/each}
@@ -442,7 +441,7 @@
     transition: color var(--dur-hover) var(--ease-hover);
   }
   .proj-toggle:hover { color: var(--text); }
-  .section-count { font-weight: 400; margin-left: 4px; opacity: .8; font-variant-numeric: tabular-nums; }
+  .section-count { font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; }
   /* Pinned/overdue are signalled through color alone here, matching every
      other view — no ★/⚠ glyphs. */
 

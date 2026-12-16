@@ -176,7 +176,7 @@
 {#if loaded && (active || suggested.length || rest.length)}
   <!-- The day's three places in one card: committed, then this pick, then free. -->
   <div class="meter">
-    <div class="mt"><b>Today’s three</b><span>{allDone ? 'All done for today' : `${lockedN + picks.length} of ${MAX} picked`}</span></div>
+    <div class="mt"><b>Today's three</b><span>{allDone ? 'All done for today' : `${lockedN + picks.length} of ${MAX} picked`}</span></div>
     <div class="bars" aria-hidden="true">
       {#each Array(MAX) as _, i}<i class:on={i < doneN && active} class:full={i < lockedN} class:pend={i >= lockedN && i < lockedN + picks.length}></i>{/each}
     </div>

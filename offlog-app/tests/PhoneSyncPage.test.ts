@@ -220,7 +220,7 @@ describe('phone Sync page', () => {
     expect(getByText(/^Synced .*Your changes are kept here and sync by themselves when this device and Office PC are on the same Wi-Fi\.$/)).toBeTruthy();
     expect(container.querySelector('.card.idle')).toBeTruthy();
     await fireEvent.click(getByText('Sync now'));
-    await waitFor(() => expect(get(nav.toast)?.text).toMatch(/isn’t in reach/));
+    await waitFor(() => expect(get(nav.toast)?.text).toMatch(/isn't in reach/));
     expect(showError).not.toHaveBeenCalled();
     expect(m.look).toHaveBeenCalledTimes(1);
   });

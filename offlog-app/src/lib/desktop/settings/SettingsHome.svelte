@@ -17,7 +17,7 @@
 <nav class="settings-nav" aria-label="Settings sections">
   <div class="nav-head">
     <h3 class="nav-title">Settings</h3>
-    <p class="nav-sub">Everything here is saved on this PC.</p>
+    <p class="nav-sub">Everything here is saved on this device.</p>
   </div>
   {#each CATEGORIES as cat (cat.key)}
     <button class="nav-item" class:active={activeCategory === cat.key} class:needs={needsAttention[cat.key]} aria-current={activeCategory === cat.key ? 'page' : undefined} onclick={() => onselect(cat.key)}>
@@ -59,7 +59,7 @@
   .chevron { display: none; flex-shrink: 0; opacity: .5; }
 
   .tile-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .tile-status { font-size: var(--fs-xs); color: var(--faint); font-weight: 400; }
+  .tile-status { font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
   /* Desktop: a home of topic tiles, each with its current state; choosing
      one swaps the whole panel to that topic, with Back to return. */
   @media (min-width: 641px) {

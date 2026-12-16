@@ -74,6 +74,9 @@ jobs:
       - name: Version consistency
         run: npm run version:check
 
+      - name: The tag matches that version
+        run: node scripts/version.js check --tag "$GITHUB_REF_NAME"
+
       - name: Type-check (svelte-check + tsc)
         run: npm run check
 

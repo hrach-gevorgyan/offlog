@@ -65,7 +65,7 @@ describe('phone NewProjectSheet', () => {
     expect(get(projects).map(p => p._id)).toEqual(['project:house', 'project:new']);
   });
 
-  it('copies another project’s statuses, and its open tasks when asked', async () => {
+  it("copies another project's statuses, and its open tasks when asked", async () => {
     const r = setup();
     await fireEvent.input(r.getByLabelText('Project name'), { target: { value: 'Flat' } });
     await fireEvent.click(r.getByText('Default')); // opens the statuses list

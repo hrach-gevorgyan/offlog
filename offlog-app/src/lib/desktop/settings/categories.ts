@@ -15,7 +15,7 @@ export const CATEGORIES: { key: Category; label: string; icon: string; vb?: stri
 
 /** The line under each topic's title. */
 export const CATEGORY_SUB: Record<Category, string> = {
-  appearance: 'How Offlog looks on this PC.',
+  appearance: 'How Offlog looks on this device.',
   notifications: 'When and how Offlog reminds you.',
   sync: 'Keep your devices in step.',
   organize: 'Spaces, tags, fields and archived projects.',

@@ -75,7 +75,7 @@ describe('phone Home', () => {
     expect(container.querySelector('.tile b.late')?.textContent).toBe('3');
     expect(container.querySelector('.appbar small')?.textContent).toBe('4 left');
     expect(getByText('6')).toBeTruthy(); // open count badge
-    expect(container.querySelector('.stat')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('5 finished this past week · busiest: Q4 Sprint');
+    expect(container.querySelector('.stat')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('5 finished in the past 7 days · busiest: Q4 Sprint');
   });
 
   it('the hero opens Today, tiles open their lists, a project row opens the project', async () => {

@@ -36,7 +36,7 @@ export async function createProject(spaceId: string, name: string): Promise<Proj
     columns: [
       { id: `col:${nanoid()}`, name: 'Idea' },
       { id: `col:${nanoid()}`, name: 'Task' },
-      { id: `col:${nanoid()}`, name: 'In Process' },
+      { id: `col:${nanoid()}`, name: 'In Progress' },
       { id: `col:${nanoid()}`, name: 'Completed' },
     ],
     default_view: 'kanban', updated_at: now(), source: currentSource(),

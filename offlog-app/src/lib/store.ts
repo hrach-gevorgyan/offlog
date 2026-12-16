@@ -3,7 +3,7 @@ import type { SpaceDoc, ProjectDoc, TaskDoc } from './types';
 import {
   getSpaces, getProjects, getTasksForProject,
   seedIfEmpty, startSync, subscribe, initIndexes, maybePruneOldLogs, maybePruneOldDeletedTasks,
-  scanConflicts, putSyncHostRecord, syncNow,
+  scanAtStart, putSyncHostRecord, syncNow,
 } from './db';
 import { rescheduleAll, initNotificationListeners, checkPermission } from './notifications';
 import { initTauriSyncDefaults, checkForOtherHosts, watchSyncDataSetAside, initDeviceName, isNativePlatform, isTauri, syncsWithOwnSidecar, getDeviceId, getDeviceName, isSyncEnabled } from '../config';
@@ -120,12 +120,10 @@ export async function init() {
   await initDeviceName();
   announceSyncHost();
   await reload();
+  // Conflicts left from an earlier session show even with sync off or away;
+  // once sync settles it looks again only if something arrived.
+  scanAtStart();
   startSync().catch(() => {});
-  // Not just after the next sync settles (markSynced()/resolveConflict()
-  // already call this) — a session that starts with sync paused, or
-  // genuinely offline, should still surface conflicts left over from a
-  // previous session instead of showing no badge until sync resumes.
-  scanConflicts().catch(() => {});
   watchForHost().catch(() => {});
   watchLan();
   offerLan().catch(() => {});

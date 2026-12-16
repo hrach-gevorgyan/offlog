@@ -731,7 +731,7 @@ describe('SettingsPanel home', () => {
     (projectsStore as unknown as { set: (v: unknown[]) => void }).set([{ _id: 'project:a' }]);
     appLock.on = true;
     const { container, getByText } = render(SettingsPanel);
-    getByText('Everything here is saved on this PC.');
+    getByText('Everything here is saved on this device.');
     expect(container.querySelector('.detail-title')).toBeNull();
     expect(status(container, 'Organize')).toBe('2 spaces · 1 project');
     expect(status(container, 'App lock')).toBe('On');

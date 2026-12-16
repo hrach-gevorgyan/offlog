@@ -16,7 +16,7 @@ export interface PrivacyPoint { icon: keyof typeof ICON; title: string; text: st
 
 export const PRIVATE: PrivacyPoint[] = [
   { icon: 'shield', title: 'Nothing is collected', text: 'No account, no analytics, no crash reports, no ads.' },
-  { icon: 'device', title: 'Your tasks stay on your devices', text: 'In the app’s own storage. Automatic backups stay on the device too.' },
+  { icon: 'device', title: 'Your tasks stay on your devices', text: "In the app's own storage. Automatic backups stay on the device too." },
   { icon: 'sync', title: 'Sync goes only where you say', text: 'To your own computer, end-to-end encrypted, or to your own server. Never to us, never to a cloud.' },
   { icon: 'bell', title: 'Notifications are set on the device', text: 'The system shows them; nothing goes through a server.' },
   { icon: 'offline', title: 'Works without the internet', text: 'Everything works offline; the internet is never needed.' },
@@ -24,8 +24,8 @@ export const PRIVATE: PrivacyPoint[] = [
 ];
 
 export const LIMITS: PrivacyPoint[] = [
-  { icon: 'wifi', title: 'Sync is made for your home Wi-Fi', text: 'With your computer, the tasks themselves are encrypted end to end; with your own server they aren’t. The connection isn’t encrypted, though, so someone watching your Wi-Fi can see the sync password and which items change when. The pairing code is short, and the sync server is open to your Wi-Fi behind that one password, which the PC stores as plain text. Pair and sync only on a network you trust.' },
-  { icon: 'lock', title: 'Tasks aren’t encrypted on the device', text: 'App lock hides the app; it doesn’t encrypt it. Your phone’s or PC’s own disk encryption protects the data.' },
+  { icon: 'wifi', title: 'Sync is made for your home Wi-Fi', text: "With your computer, the tasks themselves are encrypted end to end; with your own server they aren't. The connection isn't encrypted, though, so someone watching your Wi-Fi can see the sync password and which items change when. The pairing code is short, and the sync server is open to your Wi-Fi behind that one password, which the PC stores as plain text. Pair and sync only on a network you trust." },
+  { icon: 'lock', title: "Tasks aren't encrypted on the device", text: "App lock hides the app; it doesn't encrypt it. Your phone's or PC's own disk encryption protects the data." },
   { icon: 'backup', title: 'Backups are up to you', text: 'There is no cloud copy, and an exported backup is a plain file. Export now and then, and keep the file private.' },
   { icon: 'globe', title: 'The Windows app checks for updates', text: 'It asks GitHub whether a newer version exists, which shows GitHub your IP address. You can turn it off in Settings → Advanced.' },
   { icon: 'person', title: 'No independent security review', text: 'Offlog is made and checked by one person.' },

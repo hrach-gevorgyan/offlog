@@ -66,7 +66,6 @@
      it a raised grey rather than a near-white slab. */
   --inverse-surface: #2b313d;
   --on-inverse: #f3f4f6;
-  --inverse-accent: #a9b0f0;
   --on-accent: #ffffff; /* text/icon color for anything sitting on --accent — see body.dark override */
   /* Fixed (not overridden in body.dark) — --success is bright in BOTH
      themes, unlike --accent/--overdue-ink/--faint which swap light↔dark
@@ -214,11 +213,10 @@ body.dark {
   --hero: var(--hero-base);
   --inverse-surface: #353b49;
   --on-inverse: #f3f4f6;
-  --inverse-accent: #a9b0f0;
   --on-accent: #181a20; /* dark accent is light, so its text is dark: white on it reads only 2.98:1 */
   --danger: #e77f7c;
   --prio-medium: #f0c25f;
-  --prio-high: #e35868;
+  --prio-high: #ec7483; /* small text on a card: 4.5:1 or more */
   --success: #74d791;
   --success-ink: color-mix(in srgb, var(--success) 50%, var(--text));
   --switch-off: color-mix(in srgb, var(--border-strong) 60%, var(--text));
@@ -295,18 +293,12 @@ body.statusbar-hero .status-bar-fill { box-shadow: 0 1px 0 var(--statusbar-fill)
    --statusbar-fill comment describes.
 
    RULE for new components: if the element's rest background is transparent,
-   hover is var(--hover) and pressed is var(--press). If it must carry an
-   opaque rest fill, use the --hover-on-* token naming the ground it sits on.
+   hover is var(--hover) and pressed is var(--press).
    Never nest a neutral layer inside a neutral layer -- 8% over 8% composites
    to ~15% and reads as pressed. */
 body {
   --hover: color-mix(in srgb, var(--text) var(--state-hover), transparent);
   --press: color-mix(in srgb, var(--text) var(--state-press), transparent);
-
-  /* Opaque forms, for controls that must keep a solid rest fill. `background`
-     is a single layer, so those cannot take a translucent tint on top. */
-  --hover-on-surface: color-mix(in srgb, var(--text) var(--state-hover), var(--surface));
-  --hover-on-col:     color-mix(in srgb, var(--text) var(--state-hover), var(--col-bg));
 
   /* An unticked check circle/box: 3:1 against the card is the floor for a
      control boundary (WCAG 1.4.11); --faint at 60% fell short in both themes. */

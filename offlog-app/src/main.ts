@@ -4,6 +4,7 @@ import App from './App.svelte'
 import { showError } from './lib/store'
 import { isResizeNotice } from './lib/utils'
 import { isTauri } from './config'
+import { connectionLost } from './lib/app/connectionLost'
 
 const app = mount(App, {
   target: document.getElementById('app')!,
@@ -27,6 +28,7 @@ function logToDesktopFile(message: string) {
 // nothing) with no signal to the user. Surface it as the existing error
 // toast instead of leaving the UI in an unexplained broken state.
 window.addEventListener('unhandledrejection', (e) => {
+  if (connectionLost(e.reason)) { console.warn('Connection lost during sync'); return; }
   console.error('Unhandled rejection:', e.reason);
   logToDesktopFile(`Unhandled rejection: ${e.reason instanceof Error ? (e.reason.stack ?? e.reason.message) : String(e.reason)}`);
   showError('Something went wrong. Please try again.');

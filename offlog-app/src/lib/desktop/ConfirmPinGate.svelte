@@ -6,6 +6,7 @@
   // without mounting the whole settings panel.
   import { onMount, tick } from 'svelte';
   import { verifyAppLockPin } from '../../config';
+  import { pauseLeft, recordMiss, clearMisses, WAIT } from '../lockThrottle';
 
   interface Props {
     message: string;
@@ -32,16 +33,18 @@
 
   async function submit() {
     if (busy || !pin) return;
+    if (pauseLeft()) { error = WAIT; return; }
     busy = true;
     const ok = await verifyAppLockPin(pin);
     busy = false;
     if (!ok) {
-      error = 'Current PIN is incorrect.';
+      error = recordMiss() ? WAIT : "That isn't your PIN.";
       pin = '';
       await tick();
       inputEl?.focus();
       return;
     }
+    clearMisses();
     onverified?.();
   }
 
