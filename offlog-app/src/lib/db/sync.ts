@@ -494,7 +494,11 @@ export async function startSync(): Promise<void> {
   // creates a nonsense local database instead of failing loudly. Stay 'idle';
   // Settings' Sync tab renders "Not connected to another device yet" for this.
   if (!getSyncUrl()) { syncState.status = 'idle'; notify(); return; }
+  // Until the first answer it is trying, not "Up to date": the last sync
+  // time with idle read as in step, on another Wi-Fi too. Already known to be
+  // away, it stays offline.
   if (!navigator.onLine) { syncState.status = 'offline'; notify(); }
+  else if (!syncState.unreachable) { syncState.status = 'syncing'; notify(); }
   const remoteDb = await remoteOrMarkError();
   if (gen !== _syncGen) return;
   _syncHandler = attachSyncHandlers(db.sync(remoteDb, LIVE));

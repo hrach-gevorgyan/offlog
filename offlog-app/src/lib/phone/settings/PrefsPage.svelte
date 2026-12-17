@@ -670,7 +670,7 @@
       {#if canShare}<button class="rbtn" onclick={shareRecoveryCode}>{@html I.share}Share</button>{/if}
     </div>
     <div class="rfill"></div>
-    <p class="rfine">It won't be shown again.</p>
+    <p class="rfine">It won't be shown again. Copied text can show in Android's clipboard preview and be read by other apps, so paste it where it belongs straight away.</p>
     <button class="p-go" onclick={finishRecovery}>I've saved it</button>
   </div>
 {/if}

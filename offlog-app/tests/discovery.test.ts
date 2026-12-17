@@ -150,12 +150,30 @@ describe('pairWithHost', () => {
     const payload = { port: 25984, user: 'offlog', password: 'pw', uuid: 'test-uuid', key: 'a2V5LWE=' };
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aes, new TextEncoder().encode(JSON.stringify(payload))));
     const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ iv: b64(iv), ciphertext: b64(ct) }) }));
+    // The PC answers /prove for the address it was reached at (pairing.rs).
+    const pc = (knownAs: string) => vi.fn(async (url: string, init: RequestInit) => url.endsWith('/prove')
+      ? { ok: true, json: async () => ({ proof: await hostProof(payload.key, JSON.parse(String(init.body)).nonce, knownAs) }) }
+      : { ok: true, json: async () => ({ iv: b64(iv), ciphertext: b64(ct) }) });
+    vi.stubGlobal('fetch', pc(`${host.address}:25984`));
 
     await pairWithHost(host, FIXTURE.code);
 
     expect(setSyncKey).toHaveBeenCalledWith('a2V5LWE=');
     expect(setSyncUrl).toHaveBeenCalledWith(`http://${host.address}:25984/offlog-e-e153e859bc5ce847`);
+
+    // Something on the Wi-Fi relaying to the real PC: the PC signs for its own
+    // address, not the one the phone reached, and nothing is saved.
+    setSyncKey.mockClear(); setSyncUrl.mockClear(); setSyncCredentials.mockClear();
+    vi.stubGlobal('fetch', pc('192.168.1.99:25984'));
+    await expect(pairWithHost(host, FIXTURE.code)).rejects.toThrow(/Could not confirm this is your computer/);
+    expect(setSyncCredentials).not.toHaveBeenCalled();
+    expect(setSyncUrl).not.toHaveBeenCalled();
+  });
+
+  it('an address outside the home network is not paired with', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    await expect(pairWithHost({ ...host, address: '203.0.113.9' }, FIXTURE.code)).rejects.toThrow(/not on your home network/);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('rejects with the same "incorrect code" message when the code is wrong, not a raw decrypt error', async () => {

@@ -30,3 +30,23 @@ describe('Sync now', () => {
     }, 10_000);
   }
 });
+
+// On another Wi-Fi the phone said "Up to date" before reaching the computer:
+// the status stayed idle until the first answer.
+describe('starting sync', () => {
+  it('says it is syncing until the computer answers', async () => {
+    const { startSync, syncState } = await import('../src/lib/db');
+    const { setSyncEnabled } = await import('../src/config');
+    const srv = createServer(s => { s.on('error', () => {}); });
+    await new Promise<void>(r => srv.listen(0, () => r()));
+    localStorage.setItem('offlog_sync_url', `http://127.0.0.1:${(srv.address() as { port: number }).port}/offlog`);
+    setSyncEnabled(true);
+    syncState.status = 'idle'; syncState.unreachable = false;
+    startSync().catch(() => {});
+    await new Promise(r => setTimeout(r, 300));
+    expect(syncState.status).toBe('syncing');
+    cancelSync();
+    srv.close();
+    localStorage.removeItem('offlog_sync_url');
+  }, 10_000);
+});

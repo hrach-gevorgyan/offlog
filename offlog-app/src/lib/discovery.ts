@@ -189,6 +189,7 @@ class HostUnreachableError extends Error {}
 // code.
 export async function pairWithHost(host: DiscoveredHost, code: string, timeoutMs?: number): Promise<void> {
   if (!host.pairingPort) throw new Error('This computer is running an older version of the Offlog desktop app — update it and try again.');
+  if (!isLocalAddress(host.address) && host.address !== '127.0.0.1') throw new Error('Could not pair: that address is not on your home network.');
   if (!(await allowLan())) throw new Error(LAN_REFUSED);
   const trimmedCode = normalizePairingCode(code);
   const nonce = crypto.getRandomValues(new Uint8Array(16));
@@ -239,6 +240,13 @@ export async function pairWithHost(host: DiscoveredHost, code: string, timeoutMs
     throw new Error('Incorrect or expired code.');
   }
   const data = JSON.parse(new TextDecoder().decode(plaintext)) as PairResponse;
+  // Before anything is saved: the computer at this address must hold the key
+  // it just sent. Something on the Wi-Fi relaying the pairing to the real PC
+  // can't pass this, since the PC signs for the address it was reached at,
+  // and would otherwise receive this phone's sync password from now on.
+  if (data.key && !(await isPairedHost(host.address, host.pairingPort, data.port, data.key))) {
+    throw new Error('Could not confirm this is your computer. Check that this phone is on the same Wi-Fi as it, then try again.');
+  }
   // A freshly-installed device's own default seed (space:unsorted/personal/
   // work, project:draft — fixed ids, not per-install-random) collides with
   // the PC's independently-seeded copies the moment sync starts, producing a
@@ -292,8 +300,7 @@ interface HostResolveResult {
 // computer that shows it holds this phone's sync key (pairing.rs host_proof):
 // anyone can announce the paired PC's uuid. A phone paired before the key
 // existed, or a PC too old to answer, stays where it is; pairing again fixes both.
-async function isPairedHost(address: string, pairingPort: number, port: number): Promise<boolean> {
-  const key = getSyncKey();
+async function isPairedHost(address: string, pairingPort: number, port: number, key = getSyncKey()): Promise<boolean> {
   if (!key || !pairingPort) return false;
   const nonce = toBase64(crypto.getRandomValues(new Uint8Array(16)));
   try {

@@ -49,6 +49,7 @@
         </p>
         <div class="recovery-code">{code}</div>
         <button class="export-btn recovery-copy-btn" onclick={copyRecoveryCode}>{copied ? 'Copied' : 'Copy'}</button>
+        <p class="setting-hint">Copied text can be read by other apps and stays in Windows' clipboard history, so paste it where it belongs straight away.</p>
         <label class="recovery-ack-row">
           <input type="checkbox" bind:checked={savedAck} />
           I've saved this code somewhere safe

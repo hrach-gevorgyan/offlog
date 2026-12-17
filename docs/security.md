@@ -92,6 +92,13 @@ attacked offline, and a correct guess gives the sync key as well as the
 password. At 10 characters that is out of reach, but a code read off your
 screen by someone behind you is as good as yours.
 
+**At pairing, before anything is saved**, the phone asks the same proof
+question (below) with the key it was just sent. Something on the Wi-Fi that
+relays a pairing to your real PC would otherwise receive this phone's sync
+password from then on; it fails the question, because the PC signs for the
+address it was reached at. Only home-network addresses (and Tailscale's) are
+paired with.
+
 **When the PC's address changes**, the phone looks for it on the network by
 its server id, which is announced to everyone, so a match proves nothing.
 Before sending its sync password there, the phone sends a random number and
@@ -205,8 +212,10 @@ waking.
   turning it on needs one successful scan.
 - **A recovery code is shown once**, as `XXXXX-XXXXX` (no `0`/`O` or
   `1`/`I`/`L`). Only its salted hash is kept; "Forgot PIN" requires it.
-  Copy puts it on the clipboard; on the phone, Share hands it to an app you
-  pick. It can't be shown again.
+  Copy puts it on the clipboard, where other apps, Android's clipboard
+  preview and Windows' clipboard history can see it, and both apps say so;
+  the clipboard plugin can't mark it secret. On the phone, Share hands it to
+  an app you pick. It can't be shown again.
 - **Without the recovery code there's no way in**, and the app says so.
   With no server to prove identity to, a "confirm and wipe" button would
   be a lock anyone can pick.
