@@ -2,9 +2,9 @@ import { getDefaultReminderTime, setDefaultReminderTime, getWeekStartsMonday, se
 import { getThemeMode, setThemeMode, getHighContrast, setHighContrast, getReduceMotion, setReduceMotion, getReduceTransparency, setReduceTransparency, type ThemeMode } from '../../theme';
 import { rescheduleAll } from '../../notifications';
 
-// The Appearance and Notifications tabs' settings. Each applies and persists
-// the moment it changes; Settings' home tiles read the same values.
-// Methods are arrow fields: the tabs receive them as plain callbacks.
+// The Appearance and Notifications settings on both shells. Each applies and
+// persists the moment it changes; the PC's home tiles read the same values.
+// Methods are arrow fields: the pages receive them as plain callbacks.
 export class DisplayPrefs {
   // ── Appearance ──
   // Three-way Light/Dark/System, not a boolean toggle — System is the

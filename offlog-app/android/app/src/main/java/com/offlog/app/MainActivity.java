@@ -37,6 +37,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CameraPermissionPlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(FocusCardPlugin.class);
+        registerPlugin(HapticsPlugin.class);
         // Android closed the app in the background and is bringing it back, with
         // its first intent again: that share or widget tap is done with, and
         // the page puts back what was open (phone/reopen.ts).

@@ -16,6 +16,7 @@
   import TaskMenu from './TaskMenu.svelte';
   import { collapseIn, collapseOut } from '../motion';
   import { leaves, returns } from './rowMotion';
+  import { Grows } from '../shared/grows.svelte';
 
   interface Props {
     // today: a tab root (also pushed from Home's hero); late/pinned: pushed from Home's tiles.
@@ -24,6 +25,7 @@
   }
 
   let { kind, root = false }: Props = $props();
+  const long = new Grows();
 
   type Row = TaskDoc & { project_name?: string };
   let sections = $state.raw<{ label: string; date?: string; tasks: Row[] }[]>([]);
@@ -121,7 +123,7 @@
     <!-- Its last task finishing takes the heading along with the row. -->
     <div out:collapseOut={{ on: true }}><div class="p-sec" role="heading" aria-level="2">{s.label} <span class="p-n">{s.tasks.length}</span></div></div>
   {/if}
-  {#each s.tasks as t (t._id)}
+  {#each long.of(s.tasks) as t (t._id)}
     <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={s.date ?? null} menu onopen={() => actions.openTask(t)} onchanged={load} onmenu={() => openMenu(t)} /></div>
   {:else}
     {#if loaded}
@@ -130,6 +132,7 @@
       </Empty>
     {/if}
   {/each}
+  {#if long.more(s.tasks)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
 {/each}
 
 <!-- Overdue's bulk actions; {#key} bumped on every open (Sheet rule). -->

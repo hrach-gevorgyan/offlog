@@ -1,14 +1,23 @@
 import { get } from 'svelte/store';
 import db, { importJSON, analyzeImport, exportProjectDocs, exportTasksCSV, getStorageBreakdown, type StorageBreakdown, type ImportedDoc } from '../../db';
 import { isAutoBackupEnabled, setAutoBackupEnabled, getLastAutoBackupAt, getAutoBackupUsage, listAutoBackups, readAutoBackup, type AutoBackupFile } from '../../autoBackup';
-import { downloadBlob, formatStorageEstimate, parseBackup, restoreSummary, backupFileName, pickBackupFile } from '../../shared/settingsHelpers';
+import { downloadBlob, formatStorageEstimate, parseBackup, restoreSummary, backupFileName, pickBackupFile } from '../settingsHelpers';
 import { showError, projects } from '../../store';
 import { fmtLastSynced, localDateStr } from '../../utils';
 
-// The Backup & restore tab: storage figures, backing up, and the guided
-// restore (ImportPreviewModal shows its preview). Methods are arrow fields:
-// the tab receives them as plain callbacks.
+// Backup & restore on both shells: storage figures, backing up, and the
+// guided restore (the PC's ImportPreviewModal or the phone's sheet shows its
+// preview). Methods are arrow fields: the pages receive them as plain
+// callbacks.
 export class BackupSettings {
+  private onRestored?: (summary: string) => void;
+  /** onRestored: a restore finished; the phone also says so in a toast. */
+  constructor(opts: { onRestored?: (summary: string) => void } = {}) {
+    this.onRestored = opts.onRestored;
+    listAutoBackups().then(l => (this.autoBackups = l), () => {});
+  }
+
+
   breakdown = $state.raw<StorageBreakdown | null>(null);
   // Kept backups are not in navigator.storage's estimate -- they live outside
   // IndexedDB -- so without this the storage section can call the data "tiny"
@@ -35,6 +44,8 @@ export class BackupSettings {
   // relative to typical quotas — so the default state stays a plain, quiet
   // fact rather than a constant nag.
   storageInfo = $state('');
+  // The phone's "Storage used" figure.
+  storageUsed = $state('');
   storagePercent = $state(0);
   storageAvailable = $state(true);
   loadStorage = async () => {
@@ -45,6 +56,7 @@ export class BackupSettings {
       if (navigator.storage?.estimate) {
         const { usage = 0, quota = 0 } = await navigator.storage.estimate();
         ({ info: this.storageInfo, percent: this.storagePercent } = formatStorageEstimate(usage, quota));
+        this.storageUsed = `${(usage / 1048576).toFixed(1)} MB`;
         this.storageAvailable = true;
       } else { this.storageInfo = 'Not available'; this.storageAvailable = false; }
     } catch {
@@ -107,16 +119,20 @@ export class BackupSettings {
   // this flag, "Choose backup file" stayed clickable underneath while that
   // import was still running, letting a second one start concurrently.
   importBusy = $state(false);
-  confirmImport = async () => {
-    if (!this.pendingImportDocs) return;
+  // close takes the preview away. The phone passes its sheet's close, which
+  // plays the exit and clears the preview through cancelImport afterwards,
+  // so the docs are taken first.
+  confirmImport = async (close: () => void = this.cancelImport) => {
     const docs = this.pendingImportDocs;
-    this.pendingImportDocs = null; this.importPreview = null; this.importFileName = ''; this.importFileModified = '';
+    if (!docs) return;
+    close();
     this.importBusy = true;
     clearTimeout(this.importStatusTimer);
     try {
       this.importStatus = 'Restoring…';
       const { ok, skipped } = await importJSON(docs);
       this.importStatus = restoreSummary(ok, skipped);
+      this.onRestored?.(this.importStatus);
     } catch {
       this.importStatus = 'Could not restore. Please try again.';
       showError('Could not restore. Please try again.');
@@ -138,7 +154,9 @@ export class BackupSettings {
 
   backupScope = $state(''); // '' = everything
   // One export at a time: a second click while the save dialog or a large
-  // backup is still being prepared would write the file twice.
+  // backup is still being prepared would write the file twice, and on the
+  // phone backup and CSV share one cache folder that each share empties
+  // first, so a second tap would delete the file being shared.
   private exportBusy = false;
   // Where the last file went; it stays until the next one.
   backupStatus = $state('');
@@ -176,7 +194,4 @@ export class BackupSettings {
     }
   };
 
-  constructor() {
-    listAutoBackups().then(l => (this.autoBackups = l), () => {});
-  }
 }

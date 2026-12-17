@@ -5,7 +5,7 @@
   import { updateTask, duplicateTask, archiveTask, unarchiveTask, deleteTask, computeDropPosition, positionFor } from '../../db';
   import type { Slot } from '../../db';
   import { reloadTasks, showError } from '../../store';
-  import { hapticToggle } from '../../haptics';
+  import { haptic } from '../../haptics';
   import { showToast } from '../nav';
   import { shortTitle } from '../../undoToast';
   import { moveSnapshot } from '../../completion';
@@ -62,7 +62,7 @@
   // Undo values are captured before the write; the props update after it.
   function pin() {
     const { _id, pinned } = task;
-    run(async () => { await updateTask(_id, { pinned: !pinned }); hapticToggle(); },
+    run(async () => { await updateTask(_id, { pinned: !pinned }); haptic(pinned ? 'off' : 'on'); },
       'Could not update this task. Please try again.', pinned ? 'Unpinned' : 'Pinned', () => restore([[_id, { pinned: !!pinned }]]));
   }
   const step = (slot: Slot<TaskDoc>) => run(async () => updateTask(task._id, { position: await positionFor(slot) }), 'Could not move this task. Please try again.');

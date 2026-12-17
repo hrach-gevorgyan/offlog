@@ -8,13 +8,13 @@ vi.mock('../src/lib/store', async () => {
   const { writable: w } = await import('svelte/store');
   return { showError: vi.fn(), reloadTasks: vi.fn(), projects: w([]), spaces: w([]) };
 });
-vi.mock('../src/lib/haptics', () => ({ hapticToggle: vi.fn(), hapticDragStart: vi.fn() }));
+vi.mock('../src/lib/haptics', () => ({ haptic: vi.fn(), hapticFailed: vi.fn() }));
 
 import TaskCard from '../src/lib/phone/TaskCard.svelte';
 import { toast } from '../src/lib/phone/nav';
 import { get } from 'svelte/store';
 import { projects, showError } from '../src/lib/store';
-import { hapticToggle, hapticDragStart } from '../src/lib/haptics';
+import { haptic } from '../src/lib/haptics';
 import { localDateStr } from '../src/lib/utils';
 import type { Writable } from 'svelte/store';
 
@@ -34,8 +34,7 @@ describe('phone TaskCard', () => {
     updateTask.mockReset().mockResolvedValue(undefined);
     (projects as Writable<ProjectDoc[]>).set([project]);
     vi.mocked(showError).mockClear();
-    vi.mocked(hapticToggle).mockClear();
-    vi.mocked(hapticDragStart).mockClear();
+    vi.mocked(haptic).mockClear();
     toast.set(null);
   });
 
@@ -84,10 +83,10 @@ describe('phone TaskCard', () => {
     expect(r.queryByText(/overdue/)).toBeNull();
   });
 
-  it('finishing gives the same haptic tick as the project list', async () => {
+  it('finishing gives the "done" click, as the project list does', async () => {
     const { getByLabelText } = render(TaskCard, { task: task() });
     await fireEvent.click(getByLabelText('Finish: Order tiles'));
-    await waitFor(() => expect(hapticToggle).toHaveBeenCalled());
+    await waitFor(() => expect(haptic).toHaveBeenCalledWith('confirm'));
   });
 
   it('un-finishing offers Undo too', async () => {
@@ -128,7 +127,7 @@ describe('phone TaskCard', () => {
       await fireEvent.pointerDown(body, { clientX: 5, clientY: 5 });
       vi.advanceTimersByTime(500);
       expect(menu).toHaveBeenCalledTimes(1);
-      expect(hapticDragStart).toHaveBeenCalled();
+      expect(haptic).toHaveBeenCalledWith('hold');
       await fireEvent.pointerUp(body);
       await fireEvent.click(body);
       expect(open).not.toHaveBeenCalled();

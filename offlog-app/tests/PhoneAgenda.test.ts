@@ -27,6 +27,7 @@ import type { SpaceDoc } from '../src/lib/types';
 import { setCalendarDots } from '../src/config';
 import { localDateStr } from '../src/lib/utils';
 import { get, type Writable } from 'svelte/store';
+import { stubScrolling } from './scrollEnd';
 
 const project = {
   _id: 'project:p', type: 'project', space_id: 'space:s', name: 'House', position: 0, default_view: 'kanban',
@@ -290,5 +291,30 @@ describe('phone Agenda', () => {
     getAllTasksDue.mockRejectedValue(new Error('boom'));
     render(AgendaScreen);
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not load the agenda. Please try again.'));
+  });
+});
+
+describe('phone Agenda, a long list', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('draws 60 cards across its groups and more as the end comes into view; headings count every task', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 15, 12, 0));
+    localStorage.clear();
+    stack.set([{ k: 'agenda' }]);
+    const scroll = stubScrolling();
+    getAllTasksDue.mockReset().mockResolvedValue([
+      ...Array.from({ length: 50 }, (_, i) => task(`task:T${i}`, day(1))),
+      ...Array.from({ length: 100 }, (_, i) => task(`task:F${i}`, day(40 + (i % 20)))),
+    ]);
+    const { findByText, container } = render(AgendaScreen);
+    await findByText('T0');
+    const heads = () => [...container.querySelectorAll('.p-sec')].map(h => h.textContent?.replace(/\s+/g, ' ').trim());
+    const cards = () => container.querySelectorAll('.card').length;
+    expect([cards(), heads()]).toEqual([60, ['Tomorrow 50', 'Later 100']]);
+    scroll.reachEnd();
+    expect(cards()).toBe(120);
+    scroll.reachEnd();
+    expect([cards(), scroll.ends]).toEqual([150, 0]);
   });
 });

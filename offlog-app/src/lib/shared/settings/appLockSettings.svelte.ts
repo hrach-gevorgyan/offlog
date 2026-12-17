@@ -1,11 +1,11 @@
-import { isAppLockEnabled, setAppLockPin, clearAppLockPin, getAppLockTimeoutMinutes, setAppLockTimeoutMinutes, getAppLockHint, isAppLockBiometricEnabled, setAppLockBiometricEnabled, syncPrivacyScreen, isPrivacyScreenEnabled, setPrivacyScreenEnabled } from '../../../config';
-import { newPinError } from '../../shared/settingsHelpers';
+import { isAppLockEnabled, setAppLockPin, clearAppLockPin, getAppLockTimeoutMinutes, setAppLockTimeoutMinutes, getAppLockHint, isAppLockBiometricEnabled, setAppLockBiometricEnabled, syncPrivacyScreen, isPrivacyScreenEnabled, setPrivacyScreenEnabled, APP_LOCK_CHANGED } from '../../../config';
+import { newPinError } from '../settingsHelpers';
 
-// The App lock tab. Immediate-write buttons (like "Reset test data"/"Check
-// for updates"), not buffered behind the footer button — PIN entry has its
-// own inline validation/error state that doesn't fit the generic "collect
-// every field, write them all on Save" flow. Methods are arrow fields: the
-// tab receives them as plain callbacks.
+// The App lock settings on both shells. Each control writes at once, not
+// buffered behind the PC's footer button — PIN entry has its own inline
+// validation/error state that doesn't fit the generic "collect every field,
+// write them all on Save" flow. Methods are arrow fields: the pages receive
+// them as plain callbacks.
 export class AppLockSettings {
   enabled = $state.raw(isAppLockEnabled());
   private timeout = getAppLockTimeoutMinutes();
@@ -16,14 +16,26 @@ export class AppLockSettings {
   pinHint = $state('');
   pinError = $state('');
   pinSaving = $state(false);
-  // Shown once by RecoveryCodeModal, right after setAppLockPin() makes one.
+  // Shown once, right after setAppLockPin() makes one: the plaintext code is
+  // never stored. The shell clears it once the person says it is saved.
   recoveryCode = $state<string | null>(null);
+  private onRecoveryCode?: () => void;
+
+  /** onRecoveryCode: a new code is about to show (the phone arms its Back guard). */
+  constructor(opts: { onRecoveryCode?: () => void } = {}) {
+    this.onRecoveryCode = opts.onRecoveryCode;
+  }
 
   /** The lock screen's "Forgot PIN?" clears the PIN, and the switches with it, while this page may be open. */
   refresh = () => {
     this.enabled = isAppLockEnabled();
     this.biometricEnabled = isAppLockBiometricEnabled();
     this.privacyScreenEnabled = isPrivacyScreenEnabled();
+  };
+  /** For onMount: follows APP_LOCK_CHANGED until the returned cleanup runs. */
+  listen = () => {
+    window.addEventListener(APP_LOCK_CHANGED, this.refresh);
+    return () => window.removeEventListener(APP_LOCK_CHANGED, this.refresh);
   };
 
   // Its own control, deliberately not tied to isAppLockEnabled() (see
@@ -113,7 +125,7 @@ export class AppLockSettings {
       this.enabled = true;
       this.showPinForm = false;
       syncPrivacyScreen();
-      if (result.recoveryCode) this.recoveryCode = result.recoveryCode;
+      if (result.recoveryCode) { this.recoveryCode = result.recoveryCode; this.onRecoveryCode?.(); }
     } catch {
       this.pinError = 'Could not save PIN. Please try again.';
     } finally {

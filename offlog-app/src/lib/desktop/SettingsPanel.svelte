@@ -16,15 +16,15 @@
   import ImportPreviewModal from './settings/ImportPreviewModal.svelte';
   import RecoveryCodeModal from './settings/RecoveryCodeModal.svelte';
   import { CATEGORIES, CATEGORY_SUB, type Category } from './settings/categories';
-  import { DisplayPrefs } from './settings/displayPrefs.svelte';
-  import { AppLockSettings } from './settings/appLockSettings.svelte';
-  import { SyncStatus } from './settings/syncStatus.svelte';
-  import { BackupSettings } from './settings/backupSettings.svelte';
+  import { DisplayPrefs } from '../shared/settings/displayPrefs.svelte';
+  import { AppLockSettings } from '../shared/settings/appLockSettings.svelte';
+  import { SyncStatus } from '../shared/settings/syncStatus.svelte';
+  import { BackupSettings } from '../shared/settings/backupSettings.svelte';
   import { AdvancedTools } from './settings/advancedTools.svelte';
   import { LazyModal } from './settings/lazyModal.svelte';
   import { subscribe as subscribeDb, startSync, cancelSync } from '../db';
   import { projects as projectsStore, spaces as spacesStore } from '../store';
-  import { getSyncUrl, setSyncUrl, clearPairedHost, getSyncCredentials, setSyncCredentials, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, getPairedHostUuid, syncsWithOwnSidecar, isTauri as isTauriCheck, APP_LOCK_CHANGED } from '../../config';
+  import { getSyncUrl, setSyncUrl, clearPairedHost, getSyncCredentials, setSyncCredentials, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, getPairedHostUuid, syncsWithOwnSidecar, isTauri as isTauriCheck } from '../../config';
   import { fmtLastSynced, fmtTime } from '../utils';
   import { today } from '../today';
   import { confirmAction } from '../confirm';
@@ -35,7 +35,7 @@
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
   import { fade, scale } from 'svelte/transition';
-  import { scrimIn, scrimOut, centredIn, centredOut, viewIn, exitMs } from '../motion';
+  import { scrimIn, scrimOut, centredIn, centredOut, exitMs } from '../motion';
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
   // created by a parent's {#if}. Without the gate below no modal animates,
@@ -170,10 +170,7 @@
   const prefs = new DisplayPrefs();
   const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
   const lock = new AppLockSettings();
-  onMount(() => {
-    window.addEventListener(APP_LOCK_CHANGED, lock.refresh);
-    return () => window.removeEventListener(APP_LOCK_CHANGED, lock.refresh);
-  });
+  onMount(lock.listen);
 
   // ── Sync ────────────────────────────────────────────────────────────────
   let syncUrl = $state.raw(getSyncUrl());
@@ -375,10 +372,7 @@
   // A device paired while the dialog was open shows up in the Sync tab's list.
   watch(() => showConnectModal, () => { if (!showConnectModal) sync.deviceLastSeenLoaded = false; });
   watch(() => [activeCategory, sync.conflictCount, sync.conflictsAttemptedFor, sync.loadingConflicts], () => {
-    if (activeCategory === 'sync' && sync.conflictCount > 0 && sync.conflictCount !== sync.conflictsAttemptedFor && !sync.loadingConflicts) {
-      sync.conflictsAttemptedFor = sync.conflictCount;
-      sync.loadConflicts();
-    }
+    if (activeCategory === 'sync') sync.loadConflictsIfDue();
   });
   watch(() => [activeCategory, sync.deviceLastSeenLoaded], () => { if (activeCategory === 'sync' && !sync.deviceLastSeenLoaded) sync.loadDeviceLastSeen(); });
   let backupScopeOptions = $derived([{ value: '', label: 'Everything' }, ...$projectsStore.map(p => ({ value: p._id!, label: p.name }))]);
@@ -407,8 +401,7 @@
           </div>
 
           <div class="detail-content">
-            {#key activeCategory}
-            <div class="detail-fade" in:fade={viewIn}>
+            <div class="detail-fade">
             {#if activeCategory === 'appearance'}
               <AppearanceSettings
                 themeMode={prefs.themeMode} selectThemeMode={prefs.selectThemeMode} weekStartsMonday={prefs.weekStartsMonday} setWeekStart={prefs.setWeekStart}
@@ -469,7 +462,6 @@
               />
             {/if}
             </div>
-            {/key}
           </div>
         {/if}
       </div>
@@ -498,9 +490,9 @@
      shared look. -->
 <div class="settings-modals">
   <ConnectDeviceModal bind:open={showConnectModal} {isAndroid} {isTauri} onpaired={onPaired} />
-  <ConflictsModal bind:open={showConflictsModal} conflictList={sync.conflictList} loadingConflicts={sync.loadingConflicts} conflictCount={sync.conflictCount} conflictFieldNames={sync.conflictFieldNames} {deviceName} onrefresh={sync.loadConflicts} />
+  <ConflictsModal bind:open={showConflictsModal} conflictList={sync.conflictList} loadingConflicts={sync.loadingConflicts} conflictCount={sync.conflictCount} conflictFieldNames={sync.conflictFieldNames} {deviceName} onrefresh={sync.loadConflicts} onresolve={sync.resolve} />
   <MaintenanceModal bind:open={showMaintenanceModal} onfinished={backup.loadBreakdown} />
-  <ImportPreviewModal preview={backup.importPreview} fileName={backup.importFileName} fileModified={backup.importFileModified} oncancel={backup.cancelImport} onconfirm={backup.confirmImport} />
+  <ImportPreviewModal preview={backup.importPreview} fileName={backup.importFileName} fileModified={backup.importFileModified} oncancel={backup.cancelImport} onconfirm={() => backup.confirmImport()} />
   <RecoveryCodeModal bind:code={lock.recoveryCode} />
 </div>
 
@@ -588,9 +580,9 @@
     flex: 1; overflow-y: auto; padding: 1.25rem 1.4rem;
     display: flex; flex-direction: column;
   }
-  /* Wraps each tab's content so switching tabs fades it in — without it
-     the outer panel resize animates while the content pops instantly.
-     Carries the flex/gap, since this wrapper holds the content. */
+  /* Holds a topic's content and carries its flex/gap. A topic is only ever
+     opened from the home tiles, so no fade of its own would play here: the
+     panel's measured resize is the motion. */
   .detail-fade {
     display: flex; flex-direction: column; gap: 1rem;
   }

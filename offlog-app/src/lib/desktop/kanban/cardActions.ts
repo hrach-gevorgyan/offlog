@@ -7,7 +7,7 @@ import { confirmAction } from '../../confirm';
 import { moveSnapshot } from '../../completion';
 import { openBlockersNote } from '../../shared/blockers';
 import { offerMoveBack } from '../taskUndo';
-import { hapticToggle } from '../../haptics';
+import { haptic } from '../../haptics';
 
 // A Board card's "⋯" actions. Each writes immediately rather than batching
 // into a form save the way CardDetail's fields do — a Board card action takes
@@ -21,7 +21,7 @@ export async function togglePin(task: TaskDoc) {
   try {
     await updateTask(task._id!, { pinned: !task.pinned });
     await refresh();
-    hapticToggle();
+    haptic(task.pinned ? 'off' : 'on');
   } catch {
     showError('Could not update task. Please try again.');
   }

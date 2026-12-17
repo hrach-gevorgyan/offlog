@@ -1,5 +1,6 @@
 <script lang="ts">
   import { watch } from '../watch.svelte';
+  import { haptic } from '../haptics';
   import Empty from './Empty.svelte';
   import { onMount } from 'svelte';
   import type { TaskDoc } from '../types';
@@ -15,6 +16,7 @@
   import { I } from './icons';
   import TopBar from './TopBar.svelte';
   import TaskCard from './TaskCard.svelte';
+  import { Grows } from '../shared/grows.svelte';
 
   // A daily commitment of up to 3 tasks, kept in focusLock.ts. Picking is a
   // two-step choose-then-commit, as on desktop; a committed task stays until
@@ -32,6 +34,7 @@
   let selected = $state.raw<string[]>(mem.selected);
   watch(() => selected, () => { mem.selected = selected; });
   let showAll = $state(false);
+  const long = new Grows();
   let loaded = $state(false);
 
   // One tie-break per task for the life of the screen, so the suggestions
@@ -97,8 +100,8 @@
   }
 
   function toggle(id: string) {
-    if (selected.includes(id)) selected = selected.filter(x => x !== id);
-    else if (selected.length < room) selected = [...selected, id];
+    if (selected.includes(id)) { selected = selected.filter(x => x !== id); haptic('off'); }
+    else if (selected.length < room) { selected = [...selected, id]; haptic('on'); }
   }
 
   async function commit() {
@@ -119,6 +122,7 @@
   async function drop(t: TaskDoc) {
     const prev = lock;
     if (!save(locked.map(x => x._id!).filter(x => x !== t._id))) return;
+    haptic('off');
     showToast('Removed from focus', undoTo(prev));
     await refresh();
   }
@@ -225,7 +229,7 @@
       {#if showAll}
         <div class="p-sec" role="heading" aria-level="2">Other open tasks <span class="p-n">{rest.length}</span></div>
         <div class="rows">
-          {#each rest as t (t._id)}
+          {#each long.of(rest) as t (t._id)}
             {@const on = selected.includes(t._id ?? '')}
             <button class="lrow" class:picked={on} aria-pressed={on} onclick={() => toggle(t._id ?? '')}>
               <span class="t">{t.title}<span class="pj">{t.project_name ?? ''}</span></span>
@@ -233,6 +237,7 @@
             </button>
           {/each}
         </div>
+        {#if long.more(rest)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
       {:else}
         <button class="p-tbtn more" onclick={() => (showAll = true)}>Show all {rest.length + suggested.length} open tasks</button>
       {/if}

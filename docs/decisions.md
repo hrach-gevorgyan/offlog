@@ -36,6 +36,12 @@ CouchDB-protocol server, soft-delete only, positional "done", no F-Droid or iOS,
 
 ## Storage & sync
 
+### Desktop systems host sync; phones and tablets only connect
+Windows, and Linux or macOS if they come, is always the sync server: it runs
+NyxDB beside the app. Android, and iOS if it ever came, is always a client,
+tablets included, whichever layout a tablet shows. A phone never hosts:
+it sleeps, roams between networks and has no fixed address to pair with.
+
 ### Scale work waits for a threshold, not a schedule
 `perfGuard.test.ts` covers 400 tasks across 8 projects (counting
 round-trips), and Settings → Backup & restore shows live counts; optimizing
@@ -477,6 +483,16 @@ hash; it needs the old phone unlocked.
 A hand-rolled bridge event fires before the WebView listens and is lost on
 cold start; `@capacitor/app`'s launch-URL listener already handles that.
 Check for an official plugin before writing bridge Java.
+
+### Haptics use Android's own clicks, not `@capacitor/haptics`
+`@capacitor/haptics` runs the motor for 43-100 ms, which feels like a buzz.
+`HapticsPlugin.java` calls `View.performHapticFeedback` instead: the
+maker-tuned clicks the keyboard and launcher use, following the phone's Touch
+feedback setting. A plain method call, so the cold-start problem above does
+not apply. Each vibration answers the person's own touch, one per action, and
+the moving ones (wheel notches, drag places, a swipe's closing point) are
+what make it feel physical; sync, reminders, typing and plain taps stay
+silent. The kinds are listed in `haptics.ts`.
 
 ---
 

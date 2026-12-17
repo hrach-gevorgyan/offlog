@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { updateProject, updateTask } from '../../db';
 import { projects, reloadTasks, showError } from '../../store';
-import { hapticToggle } from '../../haptics';
+import { haptic } from '../../haptics';
 import { openBlockersNote } from '../../shared/blockers';
 import { showToast } from '../nav';
 import { shortTitle } from '../../undoToast';
@@ -71,7 +71,7 @@ async function writeDone(task: TaskDoc, project: ProjectDoc): Promise<boolean> {
   markLeaving(task._id);
   try {
     await updateTask(task._id, { column_id: target });
-    hapticToggle();
+    haptic(done ? 'off' : 'confirm');
   } catch {
     showError('Could not update this task. Please try again.');
     return false;

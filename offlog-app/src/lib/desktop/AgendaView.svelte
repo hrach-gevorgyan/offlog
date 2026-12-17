@@ -16,7 +16,7 @@
   import CardDetail from './CardDetail.svelte';
   import type { TaskDoc, ProjectDoc } from '../types';
   import { completionSnapshot, finishOnce } from '../completion';
-  import { hapticToggle } from '../haptics';
+  import { haptic } from '../haptics';
   import { offerUndo, shortTitle } from '../undoToast';
   import { movableToToday, moveAllToToday, completable, completeAll, undoBulk, BULK_TEXT, type BulkResult } from '../shared/overdueActions';
 
@@ -225,7 +225,7 @@
       showError('Could not update task. Please try again.');
       return;
     }
-    hapticToggle();
+    haptic('confirm');
     // A refresh failing after the write leaves the change saved: no error.
     await load().catch(() => {});
     await keepFocus(at);

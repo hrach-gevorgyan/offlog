@@ -3,6 +3,7 @@
   // keys step it for keyboard users; tapping an item scrolls it into the middle.
   import { onMount, onDestroy } from 'svelte';
   import { prefersReducedMotion } from '../theme';
+  import { haptic } from '../haptics';
 
   interface Props {
     items: { value: number; label: string }[];
@@ -18,12 +19,19 @@
   let el = $state<HTMLDivElement>()!;
   let index = $derived(Math.max(0, items.findIndex(i => i.value === value)));
 
-  onMount(() => { el.scrollTop = index * ITEM; });
+  // The item in the middle as the wheel turns: each new one is a small tick,
+  // like the notches of a dial. Starts where the wheel opens, so opening is silent.
+  let passed = -1;
+  onMount(() => { passed = index; el.scrollTop = index * ITEM; });
 
   // Read where the wheel came to rest once scrolling pauses; reading on every
   // scroll event would flick the value through each item it passes.
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
-  function onScroll() { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 90); }
+  function onScroll() {
+    const i = Math.round(el.scrollTop / ITEM);
+    if (i !== passed && i >= 0 && i < items.length) { passed = i; haptic('dial'); }
+    clearTimeout(settleTimer); settleTimer = setTimeout(settle, 90);
+  }
   function settle() {
     const i = Math.min(items.length - 1, Math.max(0, Math.round(el.scrollTop / ITEM)));
     if (items[i].value !== value) { value = items[i].value; onchange?.(value); }

@@ -14,12 +14,14 @@ import { updateTodayWidget } from './todayWidget';
 import { startFocusSync } from './focusSync';
 import { startFocusCard } from './focusCard';
 import { noteError } from './diagnostics';
+import { hapticFailed } from './haptics';
 
 export const modalOpen = writable(false);
 export const errorToast = writable<string>('');
 let _errorTimer: ReturnType<typeof setTimeout> | undefined;
 export function showError(msg: string) {
   noteError(msg);
+  hapticFailed();
   clearTimeout(_errorTimer);
   errorToast.set(msg);
   // Four seconds for a short one; a long one stays as long as it takes to

@@ -6,6 +6,7 @@
   import type { TaskDoc } from '../types';
   import { projects, spaces, reloadTasks, showError } from '../store';
   import { createTask, findTasksByTitleInProject, ensureFreshTagColor } from '../db';
+  import { haptic } from '../haptics';
   import { permissionState, requestPermission } from '../notifications';
   import { parseQuickAdd, type ParsedSpan } from '../nlpParse';
   import { lastProject, rememberProject, keyboardHeight, trackKeyboard } from './quickadd/memory';
@@ -283,6 +284,7 @@
         catch (e) { console.warn('tag color assignment failed', e); }
       }
       const doc = await createTask(p._id, p.space_id, col, t, overrides);
+      haptic('confirm');
       rememberProject(p._id);
       // A first reminder is when Android is asked for notifications.
       const perm = get(permissionState);

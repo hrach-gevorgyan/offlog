@@ -371,7 +371,6 @@ start.
 | Internet, Wi-Fi state, network state, Wi-Fi multicast, local network | Find and reach your PC on the Wi-Fi. Android 17 asks about local network access as "Nearby devices". |
 | Notifications, promoted notifications, exact alarms, start after reboot, wake lock | Reminders on time, and Focus on the lock screen if you turn it on |
 | Biometric, fingerprint (older Android) | Optional fingerprint or face unlock for App Lock |
-| Vibration | Haptic feedback |
 | Camera | Asked for only when you tap Scan to pair. Frames are read on the device by the app; no picture is kept or sent. On Android 13 and newer the permission is given back when the app closes. |
 
 ---

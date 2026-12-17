@@ -8,7 +8,7 @@
   import type { TaskDoc } from '../types';
   import { projects, spaces } from '../store';
   import { holdTipOnTap, holdUsed } from './holdTip';
-  import { hapticDragStart } from '../haptics';
+  import { haptic } from '../haptics';
   import { duePill } from './format';
   import { today } from '../today';
   import { I } from './icons';
@@ -81,7 +81,7 @@
     if (!menu) return;
     held = false; sx = e.clientX; sy = e.clientY;
     clearTimeout(timer);
-    timer = setTimeout(() => { held = true; hapticDragStart(); holdUsed(); onmenu?.(task); }, HOLD_MS);
+    timer = setTimeout(() => { held = true; haptic('hold'); holdUsed(); onmenu?.(task); }, HOLD_MS);
   }
   function move(e: PointerEvent) { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) clearTimeout(timer); }
   function cancel() { clearTimeout(timer); }

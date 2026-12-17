@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import { get, type Writable } from 'svelte/store';
 import type { ProjectDoc, TaskDoc } from '../src/lib/types';
@@ -23,12 +23,13 @@ vi.mock('../src/lib/store', async () => {
   const { writable: w } = await import('svelte/store');
   return { showError: vi.fn(), reloadTasks: vi.fn().mockResolvedValue(undefined), modalOpen: w(false), projects: w([]), spaces: w([]) };
 });
-vi.mock('../src/lib/haptics', () => ({ hapticToggle: vi.fn(), hapticDragStart: vi.fn() }));
+vi.mock('../src/lib/haptics', () => ({ haptic: vi.fn(), hapticFailed: vi.fn() }));
 
 import TaskListScreen from '../src/lib/phone/TaskListScreen.svelte';
 import { projects, showError } from '../src/lib/store';
 import { stack, toast } from '../src/lib/phone/nav';
 import { localDateStr } from '../src/lib/utils';
+import { stubScrolling } from './scrollEnd';
 
 const project = {
   _id: 'project:p', type: 'project', space_id: 'space:s', name: 'House', position: 0, default_view: 'kanban',
@@ -269,5 +270,25 @@ describe('phone task lists', () => {
     const body = (await findByText('Now')).closest('button')!;
     await fireEvent.contextMenu(body);
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not load this task. Please try again.'));
+  });
+});
+
+describe('phone task lists, a long one', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('Overdue draws 60 cards and more as the end comes into view; the count and Move all cover every task', async () => {
+    const scroll = stubScrolling();
+    stack.set([{ k: 'today' }, { k: 'late' }]);
+    getAllTasksDue.mockResolvedValue(Array.from({ length: 150 }, (_, i) => task(`task:L${i}`, day(-1 - (i % 30)))));
+    const { findByText, getByRole, container } = render(TaskListScreen, { kind: 'late' });
+    await findByText('150 past their date');
+    const cards = () => container.querySelectorAll('.card').length;
+    expect(cards()).toBe(60);
+    scroll.reachEnd();
+    expect(cards()).toBe(120);
+    scroll.reachEnd();
+    expect([cards(), scroll.ends]).toEqual([150, 0]);
+    await fireEvent.click(getByRole('button', { name: 'Overdue actions' }));
+    expect(getByRole('button', { name: /^Move all to today/ }).textContent).toContain('150');
   });
 });

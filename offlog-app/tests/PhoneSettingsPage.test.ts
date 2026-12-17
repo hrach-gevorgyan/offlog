@@ -493,6 +493,14 @@ describe('phone settings pages', () => {
       await waitFor(() => getByText('Skipped — not confirmed'));
     });
 
+    // As on the PC: Free up space and the clear-outs change the figures.
+    it('a finished run reads the storage figures again', async () => {
+      const { getByText } = await openAndRun();
+      const before = vi.mocked(db.getStorageBreakdown).mock.calls.length;
+      await fireEvent.click(getByText('Skip'));
+      await waitFor(() => expect(vi.mocked(db.getStorageBreakdown).mock.calls.length).toBe(before + 1));
+    });
+
     it('closing the sheet mid-question skips the repair', async () => {
       await openAndRun();
       history.back();
@@ -643,6 +651,22 @@ describe('phone settings pages', () => {
       vi.mocked(getAutoBackupUsage).mockResolvedValueOnce({ count: 7, bytes: 3 * 1048576 });
       const { container } = render(SettingsPage, { page: 'advanced' });
       await waitFor(() => expect([...container.querySelectorAll('.p-sub')].map(e => e.textContent!.replace(/\s+/g, ' ')).join('|')).toMatch(/(^|\|)2 tasks · 7 backups \(3(\.0)? MB\)(\||$)/));
+    });
+
+    // The backup count is read with the breakdown, as on the PC: a failed
+    // read says so instead of blanking the figure, and a change to the data
+    // reads it again.
+    it('Storage used keeps its figure when the backup count cannot be read, and re-reads it on a change', async () => {
+      vi.stubGlobal('navigator', { ...navigator, storage: { estimate: async () => ({ usage: 2 * 1048576, quota: 1e10 }) } });
+      const two = { activeTasks: 2, archivedTasks: 0, deletedTasks: 0, logEntries: 0, attachmentCount: 0, attachmentBytes: 0 } as never;
+      vi.mocked(db.getStorageBreakdown).mockResolvedValueOnce(two).mockResolvedValueOnce(two);
+      vi.mocked(getAutoBackupUsage).mockRejectedValueOnce(new Error('denied'));
+      const { container, findByText } = render(SettingsPage, { page: 'advanced' });
+      expect(await findByText('2.0 MB')).toBeTruthy();
+      expect(showError).toHaveBeenCalledWith('Could not load storage usage. Please try again.');
+      vi.mocked(getAutoBackupUsage).mockResolvedValueOnce({ count: 4, bytes: 1048576 });
+      vi.mocked(db.subscribe).mock.calls.at(-1)![0]({} as never);
+      await waitFor(() => expect(container.textContent!.replace(/\s+/g, ' ')).toMatch(/2 tasks · 4 backups \(1(\.0)? MB\)/));
     });
 
     it('Source code opens the repository in a new tab', async () => {

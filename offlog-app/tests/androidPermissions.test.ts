@@ -7,7 +7,7 @@ import { expect, it } from 'vitest';
 const ALLOWED = [
   'ACCESS_LOCAL_NETWORK', 'ACCESS_NETWORK_STATE', 'ACCESS_WIFI_STATE', 'CAMERA', 'CHANGE_WIFI_MULTICAST_STATE',
   'INTERNET', 'POST_NOTIFICATIONS', 'POST_PROMOTED_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM',
-  'USE_BIOMETRIC', 'VIBRATE', 'WAKE_LOCK',
+  'USE_BIOMETRIC', 'WAKE_LOCK',
 ];
 
 it('the app and its plugins declare exactly the permissions written down', () => {

@@ -7,7 +7,7 @@
   import type { ProjectDoc, TaskDoc } from '../../types';
   import { resolveTagColor, soften } from '../../tagColors';
   import { holdTipOnTap, holdUsed } from '../holdTip';
-  import { hapticDragStart } from '../../haptics';
+  import { haptic } from '../../haptics';
   import { toggleDone, canFinish } from './actions';
   import { duePill, repeatsLabel } from '../format';
   import { today } from '../../today';
@@ -54,7 +54,7 @@
   function down(e: PointerEvent) {
     held = false; sx = e.clientX; sy = e.clientY;
     clearTimeout(timer);
-    timer = setTimeout(() => { held = true; hapticDragStart(); holdUsed(); onmenu?.(task); }, HOLD_MS);
+    timer = setTimeout(() => { held = true; haptic('hold'); holdUsed(); onmenu?.(task); }, HOLD_MS);
   }
   function move(e: PointerEvent) { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) clearTimeout(timer); }
   function cancel() { clearTimeout(timer); }

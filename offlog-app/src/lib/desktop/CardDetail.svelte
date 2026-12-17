@@ -14,7 +14,7 @@
   import { trapFocus } from '../focusTrap';
   import { keepOnLeave } from '../openEdits';
   import { localDateStr, dueDateShort } from '../utils';
-  import { hapticToggle } from '../haptics';
+  import { haptic } from '../haptics';
   import ActionsMenu from './carddetail/ActionsMenu.svelte';
   import StatusPills from './carddetail/StatusPills.svelte';
   import FieldRows from './carddetail/FieldRows.svelte';
@@ -265,7 +265,7 @@
     checklistInput = '';
   }
   function toggleChecklistItem(i: number) {
-    hapticToggle();
+    haptic(checklist[i]?.done ? 'off' : 'on');
     checklist = checklist.map((item, idx) => idx === i ? { ...item, done: !item.done } : item);
   }
   function setChecklist(next: typeof checklist) { checklist = next; }

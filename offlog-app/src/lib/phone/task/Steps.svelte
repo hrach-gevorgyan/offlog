@@ -6,7 +6,7 @@
   import { watch } from '../../watch.svelte';
   import { findDuplicateChecklistItems } from '../../utils';
   import { dropIndex, moveItem, findStep, saveStepEdit, type OpenStep } from '../../shared/stepOrder';
-  import { hapticToggle, hapticDragStart, hapticDragDrop } from '../../haptics';
+  import { haptic } from '../../haptics';
   import { I } from '../icons';
 
   type Step = { text: string; done: boolean };
@@ -23,7 +23,7 @@
   let dupes = $derived(findDuplicateChecklistItems(items));
 
   function toggle(i: number) {
-    hapticToggle();
+    haptic(items[i]?.done ? 'off' : 'on');
     onchange?.(items.map((s, j) => (j === i ? { ...s, done: !s.done } : s)));
   }
   function remove(i: number) { onchange?.(items.filter((_, j) => j !== i)); }
@@ -91,7 +91,7 @@
       commitEdit();
       dragging = i; target = i; dragged = true;
       try { el.setPointerCapture(id); } catch { /* the pointer already left */ }
-      hapticDragStart();
+      haptic('pickup');
     }, HOLD_MS);
   }
   function onMove(e: PointerEvent) {
@@ -100,7 +100,7 @@
       return;
     }
     fingerY = e.clientY;
-    target = dropIndex(rows, items.length, fingerY, dragging);
+    aim(dropIndex(rows, items.length, fingerY, dragging));
     if (!edgeFrame) edgeFrame = requestAnimationFrame(edgeScroll);
   }
   // A finger held near the top or bottom of the screen scrolls the list under
@@ -120,8 +120,13 @@
     const into = fingerY < r.top + EDGE ? fingerY - (r.top + EDGE) : fingerY > r.bottom - EDGE ? fingerY - (r.bottom - EDGE) : 0;
     if (!into) return;
     box.scrollTop += Math.sign(into) * Math.ceil(EDGE_SPEED * Math.min(1, Math.abs(into) / EDGE));
-    target = dropIndex(rows, items.length, fingerY, dragging);
+    aim(dropIndex(rows, items.length, fingerY, dragging));
     edgeFrame = requestAnimationFrame(edgeScroll);
+  }
+  // Each new place the step would land on is felt as a small tick.
+  function aim(next: number) {
+    if (next !== target) haptic('slot');
+    target = next;
   }
   function endDrag() {
     clearTimeout(holdTimer);
@@ -133,7 +138,7 @@
     if (dragging === null) return;
     const from = dragging, to = target ?? from;
     dragging = null; target = null;
-    if (to !== from) { hapticDragDrop(); move(from, to); }
+    if (to !== from) { haptic('drop'); move(from, to); }
   }
   onDestroy(endDrag);
   // The system took the pointer (a call, a gesture): nothing moves.

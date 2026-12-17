@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import type { ProjectDoc, TaskDoc } from '../src/lib/types';
 
@@ -24,6 +24,7 @@ import { localDateStr } from '../src/lib/utils';
 import { get, type Writable } from 'svelte/store';
 import { focusCardBlocked, focusCardEnabled, focusCardOn } from '../src/lib/focusCard';
 import { toast, push, stack } from '../src/lib/phone/nav';
+import { stubScrolling } from './scrollEnd';
 
 const KEY = 'offlog_focus_lock';
 const TODAY = localDateStr(new Date());
@@ -238,5 +239,23 @@ describe('phone Focus', () => {
     spy.mockRestore();
     expect(showError).toHaveBeenCalledWith('Could not save your focus. Please try again.');
     expect(container.querySelectorAll('.lrow.picked')).toHaveLength(1);
+  });
+});
+
+describe('phone Focus, a long pick list', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('Show all draws 60 other tasks and more as the end comes into view', async () => {
+    const scroll = stubScrolling();
+    getOpenTasksForFocusPicker.mockResolvedValue(Array.from({ length: 150 }, (_, i) => task(`task:O${i}`)));
+    const { findByText, getByText, container } = render(FocusScreen);
+    await fireEvent.click(await findByText('Show all 150 open tasks'));
+    const others = () => container.querySelectorAll('.lrow').length - 3;
+    expect(getByText('Other open tasks').textContent).toContain('147');
+    expect(others()).toBe(60);
+    scroll.reachEnd();
+    expect(others()).toBe(120);
+    scroll.reachEnd();
+    expect([others(), scroll.ends]).toEqual([147, 0]);
   });
 });

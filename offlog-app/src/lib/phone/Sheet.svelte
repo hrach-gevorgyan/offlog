@@ -10,6 +10,7 @@
   import { onMount, onDestroy, tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { closeOnBack, releaseLayer } from '../modalStack';
+  import { haptic } from '../haptics';
   import { scrimIn, scrimOut, sheetIn, sheetOut } from '../motion';
   import { get } from 'svelte/store';
   import { confirmRequest } from '../confirm';
@@ -61,11 +62,18 @@
     startY = e.clientY;
     try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* the pointer already left */ }
   }
-  function move(e: PointerEvent) { if (startY !== null) dragY = Math.max(0, e.clientY - startY); }
+  // Crossing the point where letting go closes it is felt once each way.
+  const CLOSE_AT = 90;
+  function move(e: PointerEvent) {
+    if (startY === null) return;
+    const was = dragY > CLOSE_AT;
+    dragY = Math.max(0, e.clientY - startY);
+    if (dragY > CLOSE_AT !== was) haptic(was ? 'unedge' : 'edge');
+  }
   function up() {
     if (startY === null) return;
     startY = null;
-    if (dragY > 90) requestClose(); else dragY = 0;
+    if (dragY > CLOSE_AT) requestClose(); else dragY = 0;
   }
   // The finger whose hold opened the sheet is still down; lifting it can land
   // a click on the scrim, which is no tap on the background.

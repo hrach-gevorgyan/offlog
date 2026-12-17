@@ -71,7 +71,6 @@ On Android:
   the lock screen if you turn it on.
 - **Biometric / fingerprint**: only for App Lock's optional fingerprint or
   face unlock.
-- **Vibration**: haptic feedback.
 - **Camera**: only to scan the pairing QR code, asked for when you tap
   Scan. On Android 13 and newer it is given back when the app closes.
 

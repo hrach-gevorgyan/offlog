@@ -18,6 +18,7 @@
   import TaskMenu from './TaskMenu.svelte';
   import { axisIn, collapseIn, collapseOut } from '../motion';
   import { leaves, returns } from './rowMotion';
+  import { Grows } from '../shared/grows.svelte';
 
   type Row = TaskDoc & { project_name?: string };
 
@@ -80,6 +81,14 @@
     { label: 'This week', tasks: all.filter(t => t.due_date! > tomorrow && t.due_date! <= weekEnd) },
     { label: 'Later', tasks: all.filter(t => t.due_date! > tomorrow && t.due_date! > weekEnd) },
   ].map(g => ({ ...g, late: false, tasks: g.tasks.sort(byDue) })).filter(g => g.tasks.length));
+
+  // One length for all the groups together: those past it wait their turn.
+  const long = new Grows();
+  let listed = $derived(groups.flatMap(g => g.tasks));
+  let drawn = $derived.by(() => {
+    let left = long.shown;
+    return groups.map(g => { const rows = g.tasks.slice(0, Math.max(0, left)); left -= rows.length; return { ...g, rows }; }).filter(g => g.rows.length);
+  });
 
   let byDate = $derived(all.reduce<Record<string, Row[]>>((acc, t) => {
     if (t.due_date) (acc[t.due_date] ??= []).push(t);
@@ -185,14 +194,15 @@
   {#if !groups.length}<p class="p-empty">Nothing due after today.</p>{/if}
   <!-- Finishing a group's only task takes the whole group with it, heading
        included, so the group collapses as one. -->
-  {#each groups as g (g.label)}
+  {#each drawn as g (g.label)}
     <div in:collapseIn={{ on: g.tasks.some(t => returns(t._id)) }} out:collapseOut={{ on: g.tasks.some(t => leaves(t._id)) }}>
       <div class="p-sec" role="heading" aria-level="2" class:late={g.late}>{g.label} <span class="p-n">{g.tasks.length}</span></div>
-      {#each g.tasks as t (t._id)}
+      {#each g.rows as t (t._id)}
         <div in:collapseIn={{ on: returns(t._id) }} out:collapseOut={{ on: leaves(t._id) }}><TaskCard slim task={t} sectionDate={g.date ?? null} menu onopen={() => actions.openTask(t)} onchanged={load} onmenu={() => openMenu(t)} /></div>
       {/each}
     </div>
   {/each}
+  {#if long.more(listed)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
 {/if}
 
 {#key menuSession}

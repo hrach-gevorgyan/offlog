@@ -2,7 +2,7 @@ import type { Column, ProjectDoc, TaskDoc } from '../../types';
 import { updateTask, groupDropSlot, positionFor, reorderColumns, getTaskById } from '../../db';
 import { reloadTasks, showError } from '../../store';
 import { confirmAction } from '../../confirm';
-import { hapticDragStart, hapticDragDrop } from '../../haptics';
+import { haptic } from '../../haptics';
 import { moveSnapshot } from '../../completion';
 import { openBlockersNote } from '../../shared/blockers';
 import { offerMoveBack } from '../taskUndo';
@@ -89,7 +89,7 @@ export class BoardDrag {
     this.dragTask = task;
     (e.dataTransfer as DataTransfer).effectAllowed = 'move';
     e.stopPropagation();   // don't let column header's drag fire
-    hapticDragStart();
+    haptic('pickup');
   };
 
   onCardListDragOver = (e: DragEvent, colId: string) => {
@@ -134,7 +134,7 @@ export class BoardDrag {
       showError('Could not move task. Please try again.');
       return;
     }
-    hapticDragDrop();
+    haptic('drop');
     // A refresh failing after the write leaves the change saved: no error.
     await reloadTasks().catch(() => {});
     if (colId !== task.column_id) offerMoveBack(task, before, colId, columns, note);
@@ -244,7 +244,7 @@ export class BoardDrag {
     this.touchGhost = ghost;
     ghost.style.cssText = `position:fixed;pointer-events:none;z-index:9999;width:${rect.width}px;opacity:.8;box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:var(--r-l);left:${rect.left}px;top:${rect.top}px;transition:none;transform:rotate(1.5deg);`;
     document.body.appendChild(ghost);
-    hapticDragStart();
+    haptic('pickup');
   }
 
   onTouchMove = (e: TouchEvent) => {
@@ -274,6 +274,7 @@ export class BoardDrag {
     const target = document.elementFromPoint(touch.clientX, touch.clientY);
     ghost.style.display = '';
     if (!target) return;
+    const was = `${this.overColId}:${this.overIndex}`;
     const cardEl  = target.closest('[data-task-idx]') as HTMLElement | null;
     const listEl  = target.closest('[data-col-id]')  as HTMLElement | null;
     if (cardEl && listEl) {
@@ -283,6 +284,7 @@ export class BoardDrag {
       this.overColId  = listEl.getAttribute('data-col-id');
       this.overIndex  = indexAt(listEl, touch.clientY);
     }
+    if (`${this.overColId}:${this.overIndex}` !== was) haptic('slot');
   };
 
   private removeGhost() {

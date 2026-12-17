@@ -15,7 +15,7 @@
   import CardDetail from './CardDetail.svelte';
   import { fabRoom } from './fabRoom';
   import { Grows } from '../shared/grows.svelte';
-  import { hapticToggle } from '../haptics';
+  import { haptic } from '../haptics';
   import ListToolbar from './listview/ListToolbar.svelte';
   import BulkBar from './listview/BulkBar.svelte';
   import ListHead from './listview/ListHead.svelte';
@@ -214,7 +214,7 @@
       showError('Could not update task. Please try again.');
       return;
     }
-    hapticToggle();
+    haptic(finishing ? 'confirm' : 'off');
     // A refresh failing after the write leaves the change saved: no error.
     await reloadTasks().catch(() => {});
     const id = task._id!;

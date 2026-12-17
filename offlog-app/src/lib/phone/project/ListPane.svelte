@@ -19,7 +19,7 @@
   import { today } from '../../today';
   import { I } from '../icons';
   import { toggleDone, canFinish } from './actions';
-  import { hapticDragStart } from '../../haptics';
+  import { haptic } from '../../haptics';
   import { SORTS, type Sort } from './filter';
   import BulkSheet from './BulkSheet.svelte';
   import Sheet from '../Sheet.svelte';
@@ -154,7 +154,7 @@
   function holdCancel() { clearTimeout(holdTimer); }
   function hold(id: string) {
     held = true;
-    hapticDragStart();
+    haptic('hold');
     startSelecting();
     toggle(id);
   }

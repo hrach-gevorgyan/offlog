@@ -1,27 +1,23 @@
 <script lang="ts">
   import { watch } from '../../watch.svelte';
   // The phone settings pages. Appearance reuses shared/AppearanceSettings;
-  // the page carries SettingsPanel's state and handlers for one category at a time,
-  // so every setting keeps its exact behaviour; only the chrome is phone.
+  // the settings themselves are the PC's classes in shared/settings/, so
+  // every setting keeps its exact behaviour; only the chrome is phone.
   // Multi-step flows (maintenance, restore preview) open as bottom sheets
   // instead of SettingsPanel's mini-modals. Sync has its own page.
   import { onMount, onDestroy } from 'svelte';
   import AppearanceSettings from '../../shared/AppearanceSettings.svelte';
   import BackupPage from './BackupPage.svelte';
-  import { downloadBlob, freshMaintSteps, formatStorageEstimate, summarizeIssues, parseBackup, newPinError, restoreSummary, backupFileName, pickBackupFile, copyText, type MaintStep } from '../../shared/settingsHelpers';
-  import { isAutoBackupEnabled, setAutoBackupEnabled, getLastAutoBackupAt, getAutoBackupUsage, listAutoBackups, readAutoBackup, type AutoBackupFile } from '../../autoBackup';
+  import { summarizeIssues, copyText } from '../../shared/settingsHelpers';
   import { formatAttachmentSize } from '../../attachments';
-  import db, {
-    importJSON, analyzeImport, exportProjectDocs, exportTasksCSV,
-    getStorageBreakdown, type StorageBreakdown, subscribe as subscribeDb,
-    runMaintenanceSteps, type IntegrityIssue, type MaintStepResult,
-    type ImportedDoc,
-  } from '../../db';
+  import { subscribe as subscribeDb } from '../../db';
   import { projects as projectsStore, showError } from '../../store';
-  import { getSyncUrl, getPairedHostUuid, getPairedHostName, getDefaultReminderTime, setDefaultReminderTime, getWeekStartsMonday, setWeekStartsMonday, getTimeFormat24h, setTimeFormat24h, getQuietHours, setQuietHours, getNotificationsEnabled, setNotificationsEnabled, isAppLockEnabled, setAppLockPin, clearAppLockPin, APP_LOCK_CHANGED, getAppLockTimeoutMinutes, setAppLockTimeoutMinutes, getAppLockHint, isNativePlatform, isAppLockBiometricEnabled, setAppLockBiometricEnabled, syncPrivacyScreen, isHapticsEnabled, setHapticsEnabled, isPrivacyScreenEnabled, setPrivacyScreenEnabled } from '../../../config';
-  import { fmtLastSynced, localDateStr } from '../../utils';
-  import { checkExactAlarmPermission, rescheduleAll } from '../../notifications';
-  import { getThemeMode, setThemeMode, getHighContrast, setHighContrast, getReduceMotion, setReduceMotion, getReduceTransparency, setReduceTransparency, type ThemeMode } from '../../theme';
+  import { getSyncUrl, getPairedHostUuid, getPairedHostName, isNativePlatform } from '../../../config';
+  import { checkExactAlarmPermission } from '../../notifications';
+  import { DisplayPrefs } from '../../shared/settings/displayPrefs.svelte';
+  import { AppLockSettings } from '../../shared/settings/appLockSettings.svelte';
+  import { BackupSettings } from '../../shared/settings/backupSettings.svelte';
+  import { MaintenanceRun } from '../../shared/settings/maintenanceRun.svelte';
   import { trapFocus } from '../../focusTrap';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut } from '../../motion';
@@ -50,17 +46,8 @@
     data: 'Backup & restore', security: 'App lock', advanced: 'Advanced',
   };
 
-  // ── Appearance ──
-  let themeMode = $state.raw<ThemeMode>(getThemeMode());
-  function selectThemeMode(mode: ThemeMode) { themeMode = mode; setThemeMode(mode); }
-  let highContrast = $state.raw(getHighContrast());
-  function toggleHighContrast() { highContrast = !highContrast; setHighContrast(highContrast); }
-  let reduceMotion = $state.raw(getReduceMotion());
-  function toggleReduceMotion() { reduceMotion = !reduceMotion; setReduceMotion(reduceMotion); }
-  let reduceTransparency = $state.raw(getReduceTransparency());
-  function toggleReduceTransparency() { reduceTransparency = !reduceTransparency; setReduceTransparency(reduceTransparency); }
-  let hapticsEnabled = $state.raw(isHapticsEnabled());
-  function toggleHaptics() { hapticsEnabled = !hapticsEnabled; setHapticsEnabled(hapticsEnabled); }
+  // ── Appearance and Notifications ──
+  const prefs = new DisplayPrefs();
   async function copyDiagnostics() {
     if (await copyText(await collectDiagnostics())) showToast('Diagnostics copied. Paste them into your report.');
     else showError('Could not copy the diagnostics. Please try again.');
@@ -70,61 +57,21 @@
     else showError('Could not copy the address. Please try again.');
   }
 
-  let weekStartsMonday = $state.raw(getWeekStartsMonday());
-  function setWeekStart(monday: boolean) { weekStartsMonday = monday; setWeekStartsMonday(monday); }
-  let timeFormat24h = $state.raw(getTimeFormat24h());
-  function setTimeFormat(is24h: boolean) { timeFormat24h = is24h; setTimeFormat24h(is24h); }
-
-  // ── Notifications ──
   const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
-  let notificationsEnabled = $state.raw(getNotificationsEnabled());
-  function toggleNotificationsEnabled() {
-    notificationsEnabled = !notificationsEnabled;
-    setNotificationsEnabled(notificationsEnabled);
-    rescheduleAll().catch(() => {});
-  }
-  let defaultReminderTime = $state.raw(getDefaultReminderTime());
-  function saveDefaultReminderTime(time: string) {
-    defaultReminderTime = time;
-    setDefaultReminderTime(defaultReminderTime);
-  }
-  let quietHours = $state.raw(getQuietHours());
-  // rescheduleAll() re-applies quiet hours to reminders already pending.
-  function saveQuietHours(patch: Partial<typeof quietHours>) {
-    quietHours = { ...quietHours, ...patch };
-    setQuietHours(quietHours);
-    rescheduleAll().catch(() => {});
-  }
   // Re-checked on every open: the user may have just come back from the OS
   // "Alarms & reminders" screen.
   onMount(() => { if (isAndroid && page === 'notifications') checkExactAlarmPermission(); });
 
   // ── App lock ──
-  let appLockEnabled = $state.raw(isAppLockEnabled());
-  // The lock screen's "Forgot PIN?" clears the PIN while this page may be open.
-  function onAppLockChanged() {
-    appLockEnabled = isAppLockEnabled();
-    biometricEnabled = isAppLockBiometricEnabled();
-    privacyScreenEnabled = isPrivacyScreenEnabled();
-  }
-  onMount(() => {
-    window.addEventListener(APP_LOCK_CHANGED, onAppLockChanged);
-    return () => window.removeEventListener(APP_LOCK_CHANGED, onAppLockChanged);
-  });
-  let lockTimeoutStr = $state.raw(String(getAppLockTimeoutMinutes()));
-  let showPinForm = $state(false);
-  let newPin = $state('');
-  let confirmPin = $state('');
-  let pinHint = $state('');
-  let pinError = $state('');
-  let pinSaving = $state(false);
-  // The plaintext recovery code is never stored: this is the only time it
-  // can be shown.
-  let newRecoveryCode = $state<string | null>(null);
+  // The PIN sheet is closing through Back as a new code arrives; the code's
+  // own Back guard is armed once that has landed (onPinFormClosed), or the
+  // two history steps cross.
+  const lock = new AppLockSettings({ onRecoveryCode: () => { recoveryCopied = false; armRecovery = true; } });
+  onMount(lock.listen);
   let recoveryCopied = $state(false);
 
   async function copyRecoveryCode() {
-    if (!newRecoveryCode || !(await copyText(newRecoveryCode))) return;
+    if (!lock.recoveryCode || !(await copyText(lock.recoveryCode))) return;
     recoveryCopied = true;
     setTimeout(() => { recoveryCopied = false; }, 2000);
   }
@@ -133,10 +80,10 @@
   // notes); it never leaves the phone any other way.
   const canShare = isNativePlatform();
   async function shareRecoveryCode() {
-    if (!newRecoveryCode) return;
+    if (!lock.recoveryCode) return;
     try {
       const { Share } = await import('@capacitor/share');
-      await Share.share({ title: 'Offlog recovery code', text: newRecoveryCode });
+      await Share.share({ title: 'Offlog recovery code', text: lock.recoveryCode });
     } catch { /* dismissed, or nothing to share to: the code is still on screen */ }
   }
 
@@ -152,10 +99,10 @@
     recoveryDone = false;
     recoveryClose = closeOnBack(() => {
       recoveryClose = null;
-      if (recoveryDone) { newRecoveryCode = null; return; }
+      if (recoveryDone) { lock.recoveryCode = null; return; }
       // Deferred: closeAll() also lands here, and pushing before its
       // history.go() resolves would desync history.
-      setTimeout(() => { if (!destroyed && newRecoveryCode && get(stack).at(-1) === ownScreen) guardRecovery(); }, 0);
+      setTimeout(() => { if (!destroyed && lock.recoveryCode && get(stack).at(-1) === ownScreen) guardRecovery(); }, 0);
     });
   }
   let armRecovery = false;
@@ -166,101 +113,9 @@
   }
   function finishRecovery() {
     recoveryDone = true;
-    if (recoveryClose) recoveryClose(); else newRecoveryCode = null;
+    if (recoveryClose) recoveryClose(); else lock.recoveryCode = null;
   }
   onDestroy(() => { destroyed = true; });
-
-  let privacyScreenEnabled = $state.raw(isPrivacyScreenEnabled());
-  function togglePrivacyScreen() {
-    privacyScreenEnabled = !privacyScreenEnabled;
-    setPrivacyScreenEnabled(privacyScreenEnabled);
-    syncPrivacyScreen();
-  }
-
-  let biometricEnabled = $state.raw(isAppLockBiometricEnabled());
-  let biometricError = $state('');
-  let biometricBusy = $state(false);
-  let biometricNoneEnrolled = $state(false);
-  // Enabling needs a real successful prompt, so a device with nothing
-  // enrolled never ends up "enabled" with no way to unlock.
-  async function toggleBiometric() {
-    biometricError = '';
-    biometricNoneEnrolled = false;
-    if (biometricEnabled) {
-      setAppLockBiometricEnabled(false);
-      biometricEnabled = false;
-      return;
-    }
-    biometricBusy = true;
-    try {
-      const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
-      const available = await NativeBiometric.isAvailable();
-      if (!available.isAvailable) {
-        biometricError = 'No fingerprint or face is enrolled on this device yet — add one in your phone\'s system settings first.';
-        biometricNoneEnrolled = true;
-        return;
-      }
-      await NativeBiometric.verifyIdentity({ maxAttempts: 5, reason: 'Enable biometric unlock for Offlog', title: 'Confirm it\'s you' });
-      setAppLockBiometricEnabled(true);
-      biometricEnabled = true;
-    } catch {
-      biometricError = 'Could not confirm your fingerprint/face. Please try again.';
-    } finally {
-      biometricBusy = false;
-    }
-  }
-
-  // BIOMETRIC_ENROLL needs API 30+; older devices fall back to Security.
-  async function openBiometricEnrollment() {
-    try {
-      const { AppLauncher } = await import('@capacitor/app-launcher');
-      const result = await AppLauncher.openUrl({ url: 'android.settings.BIOMETRIC_ENROLL' });
-      if (!result.completed) await AppLauncher.openUrl({ url: 'android.settings.SECURITY_SETTINGS' });
-    } catch { /* the inline message already says what to do */ }
-  }
-
-  function openPinForm() {
-    newPin = ''; confirmPin = ''; pinError = '';
-    pinHint = getAppLockHint() ?? '';
-    showPinForm = true;
-  }
-
-  async function savePin() {
-    const invalid = newPinError(newPin, confirmPin, pinHint);
-    if (invalid) { pinError = invalid; return; }
-    pinSaving = true;
-    try {
-      const result = await setAppLockPin(newPin, pinHint);
-      appLockEnabled = true;
-      showPinForm = false;
-      syncPrivacyScreen();
-      // The PIN sheet is closing through Back right now; the code's own Back
-      // guard is armed once that has landed (onPinFormClosed), or the two
-      // history steps cross.
-      if (result.recoveryCode) { newRecoveryCode = result.recoveryCode; recoveryCopied = false; armRecovery = true; }
-    } catch {
-      pinError = 'Could not save PIN. Please try again.';
-    } finally {
-      pinSaving = false;
-    }
-  }
-
-  // Change and Remove both go through ConfirmPinGate; entering the current
-  // PIN is the confirmation.
-  let pinGateMode = $state.raw<'change' | 'remove' | null>(null);
-  function onPinGateVerified() {
-    const mode = pinGateMode;
-    pinGateMode = null;
-    if (mode === 'change') openPinForm();
-    else if (mode === 'remove') {
-      clearAppLockPin();
-      appLockEnabled = false;
-      biometricEnabled = false;
-      privacyScreenEnabled = false;
-      syncPrivacyScreen();
-    }
-  }
-  function onLockTimeoutChange(v: string) { setAppLockTimeoutMinutes(Number(v)); }
 
   // Set by the Check and repair row; the sheet clears it once its outro has
   // played.
@@ -272,182 +127,24 @@
   let wasMaint = $state(false), wasImport = $state(false);
 
   // ── Backup & storage ──
-  let breakdown = $state.raw<StorageBreakdown | null>(null);
-  async function loadBreakdown() {
-    try {
-      breakdown = await getStorageBreakdown();
-    } catch {
-      showError('Could not load storage usage. Please try again.');
-    }
-  }
-  let storageUsed = $state('');
-  // The automatic backups sit outside the database the estimate measures.
-  let backupUsage = $state.raw<{ count: number; bytes: number } | null>(null);
-  let storagePercent = $state(0);
-  let storageAvailable = $state(true);
-  async function loadStorage() {
-    try {
-      if (navigator.storage?.estimate) {
-        const { usage = 0, quota = 0 } = await navigator.storage.estimate();
-        ({ percent: storagePercent } = formatStorageEstimate(usage, quota));
-        storageUsed = `${(usage / 1048576).toFixed(1)} MB`;
-        storageAvailable = true;
-      } else storageAvailable = false;
-      backupUsage = await getAutoBackupUsage();
-    } catch {
-      storageAvailable = false;
-    }
-  }
+  const backup = new BackupSettings({ onRestored: (summary) => showToast(summary) });
   onMount(() => {
     if (page !== 'data' && page !== 'advanced') return;
-    loadBreakdown();
-    loadStorage();
-    return subscribeDb(() => loadBreakdown());
+    backup.loadBreakdown();
+    backup.loadStorage();
+    return subscribeDb(() => backup.loadBreakdown());
   });
-
-  // Restore parses and previews counts before anything is written.
-  let importStatus = $state('');
-  let pendingImportDocs: ImportedDoc[] | null = null;
-  let importPreview = $state.raw<{ toCreate: number; toSkip: number; byType: Record<string, number> } | null>(null);
-  let importFileName = $state('');
-  let importFileModified = $state('');
-  // Blocks a second restore from starting while one is still writing.
-  let importBusy = $state(false);
-  // A passing message clears itself; a newer status cancels its timer, so it
-  // cannot wipe a restore's result.
-  let importStatusTimer: ReturnType<typeof setTimeout> | undefined;
-  function flashImportStatus(message: string) {
-    clearTimeout(importStatusTimer);
-    importStatus = message;
-    importStatusTimer = setTimeout(() => { importStatus = ''; }, 4000);
-  }
-
-  function handleImport() {
-    if (importBusy) return;
-    pickBackupFile(previewBackup, flashImportStatus);
-  }
-
-  function previewBackup(docs: ImportedDoc[], name: string, modifiedIso: string) {
-    pendingImportDocs = docs;
-    importPreview = analyzeImport(docs);
-    importFileName = name;
-    importFileModified = modifiedIso ? fmtLastSynced(modifiedIso) : '';
-  }
-
-  // The daily safety copies kept on this device, newest first; one opens in
-  // the same preview as a picked file.
-  let autoBackups = $state.raw<AutoBackupFile[]>([]);
-  listAutoBackups().then(l => (autoBackups = l), () => {});
-  async function openAutoBackup(b: AutoBackupFile) {
-    if (importBusy) return;
-    try {
-      previewBackup(parseBackup(await readAutoBackup(b.name)), 'Daily backup', b.at);
-    } catch (e) {
-      flashImportStatus(e instanceof Error && e.message.startsWith('That') ? e.message : 'Could not open that backup. Please try again.');
-    }
-  }
-
-  function cancelImport() { pendingImportDocs = null; importPreview = null; importFileName = ''; importFileModified = ''; }
-
-  // Takes the docs before the sheet closes: closing clears the preview state.
-  async function confirmImport(close: () => void) {
-    const docs = pendingImportDocs;
-    if (!docs) return;
-    close();
-    importBusy = true;
-    clearTimeout(importStatusTimer);
-    try {
-      importStatus = 'Restoring…';
-      const { ok, skipped } = await importJSON(docs);
-      importStatus = restoreSummary(ok, skipped);
-      showToast(importStatus);
-    } catch {
-      importStatus = 'Could not restore. Please try again.';
-      showError(importStatus);
-    }
-    // The outcome stays until the next restore: a timed-out line was easy to miss.
-    importBusy = false;
-  }
-
-  let autoBackupEnabled = $state.raw(isAutoBackupEnabled());
-  let lastAutoBackupAt = getLastAutoBackupAt();
-  function toggleAutoBackup() { autoBackupEnabled = !autoBackupEnabled; setAutoBackupEnabled(autoBackupEnabled); }
-
-  let backupScope = $state(''); // '' = everything
-  // Backup and CSV share one cache folder that each share empties first, so a
-  // second tap while one is still open would delete the file being shared.
-  let exportBusy = false;
-  async function doBackup() {
-    if (exportBusy) return;
-    exportBusy = true;
-    try {
-      const docs = backupScope
-        ? await exportProjectDocs(backupScope)
-        // Attachments inlined, not stubs: a stub makes the whole restore fail.
-        : (await db.allDocs({ include_docs: true, attachments: true, binary: false })).rows.map(r => r.doc).filter(d => !!d && !d._id.startsWith('_'));
-      await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', backupFileName(backupScope, $projectsStore));
-    } catch {
-      showError('Could not back up. Please try again.');
-    } finally {
-      exportBusy = false;
-    }
-  }
-  async function doExportCSV() {
-    if (exportBusy) return;
-    exportBusy = true;
-    try {
-      const csv = await exportTasksCSV();
-      await downloadBlob(csv, 'text/csv', `offlog-tasks-${localDateStr(new Date())}.csv`);
-    } catch {
-      showError('Could not export CSV. Please try again.');
-    } finally {
-      exportBusy = false;
-    }
-  }
 
   // ── Advanced ──
   let appVersion = $state('');
   if (isNativePlatform()) {
     import('@capacitor/app').then(({ App }) => App.getInfo()).then(info => { appVersion = info.version; }).catch(() => {});
   }
-  let maintRunning = $state(false);
-  let maintSteps = $state.raw<MaintStep[]>(freshMaintSteps());
-  let maintRemainingIssues = $state.raw<IntegrityIssue[]>([]);
-  // Cooperative: the step already running still finishes.
-  let maintCancelled = $state(false);
-  let maintFoundIssues = $state.raw<IntegrityIssue[]>([]);
-  function setMaintStep(key: MaintStepResult['key'], patch: Partial<MaintStep>) {
-    maintSteps = maintSteps.map(s => s.key === key ? { ...s, ...patch } : s);
-  }
-  async function runMaintenance() {
-    maintRunning = true;
-    maintCancelled = false;
-    maintSteps = freshMaintSteps();
-    maintRemainingIssues = [];
-    maintFoundIssues = [];
-    try {
-      const { remainingIssues } = await runMaintenanceSteps(
-        (step) => setMaintStep(step.key, { status: step.status, note: step.note }),
-        {
-          // Repair rewrites docs with no undo, so the sheet asks first and
-          // names what it found.
-          confirmRepair: (issues) => new Promise<boolean>(res => {
-            maintFoundIssues = issues;
-            maintDecide = res;
-          }),
-          isCancelled: () => maintCancelled,
-        },
-      );
-      maintRemainingIssues = remainingIssues;
-    } catch {
-      const running = maintSteps.find(s => s.status === 'running');
-      if (running) setMaintStep(running.key, { status: 'error', note: 'Could not finish. Please try again.' });
-      showError('Could not finish Check and repair. Please try again.');
-    } finally {
-      maintRunning = false;
-      maintCancelled = false;
-    }
-  }
+  // The sheet asks Repair or Skip itself, naming what was found.
+  const maint = new MaintenanceRun({
+    confirmRepair: () => new Promise<boolean>(res => { maintDecide = res; }),
+    onfinished: backup.loadBreakdown,
+  });
   // Set while the run waits on Repair / Skip in the sheet.
   let maintDecide = $state<((repair: boolean) => void) | null>(null);
   function decideRepair(repair: boolean) {
@@ -469,14 +166,14 @@
   };
 
   watch(() => showMaintenanceModal, () => { if (showMaintenanceModal && !wasMaint) maintSession++; wasMaint = showMaintenanceModal; });
-  watch(() => importPreview, () => { if (importPreview && !wasImport) importSession++; wasImport = !!importPreview; });
+  watch(() => backup.importPreview, () => { if (backup.importPreview && !wasImport) importSession++; wasImport = !!backup.importPreview; });
   let backupScopeOptions = $derived([{ value: '', label: 'Everything' }, ...$projectsStore.map(p => ({ value: p._id!, label: p.name }))]);
   // The PC's words and sum: every task, the Recycle bin's too, then files and backups when there are any.
   const count = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
-  let holds = $derived(breakdown ? [
-    count(breakdown.activeTasks + breakdown.archivedTasks + breakdown.deletedTasks, 'task'),
-    breakdown.attachmentCount && count(breakdown.attachmentCount, 'file'),
-    backupUsage?.count && `${count(backupUsage.count, 'backup')} (${formatAttachmentSize(backupUsage.bytes)})`,
+  let holds = $derived(backup.breakdown ? [
+    count(backup.breakdown.activeTasks + backup.breakdown.archivedTasks + backup.breakdown.deletedTasks, 'task'),
+    backup.breakdown.attachmentCount && count(backup.breakdown.attachmentCount, 'file'),
+    backup.backupUsage?.count && `${count(backup.backupUsage.count, 'backup')} (${formatAttachmentSize(backup.backupUsage.bytes)})`,
   ].filter(Boolean).join(' · ') : '');
 </script>
 
@@ -485,29 +182,30 @@
 <div class="pset" use:rowTaps>
   {#if page === 'appearance'}
     <AppearanceSettings phone
-      {themeMode} {selectThemeMode} {weekStartsMonday} {setWeekStart}
-      {timeFormat24h} {setTimeFormat} {highContrast} {toggleHighContrast}
-      {reduceMotion} {toggleReduceMotion} {reduceTransparency} {toggleReduceTransparency} {hapticsEnabled} {toggleHaptics}
+      themeMode={prefs.themeMode} selectThemeMode={prefs.selectThemeMode} weekStartsMonday={prefs.weekStartsMonday} setWeekStart={prefs.setWeekStart}
+      timeFormat24h={prefs.timeFormat24h} setTimeFormat={prefs.setTimeFormat} highContrast={prefs.highContrast} toggleHighContrast={prefs.toggleHighContrast}
+      reduceMotion={prefs.reduceMotion} toggleReduceMotion={prefs.toggleReduceMotion} reduceTransparency={prefs.reduceTransparency} toggleReduceTransparency={prefs.toggleReduceTransparency}
+      hapticsEnabled={prefs.hapticsEnabled} toggleHaptics={prefs.toggleHaptics}
     />
   {:else if page === 'notifications'}
     <RemindersPage
-      {isAndroid} {notificationsEnabled} {toggleNotificationsEnabled}
-      {defaultReminderTime} {saveDefaultReminderTime} {quietHours} {saveQuietHours}
+      {isAndroid} notificationsEnabled={prefs.notificationsEnabled} toggleNotificationsEnabled={prefs.toggleNotificationsEnabled}
+      defaultReminderTime={prefs.defaultReminderTime} saveDefaultReminderTime={prefs.saveDefaultReminderTime} quietHours={prefs.quietHours} saveQuietHours={prefs.saveQuietHours}
     />
   {:else if page === 'data'}
-    <BackupPage scopeLabel={backupScopeOptions.find(o => o.value === backupScope)?.label ?? 'Everything'} pickScope={openScope}
-      {doBackup} {autoBackupEnabled} {toggleAutoBackup} {lastAutoBackupAt}
-      {importStatus} {handleImport} {importBusy} {autoBackups} {openAutoBackup} {doExportCSV} {storageAvailable} {storagePercent}
+    <BackupPage scopeLabel={backupScopeOptions.find(o => o.value === backup.backupScope)?.label ?? 'Everything'} pickScope={openScope}
+      doBackup={backup.doBackup} autoBackupEnabled={backup.autoBackupEnabled} toggleAutoBackup={backup.toggleAutoBackup} lastAutoBackupAt={backup.lastAutoBackupAt}
+      importStatus={backup.importStatus} handleImport={backup.handleImport} importBusy={backup.importBusy} autoBackups={backup.autoBackups} openAutoBackup={backup.openAutoBackup} doExportCSV={backup.doExportCSV} storageAvailable={backup.storageAvailable} storagePercent={backup.storagePercent}
     />
   {:else if page === 'security'}
     <LockPage
-      {appLockEnabled} bind:showPinForm {openPinForm} {onPinFormClosed}
-      bind:newPin bind:confirmPin bind:pinHint {pinError} {pinSaving} {savePin}
-      bind:pinGateMode {onPinGateVerified}
-      bind:lockTimeoutStr {onLockTimeoutChange}
-      {biometricEnabled} {biometricBusy} {biometricError} {biometricNoneEnrolled}
-      {toggleBiometric} {openBiometricEnrollment}
-      {privacyScreenEnabled} {togglePrivacyScreen}
+      appLockEnabled={lock.enabled} bind:showPinForm={lock.showPinForm} openPinForm={lock.openPinForm} {onPinFormClosed}
+      bind:newPin={lock.newPin} bind:confirmPin={lock.confirmPin} bind:pinHint={lock.pinHint} pinError={lock.pinError} pinSaving={lock.pinSaving} savePin={lock.savePin}
+      bind:pinGateMode={lock.pinGateMode} onPinGateVerified={lock.onPinGateVerified}
+      bind:lockTimeoutStr={lock.lockTimeoutStr} onLockTimeoutChange={lock.onLockTimeoutChange}
+      biometricEnabled={lock.biometricEnabled} biometricBusy={lock.biometricBusy} biometricError={lock.biometricError} biometricNoneEnrolled={lock.biometricNoneEnrolled}
+      toggleBiometric={lock.toggleBiometric} openBiometricEnrollment={lock.openBiometricEnrollment}
+      privacyScreenEnabled={lock.privacyScreenEnabled} togglePrivacyScreen={lock.togglePrivacyScreen}
     />
   {:else if page === 'advanced'}
     <div class="adv">
@@ -521,7 +219,7 @@
         <div class="p-row still">
           <span class="ri">{@html I.disk}</span>
           <span class="p-k"><span>Storage used</span>{#if holds}<span class="p-sub">{holds}</span>{/if}</span>
-          <span class="p-v">{storageAvailable ? storageUsed || '…' : '—'}</span>
+          <span class="p-v">{backup.storageAvailable ? backup.storageUsed || '…' : '—'}</span>
         </div>
       </div>
       <div class="p-sec" role="heading" aria-level="2">Sync</div>
@@ -578,7 +276,7 @@
     {#key scopeSession}
       <Sheet title="What to back up" onclose={() => (scopeOpen = false)}>
         {#snippet children({ close })}
-            <Pick options={backupScopeOptions} current={backupScope} onpick={(v) => { backupScope = v; close(); }} />
+            <Pick options={backupScopeOptions} current={backup.backupScope} onpick={(v) => { backup.backupScope = v; close(); }} />
                   {/snippet}
         </Sheet>
     {/key}
@@ -590,7 +288,7 @@
         <div class="sh">
           <p class="p-say">Checks for problems and clears old history.</p>
           <div class="p-group">
-            {#each maintSteps as step (step.key)}
+            {#each maint.steps as step (step.key)}
               <div class="p-row step" class:running={step.status === 'running'}>
                 <span class="sicon {step.status}">
                   {#if step.status === 'done'}✓{:else if step.status === 'skipped'}–{:else if step.status === 'error'}✕{:else if step.status === 'running'}•{/if}
@@ -601,8 +299,8 @@
           </div>
           {#if maintDecide}
             <div class="decide" role="group" aria-label="Repair">
-              <b>Found {maintFoundIssues.length} problem{maintFoundIssues.length === 1 ? '' : 's'}</b>
-              {#each summarizeIssues(maintFoundIssues) as group}
+              <b>Found {maint.foundIssues.length} problem{maint.foundIssues.length === 1 ? '' : 's'}</b>
+              {#each summarizeIssues(maint.foundIssues) as group}
                 <span>{group.text}{group.manual ? ' · needs your review' : ''}</span>
               {/each}
               <span class="p-sub">Repair can't be undone.</span>
@@ -610,26 +308,26 @@
             <button class="p-go" onclick={() => decideRepair(true)}>Repair</button>
             <button class="p-tbtn wide" onclick={() => decideRepair(false)}>Skip</button>
           {:else}
-            {#if maintFoundIssues.length > 0}
+            {#if maint.foundIssues.length > 0}
               <p class="p-lab">Found</p>
               <div class="issues">
-                {#each summarizeIssues(maintFoundIssues) as group}
+                {#each summarizeIssues(maint.foundIssues) as group}
                   <div>{group.text}{group.manual ? ' · needs your review' : ''}</div>
                 {/each}
               </div>
             {/if}
-            {#if maintRemainingIssues.length > 0}
+            {#if maint.remainingIssues.length > 0}
               <p class="p-lab">Needs your review</p>
               <div class="issues">
-                {#each maintRemainingIssues.slice(0, 8) as issue}<div>{issue.description}</div>{/each}
+                {#each maint.remainingIssues.slice(0, 8) as issue}<div>{issue.description}</div>{/each}
               </div>
             {/if}
-            <button class="p-go" onclick={runMaintenance} disabled={maintRunning}>
-              {maintRunning ? 'Running…' : maintSteps.some(s => s.status === 'done') ? 'Run again' : 'Run'}
+            <button class="p-go" onclick={maint.run} disabled={maint.running}>
+              {maint.running ? 'Running…' : maint.steps.some(s => s.status === 'done') ? 'Run again' : 'Run'}
             </button>
-            {#if maintRunning}
-              <button class="p-tbtn wide" onclick={() => maintCancelled = true} disabled={maintCancelled}>
-                {maintCancelled ? 'Stopping after this step…' : 'Cancel'}
+            {#if maint.running}
+              <button class="p-tbtn wide" onclick={maint.cancel} disabled={maint.cancelled}>
+                {maint.cancelled ? 'Stopping after this step…' : 'Cancel'}
               </button>
             {/if}
           {/if}
@@ -638,14 +336,14 @@
     {/key}
   {/if}
 
-  {#if importPreview}
-    {@const preview = importPreview}
+  {#if backup.importPreview}
+    {@const preview = backup.importPreview}
     {#key importSession}
-      <Sheet title="Restore from backup" onclose={cancelImport}>
+      <Sheet title="Restore from backup" onclose={backup.cancelImport}>
         {#snippet children({ close })}
             <div class="sh">
-            {#if importFileName}
-              <p class="fname"><strong>{importFileName}</strong>{#if importFileModified}&nbsp;— modified {importFileModified}{/if}</p>
+            {#if backup.importFileName}
+              <p class="fname"><strong>{backup.importFileName}</strong>{#if backup.importFileModified}&nbsp;— modified {backup.importFileModified}{/if}</p>
             {/if}
             <p class="p-say">
               {#if preview.toCreate}
@@ -656,7 +354,7 @@
           Nothing in this file can be restored. Please pick a backup made by Offlog.
           {/if}
             </p>
-            {#if preview.toCreate}<button class="p-go" onclick={() => confirmImport(close)}>Restore {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>{/if}
+            {#if preview.toCreate}<button class="p-go" onclick={() => backup.confirmImport(close)}>Restore {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>{/if}
             <button class="p-tbtn wide" onclick={close}>Cancel</button>
           </div>
                   {/snippet}
@@ -664,14 +362,14 @@
     {/key}
   {/if}
 
-{#if newRecoveryCode}
+{#if lock.recoveryCode}
   <!-- Leaves only through "I've saved it": no Escape, and Back is held by
        guardRecovery(). The code is shown exactly once. -->
   <div class="rpage" use:trapFocus role="dialog" aria-modal="true" aria-labelledby="rtitle" in:fade={scrimIn} out:fade={scrimOut}>
     <span class="rkey" aria-hidden="true">{@html I.key}</span>
     <h1 id="rtitle">Save your recovery code</h1>
     <p class="p-say">If you forget your PIN, this code is the only way back in. There's no account to reset it.</p>
-    <div class="rcode">{newRecoveryCode}</div>
+    <div class="rcode">{lock.recoveryCode}</div>
     <div class="racts" class:one={!canShare}>
       <button class="rbtn" onclick={copyRecoveryCode}>{@html I.copy}{recoveryCopied ? 'Copied' : 'Copy'}</button>
       {#if canShare}<button class="rbtn" onclick={shareRecoveryCode}>{@html I.share}Share</button>{/if}

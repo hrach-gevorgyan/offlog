@@ -2,12 +2,10 @@
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, dialogIn, dialogOut } from '../../motion';
   import { trapFocus } from '../../focusTrap';
-  import { confirmAction } from '../../confirm';
-  import { showError, projects as projectsStore, spaces as spacesStore } from '../../store';
-  import { resolveConflict, type ConflictInfo, type ConflictVersion } from '../../db';
+  import { projects as projectsStore, spaces as spacesStore } from '../../store';
+  import type { ConflictInfo, ConflictVersion } from '../../db';
   import { fmtLastSynced } from '../../utils';
   import { today } from '../../today';
-  import { keepVersionPrompt } from '../../shared/conflictPrompt';
   import { fmtConflictValue, conflictFieldLabel, conflictSubject, conflictFields, statusNamesOf, placeNamesOf } from '../../shared/conflictFormat';
 
   // The list itself is loaded by SettingsPanel: the Sync tab counts it too.
@@ -20,25 +18,14 @@
     conflictFieldNames: Record<string, string>;
     deviceName: string;
     onrefresh: () => Promise<void>;
+    /** Keeps one version; true once no conflict is left. */
+    onresolve: (c: ConflictInfo, v: ConflictVersion) => Promise<boolean>;
   }
 
-  let { open = $bindable(), conflictList, loadingConflicts, conflictCount, conflictFieldNames, deviceName, onrefresh }: Props = $props();
+  let { open = $bindable(), conflictList, loadingConflicts, conflictCount, conflictFieldNames, deviceName, onrefresh, onresolve }: Props = $props();
 
   async function resolve(c: ConflictInfo, v: ConflictVersion) {
-    const ok = await confirmAction(
-      keepVersionPrompt(c, v),
-      { confirmLabel: 'Keep this one', danger: true },
-    );
-    if (!ok) return;
-    try {
-      await resolveConflict(c.docId, v.isCurrent ? 'current' : 'other', v.rev, c.versions.map(x => x.doc._rev));
-      await onrefresh();
-      if (!conflictList.length) open = false;
-    } catch (e) {
-      if ((e as Error)?.name !== 'ConflictChangedError') { showError('Could not resolve conflict. Please try again.'); return; }
-      showError((e as Error).message);
-      await onrefresh();
-    }
+    if (await onresolve(c, v)) open = false;
   }
 </script>
 

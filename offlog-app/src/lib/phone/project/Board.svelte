@@ -1,5 +1,6 @@
 <script lang="ts">
   import { watch } from '../../watch.svelte';
+  import { haptic } from '../../haptics';
   // One status at a time: pills on top, that status's cards below. A
   // sideways drag over the cards pulls the pane along and, let go far or
   // fast enough, pages to the next or previous status.
@@ -102,11 +103,19 @@
       if (Math.abs(mx) < SLOP && Math.abs(my) < SLOP) return;
       axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
     }
-    if (axis === 'x') dx = resist(mx);
+    if (axis !== 'x') return;
+    dx = resist(mx);
+    // Passing the point where letting go turns to the next status is felt
+    // once each way; touchEnd uses the same distance.
+    const w = body?.clientWidth ?? 0, next = ci + (mx < 0 ? 1 : -1);
+    const over = w > 0 && Math.abs(mx) >= w * 0.35 && next >= 0 && next < cols.length;
+    if (over !== overEdge) { overEdge = over; haptic(over ? 'edge' : 'unedge'); }
   }
+  let overEdge = false;
   function touchEnd(e: TouchEvent) {
     if (!tracking) return;
     tracking = false;
+    overEdge = false;
     const t = e.changedTouches[0];
     const mx = t.clientX - sx, my = t.clientY - sy;
     if (!axis && Math.abs(mx) > Math.abs(my)) axis = 'x';
@@ -121,7 +130,7 @@
     if ((far || flick) && next >= 0 && next < cols.length) go(next, dx);
     else dx = 0;
   }
-  function touchCancel() { tracking = false; axis = null; dx = 0; }
+  function touchCancel() { tracking = false; axis = null; dx = 0; overEdge = false; }
   // Turning the phone swaps the swipe area for the side-by-side view mid-swipe: its touchend never comes.
   watch(() => $sideways, touchCancel);
 </script>

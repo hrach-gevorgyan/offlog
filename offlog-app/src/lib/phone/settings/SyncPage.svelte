@@ -1,17 +1,13 @@
 <script lang="ts">
   import { watch } from '../../watch.svelte';
-  import { keepVersionPrompt } from '../../shared/conflictPrompt';
   // Settings → Sync on the phone: SyncSettings' behaviour (toggle, status,
   // pairing from Android, device name, devices seen, conflicts) with
   // phone chrome. The server address itself lives in Advanced.
   import { onDestroy, onMount } from 'svelte';
-  import {
-    syncState, startSync, cancelSync, getDeviceLastSeen,
-    getConflicts, resolveConflict, getCustomFieldDefs, type ConflictInfo, type ConflictVersion,
-  } from '../../db';
-  import { showError, projects, spaces } from '../../store';
+  import { startSync, cancelSync, type ConflictInfo, type ConflictVersion } from '../../db';
+  import { projects, spaces } from '../../store';
   import { getSyncHostRecord, type SyncHostRecord } from '../../db';
-  import { confirmAction } from '../../confirm';
+  import { SyncStatus } from '../../shared/settings/syncStatus.svelte';
   import { getSyncUrl, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, shouldAskDeviceNameForSync, markDeviceNameAskedForSync, getPairedHostName, getPairedHostUuid, getDeviceId } from '../../../config';
   import { fmtLastSynced, timeAgo } from '../../utils';
   import { today } from '../../today';
@@ -33,31 +29,20 @@
   let syncEnabled = $state.raw(isSyncEnabled());
   let deviceName = $state.raw(getDeviceName());
 
-  let syncStatus = $state.raw(syncState.status);
-  let lastSynced = $state.raw(syncState.lastSynced);
-  let syncError = $state.raw(syncState.error);
-  let conflictCount = $state.raw(syncState.conflictCount);
-  let rejected = $state.raw(syncState.rejected);
-  let hostHere = $state.raw(syncState.hostHere);
   // The page stays open across a pairing or a switch to Own server, so the
   // server and the paired computer are re-read with every sync change too.
   let pairedName = $state.raw(getPairedHostName());
   let pairedUuid = $state.raw(getPairedHostUuid());
-  function onSyncChange() {
-    // A finished sync may have brought the computer's name (meta:sync-host).
-    if (syncState.lastSynced !== lastSynced) loadHost();
-    syncStatus = syncState.status;
-    lastSynced = syncState.lastSynced;
-    syncError = syncState.error;
-    conflictCount = syncState.conflictCount;
-    rejected = syncState.rejected;
-    hostHere = syncState.hostHere;
-    syncUrl = getSyncUrl();
-    pairedName = getPairedHostName();
-    pairedUuid = getPairedHostUuid();
-  }
-  syncState.listeners.add(onSyncChange);
-  onDestroy(() => syncState.listeners.delete(onSyncChange));
+  const sync = new SyncStatus({
+    onChange: (lastSyncedMoved) => {
+      // A finished sync may have brought the computer's name (meta:sync-host).
+      if (lastSyncedMoved) loadHost();
+      syncUrl = getSyncUrl();
+      pairedName = getPairedHostName();
+      pairedUuid = getPairedHostUuid();
+    },
+  });
+  onDestroy(sync.stop);
   onDestroy(() => stopScan());
   checkLan();
 
@@ -75,15 +60,7 @@
   }
 
   // ── Devices ──
-  let deviceLastSeen = $state.raw<{ device: string; lastSeen: string; id: string }[]>([]);
-  async function loadDeviceLastSeen() {
-    try {
-      deviceLastSeen = await getDeviceLastSeen();
-    } catch {
-      showError('Could not load recent devices. Please try again.');
-    }
-  }
-  loadDeviceLastSeen();
+  sync.loadDeviceLastSeen();
   // The card already shows this device and the computer. Both are matched by
   // id too: after a rename a device's newest log still carries the old name.
   const myId = getDeviceId();
@@ -181,45 +158,15 @@
     pairSuccessName = null; scanAttempted = false;
     stopScan();
     // A pairing may have added a device.
-    loadDeviceLastSeen();
+    sync.loadDeviceLastSeen();
     if (syncUrl && syncEnabled && shouldAskDeviceNameForSync()) { markDeviceNameAskedForSync(); openRename(); }
   }
 
   // ── Conflicts ──
   let showConflicts = $state(false), conflictsSession = $state(0), conflictSheet = $state<Sheet>()!;
   function openConflicts() { conflictsSession++; showConflicts = true; }
-  let conflictList = $state.raw<ConflictInfo[]>([]);
-  let loadingConflicts = $state(false);
-  // Remembers which count was last attempted: without it a failing
-  // getConflicts() re-fires the reactive load forever.
-  let conflictsAttemptedFor = $state(-1);
-  let conflictFieldNames = $state.raw<Record<string, string>>({});
-  async function loadConflicts() {
-    loadingConflicts = true;
-    try {
-      conflictList = await getConflicts();
-      const defs = await getCustomFieldDefs();
-      conflictFieldNames = Object.fromEntries(defs.map(d => [d.id, d.name]));
-    } catch {
-      showError('Could not load sync conflicts. Please try again.');
-    } finally { loadingConflicts = false; }
-  }
-
   async function resolve(c: ConflictInfo, v: ConflictVersion) {
-    const ok = await confirmAction(
-      keepVersionPrompt(c, v),
-      { confirmLabel: 'Keep this one', danger: true },
-    );
-    if (!ok) return;
-    try {
-      await resolveConflict(c.docId, v.isCurrent ? 'current' : 'other', v.rev, c.versions.map(x => x.doc._rev));
-      await loadConflicts();
-      if (!conflictList.length) { conflictSheet?.close(); showToast('All conflicts resolved'); }
-    } catch (e) {
-      if ((e as Error)?.name !== 'ConflictChangedError') { showError('Could not resolve conflict. Please try again.'); return; }
-      showError((e as Error).message);
-      await loadConflicts();
-    }
+    if (await sync.resolve(c, v)) { conflictSheet?.close(); showToast('All conflicts resolved'); }
   }
 
   // Every device syncs through the paired computer, so the card shows this
@@ -228,34 +175,29 @@
   let ownServer = $derived(!!syncUrl && !pairedUuid);
   let hubName = $derived(ownServer ? 'Your server' : host?.name || pairedName || 'Your computer');
   let hubInText = $derived(ownServer ? 'your server' : host?.name || pairedName || 'your computer');
-  let conflictsShown = $derived(conflictList.length || conflictCount);
+  let conflictsShown = $derived(sync.conflictList.length || sync.conflictCount);
   let card = $derived(((): Card => {
     if (!syncUrl) return { tone: 'idle', title: 'Sync with your computer', text: `Keep this ${here} and your computer in step over your own Wi-Fi. Nothing goes to the cloud.`, act: isAndroid ? 'connect' : undefined };
     if (!syncEnabled) return { tone: 'idle', title: 'Sync is off', text: `Everything stays on this ${here}.`, act: 'on' };
     if (!$lanAllowed && syncsOverLan()) return { tone: 'bad', title: 'Sync needs your OK', text: `${LAN_WHY} Your changes are safe here until then.`, act: 'lan' };
     if ($staleHostAlert) return { tone: 'bad', title: `Connect to ${hubInText} again`, text: `${cap(hubInText)} is on this network, but Offlog on it was set up again since. Connect once more. Your changes are safe here.`, act: isAndroid ? 'connect' : undefined };
-    if (syncStatus === 'syncing') return { tone: 'ok', title: 'Syncing…', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced, $today)}` : 'First sync', act: 'sync' };
-    if (syncStatus === 'offline') return { tone: 'idle', title: 'Offline', text: `${lastSynced ? `Synced ${fmtLastSynced(lastSynced, $today)}. ` : ''}Your changes are kept here and sync by themselves when ${ownServer ? 'your server is in reach again' : `this ${here} and ${hubInText} are on the same Wi-Fi`}.`, act: 'sync' };
-    if (hostHere === 'moved') return { tone: 'bad', title: `Connect to ${hubInText} again`, text: `${cap(hubInText)} is on this network, at a new address this ${here} couldn't confirm. Connect once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
-    if (hostHere === 'blocked') return { tone: 'bad', title: `${cap(hubInText)} isn't letting Offlog in`, text: 'It is on this network, but something on it is in the way, usually Windows Firewall. On the computer, open Windows Security, Firewall & network protection, Allow an app through firewall, and allow Offlog and nyxdb. Your changes are safe here.', act: 'retry' };
-    if (syncStatus === 'error' && !ownServer && /pair it again/i.test(syncError ?? '')) return { tone: 'bad', title: `Pair this ${here} again`, text: `${cap(hubInText)} no longer accepts this ${here}, usually after an update. Pair once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
-    if (syncStatus === 'error') return { tone: 'bad', title: 'Sync stopped', text: `${syncError || 'Something went wrong.'} Your changes are safe here.`, act: 'retry' };
+    if (sync.status === 'syncing') return { tone: 'ok', title: 'Syncing…', text: sync.lastSynced ? `Synced ${fmtLastSynced(sync.lastSynced, $today)}` : 'First sync', act: 'sync' };
+    if (sync.status === 'offline') return { tone: 'idle', title: 'Offline', text: `${sync.lastSynced ? `Synced ${fmtLastSynced(sync.lastSynced, $today)}. ` : ''}Your changes are kept here and sync by themselves when ${ownServer ? 'your server is in reach again' : `this ${here} and ${hubInText} are on the same Wi-Fi`}.`, act: 'sync' };
+    if (sync.hostHere === 'moved') return { tone: 'bad', title: `Connect to ${hubInText} again`, text: `${cap(hubInText)} is on this network, at a new address this ${here} couldn't confirm. Connect once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
+    if (sync.hostHere === 'blocked') return { tone: 'bad', title: `${cap(hubInText)} isn't letting Offlog in`, text: 'It is on this network, but something on it is in the way, usually Windows Firewall. On the computer, open Windows Security, Firewall & network protection, Allow an app through firewall, and allow Offlog and nyxdb. Your changes are safe here.', act: 'retry' };
+    if (sync.status === 'error' && !ownServer && /pair it again/i.test(sync.error ?? '')) return { tone: 'bad', title: `Pair this ${here} again`, text: `${cap(hubInText)} no longer accepts this ${here}, usually after an update. Pair once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
+    if (sync.status === 'error') return { tone: 'bad', title: 'Sync stopped', text: `${sync.error || 'Something went wrong.'} Your changes are safe here.`, act: 'retry' };
     // Sync itself is fine, but a choice is waiting: the card says so, rather
     // than "Up to date" with a row further down that is easy to miss.
     if (conflictsShown > 0) return { tone: 'attn', title: `${conflictsShown} conflict${conflictsShown === 1 ? '' : 's'} to resolve`, text: 'Edited on two devices. Pick which version to keep. Everything else is synced.', act: 'conflicts' };
-    if (lastSynced) return { tone: 'ok', title: 'Up to date', text: `Synced ${fmtLastSynced(lastSynced, $today)}`, act: 'sync' };
+    if (sync.lastSynced) return { tone: 'ok', title: 'Up to date', text: `Synced ${fmtLastSynced(sync.lastSynced, $today)}`, act: 'sync' };
     return { tone: 'ok', title: 'Waiting for the first sync', text: 'This can take a minute.', act: 'sync' };
   })());
   // A name alone says "this device" only for an old entry without an id:
   // another phone may share the name.
-  let others = $derived(deviceLastSeen.filter(d => d.id !== myId && !(host && d.id === host.device_id) && !(d.id === d.device && (d.device === deviceName || d.device === hubName))));
+  let others = $derived(sync.deviceLastSeen.filter(d => d.id !== myId && !(host && d.id === host.device_id) && !(d.id === d.device && (d.device === deviceName || d.device === hubName))));
   let scanFoundNothing = $derived(scanAttempted && !$isScanning && $discoveredHosts.length === 0);
-  watch(() => [conflictCount, conflictsAttemptedFor, loadingConflicts], () => {
-    if (conflictCount > 0 && conflictCount !== conflictsAttemptedFor && !loadingConflicts) {
-      conflictsAttemptedFor = conflictCount;
-      loadConflicts();
-    }
-  });
+  watch(() => [sync.conflictCount, sync.conflictsAttemptedFor, sync.loadingConflicts], sync.loadConflictsIfDue);
 </script>
 
 <TopBar title="Sync" />
@@ -268,11 +210,11 @@
   </div>
   <h2 id="sync-title">{card.title}</h2>
   <p role="status">{card.text}</p>
-  {#if rejected > 0}<p class="refused">Refused {rejected} item{rejected === 1 ? '' : 's'} from the sync server that none of your devices wrote. Nothing was changed.</p>{/if}
+  {#if sync.rejected > 0}<p class="refused">Refused {sync.rejected} item{sync.rejected === 1 ? '' : 's'} from the sync server that none of your devices wrote. Nothing was changed.</p>{/if}
   {#if card.act === 'sync'}
-    <button class="cbtn" onclick={runSyncNow} disabled={$syncing || syncStatus === 'syncing'}>{@html I.sync}Sync now</button>
+    <button class="cbtn" onclick={runSyncNow} disabled={$syncing || sync.status === 'syncing'}>{@html I.sync}Sync now</button>
   {:else if card.act === 'retry'}
-    <button class="cbtn solid" onclick={runSyncNow} disabled={$syncing || syncStatus === 'syncing'}>{@html I.sync}Try again</button>
+    <button class="cbtn solid" onclick={runSyncNow} disabled={$syncing || sync.status === 'syncing'}>{@html I.sync}Try again</button>
   {:else if card.act === 'on'}
     <button class="cbtn solid" onclick={toggleSyncEnabled}>Turn on sync</button>
   {:else if card.act === 'connect'}
@@ -427,13 +369,13 @@
         <div class="sh">
           <div class="crow">
             <span class="cmeta">
-              {#if loadingConflicts}Loading…
-              {:else if conflictList.length}{conflictList.length} item{conflictList.length === 1 ? '' : 's'} edited on two devices
-              {:else}{conflictCount} conflict{conflictCount === 1 ? '' : 's'}{/if}
+              {#if sync.loadingConflicts}Loading…
+              {:else if sync.conflictList.length}{sync.conflictList.length} item{sync.conflictList.length === 1 ? '' : 's'} edited on two devices
+              {:else}{sync.conflictCount} conflict{sync.conflictCount === 1 ? '' : 's'}{/if}
             </span>
-            <button class="p-tbtn" onclick={loadConflicts} disabled={loadingConflicts}>Refresh</button>
+            <button class="p-tbtn" onclick={sync.loadConflicts} disabled={sync.loadingConflicts}>Refresh</button>
           </div>
-          {#each conflictList as c (c.docId)}
+          {#each sync.conflictList as c (c.docId)}
             <div class="p-group conflict">
               <div class="ctitle">{conflictSubject(c).name}{#if conflictSubject(c).kind}{' '}<span class="ctype">({conflictSubject(c).kind})</span>{/if}</div>
               <div class="cnote">
@@ -453,7 +395,7 @@
                     <button class="p-tbtn" onclick={() => resolve(c, v)} aria-label="Keep this: {conflictSubject(c).name}, from {v.doc.source ?? 'Unknown device'}">Keep this</button>
                   </div>
                   {#each conflictFields(c.differing) as f}
-                    <div class="cfield"><span class="cfname">{conflictFieldLabel(f)}</span><span>{#if f === 'color' && typeof v.doc[f] === 'string'}<i class="cswatch" style:background={v.doc[f]}></i>{/if}{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projects), placeNamesOf([...$projects, ...$spaces]))}</span></div>
+                    <div class="cfield"><span class="cfname">{conflictFieldLabel(f)}</span><span>{#if f === 'color' && typeof v.doc[f] === 'string'}<i class="cswatch" style:background={v.doc[f]}></i>{/if}{fmtConflictValue(f, v.doc[f], sync.conflictFieldNames, statusNamesOf($projects), placeNamesOf([...$projects, ...$spaces]))}</span></div>
                   {/each}
                 </div>
               {/each}

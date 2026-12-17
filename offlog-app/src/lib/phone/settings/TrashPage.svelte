@@ -11,11 +11,13 @@
   import { showToast } from '../nav';
   import { shortTitle } from '../../undoToast';
   import { I } from '../icons';
+  import { Grows } from '../../shared/grows.svelte';
 
   type TrashedTask = TaskDoc & { project_name?: string };
   let items = $state.raw<TrashedTask[]>([]);
   let loaded = $state(false);
   let busy = $state(false);
+  const long = new Grows();
 
   async function load() {
     try {
@@ -112,7 +114,7 @@
   <Empty title="Recycle bin is empty" text="Deleted tasks stay here for 3 months." />
 {:else if items.length}
   <div class="p-group">
-    {#each items as t (t._id)}
+    {#each long.of(items) as t (t._id)}
       <div class="p-row item">
         <span class="p-k">
           <span class="title">{t.title}</span>
@@ -123,6 +125,7 @@
       </div>
     {/each}
   </div>
+  {#if long.more(items)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
 {/if}
 
 <style>

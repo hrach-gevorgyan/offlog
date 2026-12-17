@@ -147,7 +147,13 @@ stack of screens.
   device (`desktop/textSize.ts`). The snap overlay multiplies by it.
 - **Long lists** (Board and List, both shells) draw 60 rows and 60 more as the
   end comes near (`shared/grows.svelte.ts`): 3,000 tasks in one project used to
-  freeze the first open for 0.8 s, now 0.07 s.
+  freeze the first open for 0.8 s, now 0.07 s. The phone's Agenda list, Today,
+  Overdue, Pinned, Recycle bin, Focus's other open tasks and a project's
+  Archived tasks do the same; counts, Restore all, Move all and the like still
+  act on every task. At 3,000 tasks and 4x CPU slowdown Agenda went from
+  12,721 elements and a 450 ms freeze to 786 and 64 ms. Back to a deep scroll
+  lands where it was (`phone/keepScroll.ts` holds it while rows are drawn).
+  Tests reach a list's end through `tests/scrollEnd.ts`.
 - **The + button's room.** `fabRoom` adds 64px under a list only when it
   scrolls.
 - **Keyboard.** A global shortcut whose keys type a letter on any installed
@@ -213,7 +219,7 @@ src/
     quickCreate.ts    Quick Add's form result → task; shared by the panel and the Windows window
     logFormat.ts      log: docs → plain English for History; isRealDiff()
     nlpParse.ts       parseQuickAdd(): local regex parsing, no network
-    haptics.ts        Single gate for every haptic call
+    haptics.ts        Single gate for every haptic call; the kinds and where each is used
     demoSeed.ts       Demo workspace for `npm run build:demo`; compiled out otherwise
     phone/bigText.ts, bigText.css   Android's larger text sizes: classes on body, and every rule for them
     Android-only: localNetwork, focusCard, todayWidget, share, launch .ts
@@ -243,6 +249,9 @@ src/
       importSummary.ts    What a backup would restore, in words that add up to the button's number
       projectNameHint.ts  The "already exists" nudge while naming a project; never blocks
       Licenses.svelte     The licenses of everything shipped, fetched only when opened
+      settings/           Settings logic both shells run (classes, *.svelte.ts): displayPrefs,
+                          appLockSettings, backupSettings, syncStatus, maintenanceRun; each
+                          shell passes its own feedback (toast, dialog or sheet) as options
       AppearanceSettings, TaskHistoryPanel .svelte; calendarDots,
       conflictFormat, conflictPrompt, focusRank, mark, overdueActions, parsedSegments,
       projectGroups, settingsHelpers, shareFile, stepOrder, taskHelpers .ts
@@ -262,7 +271,8 @@ src/
       CardDetail.svelte + carddetail/  one .svelte per block (ActionsMenu, AttachmentsBlock, ChecklistBlock,
           CustomFieldsBlock, ExtrasSection, FieldRows, LinkedBlock, RepeatReminderBlock, StatusPills, TagsField)
       SettingsPanel.svelte + settings/  SettingsHome, a *Settings.svelte per category (categories.ts),
-          five *Modal.svelte, state classes (*.svelte.ts; see below the map)
+          five *Modal.svelte, the PC-only state classes advancedTools and lazyModal
+          (*.svelte.ts; see below the map)
       Sidebar.svelte + sidebar/  ProjectTree (spaces, the rename editor; owns the form rules under
           `.tree-section`), ProjectRow, NewProjectForm,
           SidebarFooter (History/Recycle bin/Settings/sync buttons), projectOrder.ts
@@ -285,8 +295,8 @@ src/
       keepScroll.ts       A covered screen's scroll position, put back on Back or tab return
       screenFocus.ts      Focus on a new screen's title; Back puts it on the control that opened it
       reopen.ts           Puts back what was open after Android closed the app in the background
-      settings/PrefsPage.svelte  Carries SettingsPanel's state and handlers so every
-                          setting behaves as on desktop
+      settings/PrefsPage.svelte  Runs the shared/settings classes so every setting
+                          behaves as on desktop; SyncPage.svelte uses SyncStatus the same way
       One .svelte per screen/sheet (Home, TaskScreen, …); PhoneLock, Welcome, Sheet,
       ConfirmSheet, TaskCard, TaskMenu, TopBar, Wheel, TimeWheels, Month; phone.css
       Helpers: format, icons, livingHero, noteEditor, sideways, fabScroll, holdTip,
@@ -319,8 +329,11 @@ for the More details blocks). A rule only one child uses lives in that child
 (CLAUDE.md, "Splitting markup into children"). Settings' modals (Conflicts,
 ConnectDevice, ImportPreview, Maintenance, RecoveryCode) stay mounted while
 Settings is open and show themselves. A tab's state and handlers live
-in a `settings/*.svelte.ts` class (displayPrefs, appLockSettings,
-backupSettings, syncStatus, advancedTools, lazyModal); a task's staged
+in a `*.svelte.ts` class: the ones both shells use in `shared/settings/`
+(displayPrefs, appLockSettings, backupSettings, syncStatus, maintenanceRun;
+the phone's PrefsPage and SyncPage use the same classes, so a fix lands
+on both), the PC-only ones in `desktop/settings/` (advancedTools,
+lazyModal); a task's staged
 attachments in `carddetail/attachmentDraft.svelte.ts`. `KanbanBoard` owns the inline forms' shared rules (`.col-name-input`, `.quick-add-actions`, `.add-btn`) under
 `.board`, and `.col-header`'s hover reveal; `CardList` owns `.card-slot`, whose hover lifts the card and
 its menu button. The Board's drag state is one `BoardDrag` (`kanban/boardDrag.svelte.ts`).
@@ -908,6 +921,10 @@ script fails the install if upstream code moved.
   The widget sorts them by day itself, so it turns over at midnight with the
   app closed. A change made on another device shows once the phone's app has
   synced it.
+- **Haptics** (`HapticsPlugin.java`, `haptics.ts`): Android's own clicks
+  through `View.performHapticFeedback`, each kind falling back to the nearest
+  constant on older Android. Wheel and drag ticks are spaced at least 35 ms
+  apart; a "could not save" click comes only within 1.5 s of a touch.
 - **Focus on the lock screen** (`FocusCard.java`, `focusCard.ts`): an
   ongoing notification; on Android 16+ a Live Update with a status bar chip.
   Off by default (Settings, Notifications); when on, it comes up with the

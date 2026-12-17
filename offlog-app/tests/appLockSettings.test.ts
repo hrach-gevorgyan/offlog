@@ -7,7 +7,7 @@ vi.mock('../src/config', () => ({
   isAppLockBiometricEnabled: () => false, setAppLockBiometricEnabled: vi.fn(),
   syncPrivacyScreen: vi.fn(), isPrivacyScreenEnabled: () => cfg.privacy, setPrivacyScreenEnabled: vi.fn(),
 }));
-import { AppLockSettings } from '../src/lib/desktop/settings/appLockSettings.svelte';
+import { AppLockSettings } from '../src/lib/shared/settings/appLockSettings.svelte';
 
 describe('AppLockSettings refresh', () => {
   // "Forgot PIN?" on the lock screen turns the privacy switch off as well.

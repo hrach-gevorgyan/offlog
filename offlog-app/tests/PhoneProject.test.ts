@@ -76,6 +76,7 @@ import { toggleDone } from '../src/lib/phone/project/actions';
 import { leaves, returns } from '../src/lib/phone/rowMotion';
 import { getCustomFieldDefs } from '../src/lib/db';
 import { shortDate } from '../src/lib/phone/format';
+import { stubScrolling } from './scrollEnd';
 
 const project: ProjectDoc = {
   _id: 'project:p', type: 'project', space_id: 'space:h', name: 'House', position: 0, default_view: 'kanban',
@@ -786,6 +787,22 @@ describe('phone Project screen — project menu', () => {
     await fireEvent.click(await r.findByText('Restore'));
     await waitFor(() => expect(unarchiveTask).toHaveBeenCalledWith('task:old'));
     expect(reloadTasks).toHaveBeenCalled();
+  });
+
+  it('a long Archived tasks list draws 60 rows and more as the end comes into view', async () => {
+    const scroll = stubScrolling();
+    try {
+      getArchivedTasksForProject.mockResolvedValue(Array.from({ length: 150 }, (_, i) => task(`task:A${i}`, { archived: true })));
+      const r = setup();
+      await openMore(r);
+      await fireEvent.click(await r.findByLabelText('Archived tasks, 150'));
+      const rows = () => r.getAllByText('Restore').length;
+      expect(rows()).toBe(60);
+      scroll.reachEnd();
+      expect(rows()).toBe(120);
+      scroll.reachEnd();
+      expect([rows(), scroll.ends]).toEqual([150, 0]);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('a failed Restore surfaces an error and keeps the task listed', async () => {

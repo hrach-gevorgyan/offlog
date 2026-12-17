@@ -21,7 +21,7 @@ vi.mock('../src/lib/db', async (orig) => ({
   analyzeImport: () => ({ toCreate: 2, toSkip: 0, byType: { task: 2 } }),
 }));
 
-import { BackupSettings } from '../src/lib/desktop/settings/backupSettings.svelte';
+import { BackupSettings } from '../src/lib/shared/settings/backupSettings.svelte';
 import PrefsPage from '../src/lib/phone/settings/PrefsPage.svelte';
 
 const DOCS = [{ _id: 'task:a', type: 'task' }, { _id: 'task:b', type: 'task' }];
@@ -57,6 +57,8 @@ describe('PC backup', () => {
     b.handleImport();
     h.picked!.ok(DOCS, 'offlog-backup.json', '');
     await b.confirmImport();
+    expect(b.importPreview).toBeNull();
+    expect(b.importFileName).toBe('');
     expect(b.importStatus).toBe('Restored 2 items');
     vi.advanceTimersByTime(5000);
     expect(b.importStatus).toBe('Restored 2 items');

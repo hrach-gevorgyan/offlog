@@ -25,6 +25,7 @@ vi.mock('../src/lib/confirm', () => ({ confirmAction: (...a: unknown[]) => confi
 
 import SettingsPage from '../src/lib/phone/settings/SettingsPage.svelte';
 import { toast } from '../src/lib/phone/nav';
+import { stubScrolling } from './scrollEnd';
 
 const items = [
   { _id: 'task:a', title: 'Buy paint', project_name: 'House', priority: 2, updated_at: new Date().toISOString() },
@@ -144,5 +145,26 @@ describe('phone Recycle bin', () => {
     const { getByText, queryByText } = render(SettingsPage, { page: 'trash' });
     await waitFor(() => getByText('Deleted tasks stay here for 3 months.'));
     expect(queryByText('Empty')).toBeNull();
+  });
+});
+
+describe('phone Recycle bin, a long one', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('draws 60 rows and more as the end comes into view; Restore all still counts every item', async () => {
+    const scroll = stubScrolling();
+    getAllDeletedTasks.mockResolvedValue(Array.from({ length: 150 }, (_, i) => ({ _id: `task:n${i}`, title: `Item ${i}`, project_name: 'House', priority: 1, updated_at: new Date().toISOString() })));
+    const { getByText, container } = render(SettingsPage, { page: 'trash' });
+    await waitFor(() => getByText('Item 0'));
+    const rows = () => container.querySelectorAll('.p-row.item').length;
+    expect(rows()).toBe(60);
+    expect(getByText(/150 items · kept for 3 months/)).toBeTruthy();
+    scroll.reachEnd();
+    expect(rows()).toBe(120);
+    scroll.reachEnd();
+    expect([rows(), scroll.ends]).toEqual([150, 0]);
+    confirmAction.mockResolvedValue(false);
+    await fireEvent.click(getByText('Restore all'));
+    expect(confirmAction).toHaveBeenCalledWith('Restore all 150 items from the Recycle bin?', { confirmLabel: 'Restore all' });
   });
 });

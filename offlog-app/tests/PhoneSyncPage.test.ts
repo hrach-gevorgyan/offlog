@@ -282,6 +282,14 @@ describe('phone Sync page', () => {
     expect(syncNow).toHaveBeenCalledTimes(1);
   });
 
+  it('the card follows the computer turning Offlog away while the page is open', async () => {
+    Object.assign(m.syncState, { status: 'error', error: 'x' });
+    const { findByRole } = render(SettingsPage, { page: 'sync' });
+    m.syncState.hostHere = 'blocked';
+    m.syncState.listeners.forEach(fn => fn());
+    expect(await findByRole('heading', { name: "Office PC isn't letting Offlog in" })).toBeTruthy();
+  });
+
   it('a computer here at an address that could not be confirmed is connected again', () => {
     (window as { Capacitor?: unknown }).Capacitor = { getPlatform: () => 'android' };
     Object.assign(m.syncState, { status: 'error', error: 'x', hostHere: 'moved' });

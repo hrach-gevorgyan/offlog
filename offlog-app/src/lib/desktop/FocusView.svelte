@@ -8,7 +8,7 @@
   import CardDetail from './CardDetail.svelte';
   import type { TaskDoc, ProjectDoc } from '../types';
   import { completionSnapshot, finishOnce } from '../completion';
-  import { hapticToggle } from '../haptics';
+  import { haptic } from '../haptics';
   import { today, loadFocusLock, saveFocusLock, focusDone, repeatDoneToday, FOCUS_CHANGED, type FocusLock } from '../focusLock';
   import { onNewDay } from '../today';
   import { rankPicker, type Reason as SuggestReason } from '../shared/focusRank';
@@ -214,7 +214,7 @@
       showError('Could not update task. Please try again.');
       return;
     }
-    hapticToggle();
+    haptic(finishing ? 'confirm' : 'off');
     // A refresh failing after the write leaves the change saved: no error.
     await refresh().catch(() => {});
     if (finishing) offerUndo(`done:${id}`, `Finished "${shortTitle(t.title)}"`, async () => { await updateTask(id!, before); await refresh(); });

@@ -165,7 +165,7 @@
                       <span class="toggle-knob"></span>
                     </button>
                   </div>
-                  {#if !phone}<p class="setting-hint">A small vibration on checkbox toggles and drag-and-drop.</p>{/if}
+                  {#if !phone}<p class="setting-hint">Short clicks when you finish a task, hold or drag, or turn a time wheel.</p>{/if}
                 {/if}
               </div>
 

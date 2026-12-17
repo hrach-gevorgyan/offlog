@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
-vi.mock('../src/lib/haptics', () => ({ hapticDragStart: vi.fn(), hapticDragDrop: vi.fn(), hapticToggle: vi.fn() }));
+vi.mock('../src/lib/haptics', () => ({ haptic: vi.fn(), hapticFailed: vi.fn() }));
 import Steps from '../src/lib/phone/task/Steps.svelte';
 import ChecklistBlock from '../src/lib/desktop/carddetail/ChecklistBlock.svelte';
 

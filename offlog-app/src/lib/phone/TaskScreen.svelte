@@ -1,6 +1,6 @@
 <script lang="ts">
   import { watch } from '../watch.svelte';
-  import { hapticToggle } from '../haptics';
+  import { haptic } from '../haptics';
   // The phone's full-screen task. Every field saves the moment it changes;
   // there is no Save button. Recurrence advancing on finish, log entries and
   // reminder rescheduling all happen inside updateTask()/the store reload.
@@ -178,7 +178,7 @@
     if (!task || !project) return;
     const target = done ? project.columns[0]?.id : lastCol;
     if (!target) return;
-    hapticToggle();
+    haptic(done ? 'off' : 'confirm');
     saveUndoable({ column_id: target }, done ? `Moved "${shortTitle(task.title)}" to ${project.columns[0]?.name ?? ''}` : `Finished "${shortTitle(task.title)}"`, 'Could not update this task. Please try again.');
   }
 

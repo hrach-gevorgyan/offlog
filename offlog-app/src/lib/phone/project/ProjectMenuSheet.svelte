@@ -14,6 +14,7 @@
   import { shortTitle } from '../../undoToast';
   import { patchProject, forgetView } from './actions';
   import Sheet from '../Sheet.svelte';
+  import { Grows } from '../../shared/grows.svelte';
 
   interface Props {
     project: ProjectDoc;
@@ -51,6 +52,7 @@
   let gone = false;
   let archived = $state.raw<TaskDoc[]>([]);
   let busy = $state(false);
+  const long = new Grows();
 
   async function loadArchived() {
     try { archived = await getArchivedTasksForProject(project._id); }
@@ -181,13 +183,14 @@
   {:else if view === 'archived'}
     {#if archived.length}
       <div class="p-group">
-        {#each archived as t (t._id)}
+        {#each long.of(archived) as t (t._id)}
           <div class="p-row">
             <span class="p-k"><span>{t.title}</span><span class="p-sub">{nameOf(t.column_id)}</span></span>
             <button class="p-tbtn" onclick={() => restore(t)}>Restore</button>
           </div>
         {/each}
       </div>
+      {#if long.more(archived)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
     {:else}
       <p class="p-empty">No archived tasks.</p>
     {/if}

@@ -18,22 +18,26 @@
             android:orientation="vertical">
             <TextView
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="46dp"
                 android:text="3"
                 android:textColor="@color/colorWidgetText"
                 android:autoSizeTextType="uniform"
-                android:autoSizeMinTextSize="22sp"
+                android:autoSizeMinTextSize="20dp"
                 android:autoSizeMaxTextSize="48sp"
                 android:autoSizeStepGranularity="2sp"
                 android:textStyle="bold"
                 android:includeFontPadding="false"
                 android:maxLines="1" />
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
                 android:text="@string/widget_today_left"
                 android:textColor="@color/colorWidgetMuted"
-                android:textSize="13sp"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="9dp"
+                android:autoSizeMaxTextSize="13sp"
+                android:autoSizeStepGranularity="1sp"
+                android:includeFontPadding="false"
                 android:maxLines="1" />
             <FrameLayout
                 android:layout_width="0dp"
@@ -41,11 +45,15 @@
                 android:layout_weight="1" />
             <TextView
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="16dp"
                 android:text="@string/widget_today_sample_late"
                 android:textColor="@color/colorWidgetLate"
                 android:fontFamily="sans-serif-medium"
-                android:textSize="13sp"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="9dp"
+                android:autoSizeMaxTextSize="13sp"
+                android:autoSizeStepGranularity="1sp"
+                android:includeFontPadding="false"
                 android:ellipsize="end"
                 android:maxLines="1" />
         </LinearLayout>
