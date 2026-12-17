@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { isSyncEnabled, getPairedHostName, setSyncUrl, getSyncUrl, setSyncCredentials, getPairedHostUuid, setPairedHostUuid, setPairedHostName, getSyncKey, setSyncKey, PLAIN_DB } from '../config';
 import { encryptedDbName } from './syncCrypto';
 import { startSync, syncNow, syncOnResume, clearLocalSeedBeforeFirstPair, syncState, setHostHere, markAway } from './db';
@@ -31,8 +31,30 @@ export const isScanning = writable(false);
 
 const isNative = () => !!window.Capacitor?.isNativePlatform?.();
 
-let watchId: string | null = null;
 let stopTimer: ReturnType<typeof setTimeout> | null = null;
+let endScan: (() => Promise<void>) | null = null;
+
+// The plugin keeps one browser: a watch() before close() is ignored and its
+// results never come, and only close() lets go of Wi-Fi multicast listening.
+// So searches take turns, and each one ends with close().
+const TURN_WAIT_MS = 20_000;
+let turn: Promise<void> = Promise.resolve();
+async function takeTurn(): Promise<() => Promise<void>> {
+  const before = turn;
+  let done!: () => void;
+  turn = new Promise<void>(r => { done = r; });
+  await Promise.race([before, new Promise<void>(r => { setTimeout(r, TURN_WAIT_MS); })]);
+  let ended = false;
+  return async () => {
+    if (ended) return;
+    ended = true;
+    try {
+      const { ZeroConf } = await import('capacitor-zeroconf');
+      await ZeroConf.unwatch({ type: SERVICE_TYPE, domain: DOMAIN }).catch(() => {});
+      await ZeroConf.close().catch(() => {});
+    } finally { done(); }
+  };
+}
 
 function upsert(host: DiscoveredHost) {
   discoveredHosts.update((hosts) => {
@@ -62,10 +84,19 @@ export async function scanForHosts(): Promise<void> {
     showError(LAN_REFUSED);
     return;
   }
+  // "Look again" starts the search over.
+  await endScan?.();
+  endScan = null;
+  const end = await takeTurn();
+  // Left the screen while a background look had the turn.
+  if (!get(isScanning)) { await end(); return; }
+  endScan = end;
   // A failed start must clear isScanning, or Settings shows "Scanning" forever.
   try {
     await startWatch();
   } catch {
+    endScan = null;
+    await end();
     isScanning.set(false);
     showError('Could not search the network for your PC. Check that Wi-Fi is on and try again.');
     return;
@@ -79,7 +110,7 @@ async function startWatch(): Promise<void> {
   const { ZeroConf } = await import('capacitor-zeroconf');
 
   // The plugin calls back once with no result when the watch starts.
-  watchId = await ZeroConf.watch({ type: SERVICE_TYPE, domain: DOMAIN }, (result) => {
+  await ZeroConf.watch({ type: SERVICE_TYPE, domain: DOMAIN }, (result) => {
     if (!result?.service) return;
     const { action, service } = result;
     const uuid = service.txtRecord?.uuid;
@@ -290,19 +321,19 @@ export async function hostProof(key: string, nonce: string, address: string): Pr
 // stores, since this runs in the background, not from the pairing screen.
 async function findPairedHostAddress(uuid: string): Promise<HostResolveResult> {
   const { ZeroConf } = await import('capacitor-zeroconf');
+  const end = await takeTurn();
   const name = getPairedHostName();
   // Same database as now, only the address moves.
   let dbPath = '/' + PLAIN_DB;
   try { dbPath = new URL(getSyncUrl()).pathname; } catch { /* never synced */ }
   return new Promise((resolve) => {
     let settled = false, seen = false;
-    let id: string | null = null;
     let otherHost: { uuid: string; name: string } | null = null;
     const asked = new Set<string>();
     const finish = (address: string | null) => {
       if (settled) return;
       settled = true;
-      if (id) ZeroConf.unwatch({ type: SERVICE_TYPE, domain: DOMAIN }).catch(() => {});
+      void end();
       resolve({ address, seen, otherHost });
     };
     ZeroConf.watch({ type: SERVICE_TYPE, domain: DOMAIN }, (result) => {
@@ -325,7 +356,7 @@ async function findPairedHostAddress(uuid: string): Promise<HostResolveResult> {
         asked.add(url);
         isPairedHost(address, pairingPort, service.port).then(ours => { if (ours) finish(url); });
       }
-    }).then((watchId) => { id = watchId; }).catch(() => finish(null));
+    }).catch(() => finish(null));
     setTimeout(() => finish(null), 10_000);
   });
 }
@@ -411,8 +442,7 @@ export async function stopScan(): Promise<void> {
   if (!isNative()) return;
   isScanning.set(false);
   if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; }
-  if (!watchId) return;
-  const { ZeroConf } = await import('capacitor-zeroconf');
-  await ZeroConf.unwatch({ type: SERVICE_TYPE, domain: DOMAIN }).catch(() => {});
-  watchId = null;
+  const end = endScan;
+  endScan = null;
+  await end?.();
 }

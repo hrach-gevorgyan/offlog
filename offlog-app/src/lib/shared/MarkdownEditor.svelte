@@ -4,6 +4,7 @@
   import { renderLines, isWebUrl, newlineEdit } from './markdownLive';
   import { readText, pointAt, type DomPoint } from './editorCaret';
   import { EditHistory, type EditKind, type Snapshot } from './editHistory';
+  import { mergeText } from '../db';
 
   // The text is a plain string; the editable element only shows it. The
   // browser edits the DOM natively (so keyboards and IMEs behave), then the
@@ -46,6 +47,12 @@
   let composing = false;
   // The state a native edit in progress started from, for undo.
   let pending: Snapshot | null = null;
+  // Text from outside (another device) that arrived mid-word: merged in once
+  // the word is finished, from the text both sides last agreed on.
+  let held: { base: string; theirs: string } | null = null;
+  // A selection dragged within the note: moved here as one edit, since the
+  // browser's delete-then-insert lands in lines already redrawn.
+  let dragged: { start: number; end: number } | null = null;
 
   // Chromium supports plaintext-only; elsewhere the read-back drops any
   // formatting a rich paste or drop brings.
@@ -207,8 +214,41 @@
     pending ??= snapshot();
   }
 
+  // Where an offset in `old` sits in `next`: unchanged before it, or counted
+  // from the end when the change was above it.
+  function keepOffset(old: string, next: string, at: number): number {
+    if (next.startsWith(old.slice(0, at))) return Math.min(at, next.length);
+    const after = old.slice(at);
+    return next.endsWith(after) ? next.length - after.length : Math.min(at, next.length);
+  }
+
+  function endComposition(data: string) {
+    composing = false;
+    sync('type', data);
+    if (!held) return;
+    const { base, theirs } = held;
+    held = null;
+    const mine = model;
+    const merged = mergeText(base, mine, theirs);
+    if (merged === mine) return;
+    const sel = focused() ? getSel() : null;
+    model = merged;
+    edits.reset();
+    pending = null;
+    emit();
+    paint();
+    if (sel) setSel(keepOffset(mine, merged, sel.anchor), keepOffset(mine, merged, sel.focus));
+  }
+
   function oninput(e: Event) {
-    if (composing || (e as InputEvent).isComposing) return;
+    if (composing || (e as InputEvent).isComposing) {
+      // The word being typed is saved as it grows, without redrawing under it.
+      if (!held && content) {
+        markTouched(observer?.takeRecords() ?? []);
+        const { text } = readText(content, [], known); if (text !== lastEmitted) { lastEmitted = text; value = text; }
+      }
+      return;
+    }
     const ie = e as InputEvent;
     sync(kindOf(ie.inputType ?? ''), ie.data ?? '');
   }
@@ -245,6 +285,49 @@
     if (cut) replaceSelection('', 'other');
   }
 
+  function dropOffset(e: DragEvent): number {
+    let node: Node | null = null, offset = 0;
+    // Older WebViews have only the second.
+    const p = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+    if (p) { node = p.offsetNode; offset = p.offset; }
+    else {
+      const r = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+      if (r) { node = r.startContainer; offset = r.startOffset; }
+    }
+    if (!node || !content.contains(node)) return -1;
+    return readText(content, [{ node, offset }], known).offsets[0];
+  }
+
+  function ondragstart(e: DragEvent) {
+    const s = snapshot();
+    dragged = s.start < s.end ? { start: s.start, end: s.end } : null;
+    if (dragged && e.dataTransfer) e.dataTransfer.setData('text/plain', model.slice(s.start, s.end));
+  }
+
+  function ondrop(e: DragEvent) {
+    const from = dragged;
+    dragged = null;
+    const dt = e.dataTransfer;
+    const text = from ? model.slice(from.start, from.end) : (dt?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n');
+    if (!text || composing) return;
+    let at = dropOffset(e);
+    if (at < 0) return;
+    e.preventDefault();
+    const move = !!from && !(e.ctrlKey || e.altKey);
+    if (move && at >= from.start && at <= from.end) return;
+    const before = snapshot();
+    markTouched(observer?.takeRecords() ?? []);
+    edits.record(before, 'other', text);
+    pending = null;
+    let m = model;
+    if (move) { m = m.slice(0, from.start) + m.slice(from.end); if (at > from.end) at -= from.end - from.start; }
+    model = m.slice(0, at) + text + m.slice(at);
+    emit();
+    paint();
+    content.focus();
+    setSel(at, at + text.length);
+  }
+
   // mousedown, not click: by click time the editor has taken focus.
   function onmousedown(e: MouseEvent) {
     if (!onLink || (focused() && !(e.ctrlKey || e.metaKey))) return;
@@ -264,13 +347,21 @@
 
   watch(() => value, () => {
     if (!content || value === lastEmitted) return;
+    if (composing) {
+      // The base is the text before this word began: what is saved mid-word
+      // is ours alone.
+      held = { base: held?.base ?? pending?.text ?? lastEmitted ?? '', theirs: value ?? '' };
+      lastEmitted = value;
+      return;
+    }
     lastEmitted = value;
     const sel = focused() ? getSel() : null;
+    const old = model;
     model = value ?? '';
     edits.reset();
     pending = null;
     paint();
-    if (sel) setSel(sel.anchor, sel.focus);
+    if (sel) setSel(keepOffset(old, model, sel.anchor), keepOffset(old, model, sel.focus));
   });
 </script>
 
@@ -295,7 +386,11 @@
     oncut={(e) => oncopy(e, true)}
     {onmousedown}
     oncompositionstart={() => { composing = true; pending ??= snapshot(); }}
-    oncompositionend={(e) => { composing = false; sync('type', e.data ?? ''); }}
+    oncompositionend={(e) => endComposition(e.data ?? '')}
+    onblur={() => { if (composing) endComposition(''); }}
+    {ondragstart}
+    ondragend={() => { dragged = null; }}
+    {ondrop}
   ></div>
 </div>
 

@@ -574,6 +574,34 @@ describe('phone TaskScreen', () => {
     expect(db.updateTask).toHaveBeenCalledWith('task:t', { title: 'Order grey tiles' });
   });
 
+  // Deleted for good on another device while a note was being typed: the
+  // save retried many times a second, with an error each time, forever.
+  it('a note on a task deleted for good is reported once, never retried', async () => {
+    await open();
+    const ed = await waitFor(() => editorEl());
+    typeAtEnd(ed, 'Grey, matte');
+    stored = null;
+    db.saveTaskNote.mockRejectedValue(new Error('missing'));
+    vi.mocked(showError).mockClear();
+    const changed = vi.mocked(subscribe).mock.calls.at(-1)![0] as () => void;
+    changed();
+    await waitFor(() => expect(showError).toHaveBeenCalledWith(expect.stringMatching(/deleted on another device/)));
+    await new Promise(res => setTimeout(res, 300));
+    expect(db.saveTaskNote.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(vi.mocked(showError).mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it('a failed note save after leaving is reported once, not retried', async () => {
+    const r = await open();
+    const ed = await waitFor(() => editorEl());
+    typeAtEnd(ed, 'Grey, matte');
+    stored = null;
+    db.saveTaskNote.mockRejectedValue(new Error('missing'));
+    r.unmount();
+    await new Promise(res => setTimeout(res, 300));
+    expect(db.saveTaskNote).toHaveBeenCalledTimes(1);
+  });
+
   it('a project with one status has no finish checkbox', async () => {
     (projects as Writable<ProjectDoc[]>).set([{ ...project, columns: [{ id: 'col:doing', name: 'Doing' }] }]);
     const { queryByLabelText, getByLabelText } = await open();

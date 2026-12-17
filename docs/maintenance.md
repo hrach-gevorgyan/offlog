@@ -223,7 +223,8 @@ without approval.
 4. Justify every modified test. Summarize each changed file in one line.
 5. The owner's device round: the draft APK on the phone and the installer on the PC, light and
    dark, using the report's list of what changed. Once over a fresh install too: the first-launch
-   page must open once and end.
+   page must open once and end. Every round: a reminder due while the phone is off rings after
+   it starts and is unlocked; the phone finds the PC again after the PC's address changes.
 
 ## Phase 5 — Documentation and handoff
 

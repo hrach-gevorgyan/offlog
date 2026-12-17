@@ -106,15 +106,75 @@ describe('MarkdownEditor', () => {
     const b = await bound('ab');
     placeCaret(b.el, 2);
     const line = b.el.children[0];
-    let mid = '';
-    b.el.addEventListener('input', () => { mid = b.value(); });
+    let midLine: Element | null = null;
+    b.el.addEventListener('input', () => { midLine = b.el.children[0]; });
     compose(b.el, ['k', 'ka', 'kan']);
-    expect(mid).toBe('ab');
+    expect(midLine).toBe(line);
     expect(b.value()).toBe('abkan');
     expect(b.el.children[0]).not.toBe(line);
     expect(caret(b.el)).toEqual({ start: 5, end: 5 });
     historyKey(b.el, 'z');
     expect(b.value()).toBe('ab');
+  });
+
+  it('the word being composed is saved as it grows', async () => {
+    const b = await bound('ab');
+    placeCaret(b.el, 2);
+    compose(b.el, ['k', 'ka'], false);
+    await Promise.resolve();
+    expect(b.value()).toBe('abka');
+    b.el.dispatchEvent(new CompositionEvent('compositionend', { data: 'ka', bubbles: true }));
+    expect(b.value()).toBe('abka');
+  });
+
+  it('a change from another device mid-word waits for the word, then both are kept', async () => {
+    const b = await bound('hello\nworld');
+    placeCaret(b.el, 5);
+    compose(b.el, [' fr', ' fro'], false);
+    await b.rerender({ initial: 'hello\nworld from the other device' });
+    expect(editorText(b.el)).toBe('hello fro\nworld');
+    b.el.dispatchEvent(new CompositionEvent('compositionend', { data: ' fro', bubbles: true }));
+    expect(b.value()).toBe('hello fro\nworld from the other device');
+    expect(editorText(b.el)).toBe('hello fro\nworld from the other device');
+  });
+
+  it('leaving mid-word ends the composition, so later typing is saved', async () => {
+    const b = await bound('ab');
+    placeCaret(b.el, 2);
+    compose(b.el, ['c'], false);
+    b.el.dispatchEvent(new FocusEvent('blur'));
+    placeCaret(b.el, 3);
+    typeText(b.el, 'd');
+    expect(b.value()).toBe('abcd');
+  });
+
+  it('a value from outside above the caret keeps the caret on its word', async () => {
+    const b = await bound('one\ntwo');
+    placeCaret(b.el, 6);
+    await b.rerender({ initial: 'zero\none\ntwo' });
+    expect(caret(b.el)).toEqual({ start: 11, end: 11 });
+  });
+
+  it('dragging a word along its own line moves it as one edit', async () => {
+    const b = await bound('Buy milk and bread');
+    placeCaret(b.el, 4, 9);
+    const text = b.el.children[0].firstChild!;
+    const at = (offset: number) => Object.defineProperty(document, 'caretPositionFromPoint', { configurable: true, value: () => ({ offsetNode: text, offset }) });
+    const drag = (type: string) => { const ev = new Event(type, { bubbles: true, cancelable: true }); b.el.dispatchEvent(ev); return ev; };
+    drag('dragstart');
+    at(13);
+    expect(drag('drop').defaultPrevented).toBe(true);
+    expect(b.value()).toBe('Buy and milk bread');
+    expect(caret(b.el)).toEqual({ start: 8, end: 13 });
+    historyKey(b.el, 'z');
+    expect(b.value()).toBe('Buy milk and bread');
+    // Dropped back onto itself: nothing changes.
+    placeCaret(b.el, 4, 9);
+    drag('dragstart');
+    at(6);
+    drag('drop');
+    expect(b.value()).toBe('Buy milk and bread');
+    delete (document as { caretPositionFromPoint?: unknown }).caretPositionFromPoint;
   });
 
   it('paste inserts plain text with \\r\\n made \\n, replacing the selection', async () => {

@@ -5,8 +5,9 @@ import { get } from 'svelte/store';
 // found hosts, the scan's automatic stop, and the background re-resolve that
 // heals a paired phone after the PC's address changes.
 type Cb = (r: unknown) => void;
-const zc = vi.hoisted(() => ({ cb: null as Cb | null, watch: vi.fn(), unwatch: vi.fn() }));
-vi.mock('capacitor-zeroconf', () => ({ ZeroConf: { watch: (o: unknown, cb: Cb) => zc.watch(o, cb), unwatch: (o: unknown) => zc.unwatch(o) } }));
+// Like the real plugin: one browser, and a watch() before close() is ignored.
+const zc = vi.hoisted(() => ({ cb: null as Cb | null, open: false, watch: vi.fn(), unwatch: vi.fn(), close: vi.fn() }));
+vi.mock('capacitor-zeroconf', () => ({ ZeroConf: { watch: (o: unknown, cb: Cb) => zc.watch(o, cb), unwatch: (o: unknown) => zc.unwatch(o), close: () => zc.close() } }));
 const net = vi.hoisted(() => ({ type: 'wifi', cb: null as ((s: { connectionType: string }) => void) | null }));
 vi.mock('@capacitor/network', () => ({ Network: { getStatus: async () => ({ connectionType: net.type }), addListener: async (_e: string, cb: typeof net.cb) => { net.cb = cb; } } }));
 vi.mock('../src/lib/store', () => ({ showError: vi.fn() }));
@@ -45,9 +46,10 @@ const lost = () => { sync.state.status = 'offline'; sync.state.unreachable = tru
 
 beforeEach(() => {
   (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
-  zc.cb = null;
-  zc.watch.mockReset().mockImplementation(async (_o: unknown, cb: Cb) => { zc.cb = cb; return 'w1'; });
+  zc.cb = null; zc.open = false;
+  zc.watch.mockReset().mockImplementation(async (_o: unknown, cb: Cb) => { if (!zc.open) { zc.open = true; zc.cb = cb; } return 'w1'; });
   zc.unwatch.mockReset().mockResolvedValue(undefined);
+  zc.close.mockReset().mockImplementation(async () => { zc.open = false; });
   cfg.url = 'http://10.0.0.5:5984/offlog-e1'; cfg.uuid = 'pc-uuid'; cfg.key = 'k'; cfg.on = true; net.type = 'wifi'; net.cb = null; cfg.setSyncUrl.mockReset();
   for (const f of [sync.startSync, sync.syncNow, sync.resume, sync.away, sync.here]) f.mockReset().mockResolvedValue(undefined);
   sync.state.listeners.clear(); Object.assign(sync.state, { status: 'idle', unreachable: false, hostHere: null });
@@ -68,6 +70,19 @@ describe('scanForHosts', () => {
     ]);
     zc.cb!({ action: 'removed', service: svc({ uuid: 'b' }) });
     expect(get(d.discoveredHosts).map(h => h.uuid)).toEqual(['a']);
+  });
+
+  it('"Look again" finds the PC, not "no computer found"', async () => {
+    const d = await load();
+    await d.scanForHosts();
+    await d.stopScan();
+    zc.cb = null;
+    await d.scanForHosts();
+    await d.scanForHosts();
+    expect(zc.cb).not.toBeNull();
+    zc.cb!({ action: 'added', service: svc({ uuid: 'a', ip: '10.0.0.2' }) });
+    expect(get(d.discoveredHosts).map(h => h.uuid)).toEqual(['a']);
+    expect(zc.close).toHaveBeenCalledTimes(2);
   });
 
   it('ignores an advertisement with no uuid or no address', async () => {
@@ -216,6 +231,23 @@ describe('back with the computer', () => {
     sync.state.unreachable = false;
     await vi.advanceTimersByTimeAsync(120_000);
     expect(zc.watch).toHaveBeenCalledTimes(3);
+  });
+
+  it('a later look still hears the PC, and each look lets go of Wi-Fi listening', async () => {
+    fake();
+    const d = await load();
+    pcAnswers(d, 'k', '10.0.0.88:5984');
+    await d.watchForHost();
+    lost();
+    await scanning();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flush();
+    expect(zc.close).toHaveBeenCalledTimes(1);
+    zc.cb = null;
+    await vi.advanceTimersByTimeAsync(50_000);
+    await scanning();
+    seen({ ip: '10.0.0.88' });
+    await vi.waitFor(() => expect(cfg.setSyncUrl).toHaveBeenCalledWith('http://10.0.0.88:5984/offlog-e1'));
   });
 
   it('follows the PC to a new address, keeping the database, and syncs', async () => {

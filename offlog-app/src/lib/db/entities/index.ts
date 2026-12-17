@@ -22,3 +22,4 @@ export type { TaskPlace } from './tasks';
 export { getRelatedTasks, getTaskIdsWithRelatedLinks, searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, getBlockingTasks, isBlockerResolved, getTaskIdsBlocked, linkBlockedBy, unlinkBlockedBy } from './taskLinks';
 export * from './taskAttachments';
 export * from './trash';
+export { mergeText, mergeSteps } from './taskMerge';

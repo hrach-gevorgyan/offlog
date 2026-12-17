@@ -150,3 +150,43 @@ describe('ConfirmDialog content', () => {
     expect(container.querySelector('.confirm-scrim')).toBeNull();
   });
 });
+
+// A delete question open when the app locked was answered Yes by the PIN's Enter.
+describe('ConfirmDialog takes only its own keys', () => {
+  it('ignores Enter pressed in a field outside the dialog', async () => {
+    const { container } = render(ConfirmDialog);
+    const outside = document.body.appendChild(document.createElement('input'));
+    const { answer } = await ask(container);
+    let settled = false; answer.then(() => { settled = true; });
+    await fireEvent.keyDown(outside, { key: 'Enter' });
+    await new Promise(r => setTimeout(r, 20));
+    expect(settled).toBe(false);
+    outside.remove();
+    await fireEvent.click(cancelBtn(container));
+    await expect(answer).resolves.toBe(false);
+  });
+
+  it('ignores an Enter something else already handled', async () => {
+    const { container } = render(ConfirmDialog);
+    const { answer } = await ask(container);
+    let settled = false; answer.then(() => { settled = true; });
+    const ev = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+    ev.preventDefault();
+    window.dispatchEvent(ev);
+    await new Promise(r => setTimeout(r, 20));
+    expect(settled).toBe(false);
+    await fireEvent.click(cancelBtn(container));
+  });
+
+  it('answers no as soon as the app locks', async () => {
+    const { container, rerender } = render(ConfirmDialog, { props: { locked: false } });
+    const { answer } = await ask(container, { danger: true });
+    await rerender({ locked: true });
+    await expect(answer).resolves.toBe(false);
+  });
+
+  it('answers no to a question asked while locked', async () => {
+    render(ConfirmDialog, { props: { locked: true } });
+    await expect(confirmAction('Delete project?')).resolves.toBe(false);
+  });
+});

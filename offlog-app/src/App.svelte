@@ -22,6 +22,8 @@
   import type Sidebar from './lib/desktop/Sidebar.svelte';
   import ConfirmDialog from './lib/desktop/ConfirmDialog.svelte';
   import OpenFileNotice from './lib/desktop/OpenFileNotice.svelte';
+  import { confirmRequest } from './lib/confirm';
+  import { openNoticeRequest } from './lib/desktop/openNotice';
   import NamePrompt from './lib/desktop/NamePrompt.svelte';
   import AppLock from './lib/desktop/AppLock.svelte';
   import UpdateModal from './lib/desktop/UpdateModal.svelte';
@@ -63,8 +65,8 @@
   // is prefilled; reset on every open so a later Ctrl+N doesn't inherit it.
   let quickAddDueDate = $state<string | null>(null);
   let quickAddShared = $state.raw<SharedDraft | null>(null);
-  // Overlays render outside the inert wrapper, so nothing may open one
-  // behind the App Lock screen.
+  // Overlays are inert while locked, but one opened then would wait on top
+  // once unlocked: nothing opens behind the App Lock screen.
   function openQuickAdd(dueDate: string | null = null, shared: SharedDraft | null = null) { if (lock.locked || quickAddLive) return; quickAddLive = true; quickAddSession++; quickAddDueDate = dueDate; quickAddShared = shared; showQuickAdd = true; }
   function openSearch() { if (lock.locked || searchLive) return; searchLive = true; searchSession++; showSearch = true; }
 
@@ -154,6 +156,7 @@
 
   const onKeydown = (e: KeyboardEvent) => handleShortcut(e, {
     openSearch, openQuickAdd: () => openQuickAdd(), printProject, locked: () => lock.locked,
+    asking: () => !!get(confirmRequest) || !!get(openNoticeRequest),
     shortcutsOpen: () => showShortcuts, showShortcuts: () => { showShortcuts = true; }, closeShortcuts,
     sidebarOpen: () => sidebarOpen, closeSidebar,
     notesShown: () => notesOpen && inProject, closeNotes: () => { notesOpen = false; },
@@ -410,8 +413,11 @@
   <StartScreen error={initError} />
 {/if}
 
+<!-- Every overlay sits behind the lock too: a task opened from Search must not
+     be reachable with Tab from the lock screen. -->
+<div class="lock-gate" inert={lock.locked}>
 <!-- Phones answer confirms with phone/ConfirmSheet, mounted in PhoneApp. -->
-{#if !$isPhone}<ConfirmDialog /><OpenFileNotice />{/if}
+{#if !$isPhone}<ConfirmDialog locked={lock.locked} /><OpenFileNotice locked={lock.locked} />{/if}
 {#if showNamePrompt}
   {#if $isPhone}
     <!-- Shown once per install, so a single fixed key satisfies the per-open rule. -->
@@ -466,6 +472,7 @@
 <ShortcutsPanel open={showShortcuts} onclose={closeShortcuts} />
 
 <Toasts />
+</div>
 
 <style>
   /* Colored strip behind the transparent Android status bar (edge-to-edge).

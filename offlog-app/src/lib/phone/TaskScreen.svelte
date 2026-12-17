@@ -36,6 +36,7 @@
   import FieldsSheet from './task/FieldsSheet.svelte';
   import Steps from './task/Steps.svelte';
   import { dueDateToReminderInput } from '../shared/taskHelpers';
+  import { copyText } from '../shared/settingsHelpers';
 
   interface Props {
     id: string;
@@ -72,7 +73,10 @@
       if (pending) return;
       // Deleted elsewhere while a note was being typed: saved first, so
       // restoring the task brings the words back too.
-      if ((!t || t.deleted) && noteDirty && task) { flushNote(); return; }
+      if (t?.deleted && noteDirty && task) { flushNote(); return; }
+      // Deleted for good: nothing can hold the note any more, so it is said
+      // once and handed over instead of retried.
+      if (!t && noteDirty && task) { noteLost(); return; }
       task = t && !t.deleted ? t : null;
       if (task) {
         if (!titleFocused || !titleDirty) title = task.title;
@@ -126,7 +130,7 @@
         task = { ...task, ...undo };
       }
       showError(err);
-      load();
+      if (!closed) load();
       return false;
     }
     pending--;
@@ -218,6 +222,17 @@
     clearTimeout(noteTimer);
     noteTimer = setTimeout(flushNote, 3000);
   }
+  // The screen has gone: a failed save is reported, not retried.
+  let closed = false;
+  function noteLost() {
+    clearTimeout(noteTimer);
+    noteTimer = undefined;
+    noteDirty = false;
+    task = null;
+    copyText(body).then(ok => showError(ok
+      ? 'Could not save the note: the task was deleted on another device. The note is copied, so you can paste it elsewhere.'
+      : 'Could not save the note: the task was deleted on another device.'), () => {});
+  }
   function flushNote() {
     clearTimeout(noteTimer);
     noteTimer = undefined;
@@ -225,7 +240,7 @@
     noteDirty = false;
     if (task && body !== (task.body ?? '')) {
       const base = noteBase, text = body;
-      save({ body: text }, 'Could not save the note. Please try again.', false, tid => saveTaskNote(tid, base, text)).then(ok => { if (!ok) noteDirty = true; });
+      save({ body: text }, 'Could not save the note. Please try again.', false, tid => saveTaskNote(tid, base, text)).then(ok => { if (!ok && !closed && task) noteDirty = true; });
     }
   }
 
@@ -342,6 +357,7 @@
     clearTimeout(titleHintTimer); clearTimeout(noteHintTimer);
     flushNote();
     if (titleFocused) commitTitle();
+    closed = true;
   });
 
   // ── Sheets ────────────────────────────────────────────────────────────────

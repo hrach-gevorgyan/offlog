@@ -5,7 +5,7 @@
 import type { ProjectDoc, TaskDoc, Column } from '../../types';
 import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, queueTaskWrite, bulkWrite } from '../core';
 import { tombstone } from './tombstone';
-import { getProjects, updateProject } from './projects';
+import { getProjects, getArchivedProjects, createProject, updateProject } from './projects';
 import { filterPrefix, noteDoc } from './projectMeta';
 import { getTasksForProject, getArchivedTasksForProject, updateTask } from './tasks';
 
@@ -95,6 +95,23 @@ export async function deleteProject(id: string): Promise<void> {
   // Logged after the doc is already gone, so this ref won't resolve to a live
   // project if clicked through -- same as any other deleted-item log row.
   await logChange(id, 'delete', undefined, undefined, undefined, { project_name: doc.name });
+}
+
+// A project deleted on one device while the other changed or added tasks in
+// it: once they meet, those tasks are alive in no project, so no screen,
+// search or reminder finds them. They move to Unsorted, as repair would.
+// Returns how many moved.
+export async function rehomeLostTasks(): Promise<number> {
+  const [all, active, archived] = await Promise.all([getAllTasksRaw(), getProjects(), getArchivedProjects()]);
+  const known = new Set([...active, ...archived].map(p => p._id));
+  const lost = all.filter(t => !t.deleted && !known.has(t.project_id));
+  if (!lost.length) return 0;
+  const home = (await getProjects('space:unsorted'))[0] ?? await createProject('space:unsorted', 'Recovered');
+  const ts = now();
+  await bulkWrite(lost.map(t => ({ ...t, project_id: home._id!, space_id: home.space_id, column_id: home.columns[0]?.id ?? t.column_id, updated_at: ts, source: currentSource() })));
+  invalidateTaskCache();
+  for (const t of lost) await logChange(t._id!, 'move', 'project_id', 'a deleted project', home.name, { task_title: t.title, project_name: home.name });
+  return lost.length;
 }
 
 // Soft archive for a whole project: the project doc stays (never

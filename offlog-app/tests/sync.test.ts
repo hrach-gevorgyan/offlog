@@ -332,3 +332,21 @@ describe('overlapping starts run one replication', () => {
     expect(syncSpy).toHaveBeenCalledTimes(1);
   });
 });
+
+// A project deleted on one device, tasks kept on the other: after a sync that
+// pulled something, they move to Unsorted and the count is announced.
+describe('tasks left in a deleted project', () => {
+  it('a settled sync moves them to Unsorted', async () => {
+    const { getTaskById, getProjects } = await import('../src/lib/db');
+    await db.put({ _id: 'task:left-behind', type: 'task', project_id: 'project:deleted-elsewhere', space_id: 'space:unsorted', column_id: 'col:x', title: 'Left behind', body: '', priority: 2, due_date: null, reminder_at: null, tags: [], position: 1, deleted: false, created_at: '', updated_at: '', source: 'phone' });
+    const listeners: Record<string, ((...a: unknown[]) => void)[]> = {};
+    const h = { on(ev: string, cb: (...a: unknown[]) => void) { (listeners[ev] ??= []).push(cb); return h; } };
+    const before = syncState.rehomed;
+    attachSyncHandlers(h as never, () => {});
+    listeners.change?.forEach(cb => cb({ direction: 'pull', change: { docs_written: 1 } }));
+    listeners.paused?.forEach(cb => cb(undefined));
+    await vi.waitFor(() => expect(syncState.rehomed).toBe(before + 1), { timeout: 4000 });
+    const home = (await getProjects('space:unsorted'))[0];
+    expect((await getTaskById('task:left-behind'))!.project_id).toBe(home._id);
+  });
+});

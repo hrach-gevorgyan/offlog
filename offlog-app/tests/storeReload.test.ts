@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   subscribeCb: null as null | (() => void),
   order: [] as string[],
   sidecar: false,
+  syncState: { rehomed: 0, listeners: new Set<() => void>() },
 }));
 vi.mock('../src/lib/db', () => ({
   getSpaces: () => m.getSpaces(),
@@ -24,6 +25,7 @@ vi.mock('../src/lib/db', () => ({
   scanAtStart: () => {},
   putSyncHostRecord: (id: string, name: string) => m.putSyncHostRecord(id, name),
   syncNow: () => m.syncNow(),
+  syncState: m.syncState,
 }));
 vi.mock('../src/lib/notifications', () => ({
   rescheduleAll: async () => {}, initNotificationListeners: async () => {}, checkPermission: () => {},
@@ -143,6 +145,16 @@ describe('init and the change feed', () => {
     expect(m.order).not.toContain('indexes');
     vi.advanceTimersByTime(1500);
     expect(m.order).toContain('indexes');
+  });
+
+  it('says once when tasks of a project deleted elsewhere were moved to Unsorted', async () => {
+    if (!m.syncState.listeners.size) await store.init();
+    m.syncState.rehomed += 2;
+    m.syncState.listeners.forEach(f => f());
+    expect(get(store.errorToast)).toBe('2 tasks from a project deleted on another device were moved to Unsorted.');
+    store.errorToast.set('');
+    m.syncState.listeners.forEach(f => f());
+    expect(get(store.errorToast)).toBe('');
   });
 
   it('a burst of change events reloads once', async () => {

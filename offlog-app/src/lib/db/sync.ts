@@ -6,7 +6,7 @@ import { importSyncKey } from '../syncCrypto';
 import { isLanUrl } from '../pairingQr';
 import { encryptedFetch, EncryptedSyncError } from './encryptedFetch';
 import { db, invalidateTaskCache, logChange, now } from './core';
-import { PRISTINE_DEFAULTS, NOTE_PREFIX, FOCUS_DOC_ID, getFocusRecord, mergeColumns, type PristineDoc } from './entities';
+import { PRISTINE_DEFAULTS, NOTE_PREFIX, FOCUS_DOC_ID, getFocusRecord, mergeColumns, rehomeLostTasks, type PristineDoc } from './entities';
 import type { Source, Column, ProjectDoc } from '../types';
 
 // PouchDB.Core.Error minus the fields this file never reads, plus statusCode:
@@ -143,6 +143,8 @@ export const syncState = {
   hostHere: null as null | 'blocked' | 'moved',
   conflictCount: 0,
   rejected: 0,
+  // Tasks moved to Unsorted because their project was deleted elsewhere.
+  rehomed: 0,
   listeners: new Set<() => void>(),
 };
 
@@ -198,7 +200,10 @@ function scheduleConflictScan() {
   clearTimeout(_scanTimer);
   _scanTimer = setTimeout(() => {
     _pulledSinceScan = false;
-    cleanPhantomsOnce().finally(() => scanConflicts().catch(() => { _pulledSinceScan = true; }));
+    cleanPhantomsOnce()
+      .then(() => rehomeLostTasks())
+      .then(n => { if (n) { syncState.rehomed += n; notify(); } }, () => { _pulledSinceScan = true; })
+      .finally(() => scanConflicts().catch(() => { _pulledSinceScan = true; }));
   }, 1000);
 }
 

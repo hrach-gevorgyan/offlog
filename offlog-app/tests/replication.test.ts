@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import db, {
   invalidateTaskCache, getConflicts, getProjectNote, putProjectNote, resolveConflict,
-  getTasksForProject, deleteTask, addAttachment,
+  getTasksForProject, deleteTask, addAttachment, deleteProject, rehomeLostTasks, getProjects, getTaskById,
 } from '../src/lib/db';
 import type { ProjectDoc, SpaceDoc, TaskDoc } from '../src/lib/types';
 
@@ -107,6 +107,32 @@ describe('replication — convergence', () => {
     // bytes present, not a {stub:true} placeholder — a stub-only copy is what
     // made backups unrestorable before
     expect(there._attachments?.[key!]?.data).toBeTruthy();
+  });
+});
+
+// Deleted on one device while the other edited and added tasks in it: those
+// tasks came back alive in no project, shown nowhere.
+describe('replication — a project deleted while the other device used it', () => {
+  it('tasks kept by the other device move to Unsorted after the sync', async () => {
+    await db.put(mkSpace());
+    await db.put({ ...mkProject(), _id: 'project:gone-1', name: 'Old' });
+    await db.put({ ...mkProject(), _id: 'project:home-1', name: 'Inbox' });
+    await db.put(mkTask('task:edited-1', { project_id: 'project:gone-1' }));
+    await both();
+    await deleteProject('project:gone-1');
+    const t = await peer.get<TaskDoc>('task:edited-1');
+    await peer.put({ ...t, title: 'Edited there' });
+    await peer.put({ ...(await peer.get<TaskDoc>('task:edited-1')), title: 'Edited there again' });
+    await peer.put(mkTask('task:added-1', { project_id: 'project:gone-1', title: 'Added there' }));
+    await pull();
+    invalidateTaskCache();
+
+    expect(await rehomeLostTasks()).toBe(2);
+    const home = (await getProjects('space:unsorted'))[0];
+    const titles = (await getTasksForProject(home._id!)).map(x => x.title).sort();
+    expect(titles).toEqual(expect.arrayContaining(['Added there', 'Edited there again']));
+    expect((await getTaskById('task:added-1'))!.column_id).toBe(home.columns[0].id);
+    expect(await rehomeLostTasks()).toBe(0);
   });
 });
 

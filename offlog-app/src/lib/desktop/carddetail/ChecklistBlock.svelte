@@ -4,9 +4,10 @@
   // The phone's Steps.svelte, in this window's look: the circle ticks a step, its
   // text opens it for editing, dragging it moves it (Alt+↑/↓ from a keyboard).
   import { tick } from 'svelte';
+  import { watch } from '../../watch.svelte';
   import { slide } from 'svelte/transition';
   import { revealIn, revealOut } from '../../motion';
-  import { dropIndex, moveItem } from '../../shared/stepOrder';
+  import { dropIndex, moveItem, findStep, saveStepEdit, type OpenStep } from '../../shared/stepOrder';
 
   interface Props {
     showChecklistBlock: boolean;
@@ -33,23 +34,31 @@
   }: Props = $props();
 
   // ── Edit in place ──
-  let editing = $state<number | null>(null), editText = $state(''), editInput = $state<HTMLInputElement>();
+  let open = $state.raw<OpenStep | null>(null), editText = $state(''), editInput = $state<HTMLInputElement>();
+  // The edited step's row now; if it went, the box stays where it was.
+  let editing = $derived.by(() => {
+    if (!open) return null;
+    const i = findStep(checklist, open);
+    return i >= 0 ? i : Math.min(open.at, checklist.length - 1);
+  });
+  // A row that moved is drawn anew; the cursor follows the box there.
+  watch(() => editInput, () => { editInput?.focus(); });
   async function startEdit(i: number) {
-    editing = i; editText = checklist[i].text;
+    open = { ref: checklist[i], was: checklist[i].text, at: i }; editText = checklist[i].text;
     await tick();
     editInput?.focus();
   }
   // An emptied step keeps its old text; the × removes a step.
   function commitEdit() {
-    if (editing === null) return;
-    const i = editing, text = editText.trim();
-    editing = null;
-    if (text && text !== checklist[i]?.text) setChecklist(checklist.map((s, j) => (j === i ? { ...s, text } : s)));
+    if (!open) return;
+    const next = saveStepEdit(checklist, open, editText.trim());
+    open = null;
+    if (next) setChecklist(next);
   }
   // Both keys are the step's alone: Escape would close the whole task.
   function onEditKey(e: KeyboardEvent) {
     if (e.key === 'Enter') { e.preventDefault(); commitEdit(); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); editing = null; }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); open = null; }
   }
 
   // ── Reorder ──
@@ -74,6 +83,8 @@
   let start = { x: 0, y: 0 }, pressed: number | null = null, dragging = $state<number | null>(null), target = $state<number | null>(null), dragged = false;
   function lift(el: HTMLElement, pointer: number, i: number) {
     if (checklist.length < 2) return;
+    // The edit is saved before anything moves.
+    commitEdit();
     dragging = i; target = i; dragged = true;
     try { el.setPointerCapture(pointer); } catch { /* the pointer already left */ }
   }

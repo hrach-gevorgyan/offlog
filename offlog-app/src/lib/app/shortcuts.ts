@@ -10,6 +10,8 @@ export interface ShortcutTarget {
   openQuickAdd: () => void;
   printProject: () => void;
   locked: () => boolean;
+  /** A yes/no question is waiting; nothing may open over it. */
+  asking: () => boolean;
   shortcutsOpen: () => boolean;
   showShortcuts: () => void;
   closeShortcuts: () => void;
@@ -29,6 +31,8 @@ export function handleShortcut(e: KeyboardEvent, t: ShortcutTarget): void {
   // to the phone's own Search tab and quick-add sheet.
   // Ctrl+F too: unhandled, it opens the browser engine's own find-on-page bar.
   const letter = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey ? shortcutLetter(e) : '';
+  // Enter in a panel opened over a delete question used to answer it Yes.
+  if (t.asking()) { if (letter === 'k' || letter === 'f' || letter === 'n' || letter === 'p') e.preventDefault(); return; }
   if (letter === 'k' || letter === 'f') { e.preventDefault(); if (get(isPhone)) switchTab('search'); else t.openSearch(); return; }
   if (letter === 'n') { e.preventDefault(); if (get(isPhone)) { if (!get(modalOpen)) phoneActions.quickAdd(); } else t.openQuickAdd(); return; }
   // Always taken: unhandled, the browser engine prints the app's own window.

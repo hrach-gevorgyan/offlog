@@ -3,7 +3,7 @@ import type { SpaceDoc, ProjectDoc, TaskDoc } from './types';
 import {
   getSpaces, getProjects, getTasksForProject,
   seedIfEmpty, startSync, subscribe, initIndexes, maybePruneOldLogs, maybePruneOldDeletedTasks,
-  scanAtStart, putSyncHostRecord, syncNow,
+  scanAtStart, putSyncHostRecord, syncNow, syncState,
 } from './db';
 import { rescheduleAll, initNotificationListeners, checkPermission } from './notifications';
 import { initTauriSyncDefaults, checkForOtherHosts, watchSyncDataSetAside, initDeviceName, isNativePlatform, isTauri, syncsWithOwnSidecar, getDeviceId, getDeviceName, isSyncEnabled } from '../config';
@@ -135,6 +135,12 @@ export async function init() {
   watchSyncDataSetAside().catch(() => {});
   watchSyncHostRestart();
   subscribe(scheduleReload);
+  let rehomed = 0;
+  syncState.listeners.add(() => {
+    const n = syncState.rehomed - rehomed;
+    rehomed = syncState.rehomed;
+    if (n > 0) showError(`${n === 1 ? 'A task' : `${n} tasks`} from a project deleted on another device ${n === 1 ? 'was' : 'were'} moved to Unsorted.`);
+  });
   startFocusSync(() => showError('Could not share your focus. Please try again.'));
   startFocusCard().catch(() => {});
   checkPermission();

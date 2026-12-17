@@ -25,6 +25,16 @@ function getFocusable(node: HTMLElement): HTMLElement[] {
     .filter(el => el.offsetParent !== null); // skip hidden elements
 }
 
+/** A dialog's window-level key handler acts only on keys meant for it: not
+    already taken by something else (the lock screen's PIN box), and pressed
+    inside the dialog or with nothing focused, never in a panel opened over it. */
+export function keyIsFor(e: KeyboardEvent, panel: HTMLElement | undefined): boolean {
+  if (e.defaultPrevented || !panel) return false;
+  const t = e.target;
+  // The window itself (a key with nothing focused) is not a Node.
+  return !(t instanceof Node) || t === document.body || panel.contains(t);
+}
+
 export function trapFocus(node: HTMLElement) {
   const trigger = document.activeElement as HTMLElement | null;
 

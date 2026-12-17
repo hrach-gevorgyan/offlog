@@ -52,7 +52,7 @@ export function typeText(el: HTMLElement, text: string): void {
   input(el, 'insertText', text);
 }
 
-export function compose(el: HTMLElement, steps: string[]): void {
+export function compose(el: HTMLElement, steps: string[], finish = true): void {
   el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
   let last = '';
   let start: { node: Text | null; offset: number } = { node: null, offset: 0 };
@@ -69,7 +69,7 @@ export function compose(el: HTMLElement, steps: string[]): void {
     last = s;
     input(el, 'insertCompositionText', s, true);
   }
-  el.dispatchEvent(new CompositionEvent('compositionend', { data: last, bubbles: true }));
+  if (finish) el.dispatchEvent(new CompositionEvent('compositionend', { data: last, bubbles: true }));
 }
 
 // Backspace at a collapsed caret inside a text node.

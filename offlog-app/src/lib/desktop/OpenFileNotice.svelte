@@ -4,13 +4,15 @@
   import { scrimIn, scrimOut, dialogIn, dialogOut } from '../motion';
   import { openNoticeRequest } from './openNotice';
   import { closeOnBack } from '../modalStack';
-  import { trapFocus } from '../focusTrap';
+  import { trapFocus, keyIsFor } from '../focusTrap';
   import { ICON } from '../shared/iconPaths';
   import { attachmentExtension, formatAttachmentSize } from '../attachments';
 
   // Same shape as ConfirmDialog: mounted once, toggled by the store, with the
   // back-button layer pushed per request and the answer carried through the
   // history.back() round-trip.
+  let { locked = false }: { locked?: boolean } = $props();
+  let panel = $state<HTMLElement>();
   let popLayer = $state<(() => void) | null>(null);
   let pending = $state.raw({ open: false, dontAsk: false });
   let dontAsk = $state(false);
@@ -27,6 +29,8 @@
     }
   });
 
+  watch(() => [locked, $openNoticeRequest], () => { if (locked && $openNoticeRequest) respond(false); });
+
   function respond(open: boolean) {
     pending = { open, dontAsk: open && dontAsk };
     if (popLayer) popLayer();
@@ -34,7 +38,7 @@
   }
 
   function onWindowKeydown(e: KeyboardEvent) {
-    if (!$openNoticeRequest) return;
+    if (!$openNoticeRequest || locked || !keyIsFor(e, panel)) return;
     if (e.key === 'Escape') { e.preventDefault(); respond(false); }
     // A focused button or the tick box answers Enter itself (Cancel must stay Cancel).
     if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement)) { e.preventDefault(); respond(true); }
@@ -48,7 +52,7 @@
 {#if $openNoticeRequest}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="notice-scrim" onclick={(e) => { if (e.target === e.currentTarget) respond(false); }} in:fade={scrimIn} out:fade={scrimOut}></div>
-  <div class="notice-panel" role="alertdialog" aria-modal="true" aria-labelledby="open-notice-title" aria-describedby="open-notice-text" use:trapFocus in:dialogIn out:dialogOut>
+  <div class="notice-panel" bind:this={panel} role="alertdialog" aria-modal="true" aria-labelledby="open-notice-title" aria-describedby="open-notice-text" use:trapFocus in:dialogIn out:dialogOut>
     <div class="notice-head">
       <span class="notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{@html ICON.fileCaution}</svg></span>
       <h2 class="notice-title" id="open-notice-title">Open this file?</h2>

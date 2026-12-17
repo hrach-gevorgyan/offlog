@@ -20,6 +20,7 @@ import db, { createTask, deleteTask, getTaskById, putProjectNote, addCustomField
 import { projects } from '../src/lib/store';
 import { closeAll, openLayers } from '../src/lib/modalStack';
 import { pendingOpenTaskId } from '../src/lib/notifications';
+import { confirmAction } from '../src/lib/confirm';
 
 // Every test here starts the whole app, which takes seconds on a busy computer.
 vi.setConfig({ testTimeout: 30_000 });
@@ -40,8 +41,8 @@ afterEach(() => { cleanup(); lockOn = false; pendingOpenTaskId.set(null); });
 // running, it outlives the file and writes to Node's own localStorage.
 afterAll(() => cancelSync());
 
-// Quick Add, Search and the shortcuts panel render outside the inert
-// wrapper, so opening one behind the lock screen put it on top of the lock.
+// Nothing opens while locked, and every overlay sits in an inert wrapper:
+// a task opened from Search was once reachable with Tab from the lock screen.
 describe('App Lock keeps overlays shut', () => {
   it('opens search and Quick Add from the keyboard when unlocked', async () => {
     const { container } = await renderReady(false);
@@ -69,6 +70,30 @@ describe('App Lock keeps overlays shut', () => {
     expect(doc.querySelector('.search-panel')).toBeNull();
     expect(doc.querySelector('[role="dialog"][aria-label="Quick Add"]')).toBeNull();
     expect(doc.querySelector('.shortcuts-panel')).toBeNull();
+  });
+
+  it('puts every overlay and message behind the lock', async () => {
+    const { container } = await renderReady(true);
+    const gates = [...container.ownerDocument.querySelectorAll('.lock-gate')];
+    expect(gates.length).toBe(2);
+    for (const g of gates) expect((g as HTMLElement).inert).toBe(true);
+    for (const sel of ['.toasts', '.announce']) {
+      const el = container.ownerDocument.querySelector(sel);
+      if (el) expect(gates.some(g => g.contains(el))).toBe(true);
+    }
+  });
+
+  it('opens nothing over a waiting question', async () => {
+    const { container } = await renderReady(false);
+    const answer = confirmAction('Delete project?', { danger: true });
+    await waitFor(() => expect(container.ownerDocument.querySelector('.confirm-panel')).toBeTruthy());
+    await fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
+    await fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    await new Promise(r => setTimeout(r, 50));
+    expect(container.ownerDocument.querySelector('.search-panel')).toBeNull();
+    expect(container.ownerDocument.querySelector('[role="dialog"][aria-label="Quick Add"]')).toBeNull();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await expect(answer).resolves.toBe(false);
   });
 
   it('holds a notification tap while locked instead of opening the task', async () => {

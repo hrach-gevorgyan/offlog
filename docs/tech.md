@@ -565,6 +565,11 @@ over mDNS if it doesn't answer in 3 seconds, then every minute while the app is
 open. Not found: stays quiet. Found: follows it to a new address, or sets
 `syncState.hostHere` (`blocked`, `moved`), which is an error and marks Home's
 gear. `tests/comeHome.e2e.test.ts` plays it against a real NyxDB.
+capacitor-zeroconf keeps one browser: a `watch()` before `close()` is ignored,
+and only `close()` lets go of Wi-Fi multicast. So searches take turns
+(`takeTurn()`), each ends with `unwatch` + `close`, and the plugin is patched to
+read the phone's addresses again on every search (the stand-in in
+`discoveryWatch.test.ts` follows the same rule).
 
 **Sync state** (`syncState`): `lastSynced` persists; `describeSyncError()`
 makes errors whole plain sentences.
@@ -768,7 +773,7 @@ lazily, never on load.
 
 | Platform | How reminders fire |
 |---|---|
-| Android | `AlarmManager`, so they fire with the app closed (details below) |
+| Android | `AlarmManager`, so they fire with the app closed (details below); after a restart, one-time reminders from the last 24 h that never rang ring once (patched plugin, below) |
 | Windows | JS `setTimeout` timers in the tray app plus the web's 24-hour catch-up, re-armed hourly; nothing fires after Quit |
 | Web | Best-effort, no push backend: `setTimeout` only while the tab stays open, plus a load-time catch-up for the last 24 h (`CATCH_UP_WINDOW_MS`); older missed reminders are cleared |
 
@@ -802,7 +807,11 @@ Notification icons, build steps and the no-Gradle rule: CLAUDE.md.
 class R8 wrongly removes fails only in a release. Test a release build after
 adding a plugin. Names are kept (`-dontobfuscate`), so stack traces stay
 readable. `scripts/patch-capacitor-app.js` also patches capacitor-zeroconf's
-build file for Android Gradle plugin 9.
+build file for Android Gradle plugin 9, its `watchService()` to re-read the
+phone's addresses, and @capacitor/local-notifications so each reminder notes
+when it rang (`offlog_rang`) and the boot restore rings the ones that came due
+while the phone was off. `tests/pluginPatches.test.ts` checks they landed; the
+script fails the install if upstream code moved.
 
 - **Breakpoints** 900/768/600/440px.
 - **System font size**: `fontScale` is in MainActivity's `configChanges`

@@ -4,7 +4,11 @@
   import { scrimIn, scrimOut, dialogIn, dialogOut } from '../motion';
   import { confirmRequest } from '../confirm';
   import { closeOnBack } from '../modalStack';
-  import { trapFocus } from '../focusTrap';
+  import { trapFocus, keyIsFor } from '../focusTrap';
+
+  // Locking answers No: the PIN typed next must never confirm a deletion.
+  let { locked = false }: { locked?: boolean } = $props();
+  let panel = $state<HTMLElement>();
 
   // Mounted once, permanently, at the App.svelte root — unlike other
   // overlays it never mounts/unmounts per dialog, it just toggles
@@ -31,6 +35,8 @@
     }
   });
 
+  watch(() => [locked, $confirmRequest], () => { if (locked && $confirmRequest) respond(false); });
+
   function respond(v: boolean) {
     pendingResult = v;
     if (popLayer) popLayer();
@@ -38,7 +44,7 @@
   }
 
   function onWindowKeydown(e: KeyboardEvent) {
-    if (!$confirmRequest) return;
+    if (!$confirmRequest || locked || !keyIsFor(e, panel)) return;
     if (e.key === 'Escape') { e.preventDefault(); respond(false); }
     // A focused button answers Enter itself, so Enter on Cancel cancels.
     if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); respond(true); }
@@ -50,7 +56,7 @@
 {#if $confirmRequest}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="confirm-scrim" onclick={(e) => { if (e.target === e.currentTarget) respond(false); }} in:fade={scrimIn} out:fade={scrimOut}></div>
-  <div class="confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" use:trapFocus in:dialogIn out:dialogOut>
+  <div class="confirm-panel" bind:this={panel} role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" use:trapFocus in:dialogIn out:dialogOut>
     <p class="confirm-msg" id="confirm-msg">{$confirmRequest.message}</p>
     <div class="confirm-actions">
       <button class="cancel-btn" onclick={() => respond(false)}>{$confirmRequest.cancelLabel}</button>

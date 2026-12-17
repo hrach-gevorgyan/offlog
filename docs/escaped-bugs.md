@@ -25,6 +25,8 @@ below across the whole app, not just where it was first seen.
 | **False status** | The app says something that isn't so: a count, a lock, a failure, a sync state | `DashboardView.test.ts` totals, `lockGate.test.ts`; sweep reports every error shown |
 | **Silent to assistive tech** | Something looks selected, changed or gone, but a keyboard or screen reader user can't tell | `Toasts`, `CustomSelect` and `CalendarPicker` tests; dimension 9 |
 | **Setting ignored** | A default or setting doesn't reach a screen, or start-up reads it in the wrong order | Start-up order test in `config.test.ts`; dimension 11 |
+| **Wrong key target** | Enter, Escape or a click acts on something other than what the person is using | `keyIsFor()` for window-level dialog keys; `ConfirmDialog.test.ts`, `App.test.ts` |
+| **Never retried** | Something fails or is used once and isn't tried again until a restart | Plugin stand-ins that follow the real plugin's rules (`discoveryWatch.test.ts`) |
 | **Protection gap** | A lock, code or hidden name covers one way in or out but not all | `lockGate`, `discoveryWatch`, `layout` (window commands) tests, `lan_server.rs`; dimension 16 |
 
 ## Ledger
@@ -33,6 +35,8 @@ Newest first. "Missed because" is honest: which check should have seen it and wh
 
 | date | what was seen | class | missed because | now caught by |
 |---|---|---|---|---|
+| 2026-12-17 | The phone stayed Offline beside the PC after its address changed; "Look again" never found it | Never retried | The plugin stand-in in tests answered every search; the real plugin ignores a second one until closed | Stand-in follows the plugin's rule; `discoveryWatch.test.ts` searches twice; `pluginPatches.test.ts` |
+| 2026-12-17 | Enter typed for something else (the PIN, Quick Add) answered Yes to an open delete question | Wrong key target | Each dialog's window-level Enter was tested alone, never with another layer over it | `keyIsFor()` in `focusTrap.ts`; `ConfirmDialog.test.ts`, `App.test.ts` |
 | 2026-12-14 | Bottom sheets could throw an error on swipe start | Platform glue | Older jsdom never threw for an inactive pointer | Guard like its peers; jsdom 31.3 now throws in tests |
 | 2026-12-14 | Many simultaneous task reads each opened a database feed | Test blind spot | Warning in the test output was accepted as noise | Test in `db.test.ts`; warning-free test run is a gate |
 | 2026-12-11 | A dragged card stayed faded after the drop | Stuck state | Drag state held in a deep `$state` proxy; no test looked after drop | `KanbanBoard.test.ts` drop assertions |

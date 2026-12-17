@@ -7,6 +7,7 @@ vi.mock('../src/lib/store', () => ({ showError }));
 vi.mock('capacitor-zeroconf', () => ({
   ZeroConf: {
     watch: vi.fn().mockResolvedValue('watch-id'),
+    close: vi.fn().mockResolvedValue(undefined),
     unwatch: vi.fn().mockResolvedValue(undefined),
   },
 }));
