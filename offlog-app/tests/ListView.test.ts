@@ -96,9 +96,6 @@ function mkTask(extra: Partial<TaskDoc> = {}): TaskDoc {
 const doneCircle = (container: HTMLElement) =>
   container.querySelector('button.circle') as HTMLButtonElement;
 
-const undoButton = (container: HTMLElement) =>
-  container.querySelector('.undo-btn') as HTMLButtonElement | null;
-
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
@@ -145,7 +142,7 @@ describe('ListView mark done', () => {
     await fireEvent.click(doneCircle(container));
 
     expect(showError).toHaveBeenCalled();
-    expect(undoButton(container)).toBeNull();
+    expect(get(undoToasts).some(t => t.key === 'done:task:fails')).toBe(false);
   });
 });
 
@@ -326,14 +323,11 @@ describe('ListView mark-done undo', () => {
     const { container } = render(ListView, { project: mkProject(), tasks: [task] });
 
     await fireEvent.click(doneCircle(container));
-    const undo = await waitFor(() => {
-      const b = undoButton(container);
-      if (!b) throw new Error('undo toast did not appear');
-      return b;
-    });
+    // The shared Undo message, as Agenda's: read aloud and held while in use.
+    await waitFor(() => expect(get(undoToasts).find(t => t.key === 'done:task:undo')?.msg).toBe('Finished "Water the plants"'));
 
     updateTask.mockClear();
-    await fireEvent.click(undo);
+    await runUndo('done:task:undo');
 
     // A recurring completion rewrites all four fields in one write, so an
     // undo that only reverted column_id would leave the rest stuck.
@@ -349,15 +343,11 @@ describe('ListView mark-done undo', () => {
     const { container } = render(ListView, { project: mkProject(), tasks: [mkTask({ _id: 'task:undo2' })] });
 
     await fireEvent.click(doneCircle(container));
-    const undo = await waitFor(() => {
-      const b = undoButton(container);
-      if (!b) throw new Error('undo toast did not appear');
-      return b;
-    });
+    await waitFor(() => expect(get(undoToasts).some(t => t.key === 'done:task:undo2')).toBe(true));
 
     updateTask.mockRejectedValueOnce(new Error('undo failed'));
     showError.mockClear();
-    await fireEvent.click(undo);
+    await runUndo('done:task:undo2');
 
     expect(showError).toHaveBeenCalled();
   });

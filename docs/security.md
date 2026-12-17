@@ -35,7 +35,7 @@ programs as you on your PC. Section 13 lists every limit with its reason.
 | Someone picking up your device | App Lock guards the screen, not the files: only a hash of the PIN is stored, no way around the lock screen, slowed guessing, optional fingerprint or face, a one-time recovery code, an optional privacy screen | 4 |
 | Hostile text or code | The app can't load scripts from anywhere; text from other devices is escaped; outside links are checked | 5–7 |
 | Attachments | Size limits; unknown types kept as plain data; photos re-saved; Windows Open is your call, after a warning | 8 |
-| Nothing phones home | No analytics, crash reports or ads; no third-party servers; bundled font; on-device text parsing; Android cloud backup off; few permissions | 9 |
+| Nothing phones home | No analytics, crash reports or ads from Offlog (WebView2 on Windows may report crashes to Microsoft); no third-party servers; bundled font; on-device text parsing; Android cloud backup off; few permissions | 9 |
 | When something goes wrong | Recycle bin before deleting; conflicts never resolved silently; automatic backups; a database check and repair | 10 |
 | The Windows app | Its sync server can't outlive it; one copy at a time; test and real installs kept apart; damaged files kept, not overwritten; no secrets in logs; signed updates; no admin rights; narrow file access | 11 |
 | How the project is built | Build tools pinned by checksum; least-privilege automation; nothing ships without passing tests; code scanning; monthly dependency review; a recurring manual audit | 12 |
@@ -334,7 +334,10 @@ start.
 
 ## 9. Nothing phones home
 
-- **No analytics, telemetry, crash reporting or advertising code.**
+- **No analytics, telemetry, crash reporting or advertising code.** On
+  Windows, Microsoft's WebView2, which draws the app, can still send crash
+  dumps and diagnostic data to Microsoft under the Windows Diagnostic data
+  setting; Offlog doesn't switch crash reporting off.
 - **No third-party network calls.** Offlog connects only to the sync
   server you set up and, on Windows, GitHub's release feed to check for
   updates (on by default; Settings → Advanced turns off the automatic
@@ -436,7 +439,9 @@ start.
 
 - **Every automated build step is pinned by full checksum**, not a label
   that could be moved; so is the Gradle download that builds the Android
-  app.
+  app. The Tauri build tool is pinned to one exact version and installed
+  in its own step before the Windows build, which never sees the update
+  signing key.
 - **Each automation has minimum permissions**, almost all read-only. The
   exceptions: the release publisher, the code scanners (upload results),
   the website deploy, and the trigger that refreshes the website after a
@@ -449,7 +454,7 @@ start.
   touches nothing else.
 - **Nothing publishes without tests passing on the tagged commit**: the
   version check, type check and full test suite run before anything is
-  built.
+  built, and the PC app's own Rust tests run before its installer is.
 - **CodeQL scanning** covers the TypeScript, Rust, Android Java/Kotlin and
   automation files, on every change and weekly.
 - **Known vulnerabilities are looked up every week** for both apps
@@ -494,6 +499,10 @@ reasoning), so you can judge whether Offlog fits your situation.
   reachable from your phone; the code protects it, not the origin.
 - **The plain web version stores its password unencrypted**, because
   browsers offer nothing better. It's a development surface, out of scope.
+- **On Windows, WebView2 can send crash and diagnostic data to
+  Microsoft** (section 9). A crash report can hold parts of what the app
+  had in memory. The Windows Diagnostic data setting governs most of it;
+  Offlog doesn't turn crash reporting off.
 - **Offlog has never had a third-party security audit.** It's a one-person
   project; the measures above are real and deliberate but not
   independently reviewed.

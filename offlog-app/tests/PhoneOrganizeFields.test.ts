@@ -123,7 +123,7 @@ describe('phone Organize → Fields', () => {
     await fireEvent.input(r.getByLabelText('Field name'), { target: { value: 'Shirt size' } });
     await fireEvent.input(r.getByLabelText('Options'), { target: { value: 'S, M, L' } });
     await fireEvent.click(r.getByText('Save'));
-    await waitFor(() => expect(updateCustomFieldDef).toHaveBeenCalledWith('field:2', { name: 'Shirt size', type: 'select', options: ['S', 'M', 'L'] }));
+    await waitFor(() => expect(updateCustomFieldDef).toHaveBeenCalledWith('field:2', { name: 'Shirt size', type: 'select', options: ['S', 'M', 'L'] }, ['S', 'M']));
     await waitFor(() => expect(get(toast)?.text).toBe('Field saved'));
     await get(toast)!.undo!();
     expect(updateCustomFieldDef).toHaveBeenLastCalledWith('field:2', { name: 'Size', type: 'select', options: ['S', 'M'] });
@@ -135,7 +135,7 @@ describe('phone Organize → Fields', () => {
     await fireEvent.click(r.getByRole('radio', { name: 'Text' }));
     expect(r.queryByLabelText('Options')).toBeNull();
     await fireEvent.click(r.getByText('Save'));
-    await waitFor(() => expect(updateCustomFieldDef).toHaveBeenCalledWith('field:2', { name: 'Size', type: 'text', options: undefined }));
+    await waitFor(() => expect(updateCustomFieldDef).toHaveBeenCalledWith('field:2', { name: 'Size', type: 'text', options: undefined }, ['S', 'M']));
   });
 
   it('a failed edit surfaces showError', async () => {

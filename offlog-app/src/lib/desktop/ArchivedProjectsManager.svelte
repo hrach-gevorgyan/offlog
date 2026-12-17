@@ -191,9 +191,12 @@
   .empty { color: var(--faint); font-size: var(--fs-m); padding: 14px; line-height: 1.5; }
 
   /* The task window's controls: a round outlined select and a pill button. */
+  /* Above the archived list: frosted glass makes each its own layer, and the
+     later one painted over the open project picker. */
   .picker-row {
     display: flex; align-items: center; gap: 8px;
     margin-bottom: 24px; padding: 12px;
+    position: relative; z-index: 1;
   }
   .picker-select { flex: 1; min-width: 0; }
   .picker-select :global(.custom-select .cs-trigger) { background: none; border-color: var(--glass-edge); border-radius: 999px; height: 32px; padding: 0 12px; font-size: var(--fs-s); }

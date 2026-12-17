@@ -260,6 +260,23 @@ jobs:
           NYXDB_BIN: ${{ github.workspace }}/offlog-desktop/vendor/nyxdb-win/nyxdb.exe
         run: npx vitest run tests/encryptedSync.e2e.test.ts
 
+      # The PC app's own tests, before anything is built or signed. Debug
+      # profile, as in desktop-ci.yml: some fail under --release by design.
+      - name: Test the PC app
+        working-directory: offlog-desktop/src-tauri
+        run: cargo test --locked
+
+      # tauri-action would otherwise run `npm install -g @tauri-apps/cli@v2`
+      # (whatever v2 is newest) with the signing key in its environment.
+      # Installed here instead, at one exact version and with no secrets in
+      # scope; tauriScript below makes tauri-action use this copy and skip
+      # its own install. Keep the version equal to the `tauri` crate in
+      # src-tauri/Cargo.lock. The package has no install scripts and its
+      # platform binary is pinned to the same exact version.
+      - name: Install the pinned Tauri CLI
+        shell: bash
+        run: npm install --prefix "$RUNNER_TEMP/tauri-cli" --no-save --no-package-lock --ignore-scripts @tauri-apps/cli@2.13.1
+
       # The window people see (offlog-desktop/setup). Built first: the plain
       # installer carries a copy, which is Offlog's uninstaller.
       - name: Build the Setup window
@@ -294,6 +311,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: offlog-desktop
+          # The CLI installed above; with this set, tauri-action installs none.
+          tauriScript: node ${{ runner.temp }}/tauri-cli/node_modules/@tauri-apps/cli/tauri.js
           args: --config src-tauri/tauri.setup.conf.json
           tagName: ${{ github.ref_name }}
           releaseName: ${{ github.ref_name }}

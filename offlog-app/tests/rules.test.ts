@@ -151,6 +151,13 @@ describe('CLAUDE.md rules', () => {
     expect(offenders).toEqual([]);
   });
 
+  // The notes editor is contenteditable="plaintext-only": a check for "true"
+  // alone misses it. textField.ts holds the one selector.
+  it('no text-field check looks only for contenteditable="true"', () => {
+    const offenders = files(src).filter(f => /\[contenteditable="true"\]/.test(read(f))).map(f => path.relative(src, f));
+    expect(offenders).toEqual([]);
+  });
+
   // db.find() quietly returns 25 docs unless told otherwise.
   it('every db.find() passes a limit', () => {
     const offenders = files(src, /\.(ts|svelte)$/).flatMap(f => {

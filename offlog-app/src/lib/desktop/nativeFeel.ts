@@ -2,6 +2,8 @@
 // habits out of it. Windows app only: in a real browser they belong to the user.
 
 import { shortcutLetter } from '../utils';
+import { isTextField } from '../textField';
+export { isTextField };
 
 // Shortcuts the engine would act on. A reload is the one that costs data: an
 // open task is saved only when it closes. Ctrl+F, Ctrl+K, Ctrl+N and Ctrl+P are
@@ -17,12 +19,9 @@ export function isBrowserKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey'
   return e.altKey && !e.ctrlKey && e.key === 'ArrowRight';
 }
 
-// Where the engine's menu is wanted: it has Cut, Copy and Paste.
-export const isTextField = (el: EventTarget | null) =>
-  el instanceof Element && !!el.closest('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, [contenteditable="true"]');
-
 export function installNativeFeel(): () => void {
   const onKey = (e: KeyboardEvent) => { if (isBrowserKey(e)) e.preventDefault(); };
+  // Text fields keep the engine's menu: it has Cut, Copy and Paste.
   const onMenu = (e: MouseEvent) => { if (!isTextField(e.target)) e.preventDefault(); };
   // The mouse's Forward button.
   const onMouse = (e: MouseEvent) => { if (e.button === 4) e.preventDefault(); };

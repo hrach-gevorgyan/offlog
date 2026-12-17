@@ -26,6 +26,9 @@ below across the whole app, not just where it was first seen.
 | **Silent to assistive tech** | Something looks selected, changed or gone, but a keyboard or screen reader user can't tell | `Toasts`, `CustomSelect` and `CalendarPicker` tests; dimension 9 |
 | **Setting ignored** | A default or setting doesn't reach a screen, or start-up reads it in the wrong order | Start-up order test in `config.test.ts`; dimension 11 |
 | **Wrong key target** | Enter, Escape or a click acts on something other than what the person is using | `keyIsFor()` for window-level dialog keys; `ConfirmDialog.test.ts`, `App.test.ts` |
+| **Lost place** | Going back or finishing something drops the scroll position or keyboard place | `keepScroll.test.ts`; dimensions 6 and 9 |
+| **Form ends early** | Moving inside a form (Tab, a color, an icon) closes or saves it | Forms save on leaving the whole form (`focusout` + `relatedTarget`); `NewProjectForm.test.ts`, `SpaceManager.test.ts` |
+| **Drop lands elsewhere** | A drag ends somewhere other than where the marker showed | `indexAt()` in `boardDrag.svelte.ts`; `boardDrag.test.ts` |
 | **Never retried** | Something fails or is used once and isn't tried again until a restart | Plugin stand-ins that follow the real plugin's rules (`discoveryWatch.test.ts`) |
 | **Protection gap** | A lock, code or hidden name covers one way in or out but not all | `lockGate`, `discoveryWatch`, `layout` (window commands) tests, `lan_server.rs`; dimension 16 |
 

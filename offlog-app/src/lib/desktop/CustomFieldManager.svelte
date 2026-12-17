@@ -108,7 +108,7 @@
     if (!name || (editType === 'select' && !hasOptions(editOptions))) return;
     const options = editType === 'select' ? editOptions.split(',').map(o => o.trim()).filter(Boolean) : undefined;
     try {
-      fields = await updateCustomFieldDef(field.id, { name, type: editType, options });
+      fields = await updateCustomFieldDef(field.id, { name, type: editType, options }, field.options);
       editingId = null;
     } catch {
       showError('Could not update field. Please try again.');

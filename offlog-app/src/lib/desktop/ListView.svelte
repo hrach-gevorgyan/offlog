@@ -3,10 +3,11 @@
   import { watch } from '../watch.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { toastIn, toastOut, revealIn, revealOut, reflow } from '../motion';
+  import { revealIn, revealOut, reflow } from '../motion';
+  import { offerUndo, shortTitle } from '../undoToast';
   import { flip } from 'svelte/animate';
   import type { ProjectDoc, TaskDoc, CustomFieldDef } from '../types';
-  import { completionSnapshot, type CompletionSnapshot, finishOnce } from '../completion';
+  import { completionSnapshot, finishOnce } from '../completion';
   import { updateTask, unarchiveTask, getArchivedTasksForProject, getCustomFieldDefs, getTagColorOverrides, subscribe } from '../db';
   import { resolveTagColor, soften } from '../tagColors';
   import { reloadTasks, showError } from '../store';
@@ -189,12 +190,10 @@
   let archivedTasksRaw = $state.raw<TaskDoc[]>([]);
   async function reloadArchived() { archivedTasksRaw = await getArchivedTasksForProject(project._id); }
 
-  // The mark-done circle is a single click with no confirmation, so the
-  // task's prior state is remembered briefly and a mis-click can be undone
-  // with one tap — same undo pattern as deletion (App.svelte's undo toast).
-  // The snapshot is completion.ts's: a repeating task's date, reminder and
-  // checklist change in the same write as its status.
-  let undoMarkDone = $state.raw<{ id: string; title: string; before: CompletionSnapshot; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // The mark-done circle is a single click with no confirmation, so it offers
+  // Undo through the shared message, as Agenda does. The snapshot is
+  // completion.ts's: a repeating task's date, reminder and checklist change in
+  // the same write as its status.
 
   const markDone = (task: TaskDoc) => finishOnce(task, () => writeDone(task));
   async function writeDone(task: TaskDoc) {
@@ -213,22 +212,8 @@
       showError('Could not update task. Please try again.');
       return;
     }
-    if (undoMarkDone) clearTimeout(undoMarkDone.timer);
-    const timer = setTimeout(() => { undoMarkDone = null; }, 5000);
-    undoMarkDone = { id: task._id!, title: task.title, before, timer };
-  }
-
-  async function undoLastMarkDone() {
-    if (!undoMarkDone) return;
-    const { id, before, timer } = undoMarkDone;
-    clearTimeout(timer);
-    undoMarkDone = null;
-    try {
-      await updateTask(id, before);
-      await reloadTasks();
-    } catch {
-      showError('Could not undo. Please try again.');
-    }
+    const id = task._id!;
+    offerUndo(`done:${id}`, `Finished "${shortTitle(task.title)}"`, async () => { await updateTask(id, before); await reloadTasks(); });
   }
   // Rows glide for something done to a task. While typing or filtering they
   // just appear: a list sliding on every key is hard to read.
@@ -350,13 +335,6 @@
   {/if}
 </div>
 
-{#if undoMarkDone}
-  <div class="undo-toast" in:toastIn out:toastOut>
-    <span>Marked "{undoMarkDone.title}" done</span>
-    <button class="undo-btn" onclick={undoLastMarkDone}>Undo</button>
-  </div>
-{/if}
-
 {#if detailTask}
   {#key detailTask._id + ':' + detailOpenSession}
     <CardDetail
@@ -458,23 +436,6 @@
     white-space: nowrap; flex-shrink: 0; transition: color var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
   .unarchive-btn:hover { color: var(--accent); border-color: var(--accent); }
-
-  /* ── Undo toast — matches App.svelte's delete-undo toast ─────────────── */
-  .undo-toast {
-    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-    display: flex; align-items: center; gap: 10px; z-index: 999;
-    background: var(--text); color: var(--bg);
-    padding: 11px 14px; border-radius: var(--r-m);
-    font-size: var(--fs-m); font-weight: 500;
-    box-shadow: var(--elev-2);
-    white-space: nowrap;
-  }
-  .undo-btn {
-    background: var(--accent); color: var(--on-accent); border: none; cursor: pointer;
-    padding: 4px 10px; border-radius: var(--r-s); font-size: var(--fs-s); font-weight: 700;
-    transition: opacity var(--dur-hover) var(--ease-hover);
-  }
-  .undo-btn:hover { opacity: .85; }
 
   @media (max-width: 768px) {
     .list-wrap { padding: 14px 14px; }

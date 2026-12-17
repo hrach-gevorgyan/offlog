@@ -182,10 +182,25 @@ describe('SpaceManager create and reorder', () => {
     const { getByText, getByPlaceholderText } = await renderWith([]);
 
     await fireEvent.click(getByText('+ New space'));
-    await fireEvent.blur(getByPlaceholderText('Space name…'));
+    await fireEvent.focusOut(getByPlaceholderText('Space name…'));
 
     await waitFor(() => getByText('+ New space'));
     expect(createSpace).not.toHaveBeenCalled();
+  });
+
+  // Picking the color or icon moved focus out of the name box, which saved
+  // the space at once (or closed the row).
+  it('picking the icon keeps the row open; leaving it saves once, even with Enter twice', async () => {
+    const { getByText, getByPlaceholderText, getByLabelText } = await renderWith([]);
+    await fireEvent.click(getByText('+ New space'));
+    const input = getByPlaceholderText('Space name…') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'Garden' } });
+    await fireEvent.focusOut(input, { relatedTarget: getByLabelText('Change icon') });
+    expect(createSpace).not.toHaveBeenCalled();
+    expect(getByPlaceholderText('Space name…')).toBeTruthy();
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(createSpace).toHaveBeenCalledTimes(1));
   });
 
   it('shows an error when creating fails', async () => {

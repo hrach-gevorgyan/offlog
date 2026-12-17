@@ -37,7 +37,7 @@
     if (opts && !opts.length) return;
     busy = true;
     try {
-      if (field) await updateCustomFieldDef(field.id, { name: n, type, options: opts });
+      if (field) await updateCustomFieldDef(field.id, { name: n, type, options: opts }, field.options);
       else await addCustomFieldDef(n, type, opts);
     } catch {
       busy = false;

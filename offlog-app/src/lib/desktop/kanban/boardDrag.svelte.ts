@@ -41,6 +41,21 @@ const EDGE_SCROLL_SPEED = 6;
 // been "active" implausibly long, as a second line of defense.
 const TOUCH_DRAG_WATCHDOG_MS = 15_000;
 
+// A finger lifts a card only after holding still, as a step does: a swipe
+// that starts on a card scrolls the Board.
+const HOLD_MS = 400, SLOP = 8;
+
+// Where a drop at `y` lands in a status: before the first card whose middle
+// is below it, else at the end. A gap between cards, or a card's menu button
+// beside it, is the nearest place, not the end of the status.
+export function indexAt(listEl: Element, y: number): number | null {
+  for (const c of listEl.querySelectorAll<HTMLElement>('[data-task-idx]')) {
+    const r = c.getBoundingClientRect();
+    if (y < r.top + r.height / 2) return parseInt(c.dataset.taskIdx ?? '0');
+  }
+  return null;
+}
+
 /** The Board's drag and drop: cards and statuses by mouse, cards by touch. */
 export class BoardDrag {
   // ── Card drag ──
@@ -80,7 +95,7 @@ export class BoardDrag {
     e.preventDefault();
     e.stopPropagation();
     this.overColId = colId;
-    this.overIndex = null;  // drop at end
+    this.overIndex = indexAt(e.currentTarget as Element, e.clientY);
   };
 
   onCardDragOver = (e: DragEvent, colId: string, idx: number) => {
@@ -181,25 +196,40 @@ export class BoardDrag {
     }
   }
 
+  private hold: { timer: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
+  private cancelHold() { if (this.hold) clearTimeout(this.hold.timer); this.hold = null; }
+
   onTouchStart = (e: TouchEvent, task: TaskDoc, el: HTMLElement) => {
+    this.cancelHold();
+    // A second finger is a pinch or a scroll, never a drag.
+    if (e.touches.length > 1) { this.removeGhost(); this.resetTouchDragState(); return; }
+    const t = e.touches[0];
+    this.hold = { x: t.clientX, y: t.clientY, timer: setTimeout(() => { this.hold = null; this.lift(t.clientX, t.clientY, task, el); }, HOLD_MS) };
+  };
+
+  private lift(x: number, y: number, task: TaskDoc, el: HTMLElement) {
     this.touchTask = task;
     if (this.touchDragWatchdog) clearTimeout(this.touchDragWatchdog);
     this.touchDragWatchdog = setTimeout(() => {
       this.removeGhost();
       this.resetTouchDragState();
     }, TOUCH_DRAG_WATCHDOG_MS);
-    const touch = e.touches[0];
     const rect = el.getBoundingClientRect();
-    this.touchOffX = touch.clientX - rect.left;
-    this.touchOffY = touch.clientY - rect.top;
+    this.touchOffX = x - rect.left;
+    this.touchOffY = y - rect.top;
     const ghost = el.cloneNode(true) as HTMLElement;
     this.touchGhost = ghost;
     ghost.style.cssText = `position:fixed;pointer-events:none;z-index:9999;width:${rect.width}px;opacity:.8;box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:var(--r-l);left:${rect.left}px;top:${rect.top}px;transition:none;transform:rotate(1.5deg);`;
     document.body.appendChild(ghost);
     hapticDragStart();
-  };
+  }
 
   onTouchMove = (e: TouchEvent) => {
+    if (this.hold) {
+      const t = e.touches[0];
+      if (Math.hypot(t.clientX - this.hold.x, t.clientY - this.hold.y) > SLOP) this.cancelHold();
+      return;
+    }
     const ghost = this.touchGhost;
     if (!this.touchTask || !ghost) return;
     e.preventDefault();
@@ -228,7 +258,7 @@ export class BoardDrag {
       this.overIndex  = parseInt(cardEl.getAttribute('data-task-idx') ?? '0');
     } else if (listEl) {
       this.overColId  = listEl.getAttribute('data-col-id');
-      this.overIndex  = null;
+      this.overIndex  = indexAt(listEl, touch.clientY);
     }
   };
 
@@ -244,6 +274,7 @@ export class BoardDrag {
   }
 
   onTouchEnd = async () => {
+    this.cancelHold();
     this.removeGhost();
     if (!this.touchTask) return;
     const colId = this.overColId;
@@ -258,6 +289,7 @@ export class BoardDrag {
   // aborted, not completed — clean up state without committing whatever
   // column it happened to be over.
   onTouchCancel = () => {
+    this.cancelHold();
     this.removeGhost();
     this.resetTouchDragState();
   };
@@ -295,6 +327,7 @@ export class BoardDrag {
     return () => {
       document.removeEventListener('touchend', this.onDocumentTouchEnd, true);
       document.removeEventListener('touchcancel', this.onDocumentTouchEnd, true);
+      this.cancelHold();
       this.removeGhost();
       if (this.touchDragWatchdog) clearTimeout(this.touchDragWatchdog);
     };

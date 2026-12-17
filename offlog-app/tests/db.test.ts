@@ -320,6 +320,20 @@ describe('project + task CRUD', () => {
     expect((await getProjects('space:unsorted')).some(p => p._id === project._id)).toBe(true);
   });
 
+  // Another device deleted the space while a form here still offered it.
+  it('a project saved into a space deleted elsewhere lands in Unsorted', async () => {
+    await seedSpace();
+    const space = await createSpace('Gone elsewhere', '#f97316');
+    const kept = await createProject('space:unsorted', 'Renamed later');
+    await db.remove(await db.get(space._id));
+    const made = await createProject(space._id, 'Made after');
+    expect(made.space_id).toBe('space:unsorted');
+    await updateProject(kept._id, { name: 'Renamed', space_id: space._id });
+    expect((await getProjects('space:unsorted')).map(p => p.name)).toEqual(expect.arrayContaining(['Made after', 'Renamed']));
+    const copy = await createProjectFromTemplate(space._id, 'From template', kept._id, false);
+    expect(copy.space_id).toBe('space:unsorted');
+  });
+
   it('updateTask persists a checklist array', async () => {
     await seedSpace();
     const project = await createProject('space:unsorted', 'Checklist Project');
@@ -508,6 +522,20 @@ describe('undo / Deleted (trash)', () => {
 // test exercises it across the two query functions to catch drift between
 // them (there is no shared helper enforcing it, only convention).
 describe('"done" is positional (column_id === last column)', () => {
+  // Another device moved the task while a card menu here still showed the
+  // old project's statuses: the pick is mapped, never stored as a foreign id.
+  it('a status from the old project of a task is mapped onto its new one', async () => {
+    await seedSpace();
+    const a = await createProject('space:unsorted', 'Old home');
+    const b = await createProject('space:unsorted', 'New home');
+    const task = await createTask(a._id, 'space:unsorted', a.columns[0].id, 'Moved away');
+    await updateTask(task._id!, { project_id: b._id, column_id: b.columns[0].id });
+    await updateTask(task._id!, { column_id: a.columns.at(-1)!.id });
+    expect((await getTaskById(task._id!))!.column_id).toBe(b.columns.at(-1)!.id);
+    await updateTask(task._id!, { column_id: 'col:from-nowhere' });
+    expect((await getTaskById(task._id!))!.column_id).toBe(b.columns.at(-1)!.id);
+  });
+
   it('getAllTasksDue excludes a task sitting in the last column, even if overdue', async () => {
     await seedSpace();
     const project = await createProject('space:unsorted', 'Test Project');
@@ -1147,6 +1175,16 @@ describe('checkIntegrity / repairDatabase', () => {
     expect(f.options).toEqual(['Alpha', 'Beta', 'Gamma']);
     const [g] = await updateCustomFieldDef(f.id, { options: ['One', 'One', 'Two'] });
     expect(g.options).toEqual(['One', 'Two']);
+  });
+
+  // The editor opened with Alpha, Beta; another device added Gamma meanwhile.
+  it('a field saved from an editor keeps a choice added elsewhere since it opened', async () => {
+    await seedSpace();
+    const [f] = await addCustomFieldDef('Phase', 'select', ['Alpha', 'Beta']);
+    await updateCustomFieldDef(f.id, { options: ['Alpha', 'Beta', 'Gamma'] });
+    const [g] = await updateCustomFieldDef(f.id, { name: 'Stage', options: ['Alpha', 'Beta2'] }, ['Alpha', 'Beta']);
+    expect(g.name).toBe('Stage');
+    expect(g.options).toEqual(['Alpha', 'Beta2', 'Gamma']);
   });
 
   it('reports conflicts on non-task docs too, matching what the sync badge counts', async () => {

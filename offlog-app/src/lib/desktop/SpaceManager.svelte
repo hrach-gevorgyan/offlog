@@ -156,11 +156,21 @@
   // still runs after. Set before cancelling so a real cancel beats the
   // same-tick blur-submit. Same race as Sidebar.svelte's project-add flow.
   let cancellingAddSpace = $state(false);
+  let addingSpace = false;
+  let newRow = $state<HTMLDivElement>();
+
+  // Leaving the whole row saves it; picking its color or icon does not.
+  function onNewRowFocusOut(e: FocusEvent) {
+    if (!newRow?.isConnected || newRow.contains(e.relatedTarget as Node | null)) return;
+    addSpace();
+  }
 
   async function addSpace() {
-    if (cancellingAddSpace) return;
+    if (cancellingAddSpace || addingSpace) return;
     const name = newName.trim();
     if (!name) { adding = false; return; }
+    // A double Enter made two spaces.
+    addingSpace = true;
     try {
       await createSpace(name, newColor, newIcon);
       newName = '';
@@ -170,6 +180,7 @@
       showError('Could not create space. Please try again.');
     }
     adding = false;
+    addingSpace = false;
     duplicateSpaceHint = '';
   }
 </script>
@@ -236,7 +247,7 @@
       {/each}
 
       {#if adding}
-        <div class="row new-row">
+        <div class="row new-row" bind:this={newRow} onfocusout={onNewRowFocusOut}>
           <label class="swatch-wrap" title="Pick a color">
             <input type="color" aria-label="Color of the new space" bind:value={newColor} />
             <span class="swatch" style="background:{soften(newColor)}"></span>
@@ -263,7 +274,6 @@
             bind:value={newName}
             oninput={() => checkSpaceNameDuplicate(newName)}
             onkeydown={(e) => { if (e.key === 'Enter') addSpace(); if (e.key === 'Escape') { e.stopPropagation(); cancellingAddSpace = true; adding = false; duplicateSpaceHint = ''; } }}
-            onblur={addSpace}
           />
         </div>
         {#if duplicateSpaceHint}<p class="dup-name-hint">{duplicateSpaceHint}</p>{/if}

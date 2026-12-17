@@ -41,6 +41,7 @@
   import ProjectHeader from './lib/app/ProjectHeader.svelte';
   import ShortcutsPanel from './lib/app/ShortcutsPanel.svelte';
   import Toasts from './lib/app/Toasts.svelte';
+  import StorageLost from './lib/app/StorageLost.svelte';
   import UpdateBanner from './lib/app/UpdateBanner.svelte';
   import StartScreen from './lib/app/StartScreen.svelte';
   import QuickAddFab from './lib/app/QuickAddFab.svelte';
@@ -473,6 +474,7 @@
 
 <Toasts />
 </div>
+<StorageLost />
 
 <style>
   /* Colored strip behind the transparent Android status bar (edge-to-edge).

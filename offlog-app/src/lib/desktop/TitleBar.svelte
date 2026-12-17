@@ -77,13 +77,17 @@
     PAD_L + leftW + GAP + searchW / 2,
     Math.min(barW / 2, barW - capW - PAD_R - rightW - GAP - searchW / 2),
   ));
-  let searchRoom = $derived(Math.max(28, barW - PAD_L - leftW - rightW - PAD_R - capW - 2 * GAP));
+  let room = $derived(barW - PAD_L - leftW - rightW - PAD_R - capW - 2 * GAP);
+  // With no room for even its icon it steps aside rather than cover History;
+  // Ctrl+K still opens it.
+  let searchRoom = $derived(Math.max(28, room));
+  let searchFits = $derived(!barW || room >= 28);
 </script>
 
 <header class="titlebar" data-tauri-drag-region bind:clientWidth={barW}>
   <div class="slot slot-left" class:dim={appInert} inert={appInert} bind:this={left} bind:clientWidth={leftW}></div>
   <div class="spacer" data-tauri-drag-region></div>
-  <button class="search" class:dim={appInert} inert={appInert} bind:clientWidth={searchW} style:left={barW ? `${searchX}px` : null} style:max-width={barW ? `${searchRoom}px` : null} onclick={() => onsearch?.()} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+  <button class="search" class:gone={!searchFits} class:dim={appInert} inert={appInert} bind:clientWidth={searchW} style:left={barW ? `${searchX}px` : null} style:max-width={barW ? `${searchRoom}px` : null} onclick={() => onsearch?.()} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
     <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg>
     <span>Search</span>
     <span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span>
@@ -117,7 +121,9 @@
   }
   .spacer { flex: 1; align-self: stretch; }
   /* Every item is centred on the bar's own middle line. */
-  .slot { display: flex; align-items: center; align-self: stretch; transition: opacity var(--dur-hover) var(--ease-hover); }
+  /* The window buttons never give way: in a narrow window or with larger text
+     the slots shrink and clip instead, leaving room for focus rings. */
+  .slot { display: flex; align-items: center; align-self: stretch; min-width: 0; overflow: clip; overflow-clip-margin: 4px; transition: opacity var(--dur-hover) var(--ease-hover); }
   .slot.dim, .search.dim { opacity: .35; }
   /* Centred by searchX in the script (50% only until measured). A hairline
      field with no fill, so it reads as part of the bar. */
@@ -142,8 +148,12 @@
     border: none; border-radius: 4px; color: var(--faint);
     background: color-mix(in srgb, var(--text) 4%, transparent);
   }
-  .slot-right { margin-right: 10px; }
-  .caption { display: flex; align-self: stretch; }
+  .search.gone { display: none; }
+  /* The name on the left gives way first; the buttons on the right keep their
+     room down to the narrowest window (640 px at 150% text). */
+  .slot-left { flex-shrink: 1; }
+  .slot-right { margin-right: 10px; flex-shrink: 0; }
+  .caption { display: flex; align-self: stretch; flex-shrink: 0; margin-left: auto; }
   .cap-btn {
     width: 46px; height: 100%; padding: 0; border: none; background: none; cursor: default;
     display: flex; align-items: center; justify-content: center; color: var(--muted);

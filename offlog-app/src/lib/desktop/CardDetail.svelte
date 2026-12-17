@@ -1,5 +1,6 @@
 <script lang="ts">
   import { watch } from '../watch.svelte';
+  import { isTextField } from '../textField';
   import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { fade, scale } from 'svelte/transition';
   import { scrimIn, scrimOut, centredIn, centredOut, exitMs } from '../motion';
@@ -386,9 +387,7 @@
   function onFilePaste(e: ClipboardEvent) {
     const files = Array.from(e.clipboardData?.files ?? []);
     if (!files.length || !isTopLayer(layer)) return;
-    const el = e.target as HTMLElement | null;
-    const typing = el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || !!el?.closest?.('[contenteditable="true"]');
-    if (typing && e.clipboardData!.types.includes('text/plain')) return;
+    if (isTextField(e.target) && e.clipboardData!.types.includes('text/plain')) return;
     e.preventDefault();
     e.stopPropagation();
     attachAndShow(files.map(named));

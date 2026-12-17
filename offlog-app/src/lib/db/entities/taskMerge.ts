@@ -80,7 +80,7 @@ function mergeValues(base: Values, mine: Values, theirs: Values): Values {
 
 // The status picked in the editor, in the project the task is in now: it may
 // have moved, or the status may be gone. Done stays done, else the same name.
-function statusNow(picked: string, from: ProjectDoc, to: ProjectDoc): string | undefined {
+export function statusNow(picked: string, from: ProjectDoc, to: ProjectDoc): string | undefined {
   if (to.columns.some(c => c.id === picked)) return picked;
   if (picked === from.columns.at(-1)?.id) return to.columns.at(-1)?.id;
   const name = from.columns.find(c => c.id === picked)?.name.trim().toLowerCase();

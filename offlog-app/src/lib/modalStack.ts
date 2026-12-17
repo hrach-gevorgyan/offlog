@@ -40,6 +40,7 @@
 // key would otherwise be (e.g. a task id).
 
 import { writable } from 'svelte/store';
+import { TEXT_FIELD } from './textField';
 
 type CloseFn = () => void;
 interface Entry { close: CloseFn; id: number; request?: CloseFn }
@@ -116,7 +117,7 @@ function ensureListening() {
 // Also reached from request()'s 400 ms fallback timer, which can fire after
 // the page is gone, so HTMLElement itself may not exist.
 function restoreFocus(opener: Element | null) {
-  if (typeof HTMLElement === 'undefined' || !(opener instanceof HTMLElement) || opener.matches('input, textarea, [contenteditable="true"]')) return;
+  if (typeof HTMLElement === 'undefined' || !(opener instanceof HTMLElement) || opener.matches(TEXT_FIELD)) return;
   setTimeout(() => {
     // The page can be gone by then (a test environment torn down).
     if (typeof document === 'undefined') return;

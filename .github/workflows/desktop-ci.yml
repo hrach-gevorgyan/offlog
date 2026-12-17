@@ -110,6 +110,13 @@ jobs:
           NYXDB_BIN: ${{ github.workspace }}/offlog-desktop/vendor/nyxdb-win/nyxdb.exe
         run: npx vitest run tests/encryptedSync.e2e.test.ts
 
+      # The PC app's own tests. Debug profile on purpose: some check the
+      # debug build's own behavior (the vendored NyxDB fallback) and fail
+      # under --release.
+      - name: Test the PC app
+        working-directory: offlog-desktop/src-tauri
+        run: cargo test --locked
+
       - name: Cargo build (release profile, matches release.yml)
         working-directory: offlog-desktop/src-tauri
         run: cargo build --release --locked

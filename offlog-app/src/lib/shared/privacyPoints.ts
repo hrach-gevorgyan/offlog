@@ -15,7 +15,7 @@ export const PRIVACY_URL = `${REPO_URL}/blob/main/docs/privacy.md`;
 export interface PrivacyPoint { icon: keyof typeof ICON; title: string; text: string }
 
 export const PRIVATE: PrivacyPoint[] = [
-  { icon: 'shield', title: 'Nothing is collected', text: 'No account, no analytics, no crash reports, no ads.' },
+  { icon: 'shield', title: 'Nothing is collected', text: 'No account, no analytics, no ads. Offlog itself sends no crash reports.' },
   { icon: 'device', title: 'Your tasks stay on your devices', text: "In the app's own storage. Automatic backups stay on the device too." },
   { icon: 'sync', title: 'Sync goes only where you say', text: 'To your own computer, end-to-end encrypted, or to your own server. Never to us, never to a cloud.' },
   { icon: 'bell', title: 'Notifications are set on the device', text: 'The system shows them; nothing goes through a server.' },
@@ -28,5 +28,6 @@ export const LIMITS: PrivacyPoint[] = [
   { icon: 'lock', title: "Tasks aren't encrypted on the device", text: "App lock hides the app; it doesn't encrypt it. Your phone's or PC's own disk encryption protects the data." },
   { icon: 'backup', title: 'Backups are up to you', text: 'There is no cloud copy, and an exported backup is a plain file. Export now and then, and keep the file private.' },
   { icon: 'globe', title: 'The Windows app checks for updates', text: 'It asks GitHub whether a newer version exists, which shows GitHub your IP address. You can turn it off in Settings → Advanced.' },
+  { icon: 'device', title: "Windows' web engine may report crashes", text: "The Windows app runs in Microsoft's WebView2, which can send crash and diagnostic data to Microsoft, as Windows' Diagnostic data setting allows. Offlog itself sends none." },
   { icon: 'person', title: 'No independent security review', text: 'Offlog is made and checked by one person.' },
 ];

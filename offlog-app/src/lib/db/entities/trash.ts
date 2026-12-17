@@ -2,8 +2,7 @@
 // soft-deleted (deleted: true), so "recently deleted" needs no storage of its
 // own — it's just a query, and undo survives a page refresh.
 import type { ProjectDoc, TaskDoc } from '../../types';
-import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, logChange, bulkWrite } from '../core';
-import { tombstone } from './tombstone';
+import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, logChange, bulkWrite, everyVersion } from '../core';
 import { getProjects } from './projects';
 import { updateTask } from './tasks';
 
@@ -78,7 +77,7 @@ export async function getAllDeletedTasks(): Promise<(TaskDoc & { project_name?: 
 export async function deleteForever(id: string): Promise<void> {
   const doc = await db.get<TaskDoc>(id);
   if (!doc.deleted) throw new Error('Task is no longer in the Recycle bin');
-  await db.remove(doc);
+  await bulkWrite(await everyVersion([doc]));
   invalidateTaskCache();
   await logPurge([doc]);
 }
@@ -86,7 +85,7 @@ export async function deleteForever(id: string): Promise<void> {
 export async function emptyTrash(): Promise<number> {
   const all = await getAllTasksRaw();
   const trashed = all.filter(d => d.deleted);
-  if (trashed.length) await bulkWrite(trashed.map(tombstone));
+  if (trashed.length) await bulkWrite(await everyVersion(trashed));
   invalidateTaskCache();
   await logPurge(trashed);
   return trashed.length;

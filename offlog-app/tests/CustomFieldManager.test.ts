@@ -110,7 +110,7 @@ describe('CustomFieldManager rename', () => {
 
     expect(updateCustomFieldDef).toHaveBeenCalledWith('field:aaa', {
       name: 'Effort', type: 'number', options: undefined,
-    });
+    }, undefined);
     await waitFor(async () => {
       await runUndo('field:field:aaa');
       expect(updateCustomFieldDef).toHaveBeenLastCalledWith('field:aaa', { name: 'Estimate', type: 'number', options: undefined });
@@ -128,7 +128,7 @@ describe('CustomFieldManager rename', () => {
 
     expect(updateCustomFieldDef).toHaveBeenCalledWith('field:bbb', {
       name: 'Customer', type: 'select', options: ['Acme', 'Globex', 'Initech'],
-    });
+    }, ['Acme', 'Globex']);
   });
 
   it('a select field cannot be saved with its options emptied', async () => {

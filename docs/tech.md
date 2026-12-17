@@ -267,6 +267,7 @@ src/
     phone/            Phone shell; own chunk
       PhoneApp.svelte     Tabs, stacks, nav bar, +, snackbar, keyboard handling
       nav.ts              Tab/stack stores, push/back, navigate(), actions, memo()
+      keepScroll.ts       A covered screen's scroll position, put back on Back or tab return
       settings/PrefsPage.svelte  Carries SettingsPanel's state and handlers so every
                           setting behaves as on desktop
       One .svelte per screen/sheet (Home, TaskScreen, …); PhoneLock, Welcome, Sheet,
@@ -416,6 +417,17 @@ Scale-sensitive read paths: `getDashboardData()`, `getTasksForProject()`,
   subscriber, closed with the last). The cache invalidates per change;
   subscribers fire once per 50 ms quiet period. A dead feed restarts after
   2 s and notifies everyone (the gap's changes were never delivered).
+- **Storage closed for good.** One aborted IndexedDB write (a full disk)
+  closes the database and PouchDB never reopens it. `noteStorageError()`
+  (`db/core.ts`) spots it from the feed, `bulkWrite` and task writes, and
+  `app/StorageLost.svelte` shows one lasting message with Restart.
+- **Permanent deletes take every version.** `everyVersion()` deletes the
+  winner and each `_conflicts` rev (Delete forever, Empty bin, project and
+  space delete, reset); removing only the winner revives the other version.
+  The 3-month clean-up skips an item with an open conflict.
+- **Tasks left in a deleted project.** After a sync that pulled something,
+  `rehomeLostTasks()` moves live tasks whose project is gone to Unsorted and
+  `syncState.rehomed` makes the store say so once.
 
 **Integrity check** (`checkIntegrity()`, ten issue types; list in
 `db/maintenance.ts`).

@@ -3,9 +3,8 @@
 // coupled by the positional "done" rule; keeping these here lets projects.ts
 // and tasks.ts stay independent of each other.
 import type { ProjectDoc, TaskDoc, Column } from '../../types';
-import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, queueTaskWrite, bulkWrite } from '../core';
-import { tombstone } from './tombstone';
-import { getProjects, getArchivedProjects, createProject, updateProject } from './projects';
+import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, queueTaskWrite, bulkWrite, everyVersion } from '../core';
+import { getProjects, getArchivedProjects, createProject, updateProject, liveSpaceId } from './projects';
 import { filterPrefix, noteDoc } from './projectMeta';
 import { getTasksForProject, getArchivedTasksForProject, updateTask } from './tasks';
 
@@ -22,6 +21,7 @@ export async function createProjectFromTemplate(
   copyOpenTasks: boolean,
 ): Promise<ProjectDoc> {
   const template = await db.get<ProjectDoc>(templateProjectId);
+  spaceId = await liveSpaceId(spaceId);
   const existing = await getProjects(spaceId);
   const position = existing.length ? Math.max(...existing.map(p => p.position)) + 1 : 0;
 
@@ -83,15 +83,15 @@ export async function deleteProject(id: string): Promise<void> {
   // tasks the user deleted.
   const all = await getAllTasksRaw();
   const projectTasks = all.filter(d => d.project_id === id);
-  if (projectTasks.length) await bulkWrite(projectTasks.map(tombstone));
+  if (projectTasks.length) await bulkWrite(await everyVersion(projectTasks));
   invalidateTaskCache();
   // Its saved filters and note go with it: nothing else can show them.
   const prefix = filterPrefix(id);
   const filters = await db.allDocs({ startkey: prefix, endkey: prefix + '￰' });
-  if (filters.rows.length) await bulkWrite(filters.rows.map(r => tombstone({ _id: r.id, _rev: r.value.rev })));
+  if (filters.rows.length) await bulkWrite(await everyVersion(filters.rows.map(r => ({ _id: r.id, _rev: r.value.rev }))));
   const note = await noteDoc(id);
-  if (note) await db.remove(tombstone(note));
-  await db.remove(doc);
+  if (note) await bulkWrite(await everyVersion([note]));
+  await bulkWrite(await everyVersion([doc]));
   // Logged after the doc is already gone, so this ref won't resolve to a live
   // project if clicked through -- same as any other deleted-item log row.
   await logChange(id, 'delete', undefined, undefined, undefined, { project_name: doc.name });

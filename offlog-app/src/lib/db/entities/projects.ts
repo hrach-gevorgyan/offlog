@@ -28,7 +28,14 @@ export async function findProjectsByName(name: string, excludeId?: string): Prom
   return all.filter(p => p._id !== excludeId && p.name.trim().toLowerCase() === key);
 }
 
+// A space deleted on another device while a form here still offered it: the
+// project goes to Unsorted rather than under nothing, where no list shows it.
+export async function liveSpaceId(spaceId: string): Promise<string> {
+  try { await db.get<SpaceDoc>(spaceId); return spaceId; } catch { return 'space:unsorted'; }
+}
+
 export async function createProject(spaceId: string, name: string): Promise<ProjectDoc> {
+  spaceId = await liveSpaceId(spaceId);
   const existing = await getProjects(spaceId);
   const position = existing.length ? Math.max(...existing.map(p => p.position)) + 1 : 0;
   const doc: ProjectDoc = {
@@ -57,7 +64,8 @@ export function updateProject(id: string, changesOrFn: ProjectChanges): Promise<
 }
 async function updateProjectImpl(id: string, changesOrFn: ProjectChanges): Promise<ProjectDoc> {
   const doc = await db.get<ProjectDoc>(id);
-  const changes = typeof changesOrFn === 'function' ? changesOrFn(doc) : changesOrFn;
+  const changes = { ...(typeof changesOrFn === 'function' ? changesOrFn(doc) : changesOrFn) };
+  if (changes.space_id) changes.space_id = await liveSpaceId(changes.space_id);
   const updated = { ...doc, ...changes, updated_at: now(), source: currentSource() };
   await db.put(updated);
   if (changes.space_id && changes.space_id !== doc.space_id) await moveProjectTasksToSpace(new Set([id]), changes.space_id);

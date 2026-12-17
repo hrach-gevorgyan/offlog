@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import db, {
   invalidateTaskCache, getConflicts, getProjectNote, putProjectNote, resolveConflict,
   getTasksForProject, deleteTask, addAttachment, deleteProject, rehomeLostTasks, getProjects, getTaskById,
+  emptyTrash, deleteForever, pruneOldDeletedTasks,
 } from '../src/lib/db';
 import type { ProjectDoc, SpaceDoc, TaskDoc } from '../src/lib/types';
 
@@ -133,6 +134,51 @@ describe('replication — a project deleted while the other device used it', () 
     expect(titles).toEqual(expect.arrayContaining(['Added there', 'Edited there again']));
     expect((await getTaskById('task:added-1'))!.column_id).toBe(home.columns[0].id);
     expect(await rehomeLostTasks()).toBe(0);
+  });
+});
+
+// A permanent delete that removed only the winning version let the other
+// version of an unsettled conflict take its place, alive again.
+describe('replication — permanent deletes with an open conflict', () => {
+  async function conflicted(id: string, projectId: string) {
+    await db.put(mkSpace());
+    try { await db.put({ ...mkProject(), _id: projectId }); } catch { /* already there */ }
+    await db.put(mkTask(id, { project_id: projectId }));
+    await both();
+    await db.put({ ...(await db.get<TaskDoc>(id)), title: 'Edited here' });
+    await peer.put({ ...(await peer.get<TaskDoc>(id)), title: 'Edited on phone' });
+    await pull();
+    invalidateTaskCache();
+    expect((await db.get(id, { conflicts: true }) as { _conflicts?: string[] })._conflicts?.length).toBe(1);
+  }
+  const gone = async (id: string) => { await expect(db.get(id)).rejects.toMatchObject({ status: 404 }); invalidateTaskCache(); expect(await getTaskById(id)).toBeNull(); };
+
+  it('emptying the Recycle bin removes both versions', async () => {
+    await conflicted('task:bin-c1', 'project:pc1');
+    await deleteTask('task:bin-c1');
+    await emptyTrash();
+    await gone('task:bin-c1');
+  });
+
+  it('Delete forever removes both versions', async () => {
+    await conflicted('task:bin-c2', 'project:pc2');
+    await deleteTask('task:bin-c2');
+    await deleteForever('task:bin-c2');
+    await gone('task:bin-c2');
+  });
+
+  it('deleting the project removes both versions of its task', async () => {
+    await conflicted('task:proj-c3', 'project:pc3');
+    await deleteProject('project:pc3');
+    await gone('task:proj-c3');
+  });
+
+  it('the 3-month clean-up leaves an item with an open conflict alone', async () => {
+    await conflicted('task:old-c4', 'project:pc4');
+    await db.put({ ...(await db.get<TaskDoc>('task:old-c4')), deleted: true, updated_at: '2020-01-01T00:00:00.000Z' });
+    invalidateTaskCache();
+    expect(await pruneOldDeletedTasks()).toBe(0);
+    expect(await db.get('task:old-c4')).toBeTruthy();
   });
 });
 

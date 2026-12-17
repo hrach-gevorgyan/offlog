@@ -416,6 +416,23 @@ body.high-contrast .glass { background: var(--surface); border: 2px solid var(--
   body:not(.reduce-transparency):not(.high-contrast) .glass, body .glass { background: var(--surface); backdrop-filter: none; border: 2px solid var(--border-strong); }
 }
 
+/* Windows contrast themes put the system's colors everywhere and drop fills.
+   What a fill alone showed gets an outline (a chosen option) or keeps system
+   colors (a switch); calendar dots keep their own. !important: the scoped
+   rules these replace are more specific. */
+@media (forced-colors: active) {
+  :is([aria-checked="true"]:not([role="switch"]), [aria-pressed="true"], [aria-selected="true"], [aria-current="page"], [aria-current="true"], .active, .is-selected) {
+    outline: 2px solid Highlight !important; outline-offset: -2px;
+  }
+  :is(.toggle-btn, .toggle-mini, .p-sw) { forced-color-adjust: none; border: 1px solid CanvasText !important; background: Canvas !important; }
+  :is(.toggle-btn, .toggle-mini, .p-sw).on { background: Highlight !important; }
+  :is(.toggle-knob, .toggle-mini-knob) { forced-color-adjust: none; background: CanvasText !important; }
+  :is(.toggle-btn.on .toggle-knob, .toggle-mini.on .toggle-mini-knob) { background: HighlightText !important; }
+  .p-sw::after { background: CanvasText !important; }
+  .p-sw.on::after { background: HighlightText !important; }
+  .month-dot, .dots > i { forced-color-adjust: none; }
+}
+
 /* A small button on glass (the sidebar footer): glass can't blur through
    glass, so it is a faint fill with the glass edge and highlight. */
 .glass-chip {
@@ -464,7 +481,7 @@ html, body { overscroll-behavior: none; }
 /* The Windows app (nativeFeel.ts): labels and buttons don't select like a web
    page's text. What people type, or may need to copy, still does. */
 body.native-feel { user-select: none; }
-body.native-feel :is(input, textarea, [contenteditable="true"], .pairing-code, .recovery-code, .conflict-field-value, .crash-msg) { user-select: text; }
+body.native-feel :is(input, textarea, [contenteditable]:not([contenteditable="false"]), .pairing-code, .recovery-code, .conflict-field-value, .crash-msg) { user-select: text; }
 body.native-feel img { -webkit-user-drag: none; }
 #app { height: 100%; }
 

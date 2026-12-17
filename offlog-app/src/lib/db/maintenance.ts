@@ -1,7 +1,7 @@
 // Housekeeping: log/deleted-task retention, integrity check + repair, the
 // Settings maintenance run, and backup import/export.
 import type { SpaceDoc, ProjectDoc, TaskDoc, Column } from '../types';
-import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, DEFAULT_COLS, bulkWrite } from './core';
+import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, DEFAULT_COLS, bulkWrite, conflictRevs } from './core';
 import { getProjects, getArchivedProjects, getSpaces, getCustomFieldDefs, createProject, tombstone, mergeColumns, ATTACHMENT_MAX_PER_TASK, NOTE_PREFIX } from './entities';
 import { ATTACHMENT_MAX_BYTES } from '../attachments';
 // repairDatabase() re-scans for conflicts after rewriting docs. maintenance ->
@@ -69,7 +69,10 @@ export async function pruneOldDeletedTasks(): Promise<number> {
   cutoff.setMonth(cutoff.getMonth() - TASK_RETENTION_MONTHS);
   const cutoffIso = cutoff.toISOString();
   const all = await getAllTasksRaw();
-  const stale = all.filter(d => d.deleted && d.updated_at && d.updated_at < cutoffIso);
+  // An item with an open conflict waits: its other version may be the live one.
+  const old = all.filter(d => d.deleted && d.updated_at && d.updated_at < cutoffIso);
+  const open = await conflictRevs(old.map(d => d._id!));
+  const stale = old.filter(d => !open.has(d._id!));
   if (stale.length) {
     await bulkWrite(stale.map(tombstone));
     invalidateTaskCache();

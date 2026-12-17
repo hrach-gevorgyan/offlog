@@ -520,7 +520,9 @@
      stable gutter keeps the right edge still when the day panel scrolls. */
   .month-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0 28px 16px; }
   .month-scroll.fill { display: flex; flex-direction: column; }
-  .month-scroll.fill .month-grid { flex: 1; grid-auto-rows: minmax(78px, 1fr); }
+  /* Never shrinks below its weeks: a short window scrolls instead of hiding
+     the last week. */
+  .month-scroll.fill .month-grid { flex: 1 0 auto; grid-auto-rows: minmax(78px, 1fr); }
   /* grid-auto-rows keeps every week row the same fixed height regardless
      of content — with normal grid "stretch to tallest cell" behavior the
      whole calendar appears to resize while browsing between months. A

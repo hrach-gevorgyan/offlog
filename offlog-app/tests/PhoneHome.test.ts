@@ -5,7 +5,7 @@ import { tick } from 'svelte';
 import type { ProjectDoc, SpaceDoc } from '../src/lib/types';
 
 const getDashboardData = vi.fn();
-const syncState = vi.hoisted(() => ({ status: 'idle', listeners: new Set<() => void>() }));
+const syncState = vi.hoisted(() => ({ status: 'idle', hostHere: null as string | null, conflictCount: 0, listeners: new Set<() => void>() }));
 vi.mock('../src/lib/db', () => ({
   getDashboardData: (...a: unknown[]) => getDashboardData(...a),
   getTaskById: vi.fn().mockResolvedValue(null),
@@ -104,6 +104,24 @@ describe('phone Home', () => {
     await turn('error');
     await waitFor(() => expect(getByLabelText('Settings. Sync needs you')).toBeTruthy());
     await turn('idle');
+    await waitFor(() => expect(queryByLabelText('Settings. Sync needs you')).toBeNull());
+  });
+
+  // Offline (away) on Home hid a PC that was set up again, and a waiting conflict.
+  it('the gear is marked for a PC set up again, one beside it not answering, and a conflict', async () => {
+    const { staleHostAlert } = await import('../src/lib/discovery');
+    const { getByLabelText, queryByLabelText } = render(Home);
+    const say = async () => { syncState.listeners.forEach(f => f()); await Promise.resolve(); };
+    syncState.status = 'offline';
+    staleHostAlert.set({ uuid: 'u2', name: 'HOME-PC' });
+    await waitFor(() => expect(getByLabelText('Settings. Sync needs you')).toBeTruthy());
+    staleHostAlert.set(null);
+    await waitFor(() => expect(queryByLabelText('Settings. Sync needs you')).toBeNull());
+    syncState.hostHere = 'blocked'; await say();
+    await waitFor(() => expect(getByLabelText('Settings. Sync needs you')).toBeTruthy());
+    syncState.hostHere = null; syncState.conflictCount = 2; await say();
+    await waitFor(() => expect(getByLabelText('Settings. Sync needs you')).toBeTruthy());
+    syncState.conflictCount = 0; syncState.status = 'idle'; await say();
     await waitFor(() => expect(queryByLabelText('Settings. Sync needs you')).toBeNull());
   });
 

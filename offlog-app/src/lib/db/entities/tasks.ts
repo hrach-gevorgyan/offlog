@@ -1,11 +1,11 @@
 // Task reads, creation, the updateTask() write path (with the positional
 // "done" check and recurrence reset), duplication, moving between projects
-// and archiving. Reads a project only by id through db.get(), so it never
+// and archiving. Reads projects straight from the database, so it never
 // imports projects.ts.
 import { getDefaultReminderTime } from '../../../config';
 import type { ProjectDoc, TaskDoc } from '../../types';
 import { wordSet, wordSetSimilarity, localDateStr, advanceDate } from '../../utils';
-import { mergeEdits, mergeText } from './taskMerge';
+import { mergeEdits, mergeText, statusNow } from './taskMerge';
 import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, queueTaskWrite } from '../core';
 
 // Filters the in-memory task list rather than querying a Mango index: an
@@ -182,6 +182,11 @@ export async function clearReminderIfUnchanged(id: string, reminderAt: string): 
   await updateTaskFrom(id, doc => doc.reminder_at === reminderAt ? { reminder_at: null } : null);
 }
 
+async function projectWithStatus(columnId: string): Promise<ProjectDoc | null> {
+  const res = await db.allDocs<ProjectDoc>({ startkey: 'project:', endkey: 'project:￰', include_docs: true });
+  return res.rows.map(r => r.doc).find(p => p?.columns?.some(c => c.id === columnId)) ?? null;
+}
+
 async function updateTaskImpl(id: string, changesOrCompute: Partial<TaskDoc> | ((doc: TaskDoc) => Partial<TaskDoc> | null)): Promise<TaskDoc> {
   const doc = await db.get<TaskDoc>(id);
   const asked = typeof changesOrCompute === 'function' ? changesOrCompute(doc) : changesOrCompute;
@@ -196,6 +201,15 @@ async function updateTaskImpl(id: string, changesOrCompute: Partial<TaskDoc> | (
   // to compute the recurrence reset below.
   let proj: ProjectDoc | null = null;
   try { proj = await db.get<ProjectDoc>(doc.project_id); } catch {}
+
+  // A status picked in the task's old project (another device moved it
+  // meanwhile, or an Undo after a move) is mapped as an open editor's save
+  // is, so the task never holds a status its project doesn't have.
+  if (changes.column_id !== undefined && !('project_id' in changes) && proj && !proj.columns.some(c => c.id === changes.column_id)) {
+    const from = await projectWithStatus(changes.column_id);
+    const mapped = from ? statusNow(changes.column_id, from, proj) : undefined;
+    if (mapped) changes.column_id = mapped; else delete changes.column_id;
+  }
 
   const isMove      = changes.column_id !== undefined && changes.column_id !== doc.column_id;
   const isDelete    = !!changes.deleted;

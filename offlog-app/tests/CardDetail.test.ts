@@ -812,7 +812,7 @@ describe('CardDetail Move to project', () => {
 
 describe('CardDetail dropped and pasted files', () => {
   const txt = (name = 'notes.txt') => new File(['x'], name, { type: 'text/plain' });
-  const transfer = (files: File[], types = ['Files']) => ({ files, types, dropEffect: 'none' });
+  const transfer = (files: File[], types = ['Files']) => ({ files, types, dropEffect: 'none', getData: (t: string) => (t === 'text/plain' && types.includes(t) ? 'Copied text' : '') });
   const open = () => render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
   // Each render's close leaves an async popstate behind; let it settle.
   beforeEach(() => new Promise<void>(r => setTimeout(r, 450)));
@@ -865,6 +865,15 @@ describe('CardDetail dropped and pasted files', () => {
     const u = open();
     const clip = { clipboardData: transfer([txt()], ['text/plain', 'Files']) };
     expect(await fireEvent.paste(u.getByPlaceholderText('Task title'), clip)).toBe(true);
+    await new Promise(r => setTimeout(r, 30));
+    expect(u.queryByLabelText('Open notes.txt')).toBeNull();
+  });
+
+  // The notes editor is contenteditable="plaintext-only", which the old check missed.
+  it('in the notes editor, text copied along with a picture of it pastes as text', async () => {
+    const u = open();
+    const notes = await waitFor(() => { const el = u.container.querySelector('[contenteditable="plaintext-only"], [contenteditable="true"].md-content'); if (!el) throw new Error('no editor'); return el; });
+    await fireEvent.paste(notes.firstElementChild ?? notes, { clipboardData: transfer([txt()], ['text/plain', 'Files']) });
     await new Promise(r => setTimeout(r, 30));
     expect(u.queryByLabelText('Open notes.txt')).toBeNull();
   });

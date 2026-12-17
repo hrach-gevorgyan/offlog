@@ -6,7 +6,7 @@ import { LIMITS } from '../src/lib/shared/privacyPoints';
 describe('privacy page limits', () => {
   it('names the unencrypted connection, the open server, unencrypted storage, backups, update checks and the missing review', () => {
     const text = LIMITS.map(p => `${p.title} ${p.text}`).join(' ');
-    for (const must of ["connection isn't encrypted", 'pairing code is short', 'open to your Wi-Fi', 'plain text', 'IP address', "aren't encrypted on the device", 'no cloud copy', 'plain file', 'No independent security review']) {
+    for (const must of ["connection isn't encrypted", 'pairing code is short', 'open to your Wi-Fi', 'plain text', 'IP address', "aren't encrypted on the device", 'no cloud copy', 'plain file', 'No independent security review', 'WebView2']) {
       expect(text).toContain(must);
     }
   });

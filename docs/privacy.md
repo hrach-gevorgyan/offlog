@@ -1,6 +1,6 @@
 # Offlog — Privacy Policy
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-17*
 
 **Who this policy is from.** Offlog is developed and published by
 **Hrach Gevorgyan**, an individual developer, as a free and open-source
@@ -14,7 +14,10 @@ Offlog collects anything that needs disclosing.
 Offlog collects nothing. No account, no analytics, no telemetry, no crash
 reporting, no advertising, and no data sent to the developer or to any
 third party, ever. Everything you enter stays on your own devices, and
-goes only to a sync server you run, if you set one up.
+goes only to a sync server you run, if you set one up. One exception
+outside Offlog's control: on Windows, Microsoft's WebView2 engine, which
+draws the app, can send crash and diagnostic data to Microsoft (see the
+table below).
 
 Both apps show a short version of this page (phone: Settings → Advanced →
 Privacy; desktop: Settings → Privacy) with a link back here, covering what
@@ -38,6 +41,7 @@ the limits of each protection, is in [security.md](security.md).
 | **Update checks** (Windows app only; on by default, can be turned off in Settings → Advanced) | Ask GitHub, where releases are published, whether a newer version exists. GitHub sees your IP address, as with any web request, but none of your data. The Android app has no update check of its own; it updates through a newer APK or the Play Store. |
 | **Links** ("Full privacy policy", "Source code", "Report a bug or idea") | Open GitHub in your browser only when you tap them. A web address in your own notes also opens in your browser only when you tap it. The feedback email address is only copied for your own mail app; Offlog sends nothing. |
 | **Installing on Windows** | Offlog shows itself with Windows' own WebView2. On a PC without it, the installer downloads it from Microsoft. |
+| **WebView2 crash and diagnostic data** (Windows app only) | WebView2 is part of Windows, not Offlog. If one of its processes crashes, Windows can send a crash report to Microsoft, which may hold parts of what the app had in memory; it also sends Microsoft diagnostic data as your Windows **Settings → Privacy & security → Diagnostics & feedback → Diagnostic data** setting allows, and some required data regardless. Offlog itself sends none of it and receives none of it. See Microsoft's [Data and privacy in WebView2](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy). |
 
 **What a sync server holds.** With the Offlog PC app, what your devices
 send is end-to-end encrypted, so the server stores only scrambled data plus
@@ -48,7 +52,8 @@ encryption, receives it readable.
 
 - No account or sign-up, so no account data.
 - No analytics or usage tracking.
-- No crash or error reports sent anywhere.
+- No crash or error reports sent by Offlog. (On Windows, WebView2 can send
+  its own to Microsoft; see the table above.)
 - No advertising or advertising SDKs.
 - No data sold, shared or disclosed to anyone; none is collected.
 

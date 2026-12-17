@@ -1,11 +1,12 @@
 <script lang="ts">
   import { watch } from '../watch.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { tab, stack, arrival, switchTab, push, actions, TABS, toast, addContext, takeQueuedAdd, reselect, picking, showToast } from './nav';
   import { keepOpen } from './reopen';
   import { fabScrollTracker } from './fabScroll';
   import { sideways } from './sideways';
+  import { saveScroll, restoreScroll, forgetScroll } from './keepScroll';
   import { prefersReducedMotion } from '../theme';
   import { exactAlarmNudge, requestExactAlarmPermission } from '../notifications';
   import type { Tab } from './nav';
@@ -109,6 +110,22 @@
   let fabAway = $state(false);
   const fabScroll = fabScrollTracker(v => (fabAway = v));
   watch(() => key, () => { if (key) fabScroll.reset(); }); // a new screen starts with the + shown
+
+  // Back, or a return to a tab, finds the list where it was left (keepScroll.ts).
+  // Saved when the screen is covered or its tab left; a screen closed by Back
+  // is gone, so nothing is kept for it.
+  let shownKey = '', shownRoot: Element | null = null;
+  watch(() => key, () => {
+    if (shownKey && shownRoot && shownKey !== key) {
+      if (get(arrival) === 'pop') forgetScroll(shownKey); else saveScroll(shownKey, shownRoot);
+    }
+    shownKey = key;
+  });
+  const keepPlace = (k: string) => (el: Element) => {
+    shownRoot = el;
+    const how = get(arrival);
+    return how === 'pop' || how === 'tab' ? restoreScroll(k, el) : undefined;
+  };
   onMount(() => {
     const on = (e: Event) => { if (e.target instanceof Element) fabScroll.onScroll(e.target); };
     screensEl.addEventListener('scroll', on, true);
@@ -139,7 +156,7 @@
 <div class="phone-shell" class:kb>
   <div class="screens" bind:this={screensEl}>
     {#key key}
-      <div class="screen" class:flush={top.k === 'home'} class:board={top.k === 'project'} class:no-lines={top.k === 'settings' || top.k === 'set'} in:screenIn={{ kind: $arrival }} out:screenOut={{ kind: $arrival }}>
+      <div class="screen" {@attach keepPlace(untrack(() => key))} class:flush={top.k === 'home'} class:board={top.k === 'project'} class:no-lines={top.k === 'settings' || top.k === 'set'} in:screenIn={{ kind: $arrival }} out:screenOut={{ kind: $arrival }}>
         {#if top.k === 'home'}
           <Home />
         {:else if top.k === 'today' || top.k === 'late' || top.k === 'pinned'}

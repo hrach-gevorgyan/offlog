@@ -1,7 +1,6 @@
 // First-run seed, data reset, and discarding an untouched seed before pairing.
 import type { SpaceDoc, ProjectDoc, Column } from '../../types';
-import { db, currentSource, DEFAULT_COLS, invalidateTaskCache, now, bulkWrite } from '../core';
-import { tombstone } from './tombstone';
+import { db, currentSource, DEFAULT_COLS, invalidateTaskCache, now, bulkWrite, everyVersion } from '../core';
 import { getSpaces } from './spaces';
 
 // seedIfEmpty() gives every fresh install space:unsorted/personal/work +
@@ -69,7 +68,7 @@ export async function wipeAndReseed(): Promise<void> {
   // Hard-delete every doc except _design/ ones: tombstoning a design doc drops
   // the Mango indexes initIndexes() has already marked as built.
   const all = await db.allDocs();
-  const dels = all.rows.filter(r => !r.id.startsWith('_')).map(r => tombstone({ _id: r.id, _rev: r.value.rev }));
+  const dels = await everyVersion(all.rows.filter(r => !r.id.startsWith('_')).map(r => ({ _id: r.id, _rev: r.value.rev })));
   if (dels.length) await bulkWrite(dels);
   invalidateTaskCache();
 

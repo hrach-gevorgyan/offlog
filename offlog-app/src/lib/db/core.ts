@@ -158,12 +158,31 @@ export function invalidateTaskCache(): void { _taskCacheStale = true; _taskCache
 // the result array. User actions go through this so a partial failure
 // surfaces (and the task cache is dropped, since part of the batch landed).
 export async function bulkWrite(docs: object[]): Promise<void> {
-  const res = await db.bulkDocs(docs as never[]);
+  const res = await db.bulkDocs(docs as never[]).catch((e: unknown) => { noteStorageError(e); throw e; });
   const failed = res.filter(r => 'error' in r && r.error).length;
   if (failed) {
     invalidateTaskCache();
     throw new Error(`${failed} of ${docs.length} changes could not be saved`);
   }
+}
+
+// The other versions each doc holds from an unsettled sync conflict.
+export async function conflictRevs(ids: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!ids.length) return out;
+  const res = await db.allDocs({ keys: ids, conflicts: true, include_docs: true });
+  for (const row of res.rows) {
+    const revs = 'doc' in row ? (row.doc as { _conflicts?: string[] } | null | undefined)?._conflicts : undefined;
+    if (revs?.length) out.set(row.key, revs);
+  }
+  return out;
+}
+
+// A permanent delete as deletions of every version: removing only the winner
+// lets a conflict's other version take its place, alive again.
+export async function everyVersion(docs: { _id?: string; _rev?: string }[]): Promise<{ _id: string; _rev: string; _deleted: true }[]> {
+  const others = await conflictRevs(docs.map(d => d._id!));
+  return docs.flatMap(d => [d._rev!, ...(others.get(d._id!) ?? [])].map(rev => ({ _id: d._id!, _rev: rev, _deleted: true as const })));
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -369,7 +388,7 @@ const _taskWriteQueues = new Map<string, Promise<unknown>>();
 export function queueTaskWrite<T>(id: string, fn: () => Promise<T>): Promise<T> {
   const prev = _taskWriteQueues.get(id) ?? Promise.resolve();
   const run = prev.then(fn, fn);
-  const settled = run.catch(() => {});
+  const settled = run.catch(noteStorageError);
   _taskWriteQueues.set(id, settled);
   // Drop the entry once nothing else has chained onto it. Without this the map
   // retains one resolved-promise entry per task id ever written for the life of
@@ -397,6 +416,19 @@ export function queueTaskWrite<T>(id: string, fn: () => Promise<T>): Promise<T> 
 // a change gets through: every restart reloads every subscriber, which a
 // fault that persists (closed IndexedDB, full disk) would otherwise repeat
 // every two seconds for as long as it lasts.
+// IndexedDB closes the whole database after one aborted write (a full disk,
+// say) and PouchDB never opens it again: every later read and write fails
+// until the app restarts. Saved data is untouched. Noticed here once, so the
+// app can say so and offer Restart instead of failing every action.
+export const storageState = { lost: false, listeners: new Set<() => void>() };
+export function noteStorageError(err: unknown): void {
+  const e = err as { name?: string; message?: string } | null;
+  const closed = e?.name === 'InvalidStateError' || /connection is clos|global failure/i.test(e?.message ?? '');
+  if (!closed || storageState.lost) return;
+  storageState.lost = true;
+  storageState.listeners.forEach(fn => fn());
+}
+
 const CHANGE_FEED_RETRY_MS = 2000;
 const CHANGE_FEED_RETRY_MAX_MS = 60000;
 let _feedRetryDelay = CHANGE_FEED_RETRY_MS;
@@ -431,6 +463,7 @@ function attachFeed(isRestart: boolean) {
     })
     .on('error', (err: unknown) => {
       console.warn('change feed died, restarting', err);
+      noteStorageError(err);
       try { _feed?.cancel(); } catch { /* already dead */ }
       _feed = null;
       const delay = _feedRetryDelay;

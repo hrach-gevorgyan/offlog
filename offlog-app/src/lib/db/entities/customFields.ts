@@ -46,11 +46,19 @@ export async function addCustomFieldDef(name: string, type: CustomFieldDef['type
 // name. Changing type/options is left to the caller's judgment — an existing
 // text value under a field switched to 'number' simply won't parse until the
 // task is edited again, which is not a crash.
-export async function updateCustomFieldDef(fieldId: string, patch: { name?: string; type?: CustomFieldDef['type']; options?: string[] }): Promise<CustomFieldDef[]> {
+// `openedWith`: the choices the editor showed. Choices added on another
+// device since then are kept, not dropped by a save that never saw them.
+export async function updateCustomFieldDef(fieldId: string, patch: { name?: string; type?: CustomFieldDef['type']; options?: string[] }, openedWith?: string[]): Promise<CustomFieldDef[]> {
   if (patch.options) patch = { ...patch, options: uniqueOptions(patch.options) };
   let doc: CustomFieldsDoc;
   try { doc = await db.get<CustomFieldsDoc>(CUSTOM_FIELDS_DOC_ID); } catch { return []; }
-  const fields = (doc.fields ?? []).map(f => f.id === fieldId ? { ...f, ...patch } : f);
+  const fields = (doc.fields ?? []).map(f => {
+    if (f.id !== fieldId) return f;
+    if (!patch.options || !openedWith) return { ...f, ...patch };
+    const had = new Set(openedWith), mine = new Set(patch.options);
+    const addedThere = (f.options ?? []).filter(o => !had.has(o) && !mine.has(o));
+    return { ...f, ...patch, options: uniqueOptions([...patch.options, ...addedThere]) };
+  });
   await db.put({ ...doc, fields, updated_at: now(), source: currentSource() });
   await logChange(fieldId, 'update', undefined, undefined, undefined, { field_name: patch.name });
   return fields;

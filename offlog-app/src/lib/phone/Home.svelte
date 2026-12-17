@@ -12,6 +12,7 @@
   import { onMount, onDestroy, untrack } from 'svelte';
   import type { ProjectDoc } from '../types';
   import { getDashboardData, getTaskById, subscribe, syncState } from '../db';
+  import { staleHostAlert } from '../discovery';
   import { spaces, projects, showError } from '../store';
   import { loadFocusLock, focusDone, FOCUS_CHANGED } from '../focusLock';
   import { prefersReducedMotion, claimStatusBar } from '../theme';
@@ -127,9 +128,11 @@
   }
 
   // Only what will not mend itself: being away from the computer is normal,
-  // and says nothing here.
-  let syncStuck = $state.raw(false);
-  const readSync = () => { syncStuck = syncState.status === 'error'; };
+  // and says nothing here. A PC set up again, the PC beside the phone not
+  // answering, and a conflict to settle each need the person.
+  let syncNeeds = $state.raw(false);
+  const readSync = () => { syncNeeds = syncState.status === 'error' || !!syncState.hostHere || syncState.conflictCount > 0; };
+  let syncStuck = $derived(syncNeeds || !!$staleHostAlert);
   readSync();
   syncState.listeners.add(readSync);
   onDestroy(() => { syncState.listeners.delete(readSync); });

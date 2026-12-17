@@ -30,12 +30,23 @@
   // Set synchronously in the Escape handler before closeAddProject()
   // runs, and checked by the blur handler, so a cancel always wins.
   let cancellingAddProject = $state(false);
+  let busy = false;
+  let form = $state<HTMLDivElement>();
+
+  // Leaving the whole form saves it; moving inside it (Tab to "Copy from a
+  // project") does not, and a form taken away by a redraw saves nothing.
+  function onFocusOut(e: FocusEvent) {
+    if (templateMode || !form?.isConnected || form.contains(e.relatedTarget as Node | null)) return;
+    doAddProject();
+  }
 
   async function doAddProject() {
-    if (cancellingAddProject) return;
+    if (cancellingAddProject || busy) return;
     const name = newProjectName.trim();
     if (!name) { closeAddProject(); return; }
     if (templateMode && !templateProjectId) return; // Create button is disabled for this case too; belt and suspenders
+    // A double Enter or click made two projects.
+    busy = true;
     try {
       if (templateMode) {
         await createProjectFromTemplate(spaceId, name, templateProjectId, copyOpenTasks);
@@ -58,14 +69,13 @@
   }
 </script>
 
-<div class="new-project-form">
+<div class="new-project-form" bind:this={form} onfocusout={onFocusOut}>
   <!-- svelte-ignore a11y_autofocus -->
   <input autofocus class="new-project-input" bind:value={newProjectName}
     placeholder="Project name…"
     enterkeyhint="done"
     oninput={() => checkProjectNameDuplicate(newProjectName)}
     onkeydown={(e) => { if (e.key === 'Enter') doAddProject(); if (e.key === 'Escape') { cancellingAddProject = true; closeAddProject(); } }}
-    onblur={() => { if (!templateMode) doAddProject(); }}
     onfocus={(e) => {
       // The on-screen keyboard can leave this input scrolled
       // out of view within the narrow sidebar drawer,

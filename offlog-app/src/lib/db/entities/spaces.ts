@@ -1,5 +1,5 @@
 import type { SpaceDoc } from '../../types';
-import { db, currentSource, now, nanoid, logChange, bulkWrite } from '../core';
+import { db, currentSource, now, nanoid, logChange, bulkWrite, everyVersion } from '../core';
 import { getProjects, getArchivedProjects, moveProjectTasksToSpace } from './projects';
 
 export async function getSpaces(): Promise<SpaceDoc[]> {
@@ -73,6 +73,6 @@ export async function deleteSpace(id: string): Promise<void> {
     await bulkWrite(projects.map(p => ({ ...p, space_id: 'space:unsorted', updated_at: now(), source: currentSource() })));
     await moveProjectTasksToSpace(new Set(projects.map(p => p._id!)), 'space:unsorted');
   }
-  await db.remove(doc);
+  await bulkWrite(await everyVersion([doc]));
   await logChange(id, 'delete', undefined, undefined, undefined, { space_name: doc.name });
 }
