@@ -5,6 +5,7 @@
   import { copyText } from '../../shared/settingsHelpers';
   import { FEEDBACK_URL, FEEDBACK_EMAIL } from '../../shared/privacyPoints';
   import { showError } from '../../store';
+  import { collectDiagnostics } from '../../diagnostics';
 
   interface Props {
     isTauri: boolean;
@@ -53,6 +54,13 @@
     resetBusy,
     resetPcTestData
   }: Props = $props();
+
+  let diagCopied = $state(false);
+  async function copyDiagnostics() {
+    if (!(await copyText(await collectDiagnostics()))) { showError('Could not copy the diagnostics. Please try again.'); return; }
+    diagCopied = true;
+    setTimeout(() => (diagCopied = false), 2000);
+  }
 
   let emailCopied = $state(false);
   async function copyFeedbackEmail() {
@@ -122,7 +130,11 @@
                   <span class="setting-label">Email <span class="fb-mail">{FEEDBACK_EMAIL}</span></span>
                   <button class="export-btn" onclick={copyFeedbackEmail}>{emailCopied ? 'Copied' : 'Copy'}</button>
                 </div>
-                <p class="setting-hint compact-hint">Nothing is sent from Offlog: these only open GitHub or copy the address.</p>
+                <div class="setting-row">
+                  <span class="setting-label">Diagnostics for a problem report</span>
+                  <button class="export-btn" onclick={copyDiagnostics} aria-label="Copy diagnostics">{diagCopied ? 'Copied' : 'Copy'}</button>
+                </div>
+                <p class="setting-hint compact-hint">Nothing is sent from Offlog: these only open GitHub or copy text. Diagnostics hold versions, counts, recent errors and the end of Offlog's log, never your tasks, notes or passwords. Paste them into your report.</p>
               </div>
 
               {#if syncEnabled}

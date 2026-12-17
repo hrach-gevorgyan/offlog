@@ -27,6 +27,7 @@ const COMMANDS: &[&str] = &[
     "store_sync_secret",
     "get_sync_secret",
     "set_snap_overlay",
+    "get_diagnostics",
 ];
 
 fn main() {

@@ -424,6 +424,17 @@ it would block); desktop's lives in `tauri.conf.json`. `file_paths.xml`
 has no `<external-path>`, and `release.yml`'s `build-android` job is
 `contents: read`.
 
+### WebView2 crash reports stay on the PC; diagnostics only on request
+Offlog makes its own WebView2 environment (`webview_env.rs`) with custom
+crash reporting on, so WebView2's crash dumps stay in the profile instead of
+going to Microsoft. It keeps "nothing leaves your PC" true for what Offlog
+controls and costs nothing: Microsoft gets WebView2 crashes from every other
+app. Windows' own diagnostic data follows the Windows setting; no app can
+change it, so the privacy text says so. For problem reports there is no
+automatic crash reporting, ever: **Copy diagnostics** builds text on request
+(counts, versions, recent errors, the log's end, crash dates) with names,
+addresses and the Windows account removed, and the person sends it.
+
 ---
 
 ## Mobile / Android

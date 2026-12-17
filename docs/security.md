@@ -35,7 +35,7 @@ programs as you on your PC. Section 13 lists every limit with its reason.
 | Someone picking up your device | App Lock guards the screen, not the files: only a hash of the PIN is stored, no way around the lock screen, slowed guessing, optional fingerprint or face, a one-time recovery code, an optional privacy screen | 4 |
 | Hostile text or code | The app can't load scripts from anywhere; text from other devices is escaped; outside links are checked | 5–7 |
 | Attachments | Size limits; unknown types kept as plain data; photos re-saved; Windows Open is your call, after a warning | 8 |
-| Nothing phones home | No analytics, crash reports or ads from Offlog (WebView2 on Windows may report crashes to Microsoft); no third-party servers; bundled font; on-device text parsing; Android cloud backup off; few permissions | 9 |
+| Nothing phones home | No analytics, crash reports or ads; WebView2's crash reports stay on the PC (Windows' own diagnostic data follows its setting); no third-party servers; bundled font; on-device text parsing; Android cloud backup off; few permissions | 9 |
 | When something goes wrong | Recycle bin before deleting; conflicts never resolved silently; automatic backups; a database check and repair | 10 |
 | The Windows app | Its sync server can't outlive it; one copy at a time; test and real installs kept apart; damaged files kept, not overwritten; no secrets in logs; signed updates; no admin rights; narrow file access | 11 |
 | How the project is built | Build tools pinned by checksum; least-privilege automation; nothing ships without passing tests; code scanning; monthly dependency review; a recurring manual audit | 12 |
@@ -335,9 +335,13 @@ start.
 ## 9. Nothing phones home
 
 - **No analytics, telemetry, crash reporting or advertising code.** On
-  Windows, Microsoft's WebView2, which draws the app, can still send crash
-  dumps and diagnostic data to Microsoft under the Windows Diagnostic data
-  setting; Offlog doesn't switch crash reporting off.
+  Windows, `webview_env.rs` starts WebView2 with custom crash reporting on,
+  so its crash dumps stay in the profile (`EBWebView\Crashpad\reports`)
+  instead of going to Microsoft. WebView2 still sends the diagnostic data
+  the Windows Diagnostic data setting allows. **Copy diagnostics** builds a
+  report only on request (`diagnostics.ts`, `diagnostics.rs`): counts,
+  versions, recent errors with quoted names and addresses removed, the log's
+  end with the Windows account path hidden.
 - **No third-party network calls.** Offlog connects only to the sync
   server you set up and, on Windows, GitHub's release feed to check for
   updates (on by default; Settings → Advanced turns off the automatic
@@ -499,10 +503,9 @@ reasoning), so you can judge whether Offlog fits your situation.
   reachable from your phone; the code protects it, not the origin.
 - **The plain web version stores its password unencrypted**, because
   browsers offer nothing better. It's a development surface, out of scope.
-- **On Windows, WebView2 can send crash and diagnostic data to
-  Microsoft** (section 9). A crash report can hold parts of what the app
-  had in memory. The Windows Diagnostic data setting governs most of it;
-  Offlog doesn't turn crash reporting off.
+- **On Windows, WebView2 sends Microsoft the diagnostic data the Windows
+  setting allows** (section 9). Its crash dumps stay on the PC, where they
+  can hold parts of what the app had in memory.
 - **Offlog has never had a third-party security audit.** It's a one-person
   project; the measures above are real and deliberate but not
   independently reviewed.

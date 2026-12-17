@@ -13,11 +13,13 @@ import { runAutoBackupIfDue } from './autoBackup';
 import { updateTodayWidget } from './todayWidget';
 import { startFocusSync } from './focusSync';
 import { startFocusCard } from './focusCard';
+import { noteError } from './diagnostics';
 
 export const modalOpen = writable(false);
 export const errorToast = writable<string>('');
 let _errorTimer: ReturnType<typeof setTimeout> | undefined;
 export function showError(msg: string) {
+  noteError(msg);
   clearTimeout(_errorTimer);
   errorToast.set(msg);
   _errorTimer = setTimeout(() => errorToast.set(''), 4000);

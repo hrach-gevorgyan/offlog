@@ -28,6 +28,6 @@ export const LIMITS: PrivacyPoint[] = [
   { icon: 'lock', title: "Tasks aren't encrypted on the device", text: "App lock hides the app; it doesn't encrypt it. Your phone's or PC's own disk encryption protects the data." },
   { icon: 'backup', title: 'Backups are up to you', text: 'There is no cloud copy, and an exported backup is a plain file. Export now and then, and keep the file private.' },
   { icon: 'globe', title: 'The Windows app checks for updates', text: 'It asks GitHub whether a newer version exists, which shows GitHub your IP address. You can turn it off in Settings → Advanced.' },
-  { icon: 'device', title: "Windows' web engine may report crashes", text: "The Windows app runs in Microsoft's WebView2, which can send crash and diagnostic data to Microsoft, as Windows' Diagnostic data setting allows. Offlog itself sends none." },
+  { icon: 'device', title: "Windows' web engine follows Windows' settings", text: "The Windows app runs in Microsoft's WebView2. Its crash reports stay on your PC, but it sends Microsoft the diagnostic data Windows' Diagnostic data setting allows. Offlog itself sends none." },
   { icon: 'person', title: 'No independent security review', text: 'Offlog is made and checked by one person.' },
 ];

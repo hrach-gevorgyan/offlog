@@ -194,6 +194,7 @@ src/
         spaces.ts, customFields.ts, syncHost.ts
       sync.ts, encryptedFetch.ts, tags.ts, stats.ts, maintenance.ts
     store.ts          The only reactive state layer
+    diagnostics.ts    Copy diagnostics: counts, versions, recent errors (names and addresses removed)
     watch.svelte.ts   watch(deps, body): runs body before paint when deps change
     touch.ts          nonpassive(): a touch listener that may preventDefault()
     syncCrypto.ts     End-to-end sync encryption
@@ -286,7 +287,10 @@ supervision, teardown), `sync_commands.rs` (device name, sync info and
 password, pairing offer), `sync_host.rs`, `lan_server.rs` (the small HTTP
 server behind pairing), `pairing.rs`, `discovery.rs`,
 `snap_layout.rs`, `debug_capture.rs`, `secure_storage.rs` (DPAPI-encrypted
-sync password), `main.rs`.
+sync password), `webview_env.rs` (the one WebView2 environment every window
+uses: same profile and arguments as wry's, crash dumps kept on the PC; the
+main window is created in `setup()` for it), `diagnostics.rs` (the log's end
+and crash dates for Copy diagnostics), `main.rs`.
 
 **Split components.** `CardDetail` and `SettingsPanel` own the class rules
 several children share, as `:global()` under a wrapper of theirs

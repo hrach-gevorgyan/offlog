@@ -5,6 +5,7 @@ import { showError } from './lib/store'
 import { isResizeNotice } from './lib/utils'
 import { isTauri } from './config'
 import { connectionLost } from './lib/app/connectionLost'
+import { noteError } from './lib/diagnostics'
 
 const app = mount(App, {
   target: document.getElementById('app')!,
@@ -31,12 +32,14 @@ window.addEventListener('unhandledrejection', (e) => {
   if (connectionLost(e.reason)) { console.warn('Connection lost during sync'); return; }
   console.error('Unhandled rejection:', e.reason);
   logToDesktopFile(`Unhandled rejection: ${e.reason instanceof Error ? (e.reason.stack ?? e.reason.message) : String(e.reason)}`);
+  noteError(`Unhandled: ${e.reason instanceof Error ? e.reason.message : String(e.reason)}`);
   showError('Something went wrong. Please try again.');
 });
 window.addEventListener('error', (e) => {
   if (isResizeNotice(e.message)) return;
   console.error('Uncaught error:', e.error ?? e.message);
   logToDesktopFile(`Uncaught error: ${e.error instanceof Error ? (e.error.stack ?? e.error.message) : String(e.error ?? e.message)}`);
+  noteError(`Uncaught: ${e.error instanceof Error ? e.error.message : String(e.error ?? e.message)}`);
   showError('Something went wrong. Please try again.');
 });
 

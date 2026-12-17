@@ -30,9 +30,9 @@ pub(crate) async fn open_quick_add(app: tauri::AppHandle) -> Result<bool, String
     if let Some(args) = app.config().app.windows.iter().find(|w| w.label == "main").and_then(|w| w.additional_browser_args.clone()) {
         window = window.additional_browser_args(&args);
     }
-    #[cfg(debug_assertions)]
-    {
-        window = window.data_directory(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("webview-dev"));
+    window = window.data_directory(crate::webview_env::profile_dir(&app).map_err(|e| e.to_string())?);
+    if let Some(env) = app.try_state::<crate::webview_env::SharedEnvironment>().and_then(|s| s.0.clone()) {
+        window = window.with_environment(env);
     }
     let window = window.build().map_err(|e| e.to_string())?;
     // Windows 11 rounds framed windows only, unless asked.

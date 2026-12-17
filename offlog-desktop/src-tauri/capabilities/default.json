@@ -122,6 +122,7 @@
     "allow-get-sync-info",
     "allow-get-device-name",
     "allow-is-debug-build",
+    "allow-get-diagnostics",
     "allow-generate-pairing-code",
     "allow-cancel-pairing-code",
     "allow-reset-sync-data",

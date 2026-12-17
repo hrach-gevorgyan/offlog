@@ -34,6 +34,7 @@
   import RemindersPage from './RemindersPage.svelte';
   import { push, stack, showToast } from '../nav';
   import { openLink, REPO_URL, FEEDBACK_URL, FEEDBACK_EMAIL } from '../openLink';
+  import { collectDiagnostics } from '../../diagnostics';
   import { get } from 'svelte/store';
   import { closeOnBack } from '../../modalStack';
   import { rowTaps } from './rowTaps';
@@ -60,6 +61,10 @@
   function toggleReduceTransparency() { reduceTransparency = !reduceTransparency; setReduceTransparency(reduceTransparency); }
   let hapticsEnabled = $state.raw(isHapticsEnabled());
   function toggleHaptics() { hapticsEnabled = !hapticsEnabled; setHapticsEnabled(hapticsEnabled); }
+  async function copyDiagnostics() {
+    if (await copyText(await collectDiagnostics())) showToast('Diagnostics copied. Paste them into your report.');
+    else showError('Could not copy the diagnostics. Please try again.');
+  }
   async function copyFeedbackEmail() {
     if (await copyText(FEEDBACK_EMAIL)) showToast('Email address copied');
     else showError('Could not copy the address. Please try again.');
@@ -532,6 +537,11 @@
         <button class="p-row" onclick={copyFeedbackEmail}>
           <span class="ri">{@html I.copy}</span>
           <span class="p-k"><span>Email</span><span class="p-sub">{FEEDBACK_EMAIL}</span></span>
+          <span class="p-v">Copy</span>
+        </button>
+        <button class="p-row" onclick={copyDiagnostics}>
+          <span class="ri">{@html I.copy}</span>
+          <span class="p-k"><span>Diagnostics</span><span class="p-sub">Versions, counts and recent errors, never your tasks</span></span>
           <span class="p-v">Copy</span>
         </button>
       </div>

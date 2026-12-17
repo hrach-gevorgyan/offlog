@@ -11,9 +11,11 @@ mod sidecar;
 mod snap_layout;
 #[cfg(debug_assertions)]
 mod debug_capture;
+mod diagnostics;
 mod sync_commands;
 mod sync_host;
 mod tray;
+mod webview_env;
 mod window;
 
 use tauri::Emitter;
@@ -27,9 +29,8 @@ use window::bring_to_front;
 pub fn run() {
     #[allow(unused_mut)]
     let mut context = tauri::generate_context!();
-    // Debug only: setup() creates the main window itself with a separate
-    // WebView2 data directory. Release builds keep Tauri's own creation.
-    #[cfg(debug_assertions)]
+    // setup() creates the main window itself, with Offlog's own WebView2
+    // environment (webview_env.rs) and, in a debug build, its own profile.
     for w in context.config_mut().app.windows.iter_mut() {
         w.create = false;
     }
@@ -105,18 +106,24 @@ pub fn run() {
             app.handle().plugin(log_builder.build())?;
             open_external::clear_open_copies(app.handle());
 
-            // Debug builds get their own WebView2 profile. The default one
-            // (app_local_data_dir()) is keyed only on the identifier and
-            // both builds load the same tauri.localhost origin, so a dev
-            // run would otherwise share the installed build's IndexedDB
-            // (its PouchDB tasks) and localStorage (offlog_sync_url).
-            // run() stops Tauri creating the config window in debug; it is
-            // created here instead with the separate data directory.
-            #[cfg(debug_assertions)]
+            // The main window, made here rather than by Tauri from the config
+            // (run() turns that off): it takes Offlog's own WebView2
+            // environment, which keeps crash dumps on this PC. The profile is
+            // Tauri's default folder, where the tasks already are; debug
+            // builds get their own beside it (webview_env::profile_dir), since
+            // both builds load the same tauri.localhost origin and would
+            // otherwise share the installed build's IndexedDB and localStorage.
             if let Some(cfg) = app.config().app.windows.iter().find(|w| w.label == "main").cloned() {
-                tauri::WebviewWindowBuilder::from_config(app.handle(), &cfg)?
-                    .data_directory(app.path().app_local_data_dir()?.join("webview-dev"))
-                    .build()?;
+                let profile = webview_env::profile_dir(app.handle())?;
+                #[allow(unused_mut)]
+                let mut main = tauri::WebviewWindowBuilder::from_config(app.handle(), &cfg)?.data_directory(profile.clone());
+                #[cfg(windows)]
+                {
+                    let env = webview_env::create(&profile, cfg.additional_browser_args.as_deref().unwrap_or_default());
+                    app.manage(webview_env::SharedEnvironment(env.clone()));
+                    if let Some(env) = env { main = main.with_environment(env); }
+                }
+                main.build()?;
             }
             #[cfg(debug_assertions)]
             debug_capture::start(app.handle().clone());
@@ -130,7 +137,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sync_commands::get_sync_info, sync_commands::get_device_name, sync_commands::is_debug_build, sync_commands::generate_pairing_code, sync_commands::cancel_pairing_code, sidecar::reset_sync_data, sidecar::stop_sync_server, window::show_main_window, window::show_main_window_at_start, window::save_window_state, tray::quit_now, shortcuts::get_global_shortcut_enabled, shortcuts::set_global_shortcut_enabled, quick_add::open_quick_add, quick_add::show_quick_add, quick_add::size_quick_add, quick_add::hide_quick_add, notifications::send_task_notification, notifications::check_desktop_notification_setting, open_external::open_web_link, open_external::open_attachment, sidecar::get_detected_other_hosts, sidecar::get_sync_data_set_aside, sync_commands::store_sync_secret, sync_commands::get_sync_secret, snap_layout::set_snap_overlay])
+        .invoke_handler(tauri::generate_handler![sync_commands::get_sync_info, sync_commands::get_device_name, sync_commands::is_debug_build, sync_commands::generate_pairing_code, sync_commands::cancel_pairing_code, sidecar::reset_sync_data, sidecar::stop_sync_server, window::show_main_window, window::show_main_window_at_start, window::save_window_state, tray::quit_now, shortcuts::get_global_shortcut_enabled, shortcuts::set_global_shortcut_enabled, quick_add::open_quick_add, quick_add::show_quick_add, quick_add::size_quick_add, quick_add::hide_quick_add, notifications::send_task_notification, notifications::check_desktop_notification_setting, open_external::open_web_link, open_external::open_attachment, sidecar::get_detected_other_hosts, sidecar::get_sync_data_set_aside, sync_commands::store_sync_secret, sync_commands::get_sync_secret, snap_layout::set_snap_overlay, diagnostics::get_diagnostics])
         .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {
