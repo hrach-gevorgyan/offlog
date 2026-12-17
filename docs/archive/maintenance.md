@@ -9,6 +9,59 @@ pass 22 and maintenance.md's scoping note.
 
 ---
 
+## 36th run — 2026-12-17 (on `next-7.5`, before 7.5.0)
+
+The second full deep audit (`.claude/workflows/deep-audit.js`), at
+`4b3602e2`, asked for by the owner to check the 35th run's fixes before
+7.5.0. 260 findings after merging: 1 blocker, 30 major, 144 minor, 85
+polish. Gates green by exit code before any fix (check, build, npm audit 0,
+vitest 2211, cargo test 55, Setup tests 4).
+Worst: with a delete question open, the lock screen's Enter answered Yes,
+even after a wrong PIN; the phone looked for the PC only once per start;
+a reminder due while the phone was off never appeared; a note could lose
+text to a drag on one line or a sync landing mid-word.
+Fixed in rounds (`9e0b54b2`, `9c07faa8`, then the minor and polish
+round): Enter answers a question only inside it and locking answers No;
+each search for the PC closes and re-reads addresses; missed reminders ring
+after a restart; the editor and step fixes; permanent deletes remove every
+version; a closed database says so. Tests: 278 deliberate breaks, 84 in the
+app and 9 in Rust unnoticed; the ones named as gaps now have tests, and CI
+runs `comeHome.e2e.test.ts` and runs on PC-only changes.
+Size: dist 2.3 MB (2.1 at the 34th). Installer not built for this pass;
+a local Setup built on 2026-12-16 from `next-7.5` is 7,924,443 bytes and
+the published 7.3.0 Setup 7,393,831 bytes, both against 5.91 MB at 7.0.1,
+over the 10% line. Likely causes, not measured: 7.3.0's own Setup window
+in place of the old installer (its stub alone is 0.8 MB), then NyxDB
+0.2.0's SQLite storage (`ab5ff669`). APK not built (debug APK of
+2026-12-09: 4.16 MB).
+Not run: anything on a real phone or the installed Windows app.
+
+## 35th run — 2026-12-14 (on `next-7.5`, before 7.5.0)
+
+The first run of the saved deep-audit workflow (21 dimensions, a skeptic
+each, a completeness critic and gap finders), at `37128612`, asked for
+by the owner before 7.5.0, the release to start again on. 154 findings
+after merging: 0 blockers, 25 major, 87 minor, 42 polish. Gates green by
+exit code (check, build, vitest 2046, cargo test 48).
+Worst: typed work lost on the PC (Quit from the tray, Archive or Skip, a
+sync landing in an open task), one click deleting an attachment for good,
+repeating tasks skipping a turn or ringing an hour off on a clock change,
+and screens saying something false (overdue counts, "Closing Offlog always
+locks it").
+Fixed over `a894b909`, `bddafd25`, `3b774682`, `58352b3e`,
+`cc5b3273`, `e2c59276` and `5596d049`: open tasks save on leaving,
+Quit and update; repeats and DST; App Lock gaps; pairing on its own
+limited server; Undo across the PC app and reordering without dragging;
+calm offline away from the PC with a quick sync on coming home; plain
+History and conflict wording; screens kept through an Android restart;
+long lists drawn as they scroll; the audit sweep made to prove itself;
+licenses in Privacy; a weekly audit in CI. Tests: 85 app and 10 Rust
+deliberate breaks, 12 findings.
+Size: dist 2.1 MB; installer and APK not measured in this pass (see the
+36th).
+
+---
+
 ## 34th run — 2026-12-05 (on `main`, before 7.2.0)
 
 Asked for by the owner before releasing 7.2.0 as a stable release. Same

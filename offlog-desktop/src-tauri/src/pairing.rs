@@ -211,7 +211,10 @@ fn encrypt_response(code: &str, nonce: &[u8], payload: &PairResponse) -> Option<
 /// paired phone check this is its PC (host_proof).
 pub fn spawn_server(state: Arc<PairingState>, uuid: String, app_handle: tauri::AppHandle) -> std::io::Result<u16> {
     lan_server::serve(Arc::new(move |request| match (request.method.as_str(), request.path.as_str()) {
-        ("POST", "/pair") => pair(&request.body, &state, &uuid, &app_handle),
+        ("POST", "/pair") => pair(&request.body, &state, &uuid, {
+            let app_handle = app_handle.clone();
+            Arc::new(move |event: &'static str| { let _ = app_handle.emit(event, ()); })
+        }),
         ("POST", "/prove") => prove(&request, &state.info),
         _ => Reply::empty(404),
     }))
@@ -221,7 +224,10 @@ pub fn spawn_server(state: Arc<PairingState>, uuid: String, app_handle: tauri::A
 // the request body or response.
 static REJECTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-fn pair(body: &str, state: &PairingState, uuid: &str, app_handle: &tauri::AppHandle) -> Reply {
+// `tell` sends an event to the PC's window; a test listens instead.
+type Tell = Arc<dyn Fn(&'static str) + Send + Sync>;
+
+fn pair(body: &str, state: &PairingState, uuid: &str, tell: Tell) -> Reply {
     if !state.has_live_code() {
         return Reply::empty(403);
     }
@@ -234,7 +240,7 @@ fn pair(body: &str, state: &PairingState, uuid: &str, app_handle: &tauri::AppHan
     if !accepts_client(v) {
         log::warn!("pairing: refused an app too old for encrypted sync");
         // The old app can only show its generic error, so the PC says why.
-        let _ = app_handle.emit("pairing-refused-old-app", ());
+        tell("pairing-refused-old-app");
         return Reply::empty(426);
     }
     let Some(code) = state.try_consume(&nonce, &proof) else {
@@ -256,11 +262,10 @@ fn pair(body: &str, state: &PairingState, uuid: &str, app_handle: &tauri::AppHan
     // phone has been sent its answer. Polling getDeviceLastSeen() alone would
     // leave the PC screen stuck on the code until the phone writes a doc of
     // its own; that poll then finds the phone's name.
-    let app_handle = app_handle.clone();
     Reply {
         sent: Some(Box::new(move || {
             log::info!("pairing: succeeded");
-            let _ = app_handle.emit("pairing-succeeded", ());
+            tell("pairing-succeeded");
         })),
         ..Reply::json(json)
     }
@@ -296,6 +301,60 @@ fn prove(request: &Request, info: &SyncHostInfo) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // The PC's side of a whole /pair request. Nine single-line breaks used to
+    // pass every test, answering a wrong code among them.
+    fn ask(state: &PairingState, code: &str, v: u32) -> (Reply, Arc<Mutex<Vec<&'static str>>>) {
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let h = heard.clone();
+        let nonce = [7u8; 16];
+        let body = format!(r#"{{"nonce":"{}","proof":"{}","v":{v}}}"#, BASE64.encode(nonce), BASE64.encode(derive_key(code, &nonce, b"auth")));
+        (pair(&body, state, "pc-uuid", Arc::new(move |e| h.lock().unwrap().push(e))), heard)
+    }
+    fn info() -> SyncHostInfo { SyncHostInfo { port: 25984, user: "offlog".into(), password: "pw".into(), key: "sync-key".into() } }
+
+    #[test]
+    fn the_right_code_gets_the_secrets_sealed_to_it_once() {
+        let state = PairingState::new(info());
+        let code = state.generate_code();
+        let (reply, heard) = ask(&state, &code, PAIRING_VERSION);
+        assert_eq!(reply.status, 200);
+        assert!(!reply.json.contains("pw") && !reply.json.contains("sync-key"));
+        let env: serde_json::Value = serde_json::from_str(&reply.json).unwrap();
+        let cipher = Aes256Gcm::new(&Key::<Aes256Gcm>::from(derive_key(&code, &[7u8; 16], b"enc")));
+        let iv: [u8; 12] = BASE64.decode(env["iv"].as_str().unwrap()).unwrap().try_into().unwrap();
+        let plain = cipher.decrypt(&Nonce::from(iv), BASE64.decode(env["ciphertext"].as_str().unwrap()).unwrap().as_ref()).unwrap();
+        let got: serde_json::Value = serde_json::from_slice(&plain).unwrap();
+        assert_eq!((got["password"].as_str(), got["key"].as_str(), got["uuid"].as_str()), (Some("pw"), Some("sync-key"), Some("pc-uuid")));
+        assert!(heard.lock().unwrap().is_empty(), "told only after the phone has the answer");
+        (reply.sent.unwrap())();
+        assert_eq!(*heard.lock().unwrap(), vec!["pairing-succeeded"]);
+        assert_eq!(ask(&state, &code, PAIRING_VERSION).0.status, 403, "single use");
+    }
+
+    #[test]
+    fn a_wrong_code_is_refused_and_too_many_end_the_code() {
+        let state = PairingState::new(info());
+        let code = state.generate_code();
+        for _ in 0..MAX_ATTEMPTS - 1 { assert_eq!(ask(&state, "WRONG1", PAIRING_VERSION).0.status, 403); }
+        assert_eq!(ask(&state, &code, PAIRING_VERSION).0.status, 200, "still usable before the limit");
+        let code = state.generate_code();
+        for _ in 0..MAX_ATTEMPTS { ask(&state, "WRONG1", PAIRING_VERSION); }
+        assert_eq!(ask(&state, &code, PAIRING_VERSION).0.status, 403, "locked out after the limit");
+    }
+
+    #[test]
+    fn no_code_an_old_app_or_a_broken_request_get_nothing() {
+        let state = PairingState::new(info());
+        assert_eq!(ask(&state, "ABCDEF", PAIRING_VERSION).0.status, 403);
+        let code = state.generate_code();
+        let (old, heard) = ask(&state, &code, PAIRING_VERSION - 1);
+        assert_eq!(old.status, 426);
+        assert_eq!(*heard.lock().unwrap(), vec!["pairing-refused-old-app"]);
+        assert_eq!(pair("{not json", &state, "u", Arc::new(|_| {})).status, 400);
+        state.cancel_code();
+        assert_eq!(ask(&state, &code, PAIRING_VERSION).0.status, 403);
+    }
 
     // The same fixture as tests/discovery.test.ts: the phone computes this too.
     #[test]

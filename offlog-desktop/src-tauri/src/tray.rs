@@ -72,6 +72,7 @@ pub(crate) fn build(app: &tauri::App) -> tauri::Result<()> {
     ])?;
     let autostart_item_for_toggle = autostart_item.clone();
     let autostart_item_for_open = autostart_item.clone();
+    let last_left_up = std::sync::Mutex::new(None::<std::time::Instant>);
     TrayIconBuilder::new()
         .icon(app.default_window_icon().unwrap().clone())
         .menu(&tray_menu)
@@ -110,6 +111,16 @@ pub(crate) fn build(app: &tauri::App) -> tauri::Result<()> {
                 let _ = autostart_item_for_open.set_checked(tray.app_handle().autolaunch().is_enabled().unwrap_or(false));
             }
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                // A double click arrives as two clicks: the second must not
+                // hide (and, with App Lock, lock) what the first just opened.
+                let now = std::time::Instant::now();
+                let mut last = last_left_up.lock().unwrap_or_else(|e| e.into_inner());
+                let second = is_second_click(*last, now, double_click_time());
+                *last = if second { None } else { Some(now) };
+                drop(last);
+                if second {
+                    return;
+                }
                 let app = tray.app_handle();
                 // A minimized window still counts as visible to
                 // Windows; it should come back, not be hidden.
@@ -125,4 +136,39 @@ pub(crate) fn build(app: &tauri::App) -> tauri::Result<()> {
         })
         .build(app)?;
     Ok(())
+}
+
+// Windows' own setting for how close two clicks make a double click.
+fn double_click_time() -> std::time::Duration {
+    #[cfg(windows)]
+    {
+        // SAFETY: GetDoubleClickTime takes no arguments and only reads a setting.
+        let ms = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() };
+        std::time::Duration::from_millis(u64::from(ms))
+    }
+    #[cfg(not(windows))]
+    {
+        std::time::Duration::from_millis(500)
+    }
+}
+
+/// The second click of a double click: within the double-click time of a
+/// first one that was acted on.
+fn is_second_click(last: Option<std::time::Instant>, now: std::time::Instant, window: std::time::Duration) -> bool {
+    last.is_some_and(|t| now.duration_since(t) <= window)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_second_click;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn only_the_second_click_of_a_double_click_is_skipped() {
+        let t = Instant::now();
+        let w = Duration::from_millis(500);
+        assert!(!is_second_click(None, t, w));
+        assert!(is_second_click(Some(t), t + Duration::from_millis(200), w));
+        assert!(!is_second_click(Some(t), t + Duration::from_millis(900), w));
+    }
 }

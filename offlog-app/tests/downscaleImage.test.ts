@@ -38,4 +38,26 @@ describe('downscaleImage', () => {
     expect(out).toMatchObject({ filename: 'icon.png', size: file.size });
     expect(atob(out.base64Data)).toBe('exact-bytes');
   });
+
+  it('puts a see-through picture on white before JPEG turns the clear parts black', async () => {
+    size = { width: 4000, height: 3000 };
+    const ops: string[] = [];
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function () {
+      return {
+        set fillStyle(v: string) { ops.push(`fill ${v}`); },
+        fillRect: (...a: number[]) => ops.push(`rect ${a.join(',')}`),
+        drawImage: () => ops.push('draw'),
+      } as unknown as CanvasRenderingContext2D;
+    } as typeof orig;
+    try {
+      await downscaleImage(new File(['p'], 'logo.webp', { type: 'image/webp' }));
+      expect(ops).toEqual(['fill white', 'rect 0,0,1600,1200', 'draw']);
+      ops.length = 0;
+      await downscaleImage(new File(['p'], 'shot.png', { type: 'image/png' }));
+      expect(ops).toEqual(['draw']);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = orig;
+    }
+  });
 });

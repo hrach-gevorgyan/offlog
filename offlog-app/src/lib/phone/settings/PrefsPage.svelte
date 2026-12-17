@@ -312,13 +312,18 @@
   let importFileModified = $state('');
   // Blocks a second restore from starting while one is still writing.
   let importBusy = $state(false);
+  // A passing message clears itself; a newer status cancels its timer, so it
+  // cannot wipe a restore's result.
+  let importStatusTimer: ReturnType<typeof setTimeout> | undefined;
+  function flashImportStatus(message: string) {
+    clearTimeout(importStatusTimer);
+    importStatus = message;
+    importStatusTimer = setTimeout(() => { importStatus = ''; }, 4000);
+  }
 
   function handleImport() {
     if (importBusy) return;
-    pickBackupFile(previewBackup, message => {
-      importStatus = message;
-      setTimeout(() => { importStatus = ''; }, 4000);
-    });
+    pickBackupFile(previewBackup, flashImportStatus);
   }
 
   function previewBackup(docs: ImportedDoc[], name: string, modifiedIso: string) {
@@ -337,8 +342,7 @@
     try {
       previewBackup(parseBackup(await readAutoBackup(b.name)), 'Daily safety copy', b.at);
     } catch (e) {
-      importStatus = e instanceof Error && e.message.startsWith('That') ? e.message : 'Could not open that backup. Please try again.';
-      setTimeout(() => { importStatus = ''; }, 4000);
+      flashImportStatus(e instanceof Error && e.message.startsWith('That') ? e.message : 'Could not open that backup. Please try again.');
     }
   }
 
@@ -350,6 +354,7 @@
     if (!docs) return;
     close();
     importBusy = true;
+    clearTimeout(importStatusTimer);
     try {
       importStatus = 'Importing…';
       const { ok, skipped } = await importJSON(docs);
@@ -368,7 +373,12 @@
   function toggleAutoBackup() { autoBackupEnabled = !autoBackupEnabled; setAutoBackupEnabled(autoBackupEnabled); }
 
   let backupScope = $state(''); // '' = everything
+  // Backup and CSV share one cache folder that each share empties first, so a
+  // second tap while one is still open would delete the file being shared.
+  let exportBusy = false;
   async function doBackup() {
+    if (exportBusy) return;
+    exportBusy = true;
     try {
       const docs = backupScope
         ? await exportProjectDocs(backupScope)
@@ -377,14 +387,20 @@
       await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', backupFileName(backupScope, $projectsStore));
     } catch {
       showError('Could not back up. Please try again.');
+    } finally {
+      exportBusy = false;
     }
   }
   async function doExportCSV() {
+    if (exportBusy) return;
+    exportBusy = true;
     try {
       const csv = await exportTasksCSV();
       await downloadBlob(csv, 'text/csv', `offlog-tasks-${localDateStr(new Date())}.csv`);
     } catch {
       showError('Could not export CSV. Please try again.');
+    } finally {
+      exportBusy = false;
     }
   }
 

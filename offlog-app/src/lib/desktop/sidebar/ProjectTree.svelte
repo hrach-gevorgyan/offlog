@@ -26,7 +26,10 @@
   // A project's name and space are edited in place, on its own row.
   let editingProjectId = $state<string | null>(null);
   let editName = $state(''), editSpace = $state('');
-  function startEditProject(p: ProjectDoc) { editingProjectId = p._id; editName = p.name; editSpace = p.space_id; }
+  // What the row opened with: only what the person changed is saved, never
+  // an old name or space over one another device set meanwhile.
+  let editFrom = { name: '', space: '' };
+  function startEditProject(p: ProjectDoc) { editingProjectId = p._id; editName = p.name; editSpace = p.space_id; editFrom = { name: p.name, space: p.space_id }; }
   // Same nudge as creating: a rename can make a duplicate just as easily.
   let editDupHint = $state('');
   const checkEditDuplicate = projectNameHint(hint => (editDupHint = hint));
@@ -36,8 +39,8 @@
     const name = editName.trim();
     if (!name) return;
     const changes: Partial<ProjectDoc> = {};
-    if (name !== p.name) changes.name = name;
-    if (editSpace !== p.space_id) {
+    if (name !== editFrom.name && name !== p.name) changes.name = name;
+    if (editSpace !== editFrom.space && editSpace !== p.space_id) {
       changes.space_id = editSpace;
       // Last in its new space, where a person looks for something just moved.
       changes.position = Math.max(0, ...$projects.filter(x => x.space_id === editSpace).map(x => x.position ?? 0)) + 1;

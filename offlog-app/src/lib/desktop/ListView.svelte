@@ -224,7 +224,7 @@
   watch(() => project._id, () => long.restart());
   const calm = (m: { readonly duration: number; easing: (t: number) => number }) => ({ get duration() { return !long.revealing && untrack(() => query) === settledQuery ? m.duration : 0; }, easing: m.easing });
   const rowIn = calm(revealIn), rowOut = calm(revealOut), rowMove = calm(reflow);
-  let filtered = $derived(filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters));
+  let filtered = $derived(filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters, project.columns));
   let sorted = $derived(sortTasks(filtered, sortSpec, pinnedFirst, colName, customFields));
   watch(() => sorted, () => { shown = sorted; });
   let allTags = $derived([...new Set(tasks.flatMap(t => t.tags))].sort());
@@ -257,7 +257,7 @@
   watch(() => project, () => { getArchivedTasksForProject(project._id).then(t => { archivedTasksRaw = t; }); });
   // The archived section honors the same active search/status/priority/tag
   // filters as the main list.
-  let archivedTasks = $derived(filterTasks(archivedTasksRaw, search, filterCol, filterPrio, filterTag, customFieldFilters));
+  let archivedTasks = $derived(filterTasks(archivedTasksRaw, search, filterCol, filterPrio, filterTag, customFieldFilters, project.columns));
 </script>
 
 <div class="list-wrap">

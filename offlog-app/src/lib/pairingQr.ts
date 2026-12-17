@@ -35,6 +35,16 @@ export function isLanUrl(url: string): boolean {
   } catch { return false; }
 }
 
+// http:// to an address outside the home network: the sync password and the
+// (readable) tasks would cross the internet as plain text.
+export function plainOverInternet(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' && !isLanUrl(url) && !['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+  } catch { return false; }
+}
+export const PLAIN_INTERNET_WARNING = 'This address is on the internet and starts with http://, so your sync password and tasks would travel unencrypted. Use https:// if the server offers it. Use this address anyway?';
+
 /** Null for any QR that isn't an Offlog PC's. */
 export function parsePairingQr(text: string): PairingOffer | null {
   if (!text.startsWith(PREFIX)) return null;

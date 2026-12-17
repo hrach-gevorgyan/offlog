@@ -129,6 +129,17 @@ describe('phone Organize → Fields', () => {
     expect(updateCustomFieldDef).toHaveBeenLastCalledWith('field:2', { name: 'Size', type: 'select', options: ['S', 'M'] });
   });
 
+  // Removed on another device while the sheet was open: "Field saved" was false.
+  it('a field removed elsewhere meanwhile says so instead of "saved"', async () => {
+    const r = await setup();
+    await openField(r, 'Size');
+    updateCustomFieldDef.mockResolvedValueOnce(defs.filter(d => d.id !== 'field:2'));
+    await fireEvent.input(r.getByLabelText('Field name'), { target: { value: 'Shirt size' } });
+    await fireEvent.click(r.getByText('Save'));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not save the field: it was removed on another device.'));
+    expect(get(toast)?.text).not.toBe('Field saved');
+  });
+
   it('changing the type away from Select drops the options', async () => {
     const r = await setup();
     await openField(r, 'Size');

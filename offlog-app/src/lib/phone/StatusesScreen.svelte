@@ -7,6 +7,7 @@
   import { activeProjectId, activeSpaceId, projects, projectTasks, reloadTasks, showError } from '../store';
   import { renameColumn, reorderColumns, removeColumn, addColumn, archiveColumnTasks, getProjects } from '../db';
   import type { Column, ProjectDoc } from '../types';
+  import { shownColumnId } from '../utils';
   import { sealUndo, showToast } from './nav';
   import { I } from './icons';
   import { adopt, restore } from './project/actions';
@@ -22,7 +23,7 @@
   let project = $derived($projects.find(p => p._id === id) ?? null);
   watch(() => [project, $activeProjectId, id], () => { if (project && $activeProjectId !== id) { activeSpaceId.set(project.space_id); activeProjectId.set(id); } });
   let mine = $derived($activeProjectId === id ? $projectTasks : []);
-  let count = $derived((cid: string) => mine.filter(t => t.column_id === cid).length);
+  let count = $derived((cid: string) => mine.filter(t => shownColumnId(t, project?.columns ?? []) === cid).length);
 
   // Typed names not yet saved: leaving the screen (Android back with the
   // field focused) fires no change event, so these are saved on the way out.
@@ -105,6 +106,9 @@
     if (project.columns.at(-1)?.id === c.id && project.columns.length > 1) {
       const promoted = project.columns.at(-2)!;
       msg += ` “${promoted.name}” then becomes the last status, so its ${count(promoted.id)} task${count(promoted.id) === 1 ? '' : 's'} will count as done.`;
+    } else if (project.columns.length === 2 && n) {
+      // One status left is the last one too: what moves there is done.
+      msg += ` It is then the only status, so ${n === 1 ? 'it' : 'they'} will count as done.`;
     }
     return msg;
   }
@@ -148,7 +152,7 @@
   <div class="p-group">
     {#each project.columns as c (c.id)}
       <div class="p-row st">
-        <input class="name" value={c.name} aria-label="Name of {c.name}" enterkeyhint="done"
+        <input class="name" value={drafts[c.id] ?? c.name} aria-label="Name of {c.name}" enterkeyhint="done"
           oninput={e => (drafts[c.id] = e.currentTarget.value)} onchange={e => rename(c, e)} onkeydown={e => e.key === 'Enter' && e.currentTarget.blur()} />
         <span class="n">{count(c.id)}</span>
         <button class="p-ib" aria-label="More for {c.name}" onclick={() => openMenu(c)}>{@html I.more}</button>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { takeRestoredText, watchTyped } from './reopen';
+  import { takeRestoredDraft, watchTyped, keepForPhoneLayout, type QuickDraft } from './reopen';
   import { watch } from '../watch.svelte';
   import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { get } from 'svelte/store';
@@ -15,7 +15,7 @@
   import { duePill, shortDate, reminderWhen } from './format';
   import { literalTitle, type SharedDraft } from '../share';
   import { I } from './icons';
-  import { showToast } from './nav';
+  import { showToast, isPhone } from './nav';
   import { soften } from '../tagColors';
   import Sheet from './Sheet.svelte';
   import { fade, slide } from 'svelte/transition';
@@ -50,9 +50,12 @@
 
   let sheet = $state<Sheet>()!;
   let input = $state<HTMLTextAreaElement>()!;
-  let text = $state(untrack(() => shared ? literalTitle(shared.title, get(projects)) : takeRestoredText()));
-  onDestroy(watchTyped(() => text));
-  let body = $state(untrack(() => shared?.body ?? ''));
+  // A draft put back (Android restarted the app, or the phone layout came
+  // back) keeps the place it was first opened from.
+  const restored = untrack(() => shared ? null : takeRestoredDraft());
+  const from = restored?.from ?? untrack(() => ({ projectId, columnId, dueDate }));
+  let text = $state(untrack(() => shared ? literalTitle(shared.title, get(projects)) : restored?.text ?? ''));
+  let body = $state(untrack(() => restored?.body ?? shared?.body ?? ''));
   let saving = $state(false);
   let showHelp = $state(false);
 
@@ -65,12 +68,19 @@
 
   // A value picked in a panel beats the same thing typed in the text;
   // undefined = never picked. The typed token still leaves the title.
-  let pickedProject = $state<string>();
-  let pickedDue = $state<string | null>();
-  let pickedPriority = $state<1 | 2 | 3 | null>();
-  let pickedReminder = $state<string | null>();
-  let addedTags = $state.raw<string[]>([]);
-  let removedTags = $state.raw<string[]>([]);
+  let pickedProject = $state<string | undefined>(restored?.pickedProject);
+  let pickedDue = $state<string | null | undefined>(restored?.pickedDue);
+  let pickedPriority = $state<1 | 2 | 3 | null | undefined>(restored?.pickedPriority);
+  let pickedReminder = $state<string | null | undefined>(restored?.pickedReminder);
+  let addedTags = $state.raw<string[]>(restored?.addedTags ?? []);
+  let removedTags = $state.raw<string[]>(restored?.removedTags ?? []);
+  const draft = (): QuickDraft => ({ text, body, pickedProject, pickedDue, pickedPriority, pickedReminder, addedTags, removedTags, from });
+  onDestroy(watchTyped(draft));
+  // Removed without a close while the phone layout went away.
+  let closed = false;
+  const openedAsPhone = get(isPhone);
+  function onSheetClosed() { closed = true; onclose?.(); }
+  onDestroy(() => { if (!closed && openedAsPhone && !get(isPhone) && (text || body)) keepForPhoneLayout(draft()); });
 
   const exists = (id: string | null | undefined) => !!id && $projects.some(p => p._id === id);
   const remembered = lastProject();
@@ -244,7 +254,7 @@
     const t = parsed.title, p = project, tagList = tags;
     if (!t || !p || saving) return;
     // A status only applies inside the project it was opened from.
-    const col = p._id === projectId && columnId && p.columns.some(c => c.id === columnId) ? columnId : p.columns[0]?.id;
+    const col = p._id === from.projectId && from.columnId && p.columns.some(c => c.id === from.columnId) ? from.columnId : p.columns[0]?.id;
     if (!col) return;
     const overrides = {
       priority: priority ?? undefined,
@@ -264,7 +274,8 @@
       const doc = await createTask(p._id, p.space_id, col, t, overrides);
       rememberProject(p._id);
       // A first reminder is when Android is asked for notifications.
-      if (reminder && get(permissionState) === 'default') requestPermission();
+      const perm = get(permissionState);
+      if (reminder && perm === 'default') requestPermission();
       // Outside the write's error path: the task exists, so a failed reload
       // must not invite a retry that would create it twice.
       try { await reloadTasks(); } catch { /* lists catch up on the next change */ }
@@ -275,8 +286,9 @@
       // the task in the Recycle bin.
       // Inside its own project the status is the useful part: it may not be
       // the one on screen (+ on the done status adds to the first).
-      const where = p._id === projectId && p.columns.length > 1 ? p.columns.find(c => c.id === col)?.name : null;
-      showToast(`Added to ${where ?? p.name}`);
+      const where = p._id === from.projectId && p.columns.length > 1 ? p.columns.find(c => c.id === col)?.name : null;
+      if (reminder && perm === 'denied') showToast(`Added to ${where ?? p.name}. Android is blocking reminders, so this one won't pop up.`, undefined, { label: 'Allow', run: () => { requestPermission(); } });
+      else showToast(`Added to ${where ?? p.name}`);
     } catch {
       showError('Could not create task. Please try again.');
     } finally {
@@ -285,16 +297,28 @@
   }
   // A title is one line, however it wraps: pasted line breaks become spaces.
   watch(() => text, () => { if (text.includes('\n')) text = text.replace(/\s*\n\s*/g, ' '); });
-  let parsed = $derived(parseQuickAdd(text, $projects, new Date(), dueDate ? new Date(dueDate + 'T12:00:00') : undefined));
+  let parsed = $derived(parseQuickAdd(text, $projects, new Date(), from.dueDate ? new Date(from.dueDate + 'T12:00:00') : undefined));
+  // The project on screen was deleted elsewhere: the sheet shows No project
+  // and asks, rather than adding to whichever project comes next.
+  let lost = $state(false);
   let targetId = $derived((exists(pickedProject) && pickedProject)
     || parsed.projectId
-    || (exists(projectId) && projectId)
-    || (exists(remembered) && remembered)
-    || $projects[0]?._id || null);
+    || (lost ? null : (exists(from.projectId) && from.projectId)
+      || (exists(remembered) && remembered)
+      || $projects[0]?._id || null));
+  let shownId: string | null = null;
+  watch(() => [targetId, $projects], () => {
+    if (!lost && shownId && shownId !== targetId && !exists(shownId)) {
+      lost = true;
+      if (panel !== 'project') onChip('project');
+      return;
+    }
+    shownId = targetId;
+  });
   let project = $derived($projects.find(p => p._id === targetId));
   let space = $derived($spaces.find(s => s._id === project?.space_id));
   // A typed date also beats the prefilled one.
-  let due = $derived(pickedDue !== undefined ? pickedDue : parsed.due_date ?? dueDate);
+  let due = $derived(pickedDue !== undefined ? pickedDue : parsed.due_date ?? from.dueDate);
   let priority = $derived(pickedPriority !== undefined ? pickedPriority : parsed.priority);
   // A typed time goes with a date picked in the panel.
   let typedReminder = $derived(parsed.reminder_at && pickedDue ? onDay(parsed.reminder_at, pickedDue) : parsed.reminder_at);
@@ -311,7 +335,7 @@
   watch(() => [parsed, targetId], () => { clearTimeout(dupTimer); dupTimer = setTimeout(() => checkDup(parsed.title, targetId), 350); });
 </script>
 
-<Sheet bind:this={sheet} label="Add task" float {onclose}>
+<Sheet bind:this={sheet} label="Add task" float onclose={onSheetClosed}>
   <!-- One column capped at the sheet's own room: the compose row and chips
        stay put; only the help or the panel below them scrolls. -->
   <div class="qa-root">

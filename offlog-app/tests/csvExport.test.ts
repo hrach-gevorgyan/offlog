@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import db, { createProject, createTask, updateTask, archiveProject, exportTasksCSV, invalidateTaskCache } from '../src/lib/db';
+import db, { createProject, createTask, updateTask, archiveProject, exportTasksCSV, invalidateTaskCache, addCustomFieldDef } from '../src/lib/db';
 import type { SpaceDoc } from '../src/lib/types';
 
 beforeEach(async () => {
@@ -30,12 +30,29 @@ describe('exportTasksCSV', () => {
   it('names the space, project and status of a task in an archived project, with its notes and reminder', async () => {
     const p = await createProject('space:home', 'Old');
     const t = await createTask(p._id, 'space:home', p.columns[0].id, 'Kept');
-    await updateTask(t._id!, { body: 'some notes', reminder_at: '2030-01-01T09:00:00.000Z' });
+    await updateTask(t._id!, { body: 'some notes', reminder_at: new Date(2030, 0, 1, 0, 30).toISOString() });
+    await createTask(p._id, 'space:home', p.columns.at(-1)!.id, 'Finished');
     await archiveProject(p._id);
-    const [header, row] = rows(await exportTasksCSV());
-    expect(header).toBe('"Title","Space","Project","Status","Priority","Due Date","Reminder","Tags","Notes","Created","Updated"');
-    expect(row).toContain(`"Kept","Home","Old","${p.columns[0].name}"`);
-    expect(row).toContain('"2030-01-01T09:00:00.000Z"');
+    const [header, ...body] = rows(await exportTasksCSV());
+    const row = body.find(r => r.startsWith('"Kept"'))!;
+    expect(body.find(r => r.startsWith('"Finished"'))).toContain(`"${p.columns.at(-1)!.name}","Yes"`);
+    expect(header).toBe('"Title","Space","Project","Status","Archived","Priority","Due Date","Reminder","Tags","Notes","Created","Updated"');
+    expect(row).toContain(`"Kept","Home","Old","${p.columns[0].name}","Yes"`);
+    expect(row).toContain('"2030-01-01 00:30"');
     expect(row).toContain('"some notes"');
+  });
+
+  it('writes times in local time, leaves an active task unmarked, and gives each field its own column', async () => {
+    const [field] = await addCustomFieldDef('Budget', 'number');
+    const p = await createProject('space:home', 'Live');
+    const t = await createTask(p._id, 'space:home', p.columns[0].id, 'Now');
+    await updateTask(t._id!, { custom_values: { [field.id]: 120 } });
+    const created = new Date((await db.get<{ created_at: string }>(t._id!)).created_at);
+    const [header, row] = rows(await exportTasksCSV());
+    expect(header).toContain('"Notes","Budget","Created"');
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${created.getFullYear()}-${pad(created.getMonth() + 1)}-${pad(created.getDate())} ${pad(created.getHours())}:${pad(created.getMinutes())}`;
+    expect(row).toContain(`"${p.columns[0].name}","","Low"`);
+    expect(row).toContain(`"","120","${stamp}"`);
   });
 });

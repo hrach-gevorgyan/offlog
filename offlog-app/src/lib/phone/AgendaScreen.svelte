@@ -81,11 +81,12 @@
   }, {}));
 
   // Month and day survive opening a task and coming back.
-  const m = memo({ offset: 0, selected: untrack(() => today) });
+  // Today picked on an earlier day comes back as today.
+  const m = memo({ offset: 0, selected: untrack(() => today), day: untrack(() => today) });
   let offset = $state.raw(m.offset);
-  let selected = $state.raw(m.selected);
+  let selected = $state.raw(m.selected === m.day ? untrack(() => today) : m.selected);
   watch(() => offset, () => { m.offset = offset; });
-  watch(() => selected, () => { m.selected = selected; });
+  watch(() => [selected, today], () => { m.selected = selected; m.day = today; });
   let grid = $derived(monthGrid(offset, mondayFirst, new Date(today + 'T12:00:00')));
   let monthLabel = $derived(grid.anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
   let dayTasks = $derived((byDate[selected] ?? []).slice().sort(byDue));

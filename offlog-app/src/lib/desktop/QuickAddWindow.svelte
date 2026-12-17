@@ -10,6 +10,7 @@
   import { invokeTauri } from '../../config';
   import { applyTheme } from '../theme';
   import { installNativeFeel } from './nativeFeel';
+  import { shortcutLetter } from '../utils';
   import QuickAddForm from './QuickAddForm.svelte';
 
   let data = $state.raw<{ projects: ProjectDoc[]; spaces: SpaceDoc[]; activeProjectId: string } | null>(null);
@@ -36,24 +37,30 @@
     return { destroy: () => ro?.disconnect() };
   }
 
-  // No answer: the main window is gone or stuck.
+  // No answer: the main window is gone or stuck. The request stays open, so
+  // a late answer still counts, and a retry of the same task keeps its id: the
+  // main window answers it once.
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  let request: { id: string; task: string } | null = null;
   function add(t: QuickTask) {
     if (saving) return;
     saving = true; error = '';
+    const task = JSON.stringify(t);
+    if (request?.task !== task) request = { id: crypto.randomUUID(), task };
     clearTimeout(waiting);
     waiting = setTimeout(() => { saving = false; error = 'Could not add the task. Please try again.'; }, 8000);
-    emitTo('main', 'quick-save', t).catch(() => {});
+    emitTo('main', 'quick-save', { id: request.id, task: t }).catch(() => {});
   }
 
   onMount(() => {
     const uninstall = installNativeFeel();
     const subs = Promise.all([
       listen<NonNullable<typeof data>>('quick-data', e => show(e.payload)),
-      listen<string>('quick-result', e => {
-        if (!saving) return;
+      listen<{ id: string; error: string }>('quick-result', e => {
+        if (e.payload.id !== request?.id) return;
+        request = null;
         clearTimeout(waiting);
-        if (e.payload) { saving = false; error = e.payload; }
+        if (e.payload.error) { saving = false; error = e.payload.error; }
         else done();
       }),
     ]);
@@ -61,7 +68,11 @@
     return () => { uninstall(); subs.then(fns => fns.forEach(f => f())); };
   });
 
+  // The main window claims these (App.svelte); here they would reach the
+  // engine's find bar, print dialog and new window.
+  const ENGINE_CTRL = new Set(['f', 'k', 'n', 'p']);
   function onKey(e: KeyboardEvent) {
+    if (e.ctrlKey && !e.altKey && !e.metaKey && ENGINE_CTRL.has(shortcutLetter(e))) { e.preventDefault(); return; }
     if (e.key === 'Escape' && !e.defaultPrevented && !form?.closePanel()) done();
   }
 </script>

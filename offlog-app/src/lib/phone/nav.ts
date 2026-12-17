@@ -60,6 +60,8 @@ export const actions = {
 
 let queuedAdd: { due: string | null; shared: SharedDraft | null } | null = null;
 export function takeQueuedAdd() { const q = queuedAdd; queuedAdd = null; return q; }
+// For the next shell to mount, whatever actions.quickAdd still points at.
+export function queueQuickAdd() { queuedAdd = { due: null, shared: null }; }
 
 export const TABS: Tab[] = ['home', 'today', 'agenda', 'search'];
 export const tab = writable<Tab>('home');

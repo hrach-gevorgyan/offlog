@@ -3,15 +3,15 @@ name: CI
 # Runs the same three checks the release checklist in CLAUDE.md requires
 # before every commit -- type-check, build, and the vitest suite -- so a
 # broken build shows up as a red X on GitHub instead of only being caught
-# by hand later. Scoped to offlog-app/ only; offlog-desktop (Tauri/Rust)
-# is desktop-ci.yml's.
+# by hand later. Also runs on src-tauri changes: layout.test.ts and
+# notices.test.ts read it. Building the Rust side is desktop-ci.yml's.
 on:
   push:
     branches: [main]
-    paths: ['offlog-app/**', '.github/workflows/ci.yml']
+    paths: ['offlog-app/**', 'offlog-desktop/src-tauri/**', '.github/workflows/ci.yml']
   pull_request:
     branches: [main]
-    paths: ['offlog-app/**', '.github/workflows/ci.yml']
+    paths: ['offlog-app/**', 'offlog-desktop/src-tauri/**', '.github/workflows/ci.yml']
 
 # Least-privilege default -- this workflow only checks out code and runs
 # build/test/tsc, it never needs to write anything back to the repo.

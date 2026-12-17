@@ -109,6 +109,40 @@ describe('update flow', () => {
     expect(up.relaunch).not.toHaveBeenCalled();
   });
 
+  it('a second Restart while installing does nothing, and the modal shows the restart', async () => {
+    const u = await load();
+    const upd = fakeUpdate([{ event: 'Finished', data: {} }]);
+    let finish: () => void = () => {};
+    upd.install.mockImplementation(() => new Promise<void>(r => { finish = r; }));
+    up.check.mockResolvedValue(upd);
+    await u.checkForUpdate();
+    await u.downloadUpdate();
+    const first = u.installUpdate();
+    expect(get(u.updateState).phase).toBe('installing');
+    await u.installUpdate();
+    await u.checkForUpdate();
+    await vi.waitFor(() => expect(upd.install).toHaveBeenCalledTimes(1));
+    finish(); await first;
+    expect(upd.install).toHaveBeenCalledTimes(1);
+    expect(up.check).toHaveBeenCalledTimes(1);
+  });
+
+  it('an offer on screen stays through a failed check, and a later answer replaces it', async () => {
+    const u = await load();
+    up.check.mockResolvedValue(fakeUpdate());
+    await u.checkForUpdate();
+    const seen: string[] = [];
+    const stop = u.updateState.subscribe(s => seen.push(s.phase));
+    up.check.mockRejectedValue(new Error('offline'));
+    await u.checkForUpdate();
+    expect(get(u.updateState)).toMatchObject({ phase: 'available', version: '9.9.9' });
+    up.check.mockResolvedValue({ ...fakeUpdate(), version: '9.9.10' });
+    await u.checkForUpdate();
+    stop();
+    expect(seen).toEqual(['available', 'available']);
+    expect(get(u.updateState)).toMatchObject({ phase: 'available', version: '9.9.10' });
+  });
+
   it('download and install do nothing before an update is found', async () => {
     const u = await load();
     await u.downloadUpdate();

@@ -341,7 +341,7 @@ const WAITS_FOR_SYNC = new Set<IntegrityIssue['type']>(['orphaned_project', 'orp
 // to display names, not raw column_id / 1-2-3: CSV is a one-way, human-facing
 // format. JSON export is the round-trippable one.
 export async function exportTasksCSV(): Promise<string> {
-  const [tasks, active, archived, spaces] = await Promise.all([getAllTasksRaw(), getProjects(), getArchivedProjects(), getSpaces()]);
+  const [tasks, active, archived, spaces, fields] = await Promise.all([getAllTasksRaw(), getProjects(), getArchivedProjects(), getSpaces(), getCustomFieldDefs()]);
   const projById: Record<string, ProjectDoc> = Object.fromEntries([...active, ...archived].map(p => [p._id, p]));
   const spaceById: Record<string, SpaceDoc> = Object.fromEntries(spaces.map(s => [s._id!, s]));
   const PRIO_NAME: Record<number, string> = { 1: 'Low', 2: 'Medium', 3: 'High' };
@@ -351,15 +351,24 @@ export async function exportTasksCSV(): Promise<string> {
     const s = String(v ?? '');
     return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
-  const header = ['Title', 'Space', 'Project', 'Status', 'Priority', 'Due Date', 'Reminder', 'Tags', 'Notes', 'Created', 'Updated'];
+  // A spreadsheet shows a timestamp as written, so stored UTC becomes the
+  // device's local date and time.
+  const local = (iso: string | null | undefined) => {
+    const d = new Date(iso ?? '');
+    if (!iso || isNaN(d.getTime())) return iso ?? '';
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+  const header = ['Title', 'Space', 'Project', 'Status', 'Archived', 'Priority', 'Due Date', 'Reminder', 'Tags', 'Notes', ...fields.map(f => f.name), 'Created', 'Updated'];
   const lines = [header.map(esc).join(',')];
   for (const t of tasks) {
     if (t.deleted) continue;
     const proj = projById[t.project_id];
     const status = proj?.columns.find(c => c.id === t.column_id)?.name ?? '';
     lines.push([
-      t.title, spaceById[proj?.space_id ?? t.space_id]?.name ?? '', proj?.name ?? '', status, PRIO_NAME[t.priority] ?? '',
-      t.due_date ?? '', t.reminder_at ?? '', (t.tags ?? []).join('; '), t.body ?? '', t.created_at, t.updated_at,
+      t.title, spaceById[proj?.space_id ?? t.space_id]?.name ?? '', proj?.name ?? '', status, t.archived || proj?.archived ? 'Yes' : '',
+      PRIO_NAME[t.priority] ?? '', t.due_date ?? '', local(t.reminder_at), (t.tags ?? []).join('; '), t.body ?? '',
+      ...fields.map(f => t.custom_values?.[f.id] ?? ''), local(t.created_at), local(t.updated_at),
     ].map(esc).join(','));
   }
   // The BOM tells Excel on Windows the file is UTF-8, not the ANSI code page.
@@ -510,7 +519,8 @@ export async function repairDatabase(known?: IntegrityIssue[]): Promise<{ fixed:
   // one that failed, leaves tasks whose project or status comes later, and
   // a repair written now would replicate over their real placement.
   const status = syncState.status;
-  const syncing = status !== 'idle' || (isSyncEnabled() && hasSavedSyncUrl() && !syncState.lastSynced);
+  // With sync off nothing is arriving, whatever the last status said.
+  const syncing = isSyncEnabled() && (status !== 'idle' || (hasSavedSyncUrl() && !syncState.lastSynced));
   for (const issue of issues) {
     if (syncing && WAITS_FOR_SYNC.has(issue.type)) { skipped++; continue; }
     const before = fixed;

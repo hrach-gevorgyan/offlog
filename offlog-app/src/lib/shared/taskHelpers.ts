@@ -118,6 +118,9 @@ export async function downscaleImage(file: File): Promise<{ filename: string; ba
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d')!;
+  // JPEG has no transparency and encodes a clear pixel as black, so a
+  // see-through WebP or GIF goes onto white first.
+  if (!png) { ctx.fillStyle = 'white'; ctx.fillRect(0, 0, w, h); }
   ctx.drawImage(bitmap, 0, 0, w, h);
   bitmap.close();
   const blob: Blob = await new Promise((resolve, reject) => {
@@ -172,9 +175,15 @@ export async function openAttachmentFile(blob: Blob, rawName: string): Promise<v
   browserDownload(blob, filename);
 }
 
-// Desktop's Save button: a copy wherever the user picks.
+// Desktop's Save button: a copy wherever the user picks. An Android tablet
+// shows the desktop layout but has no download manager, so the share sheet
+// offers the places to save there.
 export async function saveAttachmentFile(blob: Blob, rawName: string): Promise<void> {
   const filename = safeFileName(rawName);
+  if (isNativePlatform()) {
+    await shareViaCache(filename, await blobToBase64(blob), false);
+    return;
+  }
   if (isTauri()) {
     const { save } = await import('@tauri-apps/plugin-dialog');
     const { writeFile } = await import('@tauri-apps/plugin-fs');

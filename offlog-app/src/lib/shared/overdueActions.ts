@@ -26,7 +26,10 @@ export const movableToToday = (rows: TaskDoc[]) => rows.filter(t => !t.recurrenc
 // Every task to today, as the due sheet would set it: a reminder that follows
 // the due date moves with it.
 export async function moveAllToToday(rows: TaskDoc[], today: string): Promise<BulkResult> {
-  const remind = new Date(dueDateToReminderInput(today)).toISOString();
+  // Today's reminder time already past is no reminder: the PC would ring it
+  // at once and the phone never, so neither does.
+  const at = new Date(dueDateToReminderInput(today));
+  const remind = at.getTime() > Date.now() ? at.toISOString() : null;
   const written: BulkEntry[] = [];
   try {
     for (const row of movableToToday(rows)) {

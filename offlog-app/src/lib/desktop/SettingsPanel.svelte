@@ -27,8 +27,9 @@
   import { getSyncUrl, setSyncUrl, clearPairedHost, getSyncCredentials, setSyncCredentials, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, getPairedHostUuid, syncsWithOwnSidecar, isTauri as isTauriCheck, APP_LOCK_CHANGED } from '../../config';
   import { fmtLastSynced, fmtTime } from '../utils';
   import { confirmAction } from '../confirm';
+  import { plainOverInternet, PLAIN_INTERNET_WARNING } from '../pairingQr';
   import { prefersReducedMotion } from '../theme';
-  import { checkExactAlarmPermission } from '../notifications';
+  import { checkExactAlarmPermission, requestPermission, permissionState } from '../notifications';
   import { showError, modalOpen, announceSyncHost } from '../store';
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
@@ -205,6 +206,9 @@
 
   const isTauri = isTauriCheck();
   const advanced = new AdvancedTools(isTauri);
+  // Windows' own switch for Offlog may have changed since the last reminder;
+  // on Windows this only reads it, it never asks.
+  onMount(() => { if (isTauri) requestPermission().catch(() => {}); });
 
   // Pairing wrote a new sync URL and credentials. Required: without it the
   // Advanced tab's form keeps whatever username/password it was mounted
@@ -256,6 +260,7 @@
       const next = serverUrl.trim();
       // Emptied: back to this PC's built-in server, which the reload sets up.
       if (next && !/^https?:\/\/\S+$/i.test(next)) { showError('Enter the full server address, starting with http:// or https://'); return; }
+      if (next && plainOverInternet(next) && !(await confirmAction(PLAIN_INTERNET_WARNING, { confirmLabel: 'Use it anyway', danger: true }))) return;
       if (next && !ownServer() && (syncsWithOwnSidecar() || getPairedHostUuid()) && !(await confirmAction(
         'Use this server instead? Your other devices stop syncing with this one until they use it too, and your tasks reach it readable, without end-to-end encryption.',
         { confirmLabel: 'Use this server', danger: true },
@@ -280,8 +285,8 @@
   // One line per tile on the Settings home: how that topic stands right now.
   let tileStatus = $derived({
     appearance: `${prefs.themeMode === 'system' ? 'System' : prefs.themeMode === 'dark' ? 'Dark' : 'Light'} · ${prefs.weekStartsMonday ? 'Monday' : 'Sunday'} · ${prefs.timeFormat24h ? '24h' : '12h'}`,
-    notifications: !prefs.notificationsEnabled ? 'Off' : prefs.quietHours.enabled ? `On · quiet ${clock(prefs.quietHours.start)}–${clock(prefs.quietHours.end)}` : 'On',
-    sync: !syncUrl ? 'Not set up' : !syncEnabled ? 'Off' : sync.status === 'syncing' ? 'Syncing…' : sync.status === 'offline' ? 'Offline' : sync.status === 'error' ? 'Needs attention' : 'Up to date',
+    notifications: !prefs.notificationsEnabled ? 'Off' : $permissionState === 'denied' ? (isTauri ? 'Blocked by Windows' : 'Blocked') : prefs.quietHours.enabled ? `On · quiet ${clock(prefs.quietHours.start)}–${clock(prefs.quietHours.end)}` : 'On',
+    sync: !syncUrl ? 'Not set up' : !syncEnabled ? 'Off' : sync.status === 'syncing' ? 'Syncing…' : sync.status === 'offline' ? 'Offline' : sync.status === 'error' ? 'Needs attention' : sync.conflictCount > 0 ? `${sync.conflictCount} conflict${sync.conflictCount === 1 ? '' : 's'} to resolve` : !sync.lastSynced ? 'Not synced yet' : 'Up to date',
     organize: `${$spacesStore.length} space${$spacesStore.length === 1 ? '' : 's'} · ${$projectsStore.length} project${$projectsStore.length === 1 ? '' : 's'}`,
     data: !backup.autoBackupEnabled ? 'Automatic backup off' : backup.lastAutoBackupAt ? `Last backup ${fmtLastSynced(backup.lastAutoBackupAt)}` : 'Automatic backup on',
     security: lock.enabled ? 'On' : 'Off',
@@ -290,6 +295,7 @@
   } as Record<Category, string>);
   let needsAttention = $derived({
     sync: !!syncUrl && ((syncEnabled && sync.status === 'error') || sync.conflictCount > 0),
+    notifications: prefs.notificationsEnabled && $permissionState === 'denied',
     data: backup.autoBackupEnabled && !!backup.lastAutoBackupAt && Date.now() - Date.parse(backup.lastAutoBackupAt) > BACKUP_STALE_MS,
   } as Partial<Record<Category, boolean>>);
   // Plain-language connection status for the main pane — everything below

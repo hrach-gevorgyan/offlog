@@ -1,7 +1,8 @@
 <script lang="ts">
   import { taskToOpen } from './openTask';
   import { ICON } from '../shared/iconPaths';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { watch } from '../watch.svelte';
   import { slide } from 'svelte/transition';
   import { revealIn, revealOut } from '../motion';
   import { getAllTasksDue, updateTask, subscribe } from '../db';
@@ -100,6 +101,10 @@
   function monthPrev() { monthOffset -= 1; }
   function monthNext() { monthOffset += 1; }
   function goToTodayMonth() { monthOffset = 0; selectedDay = today; }
+  // Today picked yesterday is today after midnight, or a new task from the
+  // day panel is dated yesterday.
+  let seenToday = untrack(() => today);
+  watch(() => today, () => { if (selectedDay === seenToday) selectedDay = today; seenToday = today; });
   function toggleSelectedDay(dStr: string) { selectedDay = selectedDay === dStr ? null : dStr; }
   // "Add task" in the day panel — QuickAdd (opened at the App level)
   // prefills its due date from this, same as any other Quick Add open.

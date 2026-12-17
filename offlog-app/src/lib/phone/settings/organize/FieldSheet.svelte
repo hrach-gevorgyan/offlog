@@ -37,8 +37,11 @@
     if (opts && !opts.length) return;
     busy = true;
     try {
-      if (field) await updateCustomFieldDef(field.id, { name: n, type, options: opts }, field.options);
-      else await addCustomFieldDef(n, type, opts);
+      if (field) {
+        const now = await updateCustomFieldDef(field.id, { name: n, type, options: opts }, field.options);
+        // Removed on another device meanwhile: saying "saved" would be false.
+        if (!now.some(f => f.id === field.id)) { showError('Could not save the field: it was removed on another device.'); sheet?.close(); onchanged?.(); return; }
+      } else await addCustomFieldDef(n, type, opts);
     } catch {
       busy = false;
       showError(field ? 'Could not update field. Please try again.' : 'Could not add field. Please try again.');

@@ -104,6 +104,29 @@ describe('parseQuickAdd() -- impossible dates', () => {
       expect(r.due_date).toBeNull();
     }
   });
+  // "12/5/202" became the year 202, and a huge "in N days" saved NaN-NaN-NaN.
+  it('a slip in the year, or a date thousands of years away, stays in the title', () => {
+    const slip = parseQuickAdd('Report 12/5/202', [], oct1);
+    expect(slip.due_date).toBeNull();
+    expect(slip.title).toBe('Report 12/5/202');
+    const far = parseQuickAdd('Report in 99999999 days', [], oct1);
+    expect(far.due_date).toBeNull();
+    expect(far.title).toBe('Report in 99999999 days');
+  });
+});
+
+// Typed on a Friday at 18:00: "friday 5pm" was an hour ago.
+describe('parseQuickAdd() -- a weekday naming today', () => {
+  const fridayEvening = new Date(2026, 11, 18, 18, 0);
+  it('with a time already past means next week', () => {
+    const r = parseQuickAdd('Call mom friday 5pm', [], fridayEvening);
+    expect(r.due_date).toBe('2026-12-25');
+    expect(r.reminder_at).toBe(new Date(2026, 11, 25, 17, 0).toISOString());
+  });
+  it('with a time still ahead means today', () => {
+    const r = parseQuickAdd('Call mom friday 9pm', [], fridayEvening);
+    expect(r.due_date).toBe('2026-12-18');
+  });
 });
 
 describe('parseQuickAdd() -- time / reminders', () => {

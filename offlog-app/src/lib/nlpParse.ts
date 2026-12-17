@@ -71,7 +71,9 @@ const HIDE = String.fromCharCode(0xE003);
 // Every extractor matches against `text`, a same-length copy of the input:
 // a recognised token is blanked to spaces and a hidden one to HIDE, so match
 // offsets are always offsets into the typed text.
-interface Work { text: string; spans: ParsedSpan[]; dropBackslash: Set<number> }
+// `weekdayIsToday`: a bare weekday naming today, which a time already past
+// pushes to next week ("friday 5pm" typed on Friday evening).
+interface Work { text: string; spans: ParsedSpan[]; dropBackslash: Set<number>; weekdayIsToday?: boolean }
 
 function blank(w: Work, start: number, end: number, ch: string) {
   w.text = w.text.slice(0, start) + ch.repeat(end - start) + w.text.slice(end);
@@ -107,7 +109,11 @@ function take(w: Work, m: RegExpExecArray, kind: ParsedSpanKind) {
 
 // A real calendar date, or null: new Date() silently rolls "Sep 31" into
 // Oct 1, so the parts are checked after building.
+// Years a typed date can mean; "12/5/202" is a slip, not the year 202, and is
+// left in the title.
+const YEAR_MIN = 1970, YEAR_MAX = 2999;
 function real(year: number, month: number, day: number): Date | null {
+  if (year < YEAR_MIN || year > YEAR_MAX) return null;
   const d = new Date(year, month, day);
   return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day ? d : null;
 }
@@ -177,11 +183,10 @@ function extractDate(w: Work, today: Date): Date | null {
   // "in N day(s)" / "in N week(s)"
   m = find(w, /\bin\s+(\d+)\s+(day|days|week|weeks)\b/i);
   if (m) {
-    take(w, m, 'date');
     const n = Number(m[1]);
     const days = /week/i.test(m[2]) ? n * 7 : n;
     const d = new Date(today); d.setDate(d.getDate() + days);
-    return d;
+    if (d.getFullYear() <= YEAR_MAX) { take(w, m, 'date'); return d; }
   }
 
   // "next week"
@@ -201,7 +206,7 @@ function extractDate(w: Work, today: Date): Date | null {
     const skipThisWeek = !!m[1];
     let delta = (target - today.getDay() + 7) % 7;
     if (delta === 0 && skipThisWeek) delta = 7; // bare weekday matching today means today; "next" always pushes ahead
-    else if (delta === 0) delta = 0;
+    else if (delta === 0) w.weekdayIsToday = true;
     else if (skipThisWeek) delta += 7;
     const d = new Date(today); d.setDate(d.getDate() + delta);
     return d;
@@ -305,6 +310,10 @@ export function parseQuickAdd(input: string, projects: ProjectDoc[], now: Date =
     if (!date && d.getTime() <= now.getTime()) {
       base = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
       d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), time.hours, time.minutes);
+    } else if (date && w.weekdayIsToday && d.getTime() <= now.getTime()) {
+      base = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 7);
+      d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), time.hours, time.minutes);
+      due_date = isoDate(base);
     }
     reminder_at = d.toISOString();
     if (!due_date) due_date = isoDate(base);

@@ -37,7 +37,13 @@
     if (merging) { await merge(next); return; }
     done = true;
     try {
-      await renameTag(tag, next);
+      // No task has it any more (renamed or removed on another device).
+      if (!(await renameTag(tag, next))) {
+        sheet?.close();
+        onchanged?.();
+        showError(`Could not rename #${tag}: no task has it any more.`);
+        return;
+      }
       await reloadTasks();
     } catch {
       done = false;

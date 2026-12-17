@@ -89,6 +89,15 @@ describe('phone Organize → Tags', () => {
     expect(renameTag).toHaveBeenLastCalledWith('right-now', 'urgent');
   });
 
+  // Renamed or removed on another device: "Renamed to #…" with nothing renamed.
+  it('a tag no task has any more says so instead of "Renamed"', async () => {
+    renameTag.mockResolvedValueOnce(0);
+    const r = await setup();
+    await typeName(await openTag(r, 'urgent'), 'later');
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not rename #urgent: no task has it any more.'));
+    expect(get(toast)?.text).not.toBe('Renamed to #later');
+  });
+
   it('an unchanged or empty name writes nothing', async () => {
     const r = await setup();
     const input = await openTag(r, 'urgent');

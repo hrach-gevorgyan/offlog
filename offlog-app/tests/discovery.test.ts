@@ -47,9 +47,11 @@ vi.mock('../src/config', () => ({
 
 const startSync = vi.fn().mockResolvedValue(undefined);
 const clearLocalSeedBeforeFirstPair = vi.fn().mockResolvedValue(undefined);
+const forgetHostTrouble = vi.fn();
 vi.mock('../src/lib/db', () => ({
   startSync: (...a: unknown[]) => startSync(...a),
   clearLocalSeedBeforeFirstPair: (...a: unknown[]) => clearLocalSeedBeforeFirstPair(...a),
+  forgetHostTrouble: () => forgetHostTrouble(),
   syncState: { status: 'idle', error: null, listeners: new Set() },
 }));
 
@@ -134,6 +136,8 @@ describe('pairWithHost', () => {
     expect(setPairedHostName).toHaveBeenCalledWith(host.name);
     // A PC from before encryption sends no key: readable sync, as before.
     expect(setSyncKey).toHaveBeenCalledWith('');
+    // The red "connect again" card stayed through the whole first sync.
+    expect(forgetHostTrouble).toHaveBeenCalled();
   });
 
   it('a reply carrying the sync key stores it and syncs to the encrypted database', async () => {

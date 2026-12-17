@@ -110,6 +110,8 @@
     try {
       fields = await updateCustomFieldDef(field.id, { name, type: editType, options }, field.options);
       editingId = null;
+      // Removed on another device meanwhile: saying "saved" would be false.
+      if (!fields.some(f => f.id === field.id)) { showError('Could not save the field: it was removed on another device.'); return; }
     } catch {
       showError('Could not update field. Please try again.');
       return;

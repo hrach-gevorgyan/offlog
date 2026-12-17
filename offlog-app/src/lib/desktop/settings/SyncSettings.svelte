@@ -40,7 +40,9 @@
   let here = $derived(isAndroid ? 'This phone' : 'This PC');
   // By id too: this device under a name it had before is not another one.
   const myId = getDeviceId();
-  let others = $derived(deviceLastSeen.filter(d => d.id !== myId && d.device !== deviceName));
+  // A name alone says "this device" only for an old entry without an id:
+  // another phone may share the name.
+  let others = $derived(deviceLastSeen.filter(d => d.id !== myId && !(d.id === d.device && d.device === deviceName)));
   let canConnect = $derived(isAndroid || isTauri);
   let syncing = $state(false);
   // How it went shows in the line above, like every other sync.
@@ -119,7 +121,7 @@
                       onkeydown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }} />
                     <span class="dev-meta">{here}</span>
                   </div>
-                  {#each others as d (d.device)}
+                  {#each others as d (d.id)}
                     <div class="dev"><span class="dev-name">{d.device}</span><span class="dev-meta">Last change {timeAgo(d.lastSeen)}</span></div>
                   {/each}
                   {#if canConnect && others.length}

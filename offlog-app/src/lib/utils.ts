@@ -275,10 +275,15 @@ export function filterTasks<T extends {
   // every entry must match (AND), the same way stacking Status + Tag +
   // Priority does. Defaulted so call sites that don't pass it are unaffected.
   customFieldFilters: CustomFieldFilter[] = [],
+  // The project's statuses: a task whose status was removed elsewhere counts
+  // as being in the first one (shownColumnId), as the Board shows it, and a
+  // status filter on a removed status is off rather than hiding everything.
+  columns?: { id: string }[],
 ): T[] {
+  const col = columns && filterCol && !columns.some(c => c.id === filterCol) ? '' : filterCol;
   return tasks.filter(t => {
     if (search && !t.title.toLowerCase().includes(search.toLowerCase())) return false;
-    if (filterCol && t.column_id !== filterCol) return false;
+    if (col && (columns ? shownColumnId(t, columns) : t.column_id) !== col) return false;
     if (filterPrio && t.priority !== filterPrio) return false;
     if (filterTag && !t.tags.includes(filterTag)) return false;
     for (const f of customFieldFilters) {

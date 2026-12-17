@@ -57,8 +57,10 @@ embeds NyxDB, and a manual sync target can be real CouchDB.
 ### NyxDB as the embedded sync host, not real CouchDB
 [NyxDB](https://github.com/hrach-gevorgyan/nyxdb), the owner's Rust
 implementation of the protocol, is a drop-in with no app changes and cuts
-the installer from about 53 MB to 5 MB. Requires NyxDB 0.1.7 or later:
-older versions don't return `_revisions`, so every edit of a synced doc
+the installer from about 53 MB to 5 MB. It has grown since: 7.4 MB at
+7.3.0 with its own Setup window, about 7.9 MB with NyxDB's SQLite storage
+([sizes](archive/maintenance.md)). Requires NyxDB 0.1.7 or later: older
+versions don't return `_revisions`, so every edit of a synced doc
 becomes a phantom conflict (`phase0-repro/edit-replication.js` guards this
 in Desktop CI). Keep NyxDB's release-build logging on.
 

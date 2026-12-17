@@ -2,6 +2,7 @@ mod discovery;
 mod lan_server;
 mod notifications;
 mod open_external;
+mod page_recovery;
 mod pairing;
 mod quick_add;
 #[cfg(windows)]
@@ -123,7 +124,9 @@ pub fn run() {
                     app.manage(webview_env::SharedEnvironment(env.clone()));
                     if let Some(env) = env { main = main.with_environment(env); }
                 }
-                main.build()?;
+                let _main = main.build()?;
+                #[cfg(windows)]
+                page_recovery::watch(&_main);
             }
             #[cfg(debug_assertions)]
             debug_capture::start(app.handle().clone());

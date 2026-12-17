@@ -20,15 +20,26 @@ export async function listenForQuickWindow(app: { blocked: () => boolean; inApp:
     if (await invokeTauri<boolean>('open_quick_add')) await send();
   });
   await listen('quick-ready', () => { if (!app.blocked()) send(); });
-  await listen<QuickTask>('quick-save', async ({ payload }) => {
-    let error = '';
+  const save = async (task: QuickTask): Promise<string> => {
     try {
       if (app.blocked()) throw new QuickAddError('Offlog is locked. Unlock it first.');
-      await createQuickTask(payload);
+      await createQuickTask(task);
     } catch (e) {
-      error = e instanceof QuickAddError ? e.message : 'Could not add the task. Please try again.';
+      return e instanceof QuickAddError ? e.message : 'Could not add the task. Please try again.';
     }
-    await emitTo(WINDOW, 'quick-result', error);
-    if (!error) await reloadTasks().catch(() => {});
+    reloadTasks().catch(() => {});
+    return '';
+  };
+  // One answer per request: the window sends a retry after no answer under
+  // the same id, which must not add the task a second time.
+  const answers = new Map<string, Promise<string>>();
+  await listen<{ id: string; task: QuickTask }>('quick-save', async ({ payload }) => {
+    let answer = answers.get(payload.id);
+    if (!answer) {
+      answer = save(payload.task);
+      answers.set(payload.id, answer);
+      if (answers.size > 20) answers.delete(answers.keys().next().value!);
+    }
+    await emitTo(WINDOW, 'quick-result', { id: payload.id, error: await answer });
   });
 }

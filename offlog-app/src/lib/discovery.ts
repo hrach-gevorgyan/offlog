@@ -1,7 +1,7 @@
 import { get, writable } from 'svelte/store';
 import { isSyncEnabled, getPairedHostName, setSyncUrl, getSyncUrl, setSyncCredentials, getPairedHostUuid, setPairedHostUuid, setPairedHostName, getSyncKey, setSyncKey, PLAIN_DB } from '../config';
 import { encryptedDbName } from './syncCrypto';
-import { startSync, syncNow, syncOnResume, clearLocalSeedBeforeFirstPair, syncState, setHostHere, markAway } from './db';
+import { startSync, syncNow, syncOnResume, clearLocalSeedBeforeFirstPair, syncState, setHostHere, markAway, forgetHostTrouble, getSyncHostRecord, subscribe } from './db';
 import { showError } from './store';
 import { normalizePairingCode } from './pairingCode';
 import { isLocalAddress, type PairingOffer } from './pairingQr';
@@ -254,6 +254,9 @@ export async function pairWithHost(host: DiscoveredHost, code: string, timeoutMs
   setSyncUrl(`http://${host.address}:${data.port}/${dbName}`);
   setPairedHostUuid(data.uuid);
   setPairedHostName(host.name);
+  // The red "connect again" card stayed through the whole first sync.
+  staleHostAlert.set(null);
+  forgetHostTrouble();
   startSync().catch(() => {});
 }
 
@@ -367,9 +370,14 @@ export const staleHostAlert = writable<{ uuid: string; name: string } | null>(nu
 
 // The sync server gets this long to answer once the PC is known to be here.
 const ANSWER_MS = 10_000;
+// Data starting to move counts: a long catch-up is working, not blocked.
 const syncedSoon = () => Promise.race([
   syncNow(true).then(() => true, () => false),
-  new Promise<false>(r => { setTimeout(() => r(false), ANSWER_MS); }),
+  new Promise<boolean>(r => {
+    const moving = () => { if (!syncState.unreachable) { syncState.listeners.delete(moving); r(true); } };
+    syncState.listeners.add(moving);
+    setTimeout(() => { syncState.listeners.delete(moving); r(false); }, ANSWER_MS);
+  }),
 ]);
 
 // Looks for the paired PC on this network, ten seconds at most. Not there:
@@ -409,6 +417,15 @@ let onWifi = true; // until the plugin says otherwise
 
 export async function watchForHost(): Promise<void> {
   if (!isNative()) return;
+  // The name the PC gives itself (renamed in its Settings) arrives by sync and
+  // replaces the network name it was paired under, so every message here
+  // uses the same one.
+  const followName = () => {
+    if (!getPairedHostUuid()) return;
+    getSyncHostRecord().then(r => { if (r?.name && r.name !== getPairedHostName()) setPairedHostName(r.name); }, () => {});
+  };
+  followName();
+  subscribe(followName);
   let was = false;
   syncState.listeners.add(() => {
     const lost = syncState.unreachable && !was;

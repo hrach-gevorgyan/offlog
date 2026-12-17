@@ -104,7 +104,10 @@ function computeRecurrenceReset(doc: TaskDoc, proj: ProjectDoc): Partial<TaskDoc
     const [h, m] = getDefaultReminderTime().split(':').map(Number);
     const d = new Date(`${nextDate}T00:00:00`);
     d.setHours(h, m, 0, 0);
-    nextReminder = d.toISOString();
+    // A late repeat's next turn can be due already; a reminder time past is
+    // none (the PC would ring it at once, the phone never). It comes back
+    // with the turn after, from the due date.
+    nextReminder = d.getTime() > Date.now() ? d.toISOString() : null;
   } else if (doc.reminder_at) {
     // Moved by as many days as the due date, so a reminder set for "the
     // evening before" stays the evening before. Days, not milliseconds: the
@@ -173,6 +176,15 @@ export function saveTaskEdits(id: string, base: TaskDoc, edits: Partial<TaskDoc>
 // is stored.
 export function saveTaskNote(id: string, base: string, text: string): Promise<TaskDoc> {
   return updateTaskFrom(id, doc => ({ body: mergeText(base, text, doc.body ?? '') }));
+}
+
+// One tag added to or removed from the task as stored, never a whole list
+// read earlier: a tag that arrived from another device meanwhile stays.
+export function addTaskTag(id: string, tag: string): Promise<TaskDoc> {
+  return updateTaskFrom(id, doc => (doc.tags.includes(tag) ? null : { tags: [...doc.tags, tag] }));
+}
+export function removeTaskTag(id: string, tag: string): Promise<TaskDoc> {
+  return updateTaskFrom(id, doc => (doc.tags.includes(tag) ? { tags: doc.tags.filter(x => x !== tag) } : null));
 }
 
 // Clears a fired or stale reminder only if the task still holds the reminder

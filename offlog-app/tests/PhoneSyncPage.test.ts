@@ -112,10 +112,10 @@ beforeEach(async () => {
   syncNow.mockResolvedValue(undefined);
   startSync.mockResolvedValue(undefined);
   getDeviceLastSeen.mockResolvedValue([
-    { device: 'Pixel', lastSeen: new Date().toISOString() },
-    { device: 'Office PC', lastSeen: new Date(Date.now() - 2 * 3600e3).toISOString() },
-    { device: 'Galaxy Tab', lastSeen: new Date(Date.now() - 3 * 3600e3).toISOString() },
-    { device: 'work phone', lastSeen: new Date(Date.now() - 3 * 86400e3).toISOString() },
+    { device: 'Pixel', id: 'Pixel', lastSeen: new Date().toISOString() },
+    { device: 'Office PC', id: 'Office PC', lastSeen: new Date(Date.now() - 2 * 3600e3).toISOString() },
+    { device: 'Galaxy Tab', id: 'Galaxy Tab', lastSeen: new Date(Date.now() - 3 * 3600e3).toISOString() },
+    { device: 'work phone', id: 'work phone', lastSeen: new Date(Date.now() - 3 * 86400e3).toISOString() },
     { device: 'Old name of this phone', id: 'dev:me', lastSeen: new Date(Date.now() - 4 * 86400e3).toISOString() },
   ]);
   getConflicts.mockResolvedValue([]);

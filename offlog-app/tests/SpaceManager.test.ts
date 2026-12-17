@@ -125,6 +125,21 @@ describe('SpaceManager rename', () => {
     expect(updateSpace).toHaveBeenLastCalledWith('space:work', { name: 'Work' });
   });
 
+  // Another device renamed it while the box was open; closing the box untouched
+  // wrote the old name back everywhere.
+  it('closing the box untouched keeps a rename made elsewhere meanwhile', async () => {
+    const { getByText, getByDisplayValue } = await renderWith([mkSpace()]);
+    const db = await import('../src/lib/db');
+    await fireEvent.click(getByText('Work'));
+    getSpaces.mockResolvedValue([mkSpace({ name: 'Office' })]);
+    const changed = vi.mocked(db.subscribe).mock.calls.at(-1)![0] as () => void;
+    changed();
+    await new Promise(r => setTimeout(r));
+    await fireEvent.keyDown(getByDisplayValue('Work'), { key: 'Enter' });
+    await new Promise(r => setTimeout(r));
+    expect(updateSpace).not.toHaveBeenCalled();
+  });
+
   it('writes nothing when the name is unchanged or blanked', async () => {
     const { getByText, getByDisplayValue } = await renderWith([mkSpace()]);
 

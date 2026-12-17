@@ -7,7 +7,7 @@ import type { Update } from '@tauri-apps/plugin-updater';
 // single downloadAndInstall() call so the UI can show real progress and let
 // the user defer installing — `@tauri-apps/plugin-updater`'s `Update` exposes
 // download() and install() as separate steps specifically to support this.
-type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error';
+type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'installing' | 'error';
 
 interface UpdateState {
   phase: UpdatePhase;
@@ -34,9 +34,12 @@ export async function checkForUpdate(): Promise<void> {
   if (!isTauri()) return;
   // A new check replaces pendingUpdate, and installing one that was never
   // downloaded throws -- so never while an update is downloading or ready.
-  const phase = get(updateState).phase;
-  if (phase === 'downloading' || phase === 'ready') return;
-  updateState.set({ phase: 'checking' });
+  const { phase, retry } = get(updateState);
+  if (phase === 'downloading' || phase === 'ready' || phase === 'installing') return;
+  // An offer on screen stays until the check has a new answer; a failed
+  // check leaves it standing.
+  const offered = phase === 'available' || (phase === 'error' && !!retry);
+  if (!offered) updateState.set({ phase: 'checking' });
   try {
     const { check } = await import('@tauri-apps/plugin-updater');
     const update = await check();
@@ -51,7 +54,7 @@ export async function checkForUpdate(): Promise<void> {
     pendingUpdate = update;
     updateState.set({ phase: 'available', version: update.version, body: update.body });
   } catch {
-    updateState.set({ phase: 'error', error: 'Could not check for updates. Please try again.' });
+    if (!offered) updateState.set({ phase: 'error', error: 'Could not check for updates. Please try again.' });
   }
 }
 
@@ -79,7 +82,8 @@ export async function downloadUpdate(): Promise<void> {
 }
 
 export async function installUpdate(): Promise<void> {
-  if (!pendingUpdate) return;
+  if (!pendingUpdate || get(updateState).phase === 'installing') return;
+  updateState.update(s => ({ ...s, phase: 'installing' }));
   try {
     markUpdateRelaunch(true);
     await saveOpenEdits(true); // install() ends the process

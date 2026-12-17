@@ -13,12 +13,15 @@ describe('licenses of what ships', () => {
     const missing = Object.entries(lock).filter(([p, v]) => p && !v.dev).map(([p, v]) => `${p.split('node_modules/').at(-1)} ${v.version}`).filter(n => !file.includes(n));
     expect(missing).toEqual([]);
   });
-  it('names every direct crate, the font and the page\'s own libraries', () => {
-    const cargo = readFileSync('../offlog-desktop/src-tauri/Cargo.toml', 'utf8').split(/^\[(?:target[^\n]*)?dependencies\]/m).slice(1).join('\n').split('[lints')[0];
-    const crates = [...cargo.matchAll(/^([a-z][a-z0-9_-]*) = /gm)].map(m => m[1]);
-    expect(crates.length).toBeGreaterThan(15);
-    expect(crates.filter(c => !new RegExp(`\\b${c} \\d`).test(file))).toEqual([]);
-    for (const n of ['The Hanken Grotesk Project Authors', 'SIL OPEN FONT LICENSE', 'svelte 5', 'pouchdb 9', 'AndroidX', 'NyxDB v']) expect(file).toContain(n);
+  it('names every direct crate of the app and of Setup, the font and the page\'s own libraries', () => {
+    for (const toml of ['../offlog-desktop/src-tauri/Cargo.toml', '../offlog-desktop/setup/Cargo.toml']) {
+      // Only what ships: [dependencies] and per-target ones, each up to the next section.
+      const cargo = [...readFileSync(toml, 'utf8').replace(/\r\n/g, '\n').matchAll(/^\[(?:target[^\n]*)?dependencies\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/gm)].map(m => m[1]).join('\n');
+      const crates = [...cargo.matchAll(/^([a-z][a-z0-9_-]*) = /gm)].map(m => m[1]);
+      expect(crates.length).toBeGreaterThan(5);
+      expect(crates.filter(c => !new RegExp(`\\b${c} \\d`).test(file)), toml).toEqual([]);
+    }
+    for (const n of ['The Hanken Grotesk Project Authors', 'SIL OPEN FONT LICENSE', 'svelte 5', 'pouchdb 9', 'AndroidX', 'NyxDB v', 'SLF4J', 'QOS.ch', 'ionfilesystem-android', 'Material Components for Android', 'kotlinx.coroutines']) expect(file).toContain(n);
   });
 });
 

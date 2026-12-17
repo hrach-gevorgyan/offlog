@@ -16,12 +16,19 @@
   let { task, fields, save }: Props = $props();
 
   let values = $derived(task.custom_values ?? {});
+  // What is being typed in a text or number box: a change from another
+  // device to the same value must not replace it mid-word.
+  let drafts = $state<Record<string, string>>({});
   // The select or date field open under its row.
   let choosing = $state<string | null>(null);
 
   function set(id: string, v: string | number | null) {
     if ((values[id] ?? null) === v) return;
-    save({ custom_values: { ...values, [id]: v } }, 'Could not save the field. Please try again.');
+    // Only fields that still exist are written; a value kept for a removed one
+    // would come back if the field were ever added again.
+    const known = new Set(fields.map(f => f.id));
+    const next = Object.fromEntries(Object.entries({ ...values, [id]: v }).filter(([k]) => known.has(k)));
+    save({ custom_values: next }, 'Could not save the field. Please try again.');
   }
 
   function choose(id: string, v: string | null) {
@@ -71,8 +78,9 @@
       <label class="p-row">
         <span class="p-k"><span>{f.name}</span></span>
         <input class="val" type={f.type === 'number' ? 'number' : 'text'} inputmode={f.type === 'number' ? 'decimal' : undefined}
-          value={values[f.id] ?? ''} placeholder="—"
-          onchange={e => set(f.id, fromInput(f, e.currentTarget.value))} />
+          value={drafts[f.id] ?? values[f.id] ?? ''} placeholder="—"
+          oninput={e => (drafts[f.id] = e.currentTarget.value)}
+          onchange={e => { delete drafts[f.id]; set(f.id, fromInput(f, e.currentTarget.value)); }} />
       </label>
     {/if}
   {/each}

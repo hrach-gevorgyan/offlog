@@ -56,9 +56,12 @@
   onMount(() => { if (!id) input?.focus(); });
 
   let renamed = false;
+  // Only a name the person typed is saved: the old one written back on close
+  // would undo a rename another device made meanwhile.
+  let edited = false;
   async function rename() {
     const s = space, next = name.trim();
-    if (!s || !next || next === s.name) { if (s && !next) name = s.name; return; }
+    if (!s || !edited || !next || next === s.name) { if (s && !next) name = s.name; return; }
     const old = s.name;
     renamed = true;
     try {
@@ -76,10 +79,10 @@
   // Android back with the field focused fires no change event.
   onDestroy(() => {
     const s = space, next = name.trim();
-    if (renamed || !s || !next || next === s.name) return;
+    if (renamed || !edited || !s || !next || next === s.name) return;
     updateSpace(s._id, { name: next }).catch(() => showError('Could not rename space. Please try again.'));
   });
-  function typed() { renamed = false; checkDuplicate(); }
+  function typed() { renamed = false; edited = true; checkDuplicate(); }
 
   async function setColor(c: string) {
     if (!space) { newColor = c; return; }

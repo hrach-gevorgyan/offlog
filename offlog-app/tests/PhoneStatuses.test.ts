@@ -219,6 +219,25 @@ describe('phone Statuses screen', () => {
     await waitFor(() => expect(names(r.container)).toEqual(['To do', 'Doing']));
   });
 
+  // With two statuses, removing the first moved its tasks into the last one,
+  // where they count as done, and nothing said so.
+  it('removing one of two statuses says its tasks will count as done', async () => {
+    const r = setup({ columns: [{ id: 'col:todo', name: 'To do' }, { id: 'col:doing', name: 'Doing' }] });
+    await menu(r, 'To do');
+    await fireEvent.click(r.getByText('Remove status'));
+    expect(r.getByText('Its 1 task moves to “Doing”. It is then the only status, so it will count as done.')).toBeTruthy();
+  });
+
+  // Another device renamed a status while its name was being typed here.
+  it('a status name being typed stays when a rename arrives from another device', async () => {
+    const r = setup();
+    const box = r.getByLabelText('Name of Doing') as HTMLInputElement;
+    await fireEvent.input(box, { target: { value: 'In prog' } });
+    (projects as Writable<ProjectDoc[]>).set([{ ...project, columns: project.columns.map(c => (c.id === 'col:doing' ? { ...c, name: 'Working' } : c)) }]);
+    await new Promise(res => setTimeout(res));
+    expect((r.container.querySelectorAll<HTMLInputElement>('input.name')[1]).value).toBe('In prog');
+  });
+
   it('a failed remove surfaces an error', async () => {
     removeColumn.mockRejectedValue(new Error('boom'));
     const r = setup();

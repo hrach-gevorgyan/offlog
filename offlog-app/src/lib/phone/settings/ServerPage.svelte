@@ -6,7 +6,8 @@
   import { syncState } from '../../db';
   import { showError } from '../../store';
   import { confirmAction } from '../../confirm';
-  import { getSyncUrl, setSyncUrl, getSyncCredentials, setSyncCredentials, setSyncEnabled, getPairedHostUuid, getPairedHostName, clearPairedHost } from '../../../config';
+  import { plainOverInternet, PLAIN_INTERNET_WARNING } from '../../pairingQr';
+  import { getSyncUrl, setSyncUrl, getSyncCredentials, setSyncCredentials, setSyncEnabled, isSyncEnabled, getPairedHostUuid, getPairedHostName, clearPairedHost } from '../../../config';
   import { fmtLastSynced } from '../../utils';
   import { closeAll } from '../../modalStack';
   import { back } from '../nav';
@@ -32,11 +33,15 @@
 
   let card = $derived(!inUse
     ? { tone: 'idle', title: 'Not in use', text: pairedName || getPairedHostUuid() ? `This phone syncs with ${pairedName ?? 'your computer'}. Saving a server here replaces it.` : "This phone isn't syncing with anything yet." }
+    : !isSyncEnabled()
+      ? { tone: 'idle', title: 'Sync is off', text: 'Turn sync on in Settings → Sync to use this server.' }
     : status === 'error'
       ? { tone: 'bad', title: "Can't reach it", text: `Check the address and that the server is on.${lastErrorAt ? ` Last tried ${fmtLastSynced(lastErrorAt)}.` : ''}` }
       : status === 'offline'
         ? { tone: 'idle', title: 'Offline', text: 'Sync picks up again when this phone is back online.' }
-        : { tone: 'ok', title: status === 'syncing' ? 'Syncing…' : 'Connected', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'Waiting for the first sync' });
+        : lastSynced
+          ? { tone: 'ok', title: status === 'syncing' ? 'Syncing…' : 'Connected', text: `Synced ${fmtLastSynced(lastSynced)}` }
+          : { tone: 'idle', title: status === 'syncing' ? 'Syncing…' : 'Not reached yet', text: 'Waiting for the first sync' });
 
   let urlError = $state('');
   // Pushed screens unwind first, or the first back after the reload lands on
@@ -55,6 +60,7 @@
     const next = url.trim();
     if (!/^https?:\/\/\S+$/i.test(next)) { urlError = 'Enter the full address, starting with http:// or https://'; return; }
     if (inUse && next === getSyncUrl() && user === storedUser && pass === storedPass) { back(); return; }
+    if (plainOverInternet(next) && !(await confirmAction(PLAIN_INTERNET_WARNING, { confirmLabel: 'Use it anyway', danger: true }))) return;
     // Replacing a paired computer also drops end-to-end encryption.
     if (!inUse && (pairedName || getPairedHostUuid()) && !(await confirmAction(
       `Stop syncing with ${pairedName ?? 'your computer'} and use this server instead? Your tasks reach it readable, without end-to-end encryption.`,

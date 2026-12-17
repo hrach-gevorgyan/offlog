@@ -4,7 +4,7 @@ A scheduled audit of the whole app: code, behavior on both shells, looks, motion
 background work, security and compliance. **Not a feature session:** external behavior stays
 identical unless the owner approves a fix. Read this whole file first; CLAUDE.md's rules apply.
 
-**Current pointer** — last pass: **34th** (2026-12-05, on `main`). Next pass due:
+**Current pointer** — last pass: **36th** (2026-12-17, on `next-7.5`). Next pass due:
 **2027-03-05 at the latest; the owner sets the date and often runs a pass sooner, or on the next
 bug hit in daily use.** Aim for one every one to two months. Past passes:
 [archive/maintenance.md](archive/maintenance.md).

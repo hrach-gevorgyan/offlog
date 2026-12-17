@@ -43,13 +43,13 @@
   watch(() => filter, () => { m.filter = filter; });
   watch(() => ci, () => { m.ci = ci; });
   watch(() => sort, () => { m.sort = sort; });
-  let shown = $derived(applyFilter(mine, filter));
+  let shown = $derived(applyFilter(mine, filter, project?.columns));
   // A new filter that leaves the status on show empty moves the board to the
   // first status with a match.
   function applyNew(f: Filter) {
     filter = f;
     if (list || !project) return;
-    const hits = applyFilter(mine, f);
+    const hits = applyFilter(mine, f, project?.columns);
     if (!hits.length || hits.some(t => t.column_id === project!.columns[ci]?.id)) return;
     const i = project.columns.findIndex(c => hits.some(t => t.column_id === c.id));
     if (i >= 0) ci = i;
@@ -96,7 +96,7 @@
   let chips = $derived([
     // List shows its search in its own field.
     ...(filter.search && !list ? [`“${filter.search}”`] : []),
-    ...(filter.col ? [colName(filter.col)] : []),
+    ...(filter.col && colName(filter.col) ? [colName(filter.col)] : []),
     ...(filter.prio ? [PRIORITY_LABEL[filter.prio]] : []),
     ...(filter.tag ? [`#${filter.tag}`] : []),
     ...filter.fields.filter(f => f.fieldId && f.value).map(f => `${fieldName(f.fieldId)}: ${f.value}`),

@@ -97,11 +97,16 @@
   let NoteEditor = $state.raw<Awaited<ReturnType<typeof loadNoteEditor>>['default'] | null>(null);
   onMount(() => { loadNoteEditor().then(m => NoteEditor = m.default, () => showError('Could not open the note editor. Please reopen the task.')); });
 
+  // Fields follow the change feed too: one removed on another device must
+  // leave the Fields sheet, not take a value under it.
+  async function loadFields() {
+    try { fields = await getCustomFieldDefs(); } catch { /* the Fields row just stays hidden */ }
+  }
   onMount(async () => {
-    unsub = subscribe(load);
+    unsub = subscribe(() => { load(); loadFields(); });
     await load();
     loadColors();
-    try { fields = await getCustomFieldDefs(); } catch { /* the Fields row just stays hidden */ }
+    await loadFields();
   });
 
   // ── Writes ────────────────────────────────────────────────────────────────

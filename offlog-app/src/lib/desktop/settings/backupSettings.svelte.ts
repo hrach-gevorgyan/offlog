@@ -67,12 +67,18 @@ export class BackupSettings {
   importFileName = $state('');
   importFileModified = $state('');
 
+  // A passing message clears itself; a newer status cancels its timer, so it
+  // cannot wipe a restore's result.
+  private importStatusTimer: ReturnType<typeof setTimeout> | undefined;
+  private flashImportStatus = (message: string) => {
+    clearTimeout(this.importStatusTimer);
+    this.importStatus = message;
+    this.importStatusTimer = setTimeout(() => { this.importStatus = ''; }, 4000);
+  };
+
   handleImport = () => {
     if (this.importBusy) return;
-    pickBackupFile(this.previewBackup, message => {
-      this.importStatus = message;
-      setTimeout(() => { this.importStatus = ''; }, 4000);
-    });
+    pickBackupFile(this.previewBackup, this.flashImportStatus);
   };
 
   private previewBackup = (docs: ImportedDoc[], name: string, modifiedIso: string) => {
@@ -90,8 +96,7 @@ export class BackupSettings {
     try {
       this.previewBackup(parseBackup(await readAutoBackup(b.name)), 'Daily safety copy', b.at);
     } catch (e) {
-      this.importStatus = e instanceof Error && e.message.startsWith('That') ? e.message : 'Could not open that backup. Please try again.';
-      setTimeout(() => { this.importStatus = ''; }, 4000);
+      this.flashImportStatus(e instanceof Error && e.message.startsWith('That') ? e.message : 'Could not open that backup. Please try again.');
     }
   };
 
@@ -107,6 +112,7 @@ export class BackupSettings {
     const docs = this.pendingImportDocs;
     this.pendingImportDocs = null; this.importPreview = null; this.importFileName = ''; this.importFileModified = '';
     this.importBusy = true;
+    clearTimeout(this.importStatusTimer);
     try {
       this.importStatus = 'Importing…';
       const { ok, skipped } = await importJSON(docs);
@@ -131,7 +137,12 @@ export class BackupSettings {
   };
 
   backupScope = $state(''); // '' = everything
+  // One export at a time: a second click while the save dialog or a large
+  // backup is still being prepared would write the file twice.
+  private exportBusy = false;
   doBackup = async () => {
+    if (this.exportBusy) return;
+    this.exportBusy = true;
     try {
       const docs = this.backupScope
         ? await exportProjectDocs(this.backupScope)
@@ -142,15 +153,21 @@ export class BackupSettings {
       await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', backupFileName(this.backupScope, get(projects)));
     } catch {
       showError('Could not back up. Please try again.');
+    } finally {
+      this.exportBusy = false;
     }
   };
 
   doExportCSV = async () => {
+    if (this.exportBusy) return;
+    this.exportBusy = true;
     try {
       const csv = await exportTasksCSV();
       await downloadBlob(csv, 'text/csv', `offlog-tasks-${localDateStr(new Date())}.csv`);
     } catch {
       showError('Could not export CSV. Please try again.');
+    } finally {
+      this.exportBusy = false;
     }
   };
 

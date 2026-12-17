@@ -76,6 +76,15 @@ describe('saveAttachmentFile on Windows', () => {
   });
 });
 
+describe('saveAttachmentFile on an Android tablet', () => {
+  it('hands the exact bytes to the share sheet, since a download link does nothing there', async () => {
+    plat.native = true;
+    await saveAttachmentFile(blob(), 'folder/report.pdf');
+    expect(share).toHaveBeenCalledWith('report.pdf', 'AAEC+g==', false);
+    expect(dlg.save).not.toHaveBeenCalled();
+  });
+});
+
 describe('base64 round trip', () => {
   it('base64ToBlob is the inverse of blobToBase64, keeping the type', async () => {
     const b = base64ToBlob('AAEC+g==', 'image/png');

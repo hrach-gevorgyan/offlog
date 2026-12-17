@@ -2,6 +2,7 @@
   // Picks a due date: one-tap shortcuts, then any day on the month. Used by
   // the task screen's Due sheet and quick add's Date panel.
   import { dueShortcuts } from '../presets';
+  import { today } from '../../today';
   import Month from '../Month.svelte';
 
   interface Props {
@@ -11,13 +12,14 @@
 
   let { value, onpick }: Props = $props();
 
-  // '' means "no date".
-  const SHORTCUTS = dueShortcuts();
+  // '' means "no date". Rebuilt at midnight: a sheet left open overnight
+  // must not offer yesterday as Today.
+  let shortcuts = $derived.by(() => { void $today; return dueShortcuts(); });
 </script>
 
 <div class="due">
 <div class="p-chips sc" role="group" aria-label="Shortcuts">
-  {#each SHORTCUTS as s (s.date)}
+  {#each shortcuts as s (s.date)}
     <button class="p-chip" class:on={value === s.date} aria-pressed={value === s.date} onclick={() => onpick?.(s.date)}>{s.label}</button>
   {/each}
 </div>

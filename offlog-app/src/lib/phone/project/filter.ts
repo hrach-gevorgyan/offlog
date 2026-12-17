@@ -11,8 +11,8 @@ export const EMPTY: Filter = { search: '', col: '', prio: 0, tag: '', fields: []
 export const SORTS = ['Status', 'Due', 'Priority', 'Title', 'Newest', 'Last changed'] as const;
 export type Sort = typeof SORTS[number];
 
-export function applyFilter(tasks: TaskDoc[], f: Filter): TaskDoc[] {
-  return filterTasks(tasks, f.search, f.col, f.prio, f.tag, f.fields);
+export function applyFilter(tasks: TaskDoc[], f: Filter, columns?: { id: string }[]): TaskDoc[] {
+  return filterTasks(tasks, f.search, f.col, f.prio, f.tag, f.fields, columns);
 }
 
 // What the Filter button counts as "on". Search has its own field in List.

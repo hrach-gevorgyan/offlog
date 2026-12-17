@@ -2,7 +2,7 @@
   import type { TaskDoc } from '../../types';
   import ReminderPicker from './ReminderPicker.svelte';
   import { requestPermission, permissionState } from '../../notifications';
-  import { getDefaultReminderTime } from '../../../config';
+  import { getDefaultReminderTime, getNotificationsEnabled } from '../../../config';
   import { fmtTime } from '../../utils';
   import { dueDateToReminderInput } from '../../shared/taskHelpers';
 
@@ -59,7 +59,9 @@
   <button class="clear" onclick={() => setAt('')}>No reminder</button>
 {/if}
 
-{#if task.reminder_at && $permissionState !== 'granted'}
+{#if task.reminder_at && !getNotificationsEnabled()}
+  <p class="p-say">Reminders are off in Settings → Notifications, so this one won't pop up.</p>
+{:else if task.reminder_at && $permissionState !== 'granted'}
   <p class="p-say">
     {#if $permissionState === 'unsupported'}
       Reminders can't pop up here.

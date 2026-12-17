@@ -8,7 +8,7 @@
 
   // Desktop-only (App.svelte mounts it behind isTauri()). Renders
   // whichever phase updateChecker.ts's state machine is in: 'available',
-  // 'downloading', 'ready', or 'error'. Closing via Escape/scrim/Later
+  // 'downloading', 'ready', 'installing' or 'error'. Closing via Escape/scrim/Later
   // only hides the modal — it never cancels an in-flight or completed
   // download; the next open picks up wherever the state machine is.
   function close() { showUpdateModal.set(false); }
@@ -91,6 +91,8 @@
         <button class="later-btn" onclick={close}>Later</button>
         <button class="primary-btn" onclick={installUpdate}>Restart to install</button>
       </div>
+    {:else if $updateState.phase === 'installing'}
+      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title" role="status">Restarting to install {$updateState.version}…</p></div>
     {:else if $updateState.phase === 'error'}
       <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Offlog was not updated</p></div>
       <p class="update-hint">{$updateState.error}</p>

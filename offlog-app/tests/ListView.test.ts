@@ -7,6 +7,8 @@ import type { ProjectDoc, TaskDoc } from '../src/lib/types';
 // mark-done/undo decision logic and the arguments it writes, not a real
 // database round-trip (db.test.ts covers that).
 const updateTask = vi.fn().mockResolvedValue(undefined);
+const addTaskTag = vi.fn().mockResolvedValue(undefined);
+const removeTaskTag = vi.fn().mockResolvedValue(undefined);
 const getCustomFieldDefs = vi.fn().mockResolvedValue([]);
 const getTagColorOverrides = vi.fn().mockResolvedValue({});
 const archiveTask = vi.fn().mockResolvedValue(undefined);
@@ -16,6 +18,8 @@ const changeFeed = new Set<() => void>();
 vi.mock('../src/lib/db', () => ({
   subscribe: (fn: () => void) => { changeFeed.add(fn); return () => { changeFeed.delete(fn); }; },
   updateTask: (...args: unknown[]) => updateTask(...args),
+  addTaskTag: (...args: unknown[]) => addTaskTag(...args),
+  removeTaskTag: (...args: unknown[]) => removeTaskTag(...args),
   unarchiveTask: (...args: unknown[]) => unarchiveTask(...args),
   undoDelete: (...args: unknown[]) => undoDelete(...args),
   getArchivedTasksForProject: vi.fn().mockResolvedValue([]),
@@ -228,9 +232,11 @@ describe('ListView bulk actions', () => {
     await fireEvent.input(getByPlaceholderText('Add tag…'), { target: { value: 'Home' } });
     await fireEvent.keyDown(getByPlaceholderText('Add tag…'), { key: 'Enter' });
     await waitFor(() => expect(get(undoToasts).find(t => t.key === 'bulk-edit')?.msg).toBe('Updated 2 tasks'));
-    updateTask.mockClear();
+    // One tag on the stored task, never the whole list read before.
+    expect(addTaskTag.mock.calls).toEqual([['task:1', 'home'], ['task:3', 'home']]);
+    expect(updateTask).not.toHaveBeenCalled();
     await runUndo('bulk-edit');
-    expect(updateTask.mock.calls).toEqual([['task:1', { tags: [] }], ['task:3', { tags: [] }]]);
+    expect(removeTaskTag.mock.calls).toEqual([['task:1', 'home'], ['task:3', 'home']]);
   });
 
   it('a column can be moved from the View menu, without dragging', async () => {

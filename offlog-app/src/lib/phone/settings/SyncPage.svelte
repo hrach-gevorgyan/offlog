@@ -226,7 +226,7 @@
   // A server typed in under Own server has no paired computer behind it.
   let ownServer = $derived(!!syncUrl && !pairedUuid);
   let hubName = $derived(ownServer ? 'Your server' : host?.name || pairedName || 'Your computer');
-  let hubInText = $derived(ownServer ? 'your server' : pairedName || 'your computer');
+  let hubInText = $derived(ownServer ? 'your server' : host?.name || pairedName || 'your computer');
   let conflictsShown = $derived(conflictList.length || conflictCount);
   let card = $derived(((): Card => {
     if (!syncUrl) return { tone: 'idle', title: 'Sync with your computer', text: `Keep this ${here} and your computer in step over your own Wi-Fi. Nothing goes to the cloud.`, act: isAndroid ? 'connect' : undefined };
@@ -245,7 +245,9 @@
     if (lastSynced) return { tone: 'ok', title: 'Up to date', text: `Synced ${fmtLastSynced(lastSynced)}`, act: 'sync' };
     return { tone: 'ok', title: 'Waiting for the first sync', text: 'This can take a minute.', act: 'sync' };
   })());
-  let others = $derived(deviceLastSeen.filter(d => d.id !== myId && !(host && d.id === host.device_id) && d.device !== deviceName && d.device !== hubName));
+  // A name alone says "this device" only for an old entry without an id:
+  // another phone may share the name.
+  let others = $derived(deviceLastSeen.filter(d => d.id !== myId && !(host && d.id === host.device_id) && !(d.id === d.device && (d.device === deviceName || d.device === hubName))));
   let scanFoundNothing = $derived(scanAttempted && !$isScanning && $discoveredHosts.length === 0);
   watch(() => [conflictCount, conflictsAttemptedFor, loadingConflicts], () => {
     if (conflictCount > 0 && conflictCount !== conflictsAttemptedFor && !loadingConflicts) {
@@ -297,7 +299,7 @@
 {#if syncUrl && (others.length || isAndroid)}
   <div class="p-sec" role="heading" aria-level="2">Other devices</div>
   <div class="p-group">
-    {#each others as d (d.device)}
+    {#each others as d (d.id)}
       <div class="p-row dev">
         <span class="ava" aria-hidden="true">{d.device.trim().charAt(0).toUpperCase() || '?'}</span>
         <span class="p-k">

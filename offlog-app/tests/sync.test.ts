@@ -193,6 +193,33 @@ describe('a computer that does not answer', () => {
     expect(syncState).toMatchObject({ status: 'offline', error: null, unreachable: true });
   });
 
+  // The PC said "Offline until your computer is in reach" about its own server.
+  it('on the PC itself, its own server not answering is a fault, never offline', () => {
+    const w = window as { __TAURI_INTERNALS__?: unknown };
+    w.__TAURI_INTERNALS__ = {};
+    setSyncUrl('http://127.0.0.1:25984/offlog-e-x');
+    localStorage.setItem('offlog_sidecar_url', 'http://127.0.0.1:25984/offlog-e-x');
+    try {
+      fail({ status: 0 });
+      expect(syncState).toMatchObject({ status: 'error', unreachable: false });
+      expect(syncState.error).toMatch(/sync server on this PC/);
+    } finally {
+      delete w.__TAURI_INTERNALS__;
+      localStorage.removeItem('offlog_sidecar_url');
+    }
+  });
+
+  // A long catch-up beside the computer was called "blocked" and restarted.
+  it('data starting to move clears "not answering" at once', () => {
+    const on: Record<string, ((e?: unknown) => void)[]> = {};
+    const h = { on(ev: string, cb: (e?: unknown) => void) { (on[ev] ??= []).push(cb); return h; } };
+    attachSyncHandlers(h as never);
+    on.paused.forEach(cb => cb({ status: 0 }));
+    expect(syncState.unreachable).toBe(true);
+    on.change.forEach(cb => cb({ direction: 'pull', change: { docs_written: 3 } }));
+    expect(syncState).toMatchObject({ unreachable: false, hostHere: null, status: 'syncing' });
+  });
+
   it('is a fault once the computer is known to be here, until it syncs', () => {
     const recover = fail({ status: 0 });
     setHostHere('blocked');

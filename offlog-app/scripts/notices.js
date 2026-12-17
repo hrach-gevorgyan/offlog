@@ -11,9 +11,29 @@ import { dirname, join, resolve } from 'node:path';
 const app = resolve(import.meta.dirname, '..');
 // Bundled into the page, though package.json lists them for development.
 const BUNDLED = ['svelte', 'esm-env', 'clsx', 'pouchdb'];
-// In the Android app through Gradle. All Apache-2.0.
-const ANDROID = ['AndroidX (appcompat, biometric, coordinatorlayout, core, core-splashscreen) — The Android Open Source Project',
-  'JmDNS — The JmDNS authors', 'Kotlin standard library — JetBrains s.r.o. and contributors'];
+// In the Android app through Gradle (the release build's dependency list).
+const ANDROID = ['AndroidX libraries — The Android Open Source Project',
+  'Material Components for Android — The Android Open Source Project',
+  'JmDNS — The JmDNS authors', 'Kotlin standard library and kotlinx.coroutines — JetBrains s.r.o. and contributors'];
+// Gradle's packages are not read here, so these MIT notices are written out.
+const ANDROID_MIT = [['SLF4J API (used by JmDNS)', 'Copyright (c) 2004-2023 QOS.ch'], ['ionfilesystem-android (used by @capacitor/filesystem)', 'Copyright (c) 2025 Ionic']];
+const MIT_BODY = `Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
 
 const tidy = s => s.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trim();
 const same = s => s.replace(/\s+/g, ' ').toLowerCase();
@@ -59,6 +79,8 @@ function addCrates(dir) {
     add(`${p.name} ${p.version}`, p.license, texts(dirname(p.manifest_path)), p.authors.join(', '));
 }
 addCrates(resolve(app, '../offlog-desktop/src-tauri'));
+// The Setup program every Windows download is wrapped in.
+addCrates(resolve(app, '../offlog-desktop/setup'));
 
 // NyxDB, the sync server inside the Windows app, with its own crates: built from
 // the commit fetch-nyxdb-win.ps1 pins.
@@ -75,6 +97,7 @@ try {
 
 const apache = texts(join(app, 'node_modules/pouchdb-find'))[0];
 for (const name of ANDROID) add(name, 'Apache-2.0', [apache]);
+for (const [name, copyright] of ANDROID_MIT) add(name, 'MIT', [`MIT License\n\n${copyright}\n\n${MIT_BODY}`]);
 const ofl = tidy(readFileSync(join(app, 'public/fonts/OFL.txt'), 'utf8'));
 
 const line = '-'.repeat(60);

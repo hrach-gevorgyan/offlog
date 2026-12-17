@@ -331,6 +331,7 @@ export async function getDeviceLastSeen(): Promise<{ device: string; lastSeen: s
   // grouping by the literal source string.
   const seen = new Map<string, string>();
   const names = new Map<string, string>();
+  const legacy = new Set<string>();
   for (const row of r.rows) {
     const doc = row.doc;
     if (!doc?.source) continue;
@@ -338,22 +339,25 @@ export async function getDeviceLastSeen(): Promise<{ device: string; lastSeen: s
     if (seen.has(key)) continue;
     seen.set(key, doc.ts);
     names.set(key, doc.source);
+    if (!doc.source_id) legacy.add(key);
   }
   // A device that logged before source_id existed and again after it does
   // owns two identity keys above (the literal name string, then a real
   // source_id) with the same display name -- without this merge, the
   // caller's keyed {#each device.device} render gets two rows named "PC"
   // and Svelte throws each_key_duplicate the instant this list renders.
-  // Newest write wins per display name.
-  const byName = new Map<string, { ts: string; id: string }>();
-  for (const [key, ts] of seen) {
-    const name = names.get(key)!;
-    const existing = byName.get(name);
-    if (!existing || ts > existing.ts) byName.set(name, { ts, id: key });
+  // So an old name-only entry folds into a device with that name. Two
+  // devices with their own ids stay two rows even with the same name (two
+  // phones of one model); callers key rows by id.
+  const rows = new Map<string, { device: string; lastSeen: string; id: string }>();
+  for (const [key, ts] of seen) if (!legacy.has(key)) rows.set(key, { device: names.get(key)!, lastSeen: ts, id: key });
+  for (const key of legacy) {
+    const ts = seen.get(key)!;
+    const same = [...rows.values()].find(d => d.device === key);
+    if (same) { if (ts > same.lastSeen) same.lastSeen = ts; }
+    else rows.set(key, { device: key, lastSeen: ts, id: key });
   }
-  return [...byName.entries()]
-    .map(([device, { ts: lastSeen, id }]) => ({ device, lastSeen, id }))
-    .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
+  return [...rows.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
 }
 
 export async function getLogsForTask(taskId: string): Promise<LogDoc[]> {

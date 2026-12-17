@@ -6,7 +6,7 @@
   import { requestPermission, permissionState } from '../../notifications';
   import CalendarPicker from '../CalendarPicker.svelte';
   import CustomSelect from '../CustomSelect.svelte';
-  import { getDefaultReminderTime, isTauri } from '../../../config';
+  import { getDefaultReminderTime, getNotificationsEnabled, isTauri } from '../../../config';
   import { fmtTime, advanceDate, fmtDay, dayOf } from '../../utils';
 
   interface Props {
@@ -114,7 +114,9 @@
                       </label>
                     </div>
                   </label>
-                  {#if reminder_at && $permissionState !== 'granted'}
+                  {#if reminder_at && !getNotificationsEnabled()}
+                    <div class="reminder-hint">Reminders are off in Settings → Notifications, so this one won't pop up.</div>
+                  {:else if reminder_at && $permissionState !== 'granted'}
                     <div class="reminder-hint">
                       {#if $permissionState === 'unsupported'}
                         Notifications aren't supported in this browser.

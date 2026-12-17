@@ -105,7 +105,7 @@
     const project = get(activeProject);
     if (!canPrint || lock.locked || printing || !project) return;
     const tasks = view.currentView === 'list' ? listShown
-      : filterTasks(get(projectTasks), kbSearch, kbFilterCol, kbFilterPrio, kbFilterTag, kbCustomFieldFilters)
+      : filterTasks(get(projectTasks), kbSearch, kbFilterCol, kbFilterPrio, kbFilterTag, kbCustomFieldFilters, project.columns)
         .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || a.position - b.position);
     if (!printGroups(project, tasks).length) { showError('There are no open tasks to print.'); return; }
     printing = { project, spaceName: activeSpace?.name ?? '', tasks };

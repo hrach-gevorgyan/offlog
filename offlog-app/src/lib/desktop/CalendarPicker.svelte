@@ -7,6 +7,7 @@
   import TimePicker from './TimePicker.svelte';
   import { fmtTime, fmtDay, localDateStr } from '../utils';
   import { getWeekStartsMonday, getDefaultReminderTime } from '../../config';
+  import { today } from '../today';
 
   // Themed calendar/date picker replacing the native OS one (desktop; the
   // phone picks on phone/Month.svelte). Two value formats, chosen by `withTime`:
@@ -166,8 +167,10 @@
 
   function clear() { onchange?.(''); close(); }
 
-  // Shortcuts that land on the same day keep only the first.
-  const SHORTCUTS = ((): { label: string; date: Date }[] => {
+  // Shortcuts that land on the same day keep only the first. Rebuilt at
+  // midnight: a picker left open overnight must not offer yesterday as Today.
+  let dayShortcuts = $derived.by((): { label: string; date: Date }[] => {
+    void $today;
     const dow = new Date().getDay();
     const all = [
       { label: 'Today', date: fromToday(0) },
@@ -176,7 +179,7 @@
       { label: 'In a week', date: fromToday(7) },
     ];
     return all.filter((s, i) => all.findIndex(o => isSameDay(o.date, s.date)) === i);
-  })();
+  });
 
   function onDocClick(e: MouseEvent) {
     if (open && wrapEl && !wrapEl.contains(e.target as Node)) close();
@@ -219,7 +222,7 @@
     <div class={inline ? 'cal-inline' : 'cal-popover glass pop'} bind:this={popoverEl} role={inline ? 'group' : 'dialog'} aria-label="Choose a date" style={inline ? '' : popoverStyle} in:fly={popIn} out:fly={popOut}>
       {#if shortcuts}
       <div class="cal-chips" role="group" aria-label="Shortcuts">
-        {#each SHORTCUTS as s (s.label)}
+        {#each dayShortcuts as s (s.label)}
           <button type="button" class="cal-chip" class:on={!!selected && isSameDay(s.date, selected)} aria-pressed={!!selected && isSameDay(s.date, selected)} onclick={() => pick(s.date)}>{s.label}</button>
         {/each}
       </div>

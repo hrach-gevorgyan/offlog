@@ -29,7 +29,7 @@ import db, {
 } from '../src/lib/db';
 import { ATTACHMENT_MAX_BYTES } from '../src/lib/attachments';
 import { COMPLETION_FIELDS, completionSnapshot } from '../src/lib/completion';
-import { moveTaskToProject, SEED_IDS, updateProject, mergeColumns, duplicateTask, archiveColumnTasks, clearReminderIfUnchanged, getAllActiveTasksWithReminders, getCustomFieldUsageCount, getTaskIdsWithRelatedLinks, ensureFreshTagColor } from '../src/lib/db';
+import { addTaskTag, removeTaskTag, moveTaskToProject, SEED_IDS, updateProject, mergeColumns, duplicateTask, archiveColumnTasks, clearReminderIfUnchanged, getAllActiveTasksWithReminders, getCustomFieldUsageCount, getTaskIdsWithRelatedLinks, ensureFreshTagColor } from '../src/lib/db';
 import { resolveTagColor, TAG_PALETTE } from '../src/lib/tagColors';
 import { findDuplicateChecklistItems, wordSet, wordSetSimilarity, localDateStr } from '../src/lib/utils';
 import type { SpaceDoc } from '../src/lib/types';
@@ -334,6 +334,37 @@ describe('project + task CRUD', () => {
     expect(copy.space_id).toBe('space:unsorted');
   });
 
+  // A bulk tag wrote the whole list read before, erasing a tag that arrived
+  // from another device meanwhile.
+  it('adding or removing one tag keeps tags that arrived meanwhile', async () => {
+    await seedSpace();
+    const p = await createProject('space:unsorted', 'Tags');
+    const t = await createTask(p._id, 'space:unsorted', p.columns[0].id, 'Tagged');
+    await updateTask(t._id!, { tags: ['phone'] });
+    await addTaskTag(t._id!, 'home');
+    await addTaskTag(t._id!, 'home');
+    expect((await getTaskById(t._id!))!.tags).toEqual(['phone', 'home']);
+    await removeTaskTag(t._id!, 'home');
+    expect((await getTaskById(t._id!))!.tags).toEqual(['phone']);
+  });
+
+  // Finished three days late at 23:00: the next turn is due yesterday, and a
+  // 09:00 reminder for it would ring at once on the PC and never on the phone.
+  it('a late repeat whose next reminder time is already past gets no reminder', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 10, 23, 0));
+    try {
+      await seedSpace();
+      const p = await createProject('space:unsorted', 'Daily');
+      const t = await createTask(p._id, 'space:unsorted', p.columns[0].id, 'Water plants');
+      await updateTask(t._id!, { due_date: '2026-10-07', recurrence: 'daily', remindOnDue: true, reminder_at: null });
+      await updateTask(t._id!, { column_id: p.columns.at(-1)!.id });
+      const next = (await getTaskById(t._id!))!;
+      expect(next.due_date).toBe('2026-10-08');
+      expect(next.reminder_at).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('updateTask persists a checklist array', async () => {
     await seedSpace();
     const project = await createProject('space:unsorted', 'Checklist Project');
@@ -513,6 +544,46 @@ describe('undo / Deleted (trash)', () => {
     const removed = await emptyTrash();
     expect(removed).toBe(5);
     expect(await getAllDeletedTasks()).toHaveLength(0);
+  });
+
+  it('emptyTrash leaves live and archived tasks alone', async () => {
+    await seedSpace();
+    const project = await createProject('space:unsorted', 'Test Project');
+    const colId = project.columns[0].id;
+    const live = await createTask(project._id, 'space:unsorted', colId, 'Live');
+    const shelved = await createTask(project._id, 'space:unsorted', colId, 'Archived');
+    await archiveTask(shelved._id!);
+    const binned = await createTask(project._id, 'space:unsorted', colId, 'Binned');
+    await deleteTask(binned._id!);
+    expect(await emptyTrash()).toBe(1);
+    await expect(db.get(binned._id!)).rejects.toThrow();
+    expect((await db.get(live._id!))._id).toBe(live._id);
+    expect((await db.get<{ archived?: boolean }>(shelved._id!)).archived).toBe(true);
+  });
+});
+
+describe('new tasks and the Board', () => {
+  it('a new task goes to the end of its status', async () => {
+    await seedSpace();
+    const project = await createProject('space:unsorted', 'Order');
+    const colId = project.columns[0].id;
+    const a = await createTask(project._id, 'space:unsorted', colId, 'A');
+    const b = await createTask(project._id, 'space:unsorted', colId, 'B');
+    const c = await createTask(project._id, 'space:unsorted', colId, 'C');
+    expect(a.position).toBeLessThan(b.position);
+    expect(b.position).toBeLessThan(c.position);
+    const shown = (await getTasksForProject(project._id)).sort((x, y) => x.position - y.position);
+    expect(shown.map(t => t.title)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('archived tasks stay off the Board', async () => {
+    await seedSpace();
+    const project = await createProject('space:unsorted', 'Shelf');
+    const colId = project.columns[0].id;
+    const keep = await createTask(project._id, 'space:unsorted', colId, 'Keep');
+    const shelved = await createTask(project._id, 'space:unsorted', colId, 'Shelved');
+    await archiveTask(shelved._id!);
+    expect((await getTasksForProject(project._id)).map(t => t._id)).toEqual([keep._id]);
   });
 });
 
@@ -1167,6 +1238,28 @@ describe('checkIntegrity / repairDatabase', () => {
     expect(fixed).toBeGreaterThan(0);
     const fixedDoc = await db.get<any>('task:orphan');
     expect(fixedDoc.project_id).toBe(fallback._id);
+  });
+
+  // A last status of "offline" stuck after sync was turned off, and repair
+  // then skipped every fix that waits for a sync.
+  it('with sync off, repair fixes what would wait for a sync', async () => {
+    const { setSyncEnabled } = await import('../src/config');
+    const { syncState } = await import('../src/lib/db');
+    await seedSpace();
+    await createProject('space:unsorted', 'Fallback');
+    await db.put({
+      _id: 'task:orphan-off', type: 'task', project_id: 'project:gone', space_id: 'space:unsorted',
+      column_id: 'col:x', title: 'Orphan', body: '', priority: 1, due_date: null, reminder_at: null,
+      tags: [], position: 0, deleted: false, created_at: '', updated_at: '', source: 'pc',
+    });
+    setSyncEnabled(false);
+    const was = syncState.status;
+    syncState.status = 'offline';
+    try {
+      const { fixed, skipped } = await repairDatabase();
+      expect(skipped).toBe(0);
+      expect(fixed).toBeGreaterThan(0);
+    } finally { syncState.status = was; }
   });
 
   it('Select options are stored once each, on add and on edit', async () => {
@@ -2093,6 +2186,15 @@ describe('bootstrap (seedIfEmpty smoke test)', () => {
 
     const projects = await getProjects('space:unsorted');
     expect(projects.map(p => p.name)).toContain('Draft');
+  });
+
+  // A first sync cut short left the server's Draft here but no spaces: the
+  // next start failed with "Document update conflict".
+  it('a start after a cut-short first sync keeps what arrived and makes the rest', async () => {
+    await db.put({ _id: 'project:draft', type: 'project', space_id: 'space:unsorted', name: 'From the PC', position: 0, columns: [{ id: 'col:a', name: 'A' }], default_view: 'kanban', updated_at: '', source: 'pc' });
+    await seedIfEmpty();
+    expect((await getSpaces()).map(s => s.name).sort()).toEqual(['Personal', 'Unsorted', 'Work']);
+    expect((await getProjects('space:unsorted')).find(p => p._id === 'project:draft')?.name).toBe('From the PC');
   });
 
   it('does nothing to an already-seeded database', async () => {
@@ -3196,6 +3298,14 @@ describe('getDeviceLastSeen() merges a device that upgraded from legacy source-s
     expect(result.filter(d => d.device === 'PC')).toHaveLength(1);
     // Newest write wins.
     expect(result.find(d => d.device === 'PC')?.lastSeen).toBe('2026-08-28T00:00:00.000Z');
+  });
+
+  // Two phones of one model merged into one row.
+  it('keeps two devices with the same name but their own ids as two rows', async () => {
+    await putLog('log:1', '2026-08-28T00:00:00.000Z', 'Pixel 8', 'device-uuid-1');
+    await putLog('log:2', '2026-08-28T01:00:00.000Z', 'Pixel 8', 'device-uuid-2');
+    const result = await getDeviceLastSeen();
+    expect(result.filter(d => d.device === 'Pixel 8').map(d => d.id).sort()).toEqual(['device-uuid-1', 'device-uuid-2']);
   });
 
   it('keeps two genuinely different devices as two rows', async () => {

@@ -3,7 +3,7 @@
   // delete them all. Mount behind a {#key} bumped per open (Sheet rule).
   import { onMount, untrack } from 'svelte';
   import type { ProjectDoc, TaskDoc } from '../../types';
-  import { updateTask, getAllTags, archiveTask, unarchiveTask, undoDelete } from '../../db';
+  import { updateTask, getAllTags, archiveTask, unarchiveTask, undoDelete, addTaskTag, removeTaskTag } from '../../db';
   import { reloadTasks, showError } from '../../store';
   import { PRIORITY_LABEL } from '../../constants';
   import { showToast } from '../nav';
@@ -37,8 +37,16 @@
   const noun = `${n} ${n === 1 ? 'task' : 'tasks'}`;
   const title = untrack(() => kind === 'status' ? `Move ${n} to` : kind === 'prio' ? `Priority for ${n}` : kind === 'tag' ? `Add a tag to ${n}` : noun);
 
+  // Every selected task gone meanwhile (another device): "Updated 0 tasks"
+  // with an Undo would be false.
+  function allGone(): boolean {
+    if (tasks.length) return false;
+    sheet?.close();
+    showError('Could not update these tasks: they were removed on another device.');
+    return true;
+  }
   async function apply(changes: (t: TaskDoc) => Partial<TaskDoc> | null, undo: (t: TaskDoc) => Partial<TaskDoc>, clear: boolean) {
-    if (busy) return;
+    if (busy || allGone()) return;
     busy = true;
     const done: [string, Partial<TaskDoc>][] = [];
     try {
@@ -64,7 +72,7 @@
   // One Undo for the whole batch. Deletes go through updateTask, not
   // deleteTask: that one offers its own Undo per task.
   async function whole(each: (id: string) => Promise<unknown>, back: (id: string) => Promise<unknown>, verb: string, fail: string) {
-    if (busy) return;
+    if (busy || allGone()) return;
     busy = true;
     const done: string[] = [];
     try {
@@ -93,10 +101,35 @@
   const toStatus = (id: string) => apply(() => ({ column_id: id }), moveSnapshot, true);
   const toPrio = (p: 1 | 2 | 3) => apply(() => ({ priority: p }), t => ({ priority: t.priority }), true);
   // Free text, normalised the way the desktop's bulk tag field does.
-  function addTag(raw: string) {
+  // The one tag is added to each task as stored, and Undo takes away just that
+  // tag: a tag another device added meanwhile stays.
+  async function addTag(raw: string) {
     const tag = raw.trim().toLowerCase().replace(/\s+/g, '-');
-    if (!tag) return;
-    apply(t => (t.tags.includes(tag) ? null : { tags: [...t.tags, tag] }), t => ({ tags: t.tags }), false);
+    if (!tag || busy || allGone()) return;
+    busy = true;
+    const done: string[] = [];
+    const undo = async () => {
+      try { for (const id of done) await removeTaskTag(id, tag); await reloadTasks(); }
+      catch { showError('Could not undo. Please try again.'); }
+    };
+    const said = () => `Updated ${done.length} ${done.length === 1 ? 'task' : 'tasks'}`;
+    try {
+      for (const t of tasks) {
+        if (t.tags.includes(tag)) continue;
+        await addTaskTag(t._id, tag);
+        done.push(t._id);
+      }
+      await reloadTasks();
+    } catch {
+      showError('Could not update some tasks. Please try again.');
+      await reloadTasks().catch(() => {});
+      sheet?.close();
+      if (done.length) showToast(said(), undo);
+      return;
+    }
+    ondone?.({ clear: false });
+    sheet?.close();
+    showToast(said(), undo);
   }
 </script>
 

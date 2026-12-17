@@ -162,6 +162,9 @@
   // ── Statuses ───────────────────────────────────────────────────────────────
   let editingColId = $state<string | null>(null);
   let editingColName = $state('');
+  // The name the box opened with: closing it untouched must not write that
+  // back over a rename another device made meanwhile.
+  let editingColFrom = '';
   let newColName = $state('');
   let addingCol = $state(false);
   let addColBefore = $state<string | null>(null);
@@ -187,7 +190,7 @@
   async function saveColRename(colId: string) {
     if (editingColId !== colId) return; // Escape: the blur that follows must not save
     const name = editingColName.trim();
-    if (name && name !== project.columns.find(c => c.id === colId)?.name) {
+    if (name && name !== editingColFrom && name !== project.columns.find(c => c.id === colId)?.name) {
       try {
         applyProject(await renameColumn(project._id, colId, name));
       } catch {
@@ -233,6 +236,9 @@
       const promoted = project.columns.at(-2)!;
       const affected = heldBy(promoted.id);
       msg += ` "${promoted.name}" then becomes the last status, so its ${affected} task${affected === 1 ? '' : 's'} will count as done.`;
+    } else if (project.columns.length === 2 && held) {
+      // One status left is the last one too: what moves there is done.
+      msg += ` It is then the only status, so ${held === 1 ? 'it' : 'they'} will count as done.`;
     }
     if (!(await confirmAction(msg, { danger: true, confirmLabel: 'Remove' }))) return;
     try {
@@ -271,7 +277,7 @@
   let tagColorOverrides = $state.raw<Record<string, string>>({});
   onMount(() => loadIndicator(getTagColorOverrides, o => tagColorOverrides = o));
 
-  let visibleTasks = $derived(filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters));
+  let visibleTasks = $derived(filterTasks(tasks, search, filterCol, filterPrio, filterTag, customFieldFilters, project.columns));
   let tasksByCol = $derived(Object.fromEntries(
     project.columns.map(col => [
       col.id,
@@ -323,7 +329,7 @@
           count={tasksByCol[col.id]?.length ?? 0}
           editing={editingColId === col.id}
           bind:editName={editingColName}
-          onrename={() => { editingColId = col.id; editingColName = col.name; }}
+          onrename={() => { editingColId = col.id; editingColName = editingColFrom = col.name; }}
           onsave={() => saveColRename(col.id)}
           oncancel={() => editingColId = null}
           onmove={colIdx === 0 && project.columns.length === 1 ? undefined : {

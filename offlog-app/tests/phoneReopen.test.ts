@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { waitFor } from '@testing-library/svelte';
-import { actions, phoneSized, push, stack, switchTab, tab } from '../src/lib/phone/nav';
-import { keepOpen, reopen, takeRestoredText, watchTyped } from '../src/lib/phone/reopen';
+import { actions, phoneSized, push, stack, switchTab, tab, takeQueuedAdd } from '../src/lib/phone/nav';
+import { keepForPhoneLayout, keepOpen, reopen, takeRestoredDraft, watchTyped, type QuickDraft } from '../src/lib/phone/reopen';
 
 const quickAdd = vi.fn();
 const screens = () => get(stack).map(s => [s.k, 'id' in s ? s.id : 'page' in s ? s.page : ''].join(' ').trim());
@@ -12,14 +12,15 @@ describe('brought back after Android closed the app', () => {
   it('puts back the tab, the screens over it and what was being added', async () => {
     switchTab('agenda');
     push({ k: 'project', id: 'project:a' }); push({ k: 'task', id: 'task:b' });
-    const done = watchTyped(() => 'Buy pai');
+    const draft: QuickDraft = { text: 'Buy pai', body: 'oat', pickedDue: null, pickedPriority: 3, pickedReminder: '2030-01-01T09:00:00.000Z', addedTags: ['shop'], removedTags: [], from: { projectId: 'project:a', columnId: 'col:2', dueDate: null } };
+    const done = watchTyped(() => draft);
     keepOpen(); done();
     switchTab('home'); await new Promise(r => setTimeout(r, 20));
     reopen();
     expect(get(tab)).toBe('agenda');
     expect(screens()).toEqual(['agenda', 'project project:a', 'task task:b']);
     expect(quickAdd).toHaveBeenCalledTimes(1);
-    expect([takeRestoredText(), takeRestoredText()]).toEqual(['Buy pai', '']);
+    expect([takeRestoredDraft(), takeRestoredDraft()]).toEqual([draft, null]);
     history.back(); // each has its own step back
     await waitFor(() => expect(screens()).toEqual(['agenda', 'project project:a']));
   });
@@ -34,6 +35,19 @@ describe('brought back after Android closed the app', () => {
     expect(screens()).toEqual(['home']);
     expect(quickAdd).not.toHaveBeenCalled();
   });
+});
+
+it('a draft kept before an update, as plain text, still comes back', () => {
+  localStorage.setItem('offlog_phone_open', JSON.stringify({ tab: 'home', screens: [], adding: 'Buy pai' }));
+  reopen();
+  expect(quickAdd).toHaveBeenCalledTimes(1);
+  expect(takeRestoredDraft()).toEqual({ text: 'Buy pai' });
+});
+
+it('a draft kept for the next phone layout queues Quick add for it', () => {
+  keepForPhoneLayout({ text: 'Stretch' });
+  expect(takeQueuedAdd()).toEqual({ due: null, shared: null });
+  expect(takeRestoredDraft()).toEqual({ text: 'Stretch' });
 });
 
 it('a phone stays a phone and a tablet a tablet, whichever way it is turned', () => {

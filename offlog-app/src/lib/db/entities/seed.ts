@@ -137,18 +137,22 @@ export async function seedIfEmpty() {
     { key: 'work',     name: 'Work',     color: '#3B82F6' },
   ];
   const revs: Record<string, string> = {};
+  // A first sync cut short can leave some of these already here (the server's
+  // copy): those are kept as they are, and only what is missing is made.
+  const make = async (doc: SpaceDoc | ProjectDoc) => {
+    try { const r = await db.put(doc); revs[r.id] = r.rev; }
+    catch (e) { if ((e as { status?: number }).status !== 409) throw e; }
+  };
   for (let i = 0; i < SPACES.length; i++) {
     const { key, name, color } = SPACES[i];
-    const r = await db.put<SpaceDoc>({ _id: `space:${key}`, type: 'space', name, color, position: i, updated_at: now(), source: currentSource() });
-    revs[r.id] = r.rev;
+    await make({ _id: `space:${key}`, type: 'space', name, color, position: i, updated_at: now(), source: currentSource() });
   }
   // One starter project
-  const r = await db.put({
+  await make({
     _id: 'project:draft', type: 'project', space_id: 'space:unsorted',
     name: 'Draft', position: 0, columns: DEFAULT_COLS,
     default_view: 'kanban', updated_at: now(), source: currentSource(),
   });
-  revs[r.id] = r.rev;
   await setSeedMarker(revs);
   localStorage.setItem(SEEDED_KEY, '1');
 }

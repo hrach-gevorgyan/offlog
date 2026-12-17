@@ -18,5 +18,9 @@ export async function shareViaCache(filename: string, data: string, utf8: boolea
     // No `encoding` means base64 data is written as bytes rather than text.
     ...(utf8 ? { encoding: Encoding.UTF8 } : {}),
   });
-  await Share.share({ title: filename, url: written.uri });
+  // Backing out of the share sheet rejects with this text; the person chose
+  // not to share, which is not a failure.
+  await Share.share({ title: filename, url: written.uri }).catch((e: unknown) => {
+    if ((e instanceof Error ? e.message : String(e)) !== 'Share canceled') throw e;
+  });
 }

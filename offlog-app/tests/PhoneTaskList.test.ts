@@ -102,6 +102,8 @@ describe('phone task lists', () => {
   });
 
   it('Late: a reminder that follows the due date moves with it; a failure surfaces an error', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 2, 6, 0));
     getAllTasksDue.mockResolvedValue([task('task:Old', day(-3), { remindOnDue: true } as Partial<TaskDoc>)]);
     const { findByText, getByRole } = render(TaskListScreen, { kind: 'late' });
     await findByText('Old');
@@ -111,6 +113,20 @@ describe('phone task lists', () => {
     updateTask.mockRejectedValueOnce(new Error('x'));
     await pickAll(getByRole, 'Move all to today');
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not move every task. Please try again.'));
+    vi.useRealTimers();
+  });
+
+  // At 15:00 a 09:00 reminder for today was set anyway: the PC rang it at once
+  // and the phone never.
+  it('Late: a reminder time already past today moves as no reminder', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 2, 23, 0));
+    getAllTasksDue.mockResolvedValue([task('task:Old', day(-3), { remindOnDue: true } as Partial<TaskDoc>)]);
+    const { findByText, getByRole } = render(TaskListScreen, { kind: 'late' });
+    await findByText('Old');
+    await pickAll(getByRole, 'Move all to today');
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:Old', { due_date: day(0), reminder_at: null }));
+    vi.useRealTimers();
   });
 
   it('Late: a move that fails part-way offers Undo for the moved ones; a failed Undo surfaces an error', async () => {

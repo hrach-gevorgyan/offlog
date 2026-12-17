@@ -175,6 +175,20 @@ describe('phone Agenda', () => {
     expect(await findByText('Fresh')).toBeTruthy();
   });
 
+  // Month opened yesterday with today picked came back with yesterday picked,
+  // so a task added from it was dated yesterday.
+  it('Month: today picked on an earlier day comes back as today', async () => {
+    const first = render(AgendaScreen);
+    await first.findByText('Next');
+    await fireEvent.click(first.getByText('Month'));
+    expect(get(agendaDay)).toBe(day(0));
+    first.unmount();
+    vi.setSystemTime(new Date(2026, 9, 16, 9, 0));
+    const next = render(AgendaScreen);
+    await waitFor(() => expect(get(agendaDay)).toBe('2026-10-16'));
+    vi.setSystemTime(new Date(2026, 9, 15, 12, 0));
+  });
+
   it('Month: remembers the mode, Monday-first grid, today selected, picks a day, adds on that day', async () => {
     const add = vi.spyOn(actions, 'quickAdd').mockImplementation(() => {});
     const { getByText, getByLabelText, container, findByText } = render(AgendaScreen);

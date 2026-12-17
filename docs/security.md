@@ -111,7 +111,7 @@ side fails loudly instead of breaking pairing.
 | Where | How it's stored |
 |---|---|
 | **Windows app** | Encrypted with **DPAPI**, tied to your Windows user account; unreadable if copied to another PC or account. No prompt. |
-| **Android app** | AES-GCM under a non-exportable **Android Keystore** key, through the `@capgo/capacitor-native-biometric` plugin, with a fresh random IV on every save. The key works only while the phone is unlocked, except on Android 12–14, where the plugin skips that setting because of platform bugs. No fingerprint prompt at sync time. Entries saved before 7.5 used a fixed IV that exposed part of the password to someone able to read the app's private storage; the app re-saves them in the new form the first time it reads them. |
+| **Android app** | AES-GCM under a non-exportable **Android Keystore** key, through the `@capgo/capacitor-native-biometric` plugin, with a fresh random IV on every save. The key works only while the phone is unlocked, except on Android 8, which lacks the setting, and on Android 12–14, where the plugin skips it because of platform bugs. No fingerprint prompt at sync time. Entries saved before 7.5 used a fixed IV that exposed part of the password to someone able to read the app's private storage; the app re-saves them in the new form the first time it reads them. |
 | **PC's built-in sync server** | **Plain text.** Its admin password and the sync key sit in `sync-host.json` in the app's data folder; anything running as your Windows user can read it. DPAPI protects the copy the app *connects with*, not this file. |
 | **Plain web browser** | `localStorage`, unencrypted. A development surface, out of scope (section 13). Encrypting it ourselves would be theater: code that can read the value can read the key beside it. |
 
@@ -280,9 +280,10 @@ Widgets and shortcuts open the Android app with links like
 is treated as untrusted:
 
 - It's parsed in a try/catch; a malformed link does nothing.
-- Outside links reach only **five** destinations: `quickadd`, `agenda`,
-  `focus`, `dashboard`, `project`, `today`, `overdue`, `task`, and `share`,
-  which only the app itself can send. The app compares the destination
+- Outside links reach only **ten** destinations: `quickadd`, `agenda`,
+  `focus`, `dashboard`, `project`, `today`, `overdue`, `task`, `share` and
+  `restore` (the last two are what the app itself sends; `restore` only
+  reopens the screens the phone app last had open). The app compares the destination
   against a fixed list; nothing is looked up or run from the incoming
   text.
 - A **project id** is checked against your actual projects before use.
@@ -509,9 +510,10 @@ reasoning), so you can judge whether Offlog fits your situation.
 - **Offlog has never had a third-party security audit.** It's a one-person
   project; the measures above are real and deliberate but not
   independently reviewed.
-- **One dependency advisory is accepted**: a flaw in a Linux graphics
-  library, listed only because the build tool considers every platform it
-  *could* target. It is not compiled into the Windows app (details in
+- **Three dependency warnings are accepted**: unmaintained Linux D-Bus
+  crates, listed only because the build tool considers every platform it
+  *could* target. None is compiled into the Windows app, and no known
+  vulnerability is open (details in
   [SECURITY.md](../SECURITY.md#dependency-advisories)).
 
 ---

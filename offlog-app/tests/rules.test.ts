@@ -290,13 +290,25 @@ describe('CLAUDE.md rules', () => {
       // `tasks` is only ever set from null to a list.
       'lib/phone/TaskMenu.svelte {#if project && tasks',
     ]);
+    // A {#key} renews the instance on every open only if its value folds in a
+    // per-open counter (CLAUDE.md: `detailTask._id + ':' + detailOpenSession`);
+    // keyed on an id alone, a fast close-reopen of the same task revives the
+    // outroing instance. Other {#key} values are neither keyed nor conditional.
+    const PER_OPEN = /session/i;
+    const NAMED_PER_OPEN = new Set([
+      // A new value for every screen pushed, so a reopened screen is a new instance.
+      'lib/phone/PhoneApp.svelte {#key key',
+      // The phone's first-run page opens once per install and never again.
+      "App.svelte {#key 'welcome'",
+    ]);
     const placement = (file: string, markup: string, index: number) => {
       const open: string[] = [], kinds: string[] = [];
       for (const m of markup.slice(0, index).matchAll(/\{([#/])(key|each|if|await|snippet)\b/g)) {
         if (m[1] === '/') { const at = kinds.lastIndexOf(m[2]); kinds.length = open.length = Math.max(at, 0); continue; }
         const block = markup.slice(m.index!, closeBrace(markup, m.index!));
         kinds.push(m[2]);
-        open.push(m[2] === 'key' || (m[2] === 'each' && /\sas\s[\s\S]*\([\s\S]*\)\s*$/.test(block)) ? 'keyed'
+        open.push(m[2] === 'key' ? (PER_OPEN.test(block) || NAMED_PER_OPEN.has(`${rel(file)} ${block}`) ? 'keyed' : 'neutral')
+          : (m[2] === 'each' && /\sas\s[\s\S]*\([\s\S]*\)\s*$/.test(block)) ? 'keyed'
           : m[2] === 'snippet' || ONE_SHOT.has(`${rel(file)} ${block}`) ? 'always' : 'conditional');
       }
       return open.includes('keyed') ? 'keyed' : open.includes('conditional') ? 'conditional' : 'always';
@@ -327,12 +339,25 @@ describe('CLAUDE.md rules', () => {
 
 describe('controls that appear on hover', () => {
   it('have a way to show on touch, which cannot hover', () => {
-    // Hidden at rest, shown by :hover, and no (hover: none) rule in the file.
-    const offenders = files(path.join(src, 'lib')).filter(f => f.endsWith('.svelte')).filter(f => {
-      const css = read(f).split('<style>')[1] ?? '';
-      const hidden = [...css.matchAll(/([^{}]+)\{[^{}]*\bopacity: 0;/g)].flatMap(m => [...m[1].matchAll(/\.([a-z][\w-]+)(?=[^.\s]*\s*$)/gm)].map(c => c[1]));
-      return hidden.some(c => new RegExp(`:hover[^{},]*\\.${c}\\b[^{}]*\\{[^{}]*opacity: (1|\\.\\d)`).test(css)) && !/@media \(hover: none\)/.test(css);
+    // Hidden at rest and shown by :hover (or by focus, where the hover that
+    // reveals it lives in a parent): a later (hover: none) block must give
+    // that same class a visible opacity. Its mere presence proves nothing, and
+    // at equal specificity only a rule after the opacity: 0 one wins.
+    const offenders = files(path.join(src, 'lib')).filter(f => f.endsWith('.svelte')).flatMap(f => {
+      const css = (read(f).split('<style>')[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
+      // The class each selector in the list ends on; a ::before or ::after is
+      // decoration, not a control.
+      const hides = [...css.matchAll(/([^{}]+)\{[^{}]*\bopacity: 0;/g)].flatMap(m => m[1].split(',').filter(sel => !sel.includes('::')).flatMap(sel => {
+        const c = [...sel.matchAll(/\.([a-z][\w-]+)/g)].at(-1)?.[1];
+        return c ? [{ c, at: m.index! }] : [];
+      }));
+      const touch = [...css.matchAll(/@media \(hover: none\) \{/g)].map(m => ({ at: m.index!, body: css.slice(m.index!, closeBrace(css, m.index! + m[0].length - 1)) }));
+      return [...new Set(hides.map(h => h.c))]
+        .filter(c => new RegExp(`(:(hover|focus-visible)[^{},]*\\.${c}\\b|\\.${c}\\b[\\w:-]*:(hover|focus-visible))[^{}]*\\{[^{}]*opacity: (1|\\.\\d)`).test(css))
+        .filter(c => !touch.some(t => t.at > Math.max(...hides.filter(h => h.c === c).map(h => h.at))
+          && new RegExp(`\\.${c}\\b[^{}]*\\{[^{}]*opacity: (1|\\.\\d)`).test(t.body)))
+        .map(c => `${rel(f)} .${c}`);
     });
-    expect(offenders.map(rel)).toEqual([]);
+    expect(offenders).toEqual([]);
   });
 });

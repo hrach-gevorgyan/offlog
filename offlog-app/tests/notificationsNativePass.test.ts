@@ -9,6 +9,8 @@ const ln = vi.hoisted(() => ({
   display: 'granted',
   createChannel: vi.fn(), registerActionTypes: vi.fn(), getPending: vi.fn(),
   cancel: vi.fn(), schedule: vi.fn(), checkPermissions: vi.fn(),
+  delivered: [] as { id: number; title: string; body: string }[],
+  removeDelivered: vi.fn(),
 }));
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
@@ -19,6 +21,8 @@ vi.mock('@capacitor/local-notifications', () => ({
     cancel: (...a: unknown[]) => ln.cancel(...a),
     schedule: (...a: unknown[]) => ln.schedule(...a),
     checkPermissions: () => ln.checkPermissions(),
+    getDeliveredNotifications: async () => ({ notifications: ln.delivered }),
+    removeDeliveredNotifications: (...a: unknown[]) => ln.removeDelivered(...a),
     addListener: () => {},
   },
 }));
@@ -54,6 +58,8 @@ beforeEach(() => {
     return { notifications: [] };
   });
   ln.checkPermissions.mockReset().mockImplementation(async () => ({ display: ln.display }));
+  ln.delivered = [];
+  ln.removeDelivered.mockReset().mockResolvedValue(undefined);
   tasks.list = [
     { _id: 'task:a', title: 'A', reminder_at: soon(2) },
     { _id: 'task:b', title: 'B', reminder_at: soon(3) },
@@ -97,6 +103,25 @@ describe('Android reminder pass', () => {
     expect(ln.cancel).not.toHaveBeenCalled();
     expect(ln.schedule).not.toHaveBeenCalled();
     expect(ln.checkPermissions).not.toHaveBeenCalled();
+  });
+
+  // A rung reminder of a task finished since stayed listed and in the shade,
+  // and every later pass re-armed every alarm because of it.
+  it('a rung reminder of a finished task leaves the shade once, then passes are quiet', async () => {
+    const n = await load();
+    await n.rescheduleAll();
+    const rung = { id: 424242, extra: { at: Date.now() - 6 * 3600e3 } };
+    ln.pending.set(rung.id, rung);
+    ln.delivered = [{ id: rung.id, title: 'Old', body: '' }];
+    clearCalls();
+    await n.rescheduleAll();
+    expect(ln.removeDelivered).toHaveBeenCalledWith({ notifications: [{ id: rung.id, title: 'Old', body: '' }] });
+    expect(ln.pending.has(rung.id)).toBe(false);
+    expect(ln.schedule).not.toHaveBeenCalled();
+    clearCalls();
+    await n.rescheduleAll();
+    expect(ln.cancel).not.toHaveBeenCalled();
+    expect(ln.schedule).not.toHaveBeenCalled();
   });
 
   it('a changed reminder time re-arms, with the new time', async () => {

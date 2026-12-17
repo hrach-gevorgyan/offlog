@@ -86,7 +86,7 @@ vi.mock('../src/lib/discovery', () => ({
 vi.mock('../src/lib/notifications', () => ({
   checkExactAlarmPermission: vi.fn().mockResolvedValue(undefined),
   rescheduleAll: vi.fn(),
-  requestPermission: vi.fn(),
+  requestPermission: vi.fn().mockResolvedValue(undefined),
   permissionState: writable('default'),
 }));
 
@@ -736,6 +736,30 @@ describe('SettingsPanel home', () => {
     expect(status(container, 'Organize')).toBe('2 spaces · 1 project');
     expect(status(container, 'App lock')).toBe('On');
     expect(status(container, 'Appearance')).toBe('System · Monday · 24h');
+  });
+
+  // "On" showed while the browser or Windows blocked every reminder.
+  it('the Notifications tile says Blocked when the system blocks them', async () => {
+    const { permissionState } = await import('../src/lib/notifications');
+    (permissionState as unknown as { set: (v: string) => void }).set('denied');
+    const r = render(SettingsPanel);
+    expect(status(r.container, 'Notifications')).toBe('Blocked');
+    (permissionState as unknown as { set: (v: string) => void }).set('default');
+  });
+
+  // "Up to date" sat beside an orange count of conflicts, and before any sync.
+  it('the Sync tile names waiting conflicts, and says when nothing has synced yet', () => {
+    storedUrl = 'http://pc.local:5984/offlog';
+    const s = syncState as { conflictCount: number; lastSynced: string | null };
+    s.lastSynced = null;
+    const first = render(SettingsPanel);
+    expect(status(first.container, 'Sync')).toBe('Not synced yet');
+    first.unmount();
+    s.lastSynced = '2026-12-17T10:00:00.000Z';
+    s.conflictCount = 4;
+    const later = render(SettingsPanel);
+    expect(status(later.container, 'Sync')).toBe('4 conflicts to resolve');
+    s.lastSynced = null;
   });
 
   it('opens a topic with its own line, and Back and Escape return to the tiles', async () => {

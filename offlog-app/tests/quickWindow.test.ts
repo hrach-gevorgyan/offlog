@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 
 // Both ends of Quick Add's small window, joined by a fake event bus in place
 // of Tauri's: what each says to the other is the feature.
@@ -112,5 +113,69 @@ describe('the window', () => {
     expect(u.input().value).toBe('Half typed');
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(u.input().value).toBe(''));
+  });
+
+  it('a slow main window: the late answer still closes it, and a retry meanwhile adds the task once', async () => {
+    let finish: () => void = () => {};
+    createTask.mockImplementation(() => new Promise(r => { finish = () => r({ _id: 'task:1' }); }));
+    const u = await open();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await fireEvent.input(u.input(), { target: { value: 'Buy paint' } });
+      await fireEvent.keyDown(u.input(), { key: 'Enter' });
+      vi.advanceTimersByTime(8000);
+      await tick();
+      expect(u.getByText('Could not add the task. Please try again.')).toBeTruthy();
+      await fireEvent.keyDown(u.input(), { key: 'Enter' });
+      finish();
+      await vi.waitFor(() => expect(calls()).toContain('hide_quick_add'));
+      expect(createTask).toHaveBeenCalledTimes(1);
+      expect(bus.sent.filter(m => m[1] === 'quick-save').length).toBe(2);
+      await vi.waitFor(() => expect(u.input().value).toBe(''));
+      expect(u.queryByText('Could not add the task. Please try again.')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('an answer after the wait ran out, with no retry, still closes it', async () => {
+    let finish: () => void = () => {};
+    createTask.mockImplementation(() => new Promise(r => { finish = () => r({ _id: 'task:1' }); }));
+    const u = await open();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await fireEvent.input(u.input(), { target: { value: 'Buy paint' } });
+      await fireEvent.keyDown(u.input(), { key: 'Enter' });
+      vi.advanceTimersByTime(8000);
+      await tick();
+      finish();
+      await vi.waitFor(() => expect(calls()).toContain('hide_quick_add'));
+      await vi.waitFor(() => expect(u.input().value).toBe(''));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a changed task after no answer is a new request', async () => {
+    createTask.mockImplementation(() => new Promise(() => {}));
+    const u = await open();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await fireEvent.input(u.input(), { target: { value: 'Buy paint' } });
+      await fireEvent.keyDown(u.input(), { key: 'Enter' });
+      vi.advanceTimersByTime(8000);
+      await tick();
+      await fireEvent.input(u.input(), { target: { value: 'Buy brushes' } });
+      await fireEvent.keyDown(u.input(), { key: 'Enter' });
+      await vi.waitFor(() => expect(createTask).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps Ctrl+F, Ctrl+P and the main window\'s other shortcuts from the browser engine', async () => {
+    await open();
+    for (const key of ['f', 'p', 'k', 'n']) expect(await fireEvent.keyDown(window, { key, ctrlKey: true }), key).toBe(false);
+    expect(await fireEvent.keyDown(window, { key: 'f', ctrlKey: true, altKey: true })).toBe(true);
   });
 });

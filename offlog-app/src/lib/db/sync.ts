@@ -1,7 +1,7 @@
 // Sync (replication to a CouchDB-protocol remote) and conflict resolution.
 /// <reference types="pouchdb" />
 /// <reference types="pouchdb-find" />
-import { getSyncUrl, getSyncCredentials, isSyncEnabled, getSyncKey, getPairedHostUuid, PLAIN_SERVER_TO_RETIRE_KEY } from '../../config';
+import { getSyncUrl, getSyncCredentials, isSyncEnabled, getSyncKey, getPairedHostUuid, syncsWithOwnSidecar, PLAIN_SERVER_TO_RETIRE_KEY } from '../../config';
 import { importSyncKey } from '../syncCrypto';
 import { isLanUrl } from '../pairingQr';
 import { encryptedFetch, EncryptedSyncError } from './encryptedFetch';
@@ -99,8 +99,12 @@ let _syncHandler: PouchDB.Replication.Sync<{}> | null = null;
 // replication of its own, or the first is never cancelled and keeps running
 // beside the second, and a Pause in that gap would not hold.
 let _syncGen = 0;
+// A canceled replication may never report back, so a syncNow() waiting on it
+// is let go here; its caller ("Sync now") would otherwise stay on "Syncing…".
+let _letGo: (() => void) | null = null;
 function stopReplication(): number {
   if (_syncHandler) { _syncHandler.cancel(); _syncHandler = null; }
+  _letGo?.(); _letGo = null;
   return ++_syncGen;
 }
 
@@ -210,8 +214,19 @@ function scheduleConflictScan() {
 function markError(err?: SyncError) {
   // A genuine offline state takes priority over whatever sync error
   // surfaced — it's almost certainly just the network being down.
-  syncState.unreachable = isUnreachable(err) && isLanUrl(getSyncUrl());
-  if (!navigator.onLine) { syncState.status = 'offline'; syncState.error = null; notify(); return; }
+  // The PC's own sync server runs on this machine: being away from a network
+  // says nothing about it, so its silence is a fault, never "offline".
+  const own = syncsWithOwnSidecar();
+  syncState.unreachable = !own && isUnreachable(err) && isLanUrl(getSyncUrl());
+  if (own && isUnreachable(err)) {
+    syncState.status = 'error';
+    syncState.error = "Offlog's sync server on this PC isn't answering. It restarts by itself; if this stays, quit Offlog and open it again.";
+    syncState.retryCount += 1;
+    syncState.lastErrorAt = now();
+    notify();
+    return;
+  }
+  if (!navigator.onLine && !own) { syncState.status = 'offline'; syncState.error = null; notify(); return; }
   if (syncState.unreachable) { showUnreachable(); return; }
   syncState.status = 'error';
   syncState.error = describeSyncError(err);
@@ -237,6 +252,15 @@ export function setHostHere(here: typeof syncState.hostHere): void {
   if (!syncState.unreachable || syncState.hostHere === here) return;
   syncState.hostHere = here;
   showUnreachable();
+}
+
+/** Paired anew: what was said about the old pairing no longer holds. */
+export function forgetHostTrouble(): void {
+  syncState.unreachable = false;
+  syncState.hostHere = null;
+  syncState.error = null;
+  if (syncState.status === 'error' || syncState.status === 'offline') syncState.status = 'syncing';
+  notify();
 }
 
 /** Left the Wi-Fi: said at once, not when a hanging request gives up. */
@@ -438,6 +462,9 @@ export function attachSyncHandlers<H extends SyncEmitter>(handler: H, onSettle?:
   handler
     .on('change', (info) => {
       if (info?.direction === 'pull' && (info.change?.docs_written ?? 0) > 0) _pulledSinceScan = true;
+      // Data is moving: the computer answers, whatever a slow catch-up
+      // looked like before.
+      syncState.unreachable = false; syncState.hostHere = null;
       syncState.status = 'syncing'; notify();
     })
     .on('active', () => { syncState.status = 'syncing'; notify(); })
@@ -498,7 +525,9 @@ export async function syncNow(quiet = false): Promise<void> {
   // Overtaken: the newer start or pause owns the state from here.
   if (gen !== _syncGen) return;
   return new Promise((resolve, reject) => {
+    _letGo = resolve;
     _syncHandler = attachSyncHandlers(db.sync(remoteDb, LIVE), (err) => {
+      if (_letGo === resolve) _letGo = null;
       if (err) reject(err); else resolve();
     });
   });

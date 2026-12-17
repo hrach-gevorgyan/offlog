@@ -124,7 +124,7 @@ describe('a reminder that is due but has not rung', () => {
     expect(ln.schedule.mock.calls[0][0].notifications[0].schedule.at).toEqual(new Date(2026, 5, 11, 7));
   });
 
-  it('an alarm Android runs late with is neither cancelled nor armed twice; an old one is cancelled', async () => {
+  it('an alarm Android runs late with is neither cancelled nor armed twice; one rung long ago stays while its task waits', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: at(12) });
     tasks.list = [{ _id: 'task:a', title: 'A', reminder_at: at(12, 30).toISOString() }];
     const n = await load();
@@ -136,8 +136,11 @@ describe('a reminder that is due but has not rung', () => {
     await n.rescheduleAll();
     expect(ln.cancel).not.toHaveBeenCalled();
     expect(ln.schedule).not.toHaveBeenCalled();
+    // Cancelling a rung one keeps it listed while it is shown, so every pass
+    // re-armed every alarm; it goes when its task is done (notificationsNativePass).
     vi.setSystemTime(at(14));
     await n.rescheduleAll();
-    expect(ln.cancel).toHaveBeenCalledTimes(1);
+    expect(ln.cancel).not.toHaveBeenCalled();
+    expect(ln.schedule).not.toHaveBeenCalled();
   });
 });

@@ -23,6 +23,9 @@ you build yourself.
 - Escape closes every window, panel and menu.
 - On the Board, a task's menu has "Move to" for changing status without
   dragging.
+- Statuses reorder without dragging: on Windows, a status's pen button
+  shows Move left and Move right; on Android, its menu has Move up and
+  Move down.
 - A task's steps move up and down with Alt+↑/↓ on both apps.
 
 **Screen readers**
@@ -38,8 +41,6 @@ you build yourself.
 
 ## Known limitations
 
-- **Reordering statuses on Windows needs a mouse drag.** On Android, each
-  status's menu has Move up and Move down.
 - **Not yet tested end to end with a screen reader** (NVDA, Narrator or
   TalkBack). The labels are there, but real use may show gaps.
 

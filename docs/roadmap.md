@@ -24,7 +24,9 @@ stays empty until real use puts something there.
   look (git-ignored `brand kit/`, 2:1 for Play). Then in the Play Console:
   a closed test with 12 testers for 14 days (new personal accounts), Data
   safety ("no data collected", matching privacy.md), the content-rating
-  questionnaire, and trader status. The app itself passes Play policy as is.
+  questionnaire, trader status, and the local network access declaration
+  for `ACCESS_LOCAL_NETWORK` (pairing with the PC; required from 25
+  August 2027). The app itself passes Play policy as is.
 
 ## Ours to do
 

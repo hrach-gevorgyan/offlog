@@ -47,12 +47,12 @@
   let fieldValues = $derived(customFields
     .map(f => ({ f, values: [...new Set(tasks.map(t => t.custom_values?.[f.id]).filter(v => v !== undefined && v !== null && v !== '').map(String))].sort() }))
     .filter(x => x.values.length));
-  let n = $derived(applyFilter(tasks, draft).length);
+  let n = $derived(applyFilter(tasks, draft, project.columns).length);
   let chosen = $derived(activeCount(draft) > 0);
   let dirty = $derived(chosen || (!list && !!draft.search));
   // What each chip would show if picked, the rest of the draft kept; a chip
   // that would show nothing is dimmed but still tappable.
-  let count = $derived((patch: Partial<Filter>) => applyFilter(tasks, { ...draft, ...patch }).length);
+  let count = $derived((patch: Partial<Filter>) => applyFilter(tasks, { ...draft, ...patch }, project.columns).length);
   let fieldCount = $derived((id: string, v: string) => count({ fields: [...draft.fields.filter(f => f.fieldId !== id), { fieldId: id, value: v }] }));
 
   const pick = <K extends 'col' | 'tag'>(k: K, v: string) => { draft = { ...draft, [k]: draft[k] === v ? '' : v }; };

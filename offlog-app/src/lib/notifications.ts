@@ -447,12 +447,26 @@ async function scheduleNative(tasks: TaskDoc[]) {
     }));
   const plan = JSON.stringify([exact, toSchedule.map(n => [n.id, n.extra.at, n.extra.due, n.title, n.body])]);
   const wanted = new Set(toSchedule.map(n => n.id));
+  // A reminder that rang stays listed. For a task still waiting it stays in
+  // the shade untouched; for one finished, removed or changed since, it is
+  // taken out of the shade and the list, or every later pass would see an
+  // unknown entry and re-arm every alarm (battery).
+  const waiting = new Set(tasks.filter(t => t.reminder_at).map(t => numericId(t._id!)));
+  const over = pending.notifications.filter(n => !wanted.has(n.id) && !waiting.has(n.id) && !maybeLate(n));
+  if (over.length) {
+    const ids = new Set(over.map(n => n.id));
+    try {
+      const shown = (await LocalNotifications.getDeliveredNotifications()).notifications.filter(n => ids.has(n.id));
+      if (shown.length) await LocalNotifications.removeDeliveredNotifications({ notifications: shown });
+    } catch { /* the shade keeps it; the list below is still cleaned */ }
+    await LocalNotifications.cancel({ notifications: over.map(n => ({ id: n.id })) });
+  }
   const listed = new Set(pending.notifications.map(n => n.id));
   if (plan === _armedPlan
     && [...wanted].every(id => listed.has(id))
-    && pending.notifications.every(n => wanted.has(n.id) || maybeLate(n))) return;
+    && pending.notifications.every(n => wanted.has(n.id) || waiting.has(n.id) || maybeLate(n) || over.includes(n))) return;
   _armedPlan = null;
-  const toCancel = pending.notifications.filter(n => !maybeLate(n));
+  const toCancel = pending.notifications.filter(n => !maybeLate(n) && !over.includes(n));
   if (toCancel.length) {
     await LocalNotifications.cancel({ notifications: toCancel.map(n => ({ id: n.id })) });
   }

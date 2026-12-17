@@ -282,8 +282,8 @@ Windows Rust (`offlog-desktop/src-tauri/src/`): `lib.rs` (plugin setup,
 `setup()`, the command list), `window.rs` (show/hide, saved state, close to
 tray), `tray.rs` (tray menu, login entry), `shortcuts.rs` (global hotkeys),
 `quick_add.rs` (Quick Add window), `notifications.rs` (reminder toasts),
-`open_external.rs` (links and attachments), `sidecar.rs` (NyxDB start,
-supervision, teardown), `sync_commands.rs` (device name, sync info and
+`open_external.rs` (links and attachments), `sidecar.rs` (NyxDB start with
+retries, supervision, teardown), `page_recovery.rs` (reload after a page crash), `sync_commands.rs` (device name, sync info and
 password, pairing offer), `sync_host.rs`, `lan_server.rs` (the small HTTP
 server behind pairing), `pairing.rs`, `discovery.rs`,
 `snap_layout.rs`, `debug_capture.rs`, `secure_storage.rs` (DPAPI-encrypted
@@ -683,7 +683,7 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 | `--paper-fixed` | `#FFFFFF` | `#FFFFFF` | the pairing QR's paper, text over the camera |
 | `--danger` | `#BD4138` | `#E77F7C` | destructive actions |
 | `--prio-medium` | `#9A6412` | `#F0C25F` | Medium priority dot, bar, label |
-| `--prio-high` | `#C93445` | `#E35868` | High priority dot, bar, label |
+| `--prio-high` | `#C93445` | `#EC7483` | High priority dot, bar, label |
 | `--success` | `#5ABE73` | `#74D791` | done, sync ok (dots, fills) |
 | `--switch-off` | `--border-strong` 60% + `--text` | same | off switch track (3:1+) |
 | `--success-ink` | `--success` 50% + `--text` | same | green text/icon (`--success` alone is 2.3:1 on white) |
@@ -757,8 +757,16 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 ## View Persistence
 
 Desktop: last view in `sessionStorage` `offlog_view` (`{ view, projectId,
-mode }`); active space/project ids in `localStorage`. The phone always opens
-on Home.
+mode }`); active space/project ids in `localStorage`. The phone opens on
+Home when the person starts it. When Android closed it in the background
+(opening the camera is enough), `phone/reopen.ts` puts back the open tab,
+screens and the whole Quick Add draft (text, note, project, date, priority,
+reminder, tags): `keepOpen()` saves them to `localStorage`
+`offlog_phone_open` as the app leaves, and MainActivity opens
+`com.offlog.app://restore` on the restart, which calls `reopen()` (read once,
+then removed). Unfolding a foldable (the phone layout goes away) keeps the
+Quick Add draft too, and reopens it when the phone layout comes back.
+Back keeps each covered screen's scroll place (`phone/keepScroll.ts`).
 
 ## Notifications
 
@@ -1050,7 +1058,16 @@ saves open editors and drives App Lock. Only Offlog's own pages may load
   window's page (`quickWindow.ts`, alive in the tray) sends it the projects
   and creates the task it sends back. Behind App Lock it never opens; the
   main window does. WebView2 arguments must match the main window's, and
-  window-state skips it.
+  window-state skips it. Each add carries an id: the main window answers an
+  id once (the last 20 kept), so a slow answer retried never adds twice. The
+  window takes Ctrl+F/K/N/P itself so the engine's own never run.
+- **Page crash** (`page_recovery.rs`): if the page's process ends, it is
+  loaded again, at most 3 times in 10 minutes; a hung page is left alone.
+- **Updates** (`updateChecker.ts`): an offer on screen stays through a later
+  check; "Restart to install" goes to an `installing` step that runs once.
+- **Sync server start** (`sidecar.rs`): a first start that fails is tried
+  again after 5 s, doubling to 5 minutes, until it works or Offlog quits; a
+  failure later is the supervisor's (crash restarts).
 
 **Content Security Policy.** Desktop: `tauri.conf.json`; web and Android:
 `vite.config.ts`'s `cspPlugin` (build only). Rule-by-rule rationale:

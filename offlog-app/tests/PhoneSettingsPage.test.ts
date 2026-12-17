@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   storedUrl: 'http://old.local:5984/offlog',
   storedCreds: { user: 'olduser', pass: 'oldpass' },
   tauri: false,
+  syncOn: true,
   uuid: null as string | null,
   hubName: null as string | null,
   lockOn: false,
@@ -35,7 +36,7 @@ vi.mock('../src/config', async () => {
     getSyncCredentials: async () => m.storedCreds,
     setSyncCredentials: (...a: unknown[]) => setSyncCredentials(...a),
     getDeviceName: () => 'Pixel', setDeviceName: vi.fn(),
-    isSyncEnabled: () => true, setSyncEnabled: (...a: unknown[]) => setSyncEnabled(...a),
+    isSyncEnabled: () => m.syncOn, setSyncEnabled: (...a: unknown[]) => setSyncEnabled(...a),
     getPairedHostUuid: () => m.uuid, getPairedHostName: () => m.hubName, clearPairedHost: () => clearPairedHost(),
     getDefaultReminderTime: () => '09:00', setDefaultReminderTime: vi.fn(),
     getWeekStartsMonday: () => true, setWeekStartsMonday: vi.fn(),
@@ -135,6 +136,7 @@ beforeEach(async () => {
   m.storedUrl = 'http://old.local:5984/offlog';
   m.storedCreds = { user: 'olduser', pass: 'oldpass' };
   m.syncState.conflictCount = 0;
+  m.syncOn = true;
   m.tauri = false;
   m.uuid = null;
   m.hubName = null;
@@ -475,6 +477,19 @@ describe('phone settings pages', () => {
   });
 
   describe('Own server', () => {
+    // "Connected" showed while sync was off, and before the server ever answered.
+    it('says Sync is off, and Not reached yet until a first sync', async () => {
+      m.syncOn = false;
+      const off = render(SettingsPage, { page: 'server' });
+      expect(off.getByText('Sync is off')).toBeTruthy();
+      off.unmount();
+      m.syncOn = true;
+      m.syncState.lastSynced = null;
+      const fresh = render(SettingsPage, { page: 'server' });
+      expect(fresh.getByText('Not reached yet')).toBeTruthy();
+      expect(fresh.queryByText('Connected')).toBeNull();
+    });
+
     const field = (c: HTMLElement, label: string) => [...c.querySelectorAll('label.fld')].find(l => l.textContent!.startsWith(label))!.querySelector('input') as HTMLInputElement;
 
     it('in use: shows it filled in; Save writes the change, forgets the computer, unwinds history, then reloads', async () => {

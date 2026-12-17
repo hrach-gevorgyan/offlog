@@ -1,6 +1,7 @@
 <script lang="ts">
   // The card menu (hold a card). Mount behind a {#key} bumped per open (Sheet rule).
   import type { ProjectDoc, TaskDoc } from '../../types';
+  import { watch } from '../../watch.svelte';
   import { updateTask, duplicateTask, archiveTask, unarchiveTask, deleteTask, computeDropPosition } from '../../db';
   import { reloadTasks, showError } from '../../store';
   import { hapticToggle } from '../../haptics';
@@ -8,6 +9,7 @@
   import { moveSnapshot } from '../../completion';
   import { restore, toggleDone } from './actions';
   import { columnTasks, stepPosition } from '../../shared/cardOrder';
+  import { shownColumnId } from '../../utils';
   import { I } from '../icons';
   import Sheet from '../Sheet.svelte';
 
@@ -31,11 +33,15 @@
   }: Props = $props();
 
   let sheet = $state<Sheet>()!;
+  // Its task deleted or moved away on another device: nothing here applies.
+  watch(() => tasks.some(t => t._id === task._id), () => { if (!tasks.some(t => t._id === task._id)) sheet?.close(); });
 
   let lastId = $derived(project.columns.at(-1)?.id);
 
-  let col = $derived(columnTasks(tasks, task.column_id));
-  let seen = $derived(columnTasks(shown, task.column_id));
+  // A status removed elsewhere shows as the first one, as on the Board.
+  let here = $derived(shownColumnId(task, project.columns) ?? task.column_id);
+  let col = $derived(columnTasks(tasks, here, project.columns));
+  let seen = $derived(columnTasks(shown, here, project.columns));
   let upPos = $derived(stepPosition(col, task, -1, seen));
   let downPos = $derived(stepPosition(col, task, 1, seen));
 
@@ -96,7 +102,7 @@
   {#if project.columns.length > 1}
     <div class="sts" role="group" aria-label="Status">
       {#each project.columns as c (c.id)}
-        {@const on = c.id === task.column_id}
+        {@const on = c.id === here}
         <button class:on class:last={c.id === lastId} aria-pressed={on} onclick={() => toStatus(c.id)}>
           {#if on}<span class="tk">{@html I.check}</span>{/if}{c.name}
         </button>

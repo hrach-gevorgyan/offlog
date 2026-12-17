@@ -93,7 +93,10 @@
     if (editingId) editingId = null; else requestClose();
   }
 
-  function startEdit(s: SpaceDoc) { editingId = s._id; editingName = s.name; }
+  // The name the box opened with: closing it untouched must not write that
+  // back over a rename another device made meanwhile.
+  let editingFrom = '';
+  function startEdit(s: SpaceDoc) { editingId = s._id; editingName = editingFrom = s.name; }
   // Same nudge as adding: a rename can make a duplicate just as easily.
   let editDupHint = $state(''), editDupSeq = 0;
   async function checkEditDuplicate(id: string, name: string, current: string) {
@@ -111,7 +114,7 @@
     if (editingId !== s._id) return; // Escape: the blur that follows must not save
     const name = editingName.trim();
     editingId = null;
-    if (!name || name === s.name) return;
+    if (!name || name === editingFrom || name === s.name) return;
     const was = s.name;
     try {
       await updateSpace(s._id, { name });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ProjectDoc, TaskDoc } from '../../types';
-  import { updateTask, archiveTask, unarchiveTask, undoDelete } from '../../db';
+  import { updateTask, archiveTask, unarchiveTask, undoDelete, addTaskTag, removeTaskTag } from '../../db';
   import { reloadTasks, showError } from '../../store';
   import { confirmAction } from '../../confirm';
   import { offerUndo } from '../../undoToast';
@@ -98,14 +98,18 @@
     if (!tag || !selected.size) return;
     bulkBusy = true;
     const total = selected.size;
-    const undo = keepBefore(t => ({ tags: t.tags }));
+    // The one tag is added to each task as stored, and Undo takes away just
+    // that tag: a tag another device added meanwhile stays.
+    const added: string[] = [];
     try {
-      const had = new Set(tasks.filter(t => t.tags.includes(tag)).map(t => t._id!));
       const failed = await eachSelected(async id => {
         const t = tasks.find(x => x._id === id);
-        if (t && !t.tags.includes(tag)) await updateTask(id, { tags: [...t.tags, tag] });
+        if (t && !t.tags.includes(tag)) { await addTaskTag(id, tag); added.push(id); }
       });
-      undo(new Set([...failed, ...had]));
+      if (added.length) offerUndo('bulk-edit', `Updated ${many(added.length)}`, async () => {
+        for (const id of added) await removeTaskTag(id, tag);
+        await reloadTasks();
+      }, true);
       await reloadTasks();
       if (failed.size) reportFailed(failed, total);
       else bulkTagAdd = '';

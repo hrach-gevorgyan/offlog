@@ -4,6 +4,7 @@ import { get, type Writable } from 'svelte/store';
 import type { ProjectDoc, TaskDoc } from '../src/lib/types';
 
 const updateTask = vi.fn();
+const addTaskTag = vi.fn().mockResolvedValue(undefined);
 const updateProject = vi.fn();
 const deleteTask = vi.fn();
 const archiveTask = vi.fn();
@@ -18,6 +19,8 @@ vi.mock('../src/lib/db', () => {
   const posBetween = (b: number | null, a: number | null) => (b === null && a === null ? 1024 : b === null ? a! / 2 : a === null ? b + 1024 : (a + b) / 2);
   return {
     updateTask: (...a: unknown[]) => updateTask(...a),
+    addTaskTag: (...a: unknown[]) => addTaskTag(...a),
+    removeTaskTag: vi.fn(),
     updateProject: (...a: unknown[]) => updateProject(...a),
     deleteTask: (...a: unknown[]) => deleteTask(...a),
     archiveTask: (...a: unknown[]) => archiveTask(...a),
@@ -346,8 +349,8 @@ describe('phone Project screen — list', () => {
     await waitFor(() => r.getByRole('dialog', { name: 'Add a tag to 4' }));
     await fireEvent.input(r.getByLabelText('New tag'), { target: { value: 'Big Job' } });
     await fireEvent.keyDown(r.getByLabelText('New tag'), { key: 'Enter' });
-    await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(4));
-    expect(updateTask).toHaveBeenCalledWith('task:b', { tags: ['tiles', 'big-job'] });
+    await waitFor(() => expect(addTaskTag).toHaveBeenCalledTimes(4));
+    expect(addTaskTag).toHaveBeenCalledWith('task:b', 'big-job');
     await waitFor(() => expect(r.queryByRole('dialog')).toBeNull());
     expect(bar(r.container)).toBe('4 selected');
     updateTask.mockRejectedValue(new Error('boom'));

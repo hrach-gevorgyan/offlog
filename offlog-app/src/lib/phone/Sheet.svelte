@@ -9,7 +9,7 @@
   // flag directly, or the history entry is left behind.
   import { onMount, onDestroy } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { closeOnBack } from '../modalStack';
+  import { closeOnBack, releaseLayer } from '../modalStack';
   import { scrimIn, scrimOut, sheetIn, sheetOut } from '../motion';
   import { get } from 'svelte/store';
   import { confirmRequest } from '../confirm';
@@ -109,7 +109,9 @@
     release = holdModal(); panel?.focus();
   });
   // Focus goes back to whatever opened the sheet, if it is still there.
-  onDestroy(() => { release?.(); if (opener?.isConnected) opener.focus(); });
+  // Taken away without closing (its item deleted on another device): the Back
+  // layer goes too, or the next Back closes nothing.
+  onDestroy(() => { releaseLayer(requestClose); release?.(); if (opener?.isConnected) opener.focus(); });
   // The sticky title takes a hairline edge only while rows scroll under it.
   let scrolled = $state(false);
 </script>

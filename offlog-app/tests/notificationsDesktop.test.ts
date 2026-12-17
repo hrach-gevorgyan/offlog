@@ -13,7 +13,7 @@ vi.mock('../src/config', async (orig) => ({
 import db, { createProject, createTask, updateTask, getTaskById, invalidateTaskCache } from '../src/lib/db';
 const feed = vi.hoisted(() => ({ fire: (_: [string, string]) => {} }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (_n: string, cb: (e: { payload: [string, string] }) => void) => { feed.fire = p => cb({ payload: p }); return () => {}; } }));
-import { rescheduleAll, permissionState, initNotificationListeners } from '../src/lib/notifications';
+import { rescheduleAll, permissionState, initNotificationListeners, pendingOpenTaskId } from '../src/lib/notifications';
 import type { SpaceDoc } from '../src/lib/types';
 
 beforeEach(async () => {
@@ -71,6 +71,42 @@ describe('desktop reminders', () => {
     await vi.waitFor(() => expect(sends()).toHaveLength(1));
     await new Promise(r => setTimeout(r, 50));
     expect((await getTaskById(id))!.reminder_at).toBe(at);
+  });
+
+  it('a toast that could not be sent is tried again by the next pass', async () => {
+    let fail = true;
+    invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'check_desktop_notification_setting') return true;
+      if (cmd === 'send_task_notification' && fail) throw new Error('toast failed');
+    });
+    await dueReminder('Retry');
+    await rescheduleAll();
+    await vi.waitFor(() => expect(sends()).toHaveLength(1));
+    await new Promise(r => setTimeout(r, 20));
+    fail = false;
+    await rescheduleAll();
+    await vi.waitFor(() => expect(sends()).toHaveLength(2));
+  });
+
+  // The PC is often off overnight: a reminder up to a day old still rings.
+  it('a reminder missed by most of a day still rings at start', async () => {
+    invoke.mockImplementation(async (cmd: string) => cmd === 'check_desktop_notification_setting' ? true : undefined);
+    const { id } = await dueReminder('Overnight');
+    const at = new Date(Date.now() - 23 * 60 * 60 * 1000).toISOString();
+    await updateTask(id, { reminder_at: at });
+    await rescheduleAll();
+    await vi.waitFor(() => expect(sends()).toHaveLength(1));
+    expect((await getTaskById(id))!.reminder_at).toBe(at);
+  });
+
+  it('a click on a toast brings the window forward and opens the task', async () => {
+    invoke.mockResolvedValue(true);
+    await initNotificationListeners();
+    pendingOpenTaskId.set(null);
+    (feed.fire as (p: string[]) => void)(['', 'task:clicked', '']);
+    expect(invoke).toHaveBeenCalledWith('show_main_window', undefined);
+    expect(get(pendingOpenTaskId)).toBe('task:clicked');
+    pendingOpenTaskId.set(null);
   });
 
   it('two re-arm passes during the settings check send one toast', async () => {

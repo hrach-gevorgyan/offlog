@@ -129,6 +129,25 @@ fn start_pairing_and_discovery(app_handle: &tauri::AppHandle, info: &sync_host::
 }
 
 const SUPERVISE_POLL: Duration = Duration::from_secs(5);
+const FIRST_START_RETRY: Duration = Duration::from_secs(5);
+const FIRST_START_RETRY_MAX: Duration = Duration::from_secs(300);
+
+// Tries `start` until it works or `stopping()`, waiting longer each time.
+fn start_with_retry<T, E: std::fmt::Display>(mut start: impl FnMut() -> Result<T, E>, stopping: impl Fn() -> bool, sleep: impl Fn(Duration)) -> Result<T, E> {
+    let mut wait = FIRST_START_RETRY;
+    loop {
+        match start() {
+            Ok(v) => return Ok(v),
+            Err(e) if stopping() => return Err(e),
+            Err(e) => {
+                log::error!("sync_host: failed to spawn NyxDB sidecar: {e}; trying again in {} s", wait.as_secs());
+                sleep(wait);
+                wait = (wait * 2).min(FIRST_START_RETRY_MAX);
+                if stopping() { return Err(e); }
+            }
+        }
+    }
+}
 
 // Restarts NyxDB if it exits mid-session, with the same binary, data dir,
 // port and credentials (so paired phones and the app's own sync URL keep
@@ -313,7 +332,20 @@ pub(crate) fn start(app: &tauri::App) -> tauri::Result<()> {
     // below can block for as long as NyxDB stays down, which would
     // pin one of the async runtime's few worker threads.
     std::thread::spawn(move || {
-        match sync_host::spawn_nyxdb(&nyxdb_binary_bg, &data_dir_bg, &info_bg) {
+        // A first start that fails (the binary held by an antivirus scan, a
+        // full disk) is tried again with a growing wait, as a crash later is;
+        // otherwise phones could neither sync nor pair until Offlog restarts.
+        let started = start_with_retry(
+            || sync_host::spawn_nyxdb(&nyxdb_binary_bg, &data_dir_bg, &info_bg),
+            || NYXDB_STOPPING.load(Ordering::SeqCst),
+            std::thread::sleep,
+        );
+        match started {
+            Ok((mut child, job)) if NYXDB_STOPPING.load(Ordering::SeqCst) => {
+                // Quit while it was starting: nothing may outlive Offlog.
+                let _ = child.kill();
+                drop(job);
+            }
             Ok((child, job)) => {
                 // The Job must stay alive for the app's lifetime — its
                 // Drop impl closes the job handle, and closing it is
@@ -342,4 +374,33 @@ pub(crate) fn start(app: &tauri::App) -> tauri::Result<()> {
 
     app.manage(info);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::{Cell, RefCell};
+
+    // A first start that failed was never tried again: phones could not sync
+    // or pair until Offlog was restarted.
+    #[test]
+    fn a_failed_first_start_is_tried_again_with_a_growing_wait() {
+        let tries = Cell::new(0);
+        let waits = RefCell::new(Vec::new());
+        let got = start_with_retry(
+            || { tries.set(tries.get() + 1); if tries.get() < 4 { Err("held by a scan") } else { Ok(7) } },
+            || false,
+            |d| waits.borrow_mut().push(d.as_secs()),
+        );
+        assert_eq!(got, Ok(7));
+        assert_eq!(*waits.borrow(), vec![5, 10, 20]);
+    }
+
+    #[test]
+    fn quitting_stops_the_retries() {
+        let tries = Cell::new(0);
+        let got: Result<(), &str> = start_with_retry(|| { tries.set(tries.get() + 1); Err("no") }, || tries.get() >= 2, |_| {});
+        assert!(got.is_err());
+        assert_eq!(tries.get(), 2);
+    }
 }

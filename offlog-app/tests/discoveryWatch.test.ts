@@ -12,23 +12,25 @@ const net = vi.hoisted(() => ({ type: 'wifi', cb: null as ((s: { connectionType:
 vi.mock('@capacitor/network', () => ({ Network: { getStatus: async () => ({ connectionType: net.type }), addListener: async (_e: string, cb: typeof net.cb) => { net.cb = cb; } } }));
 vi.mock('../src/lib/store', () => ({ showError: vi.fn() }));
 vi.mock('../src/lib/localNetwork', () => ({ allowLan: async () => true, LAN_REFUSED: 'refused' }));
-const cfg = vi.hoisted(() => ({ url: 'http://10.0.0.5:5984/offlog-e1', uuid: 'pc-uuid' as string | null, key: 'k', on: true, setSyncUrl: vi.fn() }));
+const cfg = vi.hoisted(() => ({ url: 'http://10.0.0.5:5984/offlog-e1', uuid: 'pc-uuid' as string | null, key: 'k', on: true, setSyncUrl: vi.fn(), setName: vi.fn() }));
 vi.mock('../src/config', () => ({
   PLAIN_DB: 'offlog',
   setSyncUrl: (u: string) => { cfg.setSyncUrl(u); cfg.url = u; },
   getSyncUrl: () => cfg.url, getSyncKey: () => cfg.key,
-  setSyncCredentials: vi.fn(), setPairedHostUuid: vi.fn(), setPairedHostName: vi.fn(), setSyncKey: vi.fn(),
+  setSyncCredentials: vi.fn(), setPairedHostUuid: vi.fn(), setPairedHostName: (n: string) => cfg.setName(n), setSyncKey: vi.fn(),
   getPairedHostUuid: () => cfg.uuid, getPairedHostName: () => 'HOME-PC', isSyncEnabled: () => cfg.on,
 }));
 type S = { status: string; unreachable: boolean; hostHere: string | null; listeners: Set<() => void> };
 const sync = vi.hoisted(() => ({
   state: { status: 'idle', unreachable: false, hostHere: null, listeners: new Set<() => void>() } as S,
   startSync: vi.fn(), syncNow: vi.fn(), resume: vi.fn(), away: vi.fn(), here: vi.fn(),
+  host: vi.fn(async () => null as { device_id: string; name: string } | null), feed: null as null | (() => void),
 }));
 vi.mock('../src/lib/db', () => ({
   startSync: () => sync.startSync(), syncNow: (q?: boolean) => sync.syncNow(q), syncOnResume: () => sync.resume(),
   markAway: () => sync.away(), setHostHere: (h: string | null) => sync.here(h),
-  clearLocalSeedBeforeFirstPair: vi.fn(),
+  clearLocalSeedBeforeFirstPair: vi.fn(), forgetHostTrouble: vi.fn(),
+  getSyncHostRecord: () => sync.host(), subscribe: (cb: () => void) => { sync.feed = cb; return () => {}; },
   syncState: sync.state,
 }));
 
@@ -324,6 +326,20 @@ describe('back with the computer', () => {
     expect(cfg.setSyncUrl).not.toHaveBeenCalled();
     expect(sync.syncNow).not.toHaveBeenCalled();
     expect(sync.here).toHaveBeenLastCalledWith('moved');
+  });
+});
+
+// The picture said "Office PC" while the text still said "DESKTOP-7F3K2".
+describe('the computer renamed in its Settings', () => {
+  it('its synced name replaces the one it was paired under', async () => {
+    sync.host.mockResolvedValue({ device_id: 'd', name: 'Office PC' });
+    const d = await load();
+    await d.watchForHost();
+    await vi.waitFor(() => expect(cfg.setName).toHaveBeenCalledWith('Office PC'));
+    cfg.setName.mockClear();
+    sync.host.mockResolvedValue({ device_id: 'd', name: 'Study PC' });
+    sync.feed!();
+    await vi.waitFor(() => expect(cfg.setName).toHaveBeenCalledWith('Study PC'));
   });
 });
 

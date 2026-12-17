@@ -177,6 +177,14 @@ describe('UpdateModal ready', () => {
   });
 });
 
+describe('UpdateModal installing', () => {
+  it('says it is restarting and offers nothing to press again', async () => {
+    const { container } = await show({ phase: 'installing', version: '6.4.0' });
+    expect(heading(container)).toBe('Restarting to install 6.4.0…');
+    expect(container.querySelectorAll('.update-panel button').length).toBe(0);
+  });
+});
+
 describe('UpdateModal error', () => {
   it('surfaces the failure text instead of failing silently', async () => {
     const { container } = await show({ phase: 'error', error: 'network unreachable' });

@@ -149,12 +149,10 @@ describe('App lock (PIN)', () => {
   });
 
   it('never stores the PIN in plaintext', async () => {
-    await setAppLockPin('1234');
-    const raw = JSON.stringify(localStorage);
-    // A loose but meaningful check: the literal PIN digits shouldn't
-    // appear verbatim anywhere localStorage persists.
-    expect(localStorage.getItem('offlog_app_lock_hash')).not.toBe('1234');
-    expect(localStorage.getItem('offlog_app_lock_hash')).not.toContain('1234');
+    // Eight digits: a hex hash holds four in a row by chance about once in
+    // 300 runs, which made a four-digit PIN fail now and then.
+    await setAppLockPin('83920471');
+    expect(JSON.stringify(localStorage)).not.toContain('83920471');
   });
 
   it('clearAppLockPin() disables the lock and invalidates the old PIN', async () => {

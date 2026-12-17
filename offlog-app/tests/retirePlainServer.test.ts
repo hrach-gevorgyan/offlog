@@ -31,6 +31,36 @@ describe('retirePlainServer', () => {
     expect(localStorage.getItem('offlog_plain_server_to_retire')).toBe(name);
   });
 
+  it.each([
+    ['the pull fails', () => Promise.reject(Object.assign(new Error('down'), { status: 500 }))],
+    ['some writes failed', () => Promise.resolve({ ok: true, doc_write_failures: 1 })],
+    ['the pull reports not ok', () => Promise.resolve({ ok: false, doc_write_failures: 0 })],
+  ])('keeps the old database when %s', async (_, outcome) => {
+    await new PouchDB(name).put({ _id: 'task:unsaved', type: 'task', title: 'x' });
+    localStorage.setItem('offlog_sync_key', 'a2V5');
+    localStorage.setItem('offlog_plain_server_to_retire', name);
+    const pull = vi.spyOn(db.replicate, 'from').mockImplementationOnce(outcome as never);
+    await retirePlainServer();
+    pull.mockRestore();
+    expect((await new PouchDB(name).info()).doc_count).toBe(1);
+    expect(localStorage.getItem('offlog_plain_server_to_retire')).toBe(name);
+  });
+
+  it('keeps the move pending when deleting the old database fails', async () => {
+    await new PouchDB(name).put({ _id: 'task:pulled', type: 'task', title: 'x' });
+    localStorage.setItem('offlog_sync_key', 'a2V5');
+    localStorage.setItem('offlog_plain_server_to_retire', name);
+    // Each instance carries its own destroy, so the one sync.ts opens is patched as it is made.
+    vi.stubGlobal('PouchDB', function (url: string, opts: PouchDB.Configuration.RemoteDatabaseConfiguration) {
+      const p = new PouchDB(url, opts);
+      p.destroy = () => Promise.reject(Object.assign(new Error('busy'), { status: 500 }));
+      return p;
+    });
+    try { await retirePlainServer(); } finally { vi.unstubAllGlobals(); }
+    expect((await db.get<{ title: string }>('task:pulled')).title).toBe('x');
+    expect(localStorage.getItem('offlog_plain_server_to_retire')).toBe(name);
+  });
+
   it('does nothing without a sync key', async () => {
     await new PouchDB(name).put({ _id: 'task:stays', type: 'task', title: 'x' });
     localStorage.setItem('offlog_plain_server_to_retire', name);
