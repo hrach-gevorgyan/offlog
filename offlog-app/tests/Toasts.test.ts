@@ -41,3 +41,36 @@ describe('Undo toast for keyboard and screen reader', () => {
     field.remove();
   });
 });
+
+describe('Undo toast stack', () => {
+  // The first toast in an empty stack did not rise in: its container was new too.
+  it('the stack is always there, so a first toast is added to it', async () => {
+    const { container } = render(Toasts);
+    const stack = container.querySelector('.toast-stack');
+    expect(stack).not.toBeNull();
+    offerUndo('first', 'Moved', async () => {});
+    await waitFor(() => expect(container.querySelector('.toast-stack')!.children.length).toBe(1));
+    expect(container.querySelector('.toast-stack')).toBe(stack);
+  });
+
+  // Undo or ✕ from the keyboard left it on the page's top.
+  it('a toast answered from the keyboard hands focus to the next, then back', async () => {
+    const { container } = render(Toasts);
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    await fireEvent.keyDown(window, { key: 'Tab' });
+    offerUndo('older', 'Archived', async () => {});
+    offerUndo('newer', 'Moved', async () => {});
+    await waitFor(() => expect(container.querySelectorAll('.toast').length).toBe(2));
+    const [first] = container.querySelectorAll<HTMLElement>('.toast-close');
+    first.focus();
+    await fireEvent.keyDown(first, { key: 'Enter' });
+    await fireEvent.click(first);
+    await waitFor(() => expect(document.activeElement?.closest('.toast')?.querySelector('.toast-msg')?.textContent).toBe('Archived'));
+    const undo = document.activeElement as HTMLElement;
+    await fireEvent.keyDown(undo, { key: 'Enter' });
+    await fireEvent.click(undo);
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    opener.remove();
+  });
+});

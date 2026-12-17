@@ -412,3 +412,55 @@ describe('FocusView mark done', () => {
       expect(container.querySelector('.empty')!.textContent).toContain('All 2 committed today'));
   });
 });
+
+describe('FocusView rows for the keyboard and screen readers', () => {
+  afterEach(() => { for (const t of get(undoToasts)) dismissUndo(t.key); });
+  const titles: Record<string, string> = { 'task:a': 'Alpha', 'task:b': 'Beta' };
+  function locked(ids: string[]) {
+    localStorage.setItem(LOCK_KEY, JSON.stringify({ date: TODAY, taskIds: ids }));
+    getTaskById.mockImplementation(async (id: string) => mkTask(id, { title: titles[id] }));
+  }
+
+  it('puts no button inside another button', async () => {
+    locked(['task:a', 'task:b']);
+    const { container } = render(FocusView);
+    await waitFor(() => expect(rowTitles(container)).toEqual(['Alpha', 'Beta']));
+    expect(container.querySelector('[role="button"] button, button button')).toBeNull();
+    expect(container.querySelectorAll('.task-row button.task-open').length).toBe(2);
+  });
+
+  it('moves the keyboard to the next row after removing one', async () => {
+    locked(['task:a', 'task:b']);
+    const { container, getByLabelText } = render(FocusView);
+    await waitFor(() => expect(rowTitles(container)).toEqual(['Alpha', 'Beta']));
+    const remove = getByLabelText('Remove Alpha from focus');
+    remove.focus();
+    await fireEvent.click(remove);
+    await waitFor(() => expect(document.activeElement?.classList.contains('task-open')).toBe(true));
+    expect(document.activeElement?.textContent).toContain('Beta');
+  });
+
+  it('moves the keyboard to the first new row after committing', async () => {
+    getTaskById.mockImplementation(async (id: string) => mkTask(id, { title: titles[id] }));
+    const { container } = await renderPicker([mkTask('task:a', { title: 'Alpha' })]);
+    await fireEvent.click(noteFor(container, 'Alpha'));
+    commitBtn(container).focus();
+    await fireEvent.click(commitBtn(container));
+    await waitFor(() => expect(document.activeElement?.classList.contains('task-open')).toBe(true));
+    expect(document.activeElement?.textContent).toContain('Alpha');
+  });
+});
+
+describe('FocusView mark done when the list cannot refresh', () => {
+  afterEach(() => { for (const t of get(undoToasts)) dismissUndo(t.key); });
+  it('the saved change offers Undo and reports no error', async () => {
+    localStorage.setItem(LOCK_KEY, JSON.stringify({ date: TODAY, taskIds: ['task:nr'] }));
+    getTaskById.mockResolvedValue(mkTask('task:nr', { title: 'NR' }));
+    const { container } = render(FocusView);
+    await waitFor(() => expect(rowTitles(container)).toEqual(['NR']));
+    getTaskById.mockRejectedValue(new Error('read failed'));
+    await fireEvent.click(container.querySelector('button.circle')!);
+    await waitFor(() => expect(get(undoToasts).some(t => t.key === 'done:task:nr')).toBe(true));
+    expect(showError).not.toHaveBeenCalled();
+  });
+});

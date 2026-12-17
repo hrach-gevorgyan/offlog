@@ -71,27 +71,37 @@
   // index, in that order.
   let combinedLength = $derived(matchingCommands.length + shown.length + notes.length);
 
+  // The rows answer the text they were found for. An Enter before the rows
+  // for the current text arrive waits for them, and an older search that
+  // answers late is dropped.
+  let resultsFor = '';
+  let enterWaiting = false;
   let debounce: ReturnType<typeof setTimeout> | undefined;
   watch(() => query, () => {
     clearTimeout(debounce);
+    enterWaiting = false;
     if (query.trim().length >= 1) {
       searching = true;
+      const q = query;
       debounce = setTimeout(async () => {
         try {
           // Not destructured into the two: Svelte then counts them as read here
           // and runs the search again on every result.
-          const [r, n] = await Promise.all([searchAllTasks(query), searchProjectNotes(query)]);
-          results = r; notes = n;
+          const [r, n] = await Promise.all([searchAllTasks(q), searchProjectNotes(q)]);
+          if (q !== query) return;
+          results = r; notes = n; resultsFor = q;
           selectedIdx = 0;
         } catch {
-          results = []; notes = [];
+          if (q !== query) return;
+          results = []; notes = []; resultsFor = q;
           showError('Could not search. Please try again.');
         } finally {
-          searching = false;
+          if (q === query) searching = false;
         }
+        if (enterWaiting) { enterWaiting = false; if (combinedLength > 0) selectAt(selectedIdx); }
       }, 180);
     } else {
-      results = []; notes = [];
+      results = []; notes = []; resultsFor = '';
       selectedIdx = 0;
       searching = false;
     }
@@ -154,7 +164,10 @@
   function onKey(e: KeyboardEvent) {
     if (e.key === 'ArrowDown') { e.preventDefault(); moveSelection(Math.min(selectedIdx + 1, combinedLength - 1)); }
     if (e.key === 'ArrowUp')   { e.preventDefault(); moveSelection(Math.max(selectedIdx - 1, 0)); }
-    if (e.key === 'Enter' && combinedLength > 0) selectAt(selectedIdx);
+    if (e.key !== 'Enter') return;
+    // A command row is already current; a task or note row may be stale.
+    if (query.trim() && resultsFor !== query && selectedIdx >= matchingCommands.length) { enterWaiting = true; return; }
+    if (combinedLength > 0) selectAt(selectedIdx);
   }
 
   // Referenced by the input's aria-activedescendant so a screen reader
@@ -299,13 +312,15 @@
       {/each}
     {/if}
 
-    <div class="sr-only" role="status">{query.trim() && !searching ? combinedLength ? `${combinedLength} ${combinedLength === 1 ? 'result' : 'results'}` : 'No results' : ''}</div>
     {#if searching}
       <div class="hint"><span class="spinner"></span>Searching…</div>
     {:else if query.trim() && combinedLength === 0}
       <div class="hint hint-empty">No results for "{query}"</div>
     {/if}
   </div>
+
+  <!-- Outside the list: a listbox holds only its rows. -->
+  <div class="sr-only" role="status">{query.trim() && !searching ? combinedLength ? `${combinedLength} ${combinedLength === 1 ? 'result' : 'results'}` : 'No results' : ''}</div>
 
   <div class="footer">
     <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
@@ -365,7 +380,7 @@
 
   .result-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .result-title { font-size: var(--fs-m); font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .result-match-hint mark, .result-title :global(mark) { background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--accent-ink); border-radius: 2px; padding: 0 1px; }
+  .result-match-hint mark, .result-title :global(mark) { background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--text); border-radius: 2px; padding: 0 1px; }
   .result-tags { font-size: var(--fs-xs); color: var(--faint); }
   .result-match-hint { font-size: var(--fs-xs); color: var(--faint); font-style: italic; }
 

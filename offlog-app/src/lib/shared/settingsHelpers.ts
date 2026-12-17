@@ -4,6 +4,7 @@ import { isTauri as isTauriCheck } from '../../config';
 import type { MaintStepResult, ImportedDoc } from '../db';
 import { shareViaCache } from './shareFile';
 import { localDateStr } from '../utils';
+import { safeFileName } from './taskHelpers';
 
 // Named distinctly from db.ts's MaintStatus -- this one adds 'pending' for
 // steps that haven't started yet, so the two aren't interchangeable.
@@ -36,10 +37,11 @@ export function formatStorageEstimate(usage: number, quota: number): { info: str
 // app storage via @capacitor/filesystem and hand it to the OS share
 // sheet via @capacitor/share instead, so the user picks where it ends
 // up (Files, Drive, email, etc.) same as any other Android share flow.
-export async function downloadBlob(content: string, mime: string, filename: string) {
+/** The name the file was saved under, or null when the save was canceled. */
+export async function downloadBlob(content: string, mime: string, filename: string): Promise<string | null> {
   if (window.Capacitor?.isNativePlatform?.()) {
     await shareViaCache(filename, content, true);
-    return;
+    return filename;
   }
   // Same gap as Android's WebView: Tauri's embedded WebView2 has no
   // download manager for the blob-URL + <a download> trick either. A
@@ -60,15 +62,16 @@ export async function downloadBlob(content: string, mime: string, filename: stri
       defaultPath,
       filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
     });
-    if (!path) return; // user cancelled the dialog
+    if (!path) return null; // user cancelled the dialog
     await writeTextFile(path, content);
-    return;
+    return path.split(/[\\/]/).pop() || filename;
   }
   const blob = new Blob([content], { type: mime });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;
   a.click();
+  return filename;
 }
 
 // Issue types are internal names; this is what a person reads. Singular and
@@ -127,21 +130,29 @@ export function restoreSummary(ok: number, skipped: number): string {
 
 /** offlog-backup-2026-11-30.json, or offlog-<project-name>-… for one project. */
 export function backupFileName(scope: string | null, projects: { _id?: string; name: string }[], date = new Date()): string {
-  const name = scope ? (projects.find(p => p._id === scope)?.name.toLowerCase().replace(/\s+/g, '-') ?? 'project') : 'backup';
+  // "House: roof" or "Q1/Q2 plan" would give a name Windows refuses.
+  const project = scope ? projects.find(p => p._id === scope) : undefined;
+  const name = !scope ? 'backup' : project ? safeFileName(project.name.toLowerCase().replace(/[\s:*?"<>|\\/]+/g, '-')) : 'project';
   return `offlog-${name}-${localDateStr(date)}.json`;
 }
 
+let picks = 0;
 /** Opens the file picker and hands back a parsed backup, or why it isn't one. */
 export function pickBackupFile(onPicked: (docs: ImportedDoc[], name: string, modified: string) => void, onError: (message: string) => void) {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json,application/json';
+  const mine = ++picks;
   input.onchange = async () => {
     const file = input.files?.[0];
     if (!file) return;
     try {
-      onPicked(parseBackup(await file.text()), file.name, file.lastModified ? new Date(file.lastModified).toISOString() : '');
+      const docs = parseBackup(await file.text());
+      // A later pick read faster than this large one: its preview stays.
+      if (mine !== picks) return;
+      onPicked(docs, file.name, file.lastModified ? new Date(file.lastModified).toISOString() : '');
     } catch (e) {
+      if (mine !== picks) return;
       onError(e instanceof Error ? e.message : "That doesn't look like an Offlog backup file.");
     }
   };

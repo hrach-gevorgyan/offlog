@@ -13,8 +13,8 @@ describe('describeLog: single-field entries', () => {
     expect(one('tags', ['a'], [])).toBe('Tags: a → none on "Pay rent"');
     expect(one('tags', 'x', 'y')).toBe('Tags: x → y on "Pay rent"');
     expect(one('columns', [{ name: 'To do' }], [{ name: 'To do' }, { name: 'Done' }])).toBe('Statuses: To do → To do, Done on "Pay rent"');
-    expect(one('checklist', [{}], [{}, {}])).toBe('Checklist: 1 item → 2 items on "Pay rent"');
-    expect(one('checklist', 'x', 'y')).toBe('Checklist: updated → updated on "Pay rent"');
+    expect(one('checklist', [{}], [{}, {}])).toBe('Steps: 1 item → 2 items on "Pay rent"');
+    expect(one('checklist', 'x', 'y')).toBe('Steps: updated → updated on "Pay rent"');
     expect(one('custom_values', { a: 1 }, { a: 2 })).toBe('Fields: updated → updated on "Pay rent"');
     expect(one('recurrence', 'daily', 'monthly')).toBe('Repeat: Daily → Monthly on "Pay rent"');
     expect(one('recurrence', 'weekly', 'yearly')).toBe('Repeat: Weekly → yearly on "Pay rent"');
@@ -83,11 +83,11 @@ describe('describeField', () => {
     expect(describeField('recurrence', 'daily', null)).toBe('Repeat turned off');
     expect(describeField('recurrence', null, 'weekly')).toBe('Set to repeat weekly');
     expect(describeField('name', 'a', 'B')).toBe('Renamed to "B"');
-    expect(describeField('checklist', [], [{}])).toBe('Checklist updated');
+    expect(describeField('checklist', [], [{}])).toBe('Steps updated');
     expect(describeField('custom_values', {}, { a: 1 })).toBe('Fields updated');
     expect(describeField('columns', [], [])).toBe('Statuses updated');
     expect(describeField('related', [], [])).toBe('Related tasks changed');
-    expect(describeField('blocked_by', [], [])).toBe('Blocked by tasks updated');
+    expect(describeField('blocked_by', [], [])).toBe('Blocking tasks changed');
     expect(describeField('color', 'a', 'b')).toBe('Color changed');
     expect(describeField('zzz', 'a', 'b')).toBe('zzz changed');
   });
@@ -140,5 +140,16 @@ describe('fmtConflictValue', () => {
     expect(placeNamesOf([{ _id: 'space:a', name: 'A' }])).toEqual({ 'space:a': 'A' });
     expect(conflictFieldLabel('column_id')).toBe('Status');
     expect(conflictFieldLabel('mystery')).toBe('Mystery');
+  });
+});
+
+// A conflict showed the raw field name "ArchivedWithProject".
+describe('every stored task field has a plain name or is hidden', () => {
+  it('in conflicts', async () => {
+    const { conflictFieldLabel, conflictFields } = await import('../src/lib/shared/conflictFormat');
+    expect(conflictFields(['archivedWithProject', 'title'])).toEqual(['title']);
+    for (const f of ['checklist', 'archivedWithProject', 'remindOnDue', 'snoozed_from', 'last_done', 'repeat_day']) {
+      expect(conflictFieldLabel(f)).not.toMatch(/[A-Z][a-z]+[A-Z]|_/);
+    }
   });
 });

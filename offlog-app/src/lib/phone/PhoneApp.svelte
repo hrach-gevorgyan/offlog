@@ -2,11 +2,12 @@
   import { watch } from '../watch.svelte';
   import { onMount, untrack } from 'svelte';
   import { get } from 'svelte/store';
-  import { tab, stack, arrival, switchTab, push, actions, TABS, toast, addContext, takeQueuedAdd, reselect, picking, showToast } from './nav';
+  import { tab, stack, arrival, switchTab, push, actions, TABS, toast, addContext, takeQueuedAdd, reselect, picking, showToast, holdToast, toastSpeech } from './nav';
   import { keepOpen } from './reopen';
   import { fabScrollTracker } from './fabScroll';
   import { sideways } from './sideways';
   import { saveScroll, restoreScroll, forgetScroll } from './keepScroll';
+  import { rememberFocus, placeFocus, forgetFocus } from './screenFocus';
   import { prefersReducedMotion } from '../theme';
   import { exactAlarmNudge, requestExactAlarmPermission } from '../notifications';
   import type { Tab } from './nav';
@@ -100,6 +101,8 @@
   // A toast replacing one still on screen crossfades in place instead of
   // rising again; read by both snackbars' transitions when they start.
   let lastToast = $state<number | null>(null), swap = $state(false);
+  // The + rises by the snackbar's real height: large text makes it taller.
+  let snackH = $state(52);
   watch(() => $toast, () => { const id = $toast?.id ?? null; swap = lastToast !== null && id !== null; lastToast = id; });
 
   const LABEL: Record<Tab, string> = { home: 'Home', today: 'Today', agenda: 'Agenda', search: 'Search' };
@@ -117,14 +120,17 @@
   let shownKey = '', shownRoot: Element | null = null;
   watch(() => key, () => {
     if (shownKey && shownRoot && shownKey !== key) {
-      if (get(arrival) === 'pop') forgetScroll(shownKey); else saveScroll(shownKey, shownRoot);
+      if (get(arrival) === 'pop') { forgetScroll(shownKey); forgetFocus(shownKey); }
+      else { saveScroll(shownKey, shownRoot); rememberFocus(shownKey, shownRoot); }
     }
     shownKey = key;
   });
   const keepPlace = (k: string) => (el: Element) => {
     shownRoot = el;
     const how = get(arrival);
-    return how === 'pop' || how === 'tab' ? restoreScroll(k, el) : undefined;
+    const unscroll = how === 'pop' || how === 'tab' ? restoreScroll(k, el) : undefined;
+    const unfocus = placeFocus(k, el, how);
+    return () => { unscroll?.(); unfocus(); };
   };
   onMount(() => {
     const on = (e: Event) => { if (e.target instanceof Element) fabScroll.onScroll(e.target); };
@@ -184,7 +190,7 @@
     {/key}
   </div>
 
-  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses' && top.k !== 'notes'}<button class="fab glass pop p-float" in:scale={keyboardFabIn} class:lift={!!$toast && !$sideways} class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} onclick={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
+  {#if !kb && !$modalOpen && top.k !== 'settings' && top.k !== 'set' && top.k !== 'task' && top.k !== 'statuses' && top.k !== 'notes'}<button class="fab glass pop p-float" in:scale={keyboardFabIn} class:lift={!!$toast && !$sideways} style:--lift="{snackH + 12}px" class:away={fabAway} aria-hidden={fabAway || undefined} tabindex={fabAway ? -1 : undefined} onclick={() => actions.quickAdd()} aria-label="Add task">{@html I.plus}</button>{/if}
 
   {#if qa}
     {#key qaSession}
@@ -200,17 +206,17 @@
   <!-- A keyed each, not {#if}{#key}: a key block inside an {#if} drops its
        outro when the {#if} closes, so the snackbar would vanish on timeout. -->
   {#each $toast ? [$toast] : [] as t (t.id)}
-    <div class="snack glass pop p-float" in:fly={swap ? snackSwapIn : snackIn} out:fly={swap ? snackSwapOut : snackOut}>
+    <div class="snack glass pop p-float" bind:clientHeight={snackH} in:fly={swap ? snackSwapIn : snackIn} out:fly={swap ? snackSwapOut : snackOut}>
       <span class="msg">{t.text}</span>
       <!-- A leaving snackbar keeps its buttons through the outro: only the live one may act, so a fast double tap runs once. -->
-      {#if t.undo}<button onclick={() => { if ($toast?.id !== t.id) return; const u = t.undo; toast.set(null); u?.(); }}>Undo</button>
-      {:else if t.action}<button onclick={() => { if ($toast?.id !== t.id) return; const a = t.action; toast.set(null); a?.run(); }}>{t.action.label}</button>{/if}
+      {#if t.undo}<button onfocus={() => holdToast(true)} onblur={() => holdToast(false)} onclick={() => { if ($toast?.id !== t.id) return; const u = t.undo; toast.set(null); u?.(); }}>Undo</button>
+      {:else if t.action}<button onfocus={() => holdToast(true)} onblur={() => holdToast(false)} onclick={() => { if ($toast?.id !== t.id) return; const a = t.action; toast.set(null); a?.run(); }}>{t.action.label}</button>{/if}
     </div>
   {/each}
 
   <!-- Always mounted and only its text changes: a live region inserted
        already filled is often not announced. -->
-  <div class="sr" role="status" aria-live="polite">{$toast?.text ?? ''}</div>
+  <div class="sr" role="status" aria-live="polite">{toastSpeech($toast)}</div>
 
   <!-- Out of the layout while the keyboard is up (it covers this space);
        rises back in as the keyboard goes down. -->
@@ -257,7 +263,7 @@
   .fab :global(svg.i) { width: 24px; height: 24px; stroke-width: 2.2; }
   .fab:active { scale: .95; }
   /* Rises above the snackbar instead of hiding under it. */
-  .fab.lift { translate: 0 -64px; transition: translate var(--dur-medium) var(--ease-decelerate), scale var(--dur-hover) var(--ease-hover), transform var(--dur-medium) var(--ease-decelerate), opacity var(--dur-medium) var(--ease-decelerate); }
+  .fab.lift { translate: 0 calc(-1 * var(--lift)); transition: translate var(--dur-medium) var(--ease-decelerate), scale var(--dur-hover) var(--ease-hover), transform var(--dur-medium) var(--ease-decelerate), opacity var(--dur-medium) var(--ease-decelerate); }
   /* Scrolled away: drops below the bar's edge, leaving accelerating and
      returning decelerating. */
   .fab.away { transform: translateY(96px) scale(.6); opacity: 0; pointer-events: none;

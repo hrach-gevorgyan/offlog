@@ -12,7 +12,7 @@ export async function showUndoToast(id: string): Promise<void> {
   if (!task || !task.deleted) return;
   // The phone shows it in its own snackbar, above the navigation bar.
   if (get(isPhone)) {
-    showToast(`Deleted: ${task.title}`, async () => {
+    showToast(`Deleted "${shortTitle(task.title)}"`, async () => {
       try { await undoDelete(id); await reloadTasks(); } catch { showError('Could not undo. Please try again.'); }
     });
     return;

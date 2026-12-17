@@ -97,4 +97,7 @@
   }
   .link-kind { margin-top: 2px; font-size: var(--fs-s); color: var(--faint); }
   .link-result .related-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 24 px targets (WCAG 2.5.8): a linked title and the two ways to link a result. */
+  .related-title-link { min-height: 24px; }
+  .link-result .repeat-pill { height: 24px; }
 </style>

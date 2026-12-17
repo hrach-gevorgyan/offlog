@@ -537,7 +537,7 @@
      it flashed fully opaque, faded back out, then snapped in. Under
      .swapping it mounts at opacity 0 instead and fades up when the class
      comes off. */
-  .sidebar-top, .primary-nav {
+  .sidebar-top, .primary-nav, .sidebar :global(.tree-section) {
     transition: opacity var(--dur-small-out) var(--ease-standard);
   }
   .sidebar.swapping .sidebar-top,
@@ -557,15 +557,14 @@
   .space-icon-only :global(svg) { width: 15px; height: 15px; }
   .space-icon-only:hover, .space-icon-only.active { opacity: 1; box-shadow: var(--elev-1); }
 
-  /* Thin drag strip along the sidebar's own right edge -- absolutely
-     positioned so it doesn't take up any layout space of its own (the
-     border-right the sidebar already has is purely visual, 1px, so this
-     needs a slightly wider invisible hit target overlapping it). The grip
-     mark appears while the pointer is anywhere over the sidebar, not only
-     the 6px strip, so it stays discoverable; the handle is mouse-only and
-     hidden on touch layouts by the media query below. */
+  /* Drag strip along the sidebar's own right edge -- absolutely positioned
+     so it takes no layout space of its own. Inside the edge: the sidebar's
+     overflow:hidden cuts off any part outside it. The grip mark appears
+     while the pointer is anywhere over the sidebar, so it stays
+     discoverable; the handle is mouse-only and hidden on touch layouts by
+     the media query below. */
   .resize-handle {
-    position: absolute; top: 0; right: -3px; bottom: 0; width: 6px;
+    position: absolute; top: 0; right: 0; bottom: 0; width: 10px;
     cursor: col-resize; z-index: 5;
     display: flex; align-items: center; justify-content: center;
   }

@@ -2,6 +2,7 @@ import { writable } from 'svelte/store';
 import { syncNow, syncState } from '../../db';
 import { lookForHost } from '../../discovery';
 import { showError } from '../../store';
+import { getSyncUrl, getPairedHostUuid } from '../../../config';
 import { showToast } from '../nav';
 
 // One "Sync now" for the Settings card and the Sync page. syncNow() settles
@@ -22,7 +23,11 @@ export async function runSyncNow() {
   } catch {
     // Away from the computer is no failure. If it is on this network after
     // all, the look finds it, and the card says what is wrong.
-    if (syncState.status === 'offline') { showToast("Your computer isn't in reach. This syncs by itself when it is."); lookForHost().catch(() => {}); }
+    if (syncState.status === 'offline') {
+      // A typed address with no pairing is the user's own server: no computer to look for.
+      if (getSyncUrl() && !getPairedHostUuid()) showToast("Your server isn't in reach. This syncs by itself when it is.");
+      else { showToast("Your computer isn't in reach. This syncs by itself when it is."); lookForHost().catch(() => {}); }
+    }
     else showError('Could not sync. Please try again.');
   } finally {
     clearTimeout(timer);

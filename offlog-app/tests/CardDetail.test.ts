@@ -11,7 +11,7 @@ const deleteTask = vi.fn().mockResolvedValue(undefined);
 const archiveTask = vi.fn().mockResolvedValue(undefined);
 const unarchiveTask = vi.fn().mockResolvedValue(undefined);
 const moveTaskToProject = vi.fn();
-const duplicateTask = vi.fn().mockResolvedValue(undefined);
+const duplicateTask = vi.fn().mockResolvedValue({ _id: 'task:copy' });
 const getRelatedTasks = vi.fn().mockResolvedValue([]);
 const searchTasksForLinking = vi.fn().mockResolvedValue([]);
 const linkRelatedTask = vi.fn().mockResolvedValue(undefined);
@@ -562,7 +562,7 @@ describe('CardDetail closing keeps edits & delete', () => {
   it('duplicating saves the edits first, then copies', async () => {
     const order: string[] = [];
     updateTask.mockImplementationOnce(async () => { order.push('save'); });
-    duplicateTask.mockImplementationOnce(async () => { order.push('copy'); });
+    duplicateTask.mockImplementationOnce(async () => { order.push('copy'); return { _id: 'task:copy' }; });
     const utils = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
     await fireEvent.input(utils.getByPlaceholderText('Task title'), { target: { value: 'Edited then copied' } });
     await fireEvent.click(utils.getByLabelText('More actions'));
@@ -909,6 +909,21 @@ describe('CardDetail steps', () => {
     expect((await u.saved())![0]).toEqual({ text: 'First', done: true });
   });
 
+  // The keyboard landed on the page behind once the edit box went away.
+  it('the keyboard stays on a step after its edit, and moves on after a remove', async () => {
+    const u = await open();
+    await fireEvent.click(u.getByLabelText('Edit step: Two'));
+    await fireEvent.keyDown(u.getByLabelText('Edit step'), { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement).toBe(u.getByLabelText('Edit step: Two')));
+    await fireEvent.click(u.getByLabelText('Edit step: Two'));
+    await fireEvent.keyDown(u.getByLabelText('Edit step'), { key: 'Escape' });
+    await waitFor(() => expect(document.activeElement).toBe(u.getByLabelText('Edit step: Two')));
+    await fireEvent.click(u.getByLabelText('Remove step: Two'));
+    await waitFor(() => expect(document.activeElement).toBe(u.getByLabelText('Remove step: Three')));
+    await fireEvent.click(u.getByLabelText('Remove step: Three'));
+    await waitFor(() => expect(document.activeElement).toBe(u.getByLabelText('Remove step: One')));
+  });
+
   it('Escape gives up the edit without closing the task; an emptied step keeps its text', async () => {
     const u = await open();
     const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
@@ -946,6 +961,21 @@ describe('CardDetail steps', () => {
     await fireEvent.pointerMove(el, at(200));
     expect(u.container.querySelector('.lifted')).toBeTruthy();
     await fireEvent.pointerCancel(el, at(200));
+    expect(u.texts()).toEqual(['One', 'Two', 'Three']);
+  });
+
+  it('Escape during a drag puts the step back and keeps the task open', async () => {
+    const u = await open();
+    layOut(u.container);
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    const el = u.getByLabelText('Edit step: One');
+    await fireEvent.pointerDown(el, at(10));
+    await fireEvent.pointerMove(el, at(200));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+    expect(u.container.querySelector('.lifted')).toBeNull();
+    await fireEvent.pointerUp(el, at(200));
     expect(u.texts()).toEqual(['One', 'Two', 'Three']);
   });
 
@@ -1001,5 +1031,91 @@ describe('CardDetail custom fields', () => {
     await fireEvent.click(getByLabelText('Close'));
     await waitFor(() => expect(updateTask).toHaveBeenCalled());
     expect(updateTask.mock.calls[0][1].custom_values).toEqual({ 'field:a': 'Acme' });
+  });
+});
+
+describe('due date naming', () => {
+  // The date button said only the date, not what the date is.
+  it('the date button is named Due date', () => {
+    const u = render(CardDetail, { props: { task: mkTask({ due_date: '2026-07-15' }), project: mkProject() } });
+    expect(u.getByRole('button', { name: /^Due date: / }).classList.contains('cal-trigger')).toBe(true);
+  });
+});
+
+describe('repeat interval naming', () => {
+  it('the interval box is named for what its number means', async () => {
+    const u = render(CardDetail, { props: { task: mkTask({ recurrence: 'daily', due_date: '2026-07-15' }), project: mkProject() } });
+    await fireEvent.click(u.container.querySelector('.extras-toggle')!);
+    await fireEvent.click(u.container.querySelectorAll('.extra-block-toggle')[0]);
+    await fireEvent.click(u.getByText('Customize'));
+    expect(u.getByLabelText('Number of days between repeats')).toBeTruthy();
+  });
+});
+
+// The PC task window offered no Undo where the phone does.
+describe('CardDetail Undo', () => {
+  beforeEach(() => { undoToasts.set([]); restoreTask.mockClear(); stored.task = null; });
+
+  it('a new status is saved last, and Undo puts back what the move changed', async () => {
+    const before = mkTask({ due_date: '2026-07-15' });
+    stored.task = before;
+    const u = render(CardDetail, { props: { task: before, project: mkProject() } });
+    await fireEvent.click(u.getByRole('button', { name: 'Completed' }));
+    await fireEvent.input(u.getByPlaceholderText('Task title'), { target: { value: 'Renamed' } });
+    await fireEvent.click(u.getByLabelText('Close'));
+    await waitFor(() => expect(get(undoToasts).map(t => t.msg)).toEqual(['Finished "Renamed"']));
+    expect(updateTask.mock.calls.map(c => c[1])).toEqual([{ title: 'Renamed' }, { column_id: 'col:done' }]);
+    await runUndo(get(undoToasts)[0].key);
+    expect(restoreTask).toHaveBeenCalledWith('task:1', expect.objectContaining({ column_id: 'col:idea', due_date: '2026-07-15', position: 1024 }));
+  });
+
+  it('closing without a new status offers nothing', async () => {
+    const u = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    await fireEvent.input(u.getByPlaceholderText('Task title'), { target: { value: 'Renamed' } });
+    await fireEvent.click(u.getByLabelText('Close'));
+    await waitFor(() => expect(updateTask).toHaveBeenCalled());
+    await new Promise(r => setTimeout(r, 20));
+    expect(get(undoToasts)).toEqual([]);
+  });
+
+  it('a removed step comes back in place, in the open window or in the saved task', async () => {
+    const steps = [{ text: 'One', done: true }, { text: 'Two', done: false }, { text: 'Three', done: false }];
+    const u = render(CardDetail, { props: { task: mkTask({ checklist: steps }), project: mkProject() } });
+    await fireEvent.click(u.container.querySelector('.extras-toggle')!);
+    await fireEvent.click([...u.container.querySelectorAll('.extra-block-toggle')].find(b => b.textContent!.includes('Steps'))!);
+    const texts = () => [...u.container.querySelectorAll('.checklist-text')].map(e => e.textContent);
+    await fireEvent.click(u.getByLabelText('Remove step: Two'));
+    expect(texts()).toEqual(['One', 'Three']);
+    expect(get(undoToasts).map(t => t.msg)).toEqual(['Step removed']);
+    await runUndo(get(undoToasts)[0].key);
+    expect(texts()).toEqual(['One', 'Two', 'Three']);
+    expect(restoreTask).not.toHaveBeenCalled();
+
+    await fireEvent.click(u.getByLabelText('Remove step: Two'));
+    stored.task = mkTask({ checklist: [steps[0], steps[2]] });
+    u.unmount();
+    await runUndo(get(undoToasts)[0].key);
+    expect(restoreTask).toHaveBeenCalledWith('task:1', { checklist: steps });
+  });
+
+  it('a duplicate is confirmed, and Undo takes the copy back', async () => {
+    const u = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+    await fireEvent.click(u.getByLabelText('More actions'));
+    await fireEvent.click(u.getByText('Duplicate'));
+    await waitFor(() => expect(get(undoToasts).map(t => t.msg)).toEqual(['Duplicated "Original title"']));
+    await runUndo(get(undoToasts)[0].key);
+    expect(restoreTask).toHaveBeenCalledWith('task:copy', { deleted: true });
+  });
+
+  // A list that could not refresh made a saved change read as failed.
+  it('an archive that landed is not reported as failed when the list cannot refresh', async () => {
+    reloadTasks.mockRejectedValue(new Error('x'));
+    try {
+      const u = render(CardDetail, { props: { task: mkTask(), project: mkProject() } });
+      await fireEvent.click(u.getByLabelText('More actions'));
+      await fireEvent.click(u.getByText('Archive'));
+      await waitFor(() => expect(get(undoToasts).map(t => t.msg)).toEqual(['Archived "Original title"']));
+      expect(showError).not.toHaveBeenCalled();
+    } finally { reloadTasks.mockResolvedValue(undefined); }
   });
 });

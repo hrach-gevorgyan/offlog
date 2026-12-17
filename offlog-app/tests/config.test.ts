@@ -451,6 +451,14 @@ describe('device name: the device\'s own name until the user picks one', () => {
     expect(shouldAskDeviceNameForSync()).toBe(true);
   });
 
+  // Clearing the name gave "Android phone", not the phone's own name.
+  it('a cleared name goes back to the device\'s own name', async () => {
+    await initDeviceName();
+    setDeviceName('Kitchen tablet');
+    setDeviceName('   ');
+    expect(getDeviceName()).toBe('Galaxy S24');
+  });
+
   it('falls back to the model when Android has no device name', async () => {
     plugin.info = { model: 'SM-S921B' };
     await initDeviceName();

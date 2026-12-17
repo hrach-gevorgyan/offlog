@@ -97,6 +97,19 @@ describe('phone Settings home', () => {
     }
   });
 
+  it('left open overnight, the Sync tile adds the day to yesterday\'s time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 9, 14, 22, 0));
+      syncState.lastSynced = new Date(2026, 9, 14, 21, 5).toISOString();
+      const { container } = render(SettingsScreen);
+      expect(tileValue(container, 'Sync')).toBe('21:05');
+      vi.setSystemTime(new Date(2026, 9, 15, 8, 0));
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => expect(tileValue(container, 'Sync')).toBe('14 Oct 21:05'));
+    } finally { vi.useRealTimers(); }
+  });
+
   it('the Sync tile shows when it last synced; errors and conflicts show below', async () => {
     syncState.conflictCount = 2;
     syncState.lastSynced = new Date().toISOString();

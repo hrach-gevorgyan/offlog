@@ -1,4 +1,5 @@
 import { WD, dayOf, daysDiff, fmtDay, fmtTime, localDateStr, overdueBy } from '../utils';
+import { formatExtrasSummary } from '../shared/taskHelpers';
 
 // The phone's one date wording ("Sun 4 Oct"), with the year only when it
 // isn't this year — a date a year out must not read as this year.
@@ -30,4 +31,10 @@ export function reminderWhen(iso: string, today = localDateStr(new Date())): str
   const d = new Date(iso), day = localDateStr(d), n = daysDiff(day, today);
   const word = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : shortDate(day, new Date(today + 'T12:00:00'));
   return `${word}, ${fmtTime(d)}`;
+}
+
+// A card's repeat mark, in the task window's summary-line words.
+export function repeatsLabel(t: { recurrence?: string | null; recurrenceInterval?: number; recurrenceWeekdaysOnly?: boolean }): string {
+  if (!t.recurrence) return '';
+  return formatExtrasSummary('', t.recurrence, t.recurrenceInterval ?? 1, !!t.recurrenceWeekdaysOnly, [], [], [], 0, [], '')[0];
 }

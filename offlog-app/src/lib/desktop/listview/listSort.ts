@@ -54,9 +54,10 @@ export function nextSort(spec: SortSpec, col: SortCol, additive: boolean): SortS
 }
 
 // With more than one key, the arrow carries its tiebreaker position (↑2).
+// Priority's first order is High first: it reads, and is named, descending.
 export function sortIconFor(col: SortCol, spec: SortSpec): string {
   const idx = spec.findIndex(s => s.col === col);
   if (idx === -1) return '↕';
-  const arrow = spec[idx].asc ? '↑' : '↓';
+  const arrow = spec[idx].asc !== (col === 'priority') ? '↑' : '↓';
   return spec.length > 1 ? `${arrow}${idx + 1}` : arrow;
 }

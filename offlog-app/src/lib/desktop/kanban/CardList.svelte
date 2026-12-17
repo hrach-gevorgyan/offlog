@@ -3,10 +3,12 @@
   import { flip } from 'svelte/animate';
   import { itemIn, itemOut, reflow, formIn, formOut } from '../../motion';
   import type { Column, TaskDoc } from '../../types';
+  import type { Slot } from '../../db';
   import type { BoardDrag } from './boardDrag.svelte';
   import { Grows } from '../../shared/grows.svelte';
   import BoardCard from './BoardCard.svelte';
   import CardMenu from './CardMenu.svelte';
+  import { parseQuickAdd } from '../../nlpParse';
 
   // A status's cards: the drop zone for dragged cards, the cards themselves,
   // and its "+ Add task" form.
@@ -20,7 +22,7 @@
     blockedIds: Set<string>;
     tagColor: (tag: string) => string;
     tasksIn: (colId: string) => TaskDoc[];
-    stepPos: (task: TaskDoc, dir: -1 | 1) => number | null;
+    stepPos: (task: TaskDoc, dir: -1 | 1) => Slot<TaskDoc> | null;
     /** The task whose "⋯" menu is open, if any. */
     openMenu: string | null;
     menuTriggerEl?: HTMLButtonElement | null;
@@ -87,6 +89,10 @@
         enterkeyhint="done"
         onkeydown={(e) => { if (e.key === 'Enter') onquickadd(); if (e.key === 'Escape') onquickclose(); }}
       />
+      <!-- Add does nothing then, so it says why, as the phone does. -->
+      {#if quickTitle.trim() && !parseQuickAdd(quickTitle.trim(), []).title}
+        <p class="quick-note">Add a title: everything typed so far was read as details</p>
+      {/if}
       <div class="quick-add-actions">
         <button class="add-btn" onclick={() => onquickadd()}>Add</button>
         <button onclick={() => onquickclose()}>Cancel</button>
@@ -143,6 +149,7 @@
     border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: var(--fs-m);
   }
   .quick-input:focus { outline: none; }
+  .quick-note { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
   /* Copied from KanbanBoard, not shared through :global: a :global() element
      selector would also reach nested components' buttons. */
   .quick-add-actions button {

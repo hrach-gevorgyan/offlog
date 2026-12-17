@@ -77,15 +77,15 @@
         <button class="primary-btn" onclick={downloadUpdate}>Update</button>
       </div>
     {:else if $updateState.phase === 'downloading'}
-      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Downloading {$updateState.version}…</p></div>
+      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title" role="status">Downloading {$updateState.version}…</p></div>
       <div class="progress">
-        <div class="progress-track">
+        <div class="progress-track" role="progressbar" aria-label="Download progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={$updateState.progress ?? 0}>
           <div class="progress-fill" style="width: {$updateState.progress ?? 0}%"></div>
         </div>
         <p class="update-hint">{$updateState.progress ?? 0}%</p>
       </div>
     {:else if $updateState.phase === 'ready'}
-      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Offlog {$updateState.version} is downloaded</p></div>
+      <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title" role="status">Offlog {$updateState.version} is downloaded</p></div>
       <p class="update-hint">Restart now to install it, or keep working — it'll still be ready to install next time you check.</p>
       <div class="update-actions">
         <button class="later-btn" onclick={close}>Later</button>
@@ -95,7 +95,7 @@
       <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title" role="status">Restarting to install {$updateState.version}…</p></div>
     {:else if $updateState.phase === 'error'}
       <div class="update-head"><svg class="update-mark" viewBox="0 0 1024 1024" aria-hidden="true">{#each MARK_PATHS as d}<path {d} />{/each}</svg><p class="update-title">Offlog was not updated</p></div>
-      <p class="update-hint">{$updateState.error}</p>
+      <p class="update-hint" role="alert">{$updateState.error}</p>
       <div class="update-actions">
         <button class={$updateState.retry ? 'later-btn' : 'primary-btn'} onclick={close}>Close</button>
         {#if $updateState.retry}<button class="primary-btn" onclick={downloadUpdate}>Try again</button>{/if}

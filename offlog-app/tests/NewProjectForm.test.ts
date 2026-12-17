@@ -44,4 +44,13 @@ describe('NewProjectForm', () => {
     await new Promise(r => setTimeout(r, 40));
     expect(db.createProject).toHaveBeenCalledTimes(1);
   });
+
+  // Create with no name closed the form, dropping the copy being set up.
+  it('a copy being set up waits for its name', async () => {
+    const { input, getByText, onclose } = open();
+    await fireEvent.click(getByText('Copy from a project…'));
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onclose).not.toHaveBeenCalled();
+    expect((getByText('Create') as HTMLButtonElement).disabled).toBe(true);
+  });
 });

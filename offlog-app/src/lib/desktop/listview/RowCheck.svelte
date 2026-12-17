@@ -17,7 +17,7 @@
     position: relative; z-index: 1;
     width: 16px; height: 16px; padding: 0; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    border-radius: 5px; border: 1.6px solid var(--border-strong);
+    border-radius: 5px; border: 1.6px solid var(--check-ring);
     background: var(--surface); transition: border-color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
   }
   .row-check:hover { border-color: var(--accent); }

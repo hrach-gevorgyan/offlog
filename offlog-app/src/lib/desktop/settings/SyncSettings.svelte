@@ -63,7 +63,7 @@
               <div class="setting-group">
                 <div class="setting-row">
                   <span class="setting-label">{isAndroid ? 'Sync this phone' : 'Sync this PC'}</span>
-                  <button class="toggle-btn" class:on={syncEnabled} onclick={toggleSyncEnabled} aria-label="Toggle sync" role="switch" aria-checked={syncEnabled}>
+                  <button class="toggle-btn" class:on={syncEnabled} onclick={toggleSyncEnabled} aria-label={isAndroid ? 'Sync this phone' : 'Sync this PC'} role="switch" aria-checked={syncEnabled}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>

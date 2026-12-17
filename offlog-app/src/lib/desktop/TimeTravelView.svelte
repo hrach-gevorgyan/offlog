@@ -176,11 +176,12 @@
 <svelte:window onkeydown={onWindowKeydown}/>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+{#if __introReady}
 <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) requestClose(); }} in:fade={panelScrimIn(560)} out:fade={panelScrimOut(560)}></div>
 
-{#if __introReady}<div class="panel" role="dialog" aria-modal="true" aria-label="History" use:trapFocus in:fly={panelIn(560)} out:fly={panelOut(560)}>
+<div class="panel" role="dialog" aria-modal="true" aria-label="History" use:trapFocus in:fly={panelIn(560)} out:fly={panelOut(560)}>
   <div class="panel-head">
-    <span class="panel-title">History</span>
+    <h2 class="panel-title">History</h2>
     {#if logs.length > 0}
       <!-- Confirmed like every other destructive action: this permanently
            erases the entire change history, the only record of what a task
@@ -254,7 +255,8 @@
         </div>
       {/each}
       {#if hasMore}
-        <button class="load-more-btn" onclick={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Load more'}</button>
+        <!-- Never disabled: a disabled button drops the keyboard focus it holds. -->
+        <button class="load-more-btn" onclick={loadMore} aria-disabled={loading}>{loading ? 'Loading…' : 'Load more'}</button>
       {/if}
     {/if}
   </div>
@@ -286,7 +288,7 @@
     display: flex; align-items: center; gap: 8px;
     padding: 20px 24px 12px; flex-shrink: 0;
   }
-  .panel-title { font-size: var(--fs-xl); font-weight: 700; flex: 1; letter-spacing: -.015em; }
+  .panel-title { margin: 0; font-size: var(--fs-xl); font-weight: 700; flex: 1; letter-spacing: -.015em; }
 
   /* The confirm box's delete pill: red-tinted, never solid. */
   .clear-btn {
@@ -374,6 +376,6 @@
     font-size: var(--fs-s); font-weight: 600; cursor: pointer;
     transition: border-color var(--dur-hover) var(--ease-hover);
   }
-  .load-more-btn:hover:not(:disabled) { border-color: var(--glass-edge-hover); }
-  .load-more-btn:disabled { opacity: .6; cursor: default; }
+  .load-more-btn:hover:not([aria-disabled="true"]) { border-color: var(--glass-edge-hover); }
+  .load-more-btn[aria-disabled="true"] { opacity: .6; cursor: default; }
 </style>

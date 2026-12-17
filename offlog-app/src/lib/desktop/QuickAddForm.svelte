@@ -49,7 +49,8 @@
   let projectManuallyChosen = $state(false);
   let inputEl = $state<HTMLTextAreaElement>()!;
 
-  const PRIORITIES = [[null, 'None'], [1, 'Low'], [2, 'Medium'], [3, 'High']] as const;
+  // No 'None': a task without one is Low, so Low is how a typed !high is undone.
+  const PRIORITIES = [[1, 'Low'], [2, 'Medium'], [3, 'High']] as const;
 
   // A value picked beats the same thing typed; undefined = never picked. A
   // typed time goes with a picked date.
@@ -141,7 +142,8 @@
 </div>
 
 {#if !projects.length}<p class="say">Create a project first, then add tasks to it.</p>{/if}
-{#if parsed.raw}<p class="say">Quoted, so nothing in it is read as a date or tag</p>{/if}
+{#if parsed.raw}<p class="say">Quoted, so nothing in it is read as a date or tag</p>
+{:else if title.trim() && !parsed.title}<p class="say">Add a title: everything typed so far was read as details</p>{/if}
 {#if body}<p class="say cut">{body}</p>{/if}
 {#if error}<p class="say err" role="alert">{error}</p>{/if}
 {#if duplicateTitleHint}<p class="say warn">{duplicateTitleHint}</p>{/if}
@@ -166,7 +168,7 @@
     {:else if panel === 'priority'}
       <div class="opts" role="group" aria-label="Priority">
         {#each PRIORITIES as [v, label]}
-          <button type="button" class="chip" class:open={priority === v} aria-pressed={priority === v} onclick={() => pickPriority(v)}>{#if v}<i style:background={PRIORITY_COLOR[v]}></i>{/if}{label}</button>
+          <button type="button" class="chip" class:open={priority === v} aria-pressed={priority === v} onclick={() => pickPriority(v)}><i style:background={PRIORITY_COLOR[v]}></i>{label}</button>
         {/each}
       </div>
     {:else}

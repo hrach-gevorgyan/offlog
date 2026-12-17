@@ -12,7 +12,7 @@
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { trapFocus } from '../focusTrap';
   import type { SpaceDoc } from '../types';
-  import { SPACE_ICONS, DEFAULT_SPACE_ICON_KEY, getSpaceIconSvg } from '../spaceIcons';
+  import { SPACE_ICONS, DEFAULT_SPACE_ICON_KEY, getSpaceIconSvg, shownSpaceIconKey } from '../spaceIcons';
 
   interface Props {
     onclose?: () => void;
@@ -90,7 +90,7 @@
 
   function onWindowKeydown(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented || !isTopLayer(requestClose)) return;
-    if (editingId) editingId = null; else requestClose();
+    if (iconPickerFor) iconPickerFor = null; else if (editingId) editingId = null; else requestClose();
   }
 
   // The name the box opened with: closing it untouched must not write that
@@ -216,7 +216,7 @@
             {#if iconPickerFor === s._id}
               <div class="icon-picker" in:fly={popIn} out:fly={popOut}>
                 {#each SPACE_ICONS as opt (opt.key)}
-                  <button type="button" class="icon-opt" class:selected={(s.icon ?? DEFAULT_SPACE_ICON_KEY) === opt.key} aria-pressed={(s.icon ?? DEFAULT_SPACE_ICON_KEY) === opt.key} title={opt.key} onclick={() => setIcon(s, opt.key)}>
+                  <button type="button" class="icon-opt" class:selected={shownSpaceIconKey(s) === opt.key} aria-pressed={shownSpaceIconKey(s) === opt.key} title={opt.key} onclick={() => setIcon(s, opt.key)}>
                     {@html `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${opt.svg}</svg>`}
                   </button>
                 {/each}
@@ -367,7 +367,7 @@
   .reorder-btns { display: flex; gap: 2px; flex-shrink: 0; }
   .reorder-btns button {
     background: none; border: none; cursor: pointer; color: var(--faint);
-    padding: .25rem .4rem; border-radius: var(--r-s); font-size: var(--fs-m);
+    padding: .25rem .4rem; border-radius: var(--r-s); font-size: var(--fs-m); min-width: 24px;
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .reorder-btns button:hover:not(:disabled) { background: var(--hover); color: var(--text); }

@@ -37,6 +37,9 @@ vi.mock('../src/lib/modalStack', () => ({
   isTopLayer: () => true,
 }));
 
+// Zero-length transitions, so a closed list leaves the DOM at once.
+vi.mock('../src/lib/theme', async (orig) => ({ ...(await orig<object>()), prefersReducedMotion: () => true }));
+
 import SpaceManager from '../src/lib/desktop/SpaceManager.svelte';
 import { runUndo } from '../src/lib/undoToast';
 
@@ -265,5 +268,24 @@ describe('SpaceManager rename', () => {
 
     expect(await findByText('A space named "Home" already exists.')).toBeTruthy();
     expect(findSpacesByName).toHaveBeenLastCalledWith('Home', 'space:work');
+  });
+});
+
+describe('SpaceManager icon picker', () => {
+  // Work has no icon field, so it shows its seeded briefcase, not the folder.
+  it('marks the icon the space really shows', async () => {
+    const { getByLabelText, container } = await renderWith([mkSpace()]);
+    await fireEvent.click(getByLabelText('Change icon'));
+    const pressed = [...container.querySelectorAll('.icon-opt[aria-pressed="true"]')].map(b => b.getAttribute('title'));
+    expect(pressed).toEqual(['briefcase']);
+  });
+
+  it('Escape closes the icon list, not the panel', async () => {
+    const { getByLabelText, container } = await renderWith([mkSpace()]);
+    await fireEvent.click(getByLabelText('Change icon'));
+    expect(container.querySelector('.icon-picker')).not.toBeNull();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(container.querySelector('.icon-picker')).toBeNull());
+    expect(container.querySelector('.panel')).not.toBeNull();
   });
 });

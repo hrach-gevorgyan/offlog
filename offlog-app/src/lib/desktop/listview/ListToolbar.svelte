@@ -5,6 +5,7 @@
   import type { CustomFieldFilter } from '../../utils';
   import FilterBar from '../FilterBar.svelte';
   import type { ColKey } from './listColumns';
+  import { holdMenu } from '../openPanels';
 
   interface Props {
     project: ProjectDoc;
@@ -24,6 +25,8 @@
     colOrder: ColKey[];
     colLabel: (key: ColKey) => string;
     searchWidth: number | null;
+    /** The list is narrower than the window says (Notes open beside it). */
+    narrow?: boolean;
     searchEl?: HTMLElement;
     ontoggleselection: () => void;
     ontogglepinned: () => void;
@@ -33,17 +36,21 @@
   let {
     project, tasks, allTags, customFields,
     search = $bindable(), filterCol = $bindable(), filterPrio = $bindable(), filterTag = $bindable(), customFieldFilters = $bindable(),
-    showArchived = $bindable(), archivedCount, selectionMode, pinnedFirst, cols, colOrder, colLabel, searchWidth, searchEl = $bindable(),
+    showArchived = $bindable(), archivedCount, selectionMode, pinnedFirst, cols, colOrder, colLabel, searchWidth, narrow = false, searchEl = $bindable(),
     ontoggleselection, ontogglepinned, ontogglecol, onreorder
   }: Props = $props();
 
   let showColMenu = $state(false);
-  let colMenuPos = $state.raw({ top: 0, left: 0 });
+  let colMenuPos = $state.raw({ top: 0, left: 0, maxHeight: 520 });
+  // Clear of the window's bottom and the floating + button there: a longer
+  // list scrolls inside the menu.
+  const FAB_ROOM = 84;
   function openColMenu(e: MouseEvent) {
     if (!showColMenu) {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
       const menuWidth = 190;
-      colMenuPos = { top: r.bottom + 6, left: Math.max(8, Math.min(r.right - menuWidth, window.innerWidth - menuWidth - 8)) };
+      const top = r.bottom + 6;
+      colMenuPos = { top, left: Math.max(8, Math.min(r.right - menuWidth, window.innerWidth - menuWidth - 8)), maxHeight: Math.max(120, window.innerHeight - top - FAB_ROOM) };
     }
     showColMenu = !showColMenu;
   }
@@ -75,7 +82,7 @@
      search box plus three fixed-size buttons (Filters / Archived / View).
      Every filter control lives inside the Filters popover, whose button
      carries a count badge so active filters stay visible. -->
-<div class="toolbar">
+<div class="toolbar" class:narrow>
     <div class="search-box" bind:this={searchEl} style:width={searchWidth ? `${searchWidth}px` : null}>
       <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
         <circle cx="6.5" cy="6.5" r="4.5"/><line x1="10" y1="10" x2="14" y2="14"/>
@@ -102,7 +109,7 @@
       {#if showColMenu}
         <!-- Fixed with computed coordinates, not absolute: .list-panel's
              overflow:hidden (for its rounded corners) would clip a tall menu. -->
-        <div class="col-menu col-menu--fixed glass pop" style="top:{colMenuPos.top}px; left:{colMenuPos.left}px;">
+        <div class="col-menu col-menu--fixed glass pop" {@attach holdMenu} style="top:{colMenuPos.top}px; left:{colMenuPos.left}px; max-height:min(78vh, 520px, {colMenuPos.maxHeight}px);">
           <label class="col-menu-item select-rows-item">
             Select rows
             <button class="toggle-mini" class:on={selectionMode} onclick={ontoggleselection} role="switch" aria-checked={selectionMode} aria-label="Toggle row selection">
@@ -163,7 +170,7 @@
   .clear-x {
     background: none; border: none; cursor: pointer;
     color: var(--faint); font-size: var(--fs-m); padding: 0; line-height: 1;
-    flex-shrink: 0;
+    flex-shrink: 0; transition: color var(--dur-hover) var(--ease-hover);
   }
   .clear-x:hover { color: var(--text); }
 
@@ -191,13 +198,14 @@
   .col-menu-item {
     display: flex; align-items: center; gap: 9px;
     padding: .42rem .6rem; border-radius: var(--r-m); font-size: var(--fs-m); font-weight: 500; color: var(--text); cursor: pointer;
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .col-menu-item:hover { background: var(--hover); }
   .col-menu-row { position: relative; display: flex; }
   .col-menu-row .col-menu-item { flex: 1; min-width: 0; padding-right: 58px; }
   .col-order { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; opacity: 0; transition: opacity var(--dur-hover) var(--ease-hover); }
   .col-menu-row:hover .col-order, .col-order:focus-within { opacity: 1; }
-  .col-order button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font: inherit; font-size: var(--fs-m); line-height: 1; cursor: pointer; }
+  .col-order button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font: inherit; font-size: var(--fs-m); line-height: 1; cursor: pointer; transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover); }
   .col-order button:hover { background: var(--hover); color: var(--text); }
   .col-order button:disabled { opacity: .35; cursor: default; background: none; }
   @media (hover: none) { .col-order { opacity: 1; } }
@@ -236,6 +244,11 @@
     background: var(--toggle-knob); transition: left var(--dur-small) var(--ease-standard); box-shadow: 0 1px 2px rgba(0,0,0,.2);
   }
   .toggle-mini.on .toggle-mini-knob { left: 15px; }
+
+  /* Icon-only too when the list itself is narrow, whatever the window, and
+     the search box gives up room before any button is pushed out. */
+  .toolbar.narrow :global(.action-label) { display: none; }
+  .toolbar.narrow .search-box { min-width: 64px; }
 
   @media (max-width: 768px) {
     .search-box { max-width: 100%; }

@@ -9,6 +9,7 @@
   import TopBar from '../TopBar.svelte';
   import Sheet from '../Sheet.svelte';
   import { showToast } from '../nav';
+  import { shortTitle } from '../../undoToast';
   import { soften } from '../../tagColors';
   import { I } from '../icons';
   import { forgetView } from '../project/actions';
@@ -66,7 +67,7 @@
     // An archived project left as the active one blanks the board.
     if ($activeProjectId === p._id) activeProjectId.set('');
     await refresh();
-    showToast(`Project archived: ${p.name}`, async () => {
+    showToast(`Archived project "${shortTitle(p.name)}"`, async () => {
       try {
         await unarchiveProject(p._id!);
       } catch {
@@ -85,7 +86,7 @@
       return;
     }
     await refresh();
-    showToast(`Restored: ${p.name}`);
+    showToast(`Restored "${shortTitle(p.name)}"`);
   }
 
   async function doDelete(p: ProjectDoc) {

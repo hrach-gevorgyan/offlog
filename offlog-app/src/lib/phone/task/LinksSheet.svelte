@@ -6,6 +6,7 @@
   import type { TaskDoc } from '../../types';
   import { searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, linkBlockedBy, unlinkBlockedBy, isBlockerResolved } from '../../db';
   import { projects, showError } from '../../store';
+  import { showToast } from '../nav';
   import { I } from '../icons';
 
   interface Props {
@@ -57,9 +58,17 @@
     if (busy) return;
     busy = true;
     try {
-      if (mode === 'related') await unlinkRelatedTask(task._id, other._id);
-      else await unlinkBlockedBy(task._id, other._id);
+      const related = mode === 'related', tid = task._id;
+      if (related) await unlinkRelatedTask(tid, other._id);
+      else await unlinkBlockedBy(tid, other._id);
       onchanged?.();
+      showToast(related ? 'Link removed' : 'Blocker removed', async () => {
+        try {
+          if (related) await linkRelatedTask(tid, other._id);
+          else await linkBlockedBy(tid, other._id);
+          onchanged?.();
+        } catch { showError('Could not undo. Please try again.'); }
+      });
     } catch {
       showError(mode === 'related' ? 'Could not remove a related-task link. Please try again.' : 'Could not remove a dependency. Please try again.');
     } finally { busy = false; }

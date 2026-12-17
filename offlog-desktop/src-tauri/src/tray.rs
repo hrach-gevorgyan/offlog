@@ -1,9 +1,9 @@
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager};
-use tauri_plugin_autostart::ManagerExt as AutostartManagerExt;
 use tauri_plugin_window_state::AppHandleExt as WindowStateExt;
 
+use crate::autostart::LoginEntry;
 use crate::sidecar::terminate_nyxdb;
 use crate::window::{bring_to_front, hide_to_tray, window_state_flags};
 
@@ -40,10 +40,12 @@ fn quit(app: &tauri::AppHandle) {
 // would repoint the installed app's login entry at itself.
 pub(crate) fn refresh_login_entry(app: &tauri::App) {
     #[cfg(not(debug_assertions))]
-    if app.autolaunch().is_enabled().unwrap_or(false) {
-        let autolaunch = app.autolaunch();
-        if let Err(e) = autolaunch.enable() {
-            log::warn!("autostart: could not refresh the login entry: {e}");
+    {
+        let entry = app.state::<LoginEntry>();
+        if entry.is_enabled() {
+            if let Err(e) = entry.enable() {
+                log::warn!("autostart: could not refresh the login entry: {e}");
+            }
         }
     }
     #[cfg(debug_assertions)]
@@ -58,8 +60,8 @@ pub(crate) fn build(app: &tauri::App) -> tauri::Result<()> {
     // time rather than an in-memory flag; the click handler below
     // keeps the CheckMenuItem in sync via set_checked(), holding it
     // through a cheap Rc-backed .clone().
-    let autostart_checked = app.autolaunch().is_enabled().unwrap_or(false);
-    let autostart_item = CheckMenuItem::with_id(app, "autostart", "Start on login", !cfg!(debug_assertions), autostart_checked, None::<&str>)?;
+    let autostart_checked = app.state::<LoginEntry>().is_enabled();
+    let autostart_item = CheckMenuItem::with_id(app, "autostart", "Start with Windows", !cfg!(debug_assertions), autostart_checked, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let tray_menu = Menu::with_items(app, &[
         &show_item,
@@ -88,16 +90,15 @@ pub(crate) fn build(app: &tauri::App) -> tauri::Result<()> {
                 let _ = app.emit("open-settings", ());
             }
             "autostart" => {
-                let mgr = app.autolaunch();
-                let now_enabled = mgr.is_enabled().unwrap_or(false);
-                let toggled = if now_enabled { mgr.disable() } else { mgr.enable() };
+                let mgr = app.state::<LoginEntry>();
+                let toggled = if mgr.is_enabled() { mgr.disable() } else { mgr.enable() };
                 if let Err(e) = toggled {
                     log::warn!("autostart: could not change the login entry: {e}");
                 }
                 // The menu flips the checkmark itself on click; set it
                 // from the registry so a failed write can't show a
                 // state that was never applied.
-                let _ = autostart_item_for_toggle.set_checked(mgr.is_enabled().unwrap_or(false));
+                let _ = autostart_item_for_toggle.set_checked(mgr.is_enabled());
             }
             "quit" => quit(app),
             _ => {}
@@ -108,7 +109,7 @@ pub(crate) fn build(app: &tauri::App) -> tauri::Result<()> {
             // Re-read before the menu opens: Windows Settings' Startup
             // apps switch can change the state while Offlog runs.
             if let TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Down, .. } = event {
-                let _ = autostart_item_for_open.set_checked(tray.app_handle().autolaunch().is_enabled().unwrap_or(false));
+                let _ = autostart_item_for_open.set_checked(tray.app_handle().state::<LoginEntry>().is_enabled());
             }
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
                 // A double click arrives as two clicks: the second must not

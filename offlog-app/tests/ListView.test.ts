@@ -65,6 +65,8 @@ import { get } from 'svelte/store';
 import { undoToasts, runUndo, dismissUndo } from '../src/lib/undoToast';
 import { confirmAction } from '../src/lib/confirm';
 import ListView from '../src/lib/desktop/ListView.svelte';
+import { menusOpen } from '../src/lib/desktop/openPanels';
+import { fmtDay, dayOf } from '../src/lib/utils';
 
 const COLUMNS = [
   { id: 'col:todo', name: 'To do' },
@@ -153,6 +155,15 @@ describe('ListView mark done', () => {
 // One try around the whole loop stopped at the first failing task, leaving
 // every task after it unwritten while the message said only "some" failed.
 describe('ListView View menu', () => {
+  // The floating + sat on the menu's last rows.
+  it('holds the + button aside while open', async () => {
+    const { getByLabelText } = render(ListView, { project: mkProject(), tasks: [mkTask()] });
+    await fireEvent.click(getByLabelText('View: select rows, order, columns'));
+    expect(get(menusOpen)).toBe(1);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(get(menusOpen)).toBe(0));
+  });
+
   it('Escape closes it', async () => {
     const { getByLabelText } = render(ListView, { project: mkProject(), tasks: [mkTask()] });
     const btn = getByLabelText('View: select rows, order, columns');
@@ -413,5 +424,84 @@ describe('ListView row marks', () => {
     const title = container.querySelector('.cell-title')!;
     expect(title.firstChild!.textContent!.trim()).toBe('Pinned one');
     expect(title.querySelector('.pin-mark')).not.toBeNull();
+  });
+});
+
+describe('ListView un-ticking', () => {
+  it('a finished task\'s circle says Mark not done and sends it back to the first status', async () => {
+    const { container } = render(ListView, { project: mkProject(), tasks: [mkTask({ _id: 'task:fin', title: 'Fin', column_id: 'col:done', recurrence: null })] });
+    expect(doneCircle(container).getAttribute('aria-label')).toBe('Mark not done: Fin');
+    await fireEvent.click(doneCircle(container));
+    expect(updateTask).toHaveBeenCalledWith('task:fin', { column_id: 'col:todo' });
+    expect(showError).not.toHaveBeenCalled();
+  });
+
+  it('an open task\'s circle says Mark done', () => {
+    const { container } = render(ListView, { project: mkProject(), tasks: [mkTask({ title: 'Open' })] });
+    expect(doneCircle(container).getAttribute('aria-label')).toBe('Mark done: Open');
+  });
+});
+
+describe('ListView cell words', () => {
+  it('names a repeat as the task window does', () => {
+    const { container } = render(ListView, { project: mkProject(), tasks: [
+      mkTask({ _id: 'task:wd', title: 'WD', recurrence: 'daily', recurrenceWeekdaysOnly: true }),
+      mkTask({ _id: 'task:2w', title: '2W', recurrence: 'weekly', recurrenceInterval: 2 }),
+    ] });
+    const titles = [...container.querySelectorAll('.recur-mark')].map(e => e.getAttribute('title'));
+    expect(titles.sort()).toEqual(['Repeats every 2 weeks', 'Repeats weekdays']);
+  });
+
+  it('gives a long status its full name on hover', () => {
+    const { container } = render(ListView, { project: mkProject(), tasks: [mkTask()] });
+    expect(container.querySelector('.cell-status')!.getAttribute('title')).toBe('To do');
+  });
+
+  it('shows a date field as a date, not as 2026-12-23', async () => {
+    localStorage.setItem('offlog_list_columns', JSON.stringify({ 'field:ship': true }));
+    getCustomFieldDefs.mockResolvedValueOnce([{ id: 'field:ship', name: 'Ship', type: 'date' }]);
+    try {
+      const { container } = render(ListView, { project: mkProject(), tasks: [mkTask({ custom_values: { 'field:ship': '2026-12-23' } })] });
+      await waitFor(() => expect(container.querySelectorAll('.cell-date').length).toBe(1));
+      expect(container.querySelector('.cell-date')!.textContent).toBe(fmtDay(dayOf('2026-12-23'), { year: true }));
+    } finally {
+      localStorage.removeItem('offlog_list_columns');
+    }
+  });
+});
+
+describe('ListView View menu low in a short window', () => {
+  it('ends above the floating + button and scrolls inside', async () => {
+    const realH = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 500 });
+    try {
+      const { container, getByLabelText } = render(ListView, { project: mkProject(), tasks: [mkTask()] });
+      const btn = getByLabelText('View: select rows, order, columns');
+      btn.getBoundingClientRect = () => ({ top: 170, bottom: 200, left: 500, right: 560, width: 60, height: 30, x: 500, y: 170, toJSON() {} }) as DOMRect;
+      await fireEvent.click(btn);
+      const menu = container.querySelector('.col-menu') as HTMLElement;
+      // 500 high, opening at 206: 84 kept for the + button.
+      expect(menu.style.maxHeight).toContain('210px');
+    } finally {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: realH });
+    }
+  });
+});
+
+describe('ListView mark done when the list cannot refresh', () => {
+  it('the saved change offers Undo and reports no error', async () => {
+    reloadTasks.mockRejectedValueOnce(new Error('read failed'));
+    const { container } = render(ListView, { project: mkProject(), tasks: [mkTask({ _id: 'task:norefresh', recurrence: null })] });
+    await fireEvent.click(doneCircle(container));
+    await waitFor(() => expect(get(undoToasts).some(t => t.key === 'done:task:norefresh')).toBe(true));
+    expect(showError).not.toHaveBeenCalled();
+    for (const t of get(undoToasts)) dismissUndo(t.key);
+  });
+});
+
+describe('ListView Priority heading', () => {
+  it('names the default High-first order descending', () => {
+    const { getByLabelText } = render(ListView, { project: mkProject(), tasks: [mkTask()] });
+    expect(getByLabelText('Priority, sorted descending')).toBeTruthy();
   });
 });

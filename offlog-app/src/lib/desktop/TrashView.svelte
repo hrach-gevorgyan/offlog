@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ICON } from '../shared/iconPaths';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { panelIn, panelOut, panelScrimIn, panelScrimOut, exitMs } from '../motion';
   import { getAllDeletedTasks, undoDelete, deleteForever, emptyTrash, subscribe } from '../db';
@@ -66,11 +66,25 @@
     (e as { status?: number; name?: string })?.status === 404 ||
     (e as { name?: string })?.name === 'not_found';
 
+  // The pressed row is gone after a restore or delete: the keyboard goes on
+  // to the row that took its place, or to Close when none is left.
+  let listEl = $state<HTMLElement>();
+  async function keepFocus(index: number) {
+    await tick();
+    // Lost: on <body>, or on the panel itself, where focusTrap puts it.
+    const panel = listEl?.closest<HTMLElement>('.panel'), a = document.activeElement;
+    if (a && a !== document.body && a !== panel) return;
+    const rows = listEl?.querySelectorAll<HTMLElement>('.restore-btn') ?? [];
+    (rows[Math.min(index, rows.length - 1)] ?? panel?.querySelector<HTMLElement>('.close-btn'))?.focus();
+  }
+
   async function restore(id: string) {
+    const at = items.findIndex(t => t._id === id);
     try {
       await undoDelete(id);
       await reloadTasks();
       await load();
+      await keepFocus(at);
     } catch (e) {
       if (isGoneForever(e)) {
         showError('That task no longer exists — it was removed permanently.');
@@ -84,8 +98,10 @@
   async function removeForever(t: TrashedTask) {
     if (!(await confirmAction(`Permanently delete "${t.title}"? This can't be undone.`, { danger: true, confirmLabel: 'Delete forever' }))) return;
     try {
+      const at = items.indexOf(t);
       await deleteForever(t._id!);
       await load();
+      await keepFocus(at);
     } catch {
       showError('Could not delete task. Please try again.');
     }
@@ -97,14 +113,17 @@
     restoringAll = true;
     // Per task, not one try around the loop: a single failure must not abort
     // the rest and leave every task after it in the Recycle bin.
+    // Counted from the list as it was when asked: a reload meanwhile
+    // replaces items.
+    const list = items;
     let failed = 0;
     try {
-      for (const t of items) {
+      for (const t of list) {
         try { await undoDelete(t._id!); } catch { failed++; }
       }
       await reloadTasks();
       await load();
-      if (failed) showError(`Restored ${items.length - failed} of ${items.length}. ${failed} could not be restored.`);
+      if (failed) showError(`Restored ${list.length - failed} of ${list.length}. ${failed} could not be restored.`);
     } catch {
       showError('Could not restore some tasks. Please try again.');
     } finally {
@@ -135,7 +154,7 @@
 
 <div class="panel" role="dialog" aria-modal="true" aria-label="Recycle bin" use:trapFocus in:fly={panelIn(560)} out:fly={panelOut(560)}>
   <div class="panel-head">
-    <span class="panel-title">Recycle bin</span>
+    <h2 class="panel-title">Recycle bin</h2>
     {#if items.length > 0}
       <button class="restore-all-btn" onclick={restoreAll} disabled={restoringAll || emptying}>{restoringAll ? 'Restoring…' : 'Restore all'}</button>
       <button class="clear-btn" onclick={emptyAll} disabled={emptying || restoringAll}>{emptying ? 'Emptying…' : 'Empty'}</button>
@@ -145,7 +164,7 @@
 
   <div class="rc-sub">{items.length} deleted task{items.length === 1 ? '' : 's'} · auto-removed after 3 months</div>
 
-  <div class="item-list">
+  <div class="item-list" bind:this={listEl}>
     {#if items.length === 0}
       <div class="empty">The Recycle bin is empty. Deleted tasks show up here and can be restored, or removed for good.</div>
     {:else}
@@ -186,7 +205,7 @@
     display: flex; align-items: center; gap: 8px;
     padding: 20px 24px 4px; border-bottom: none; flex-shrink: 0;
   }
-  .panel-title { font-size: var(--fs-xl); font-weight: 700; flex: 1; letter-spacing: -.015em; }
+  .panel-title { margin: 0; font-size: var(--fs-xl); font-weight: 700; flex: 1; letter-spacing: -.015em; }
 
   .rc-sub {
     padding: 0 24px 16px; font-size: var(--fs-s); color: var(--faint);

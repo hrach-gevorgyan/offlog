@@ -22,8 +22,10 @@ export default defineConfig({
     globals: true,
     // comeHome.e2e.test.ts switches a real sync server off mid-request, and
     // PouchDB can leave that failure to no one; src/lib/app/connectionLost.ts
-    // makes the same exception in the app.
-    onUnhandledError: e => !(e.name === 'TypeError' && e.message === 'fetch failed'),
+    // makes the same exception in the app. Only that file: anywhere else a
+    // lost connection nobody handled is a failure.
+    onUnhandledError: e => !(e.name === 'TypeError' && e.message === 'fetch failed'
+      && 'VITEST_TEST_PATH' in e && /[\\/]comeHome\.e2e\.test\.ts$/.test(String(e.VITEST_TEST_PATH))),
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,svelte}'],

@@ -58,7 +58,7 @@
   <div class="p-group">
     <label class="p-row every">
       <span class="p-k"><span>Every</span></span>
-      <input type="number" min="1" max="365" inputmode="numeric" value={every} onchange={onEvery} aria-label="Repeat every N {unit(rec)}" />
+      <input type="number" min="1" max="365" inputmode="numeric" value={every} onchange={onEvery} aria-label="Number of {UNIT[rec]}s between repeats" />
       <span class="unit">{unit(rec)}</span>
     </label>
     {#if rec === 'daily'}

@@ -1,4 +1,6 @@
 import { describe, expect, it, vi, afterEach, afterAll } from 'vitest';
+// Clears the minute and hour timers the app's start-up leaves running.
+import './bootTimers';
 
 // Each test boots the whole app (real database, lazily loaded desktop views),
 // which under a full parallel run can take most of vitest's default 5 s.
@@ -269,5 +271,17 @@ describe('opening another task over an edited one', () => {
     expect((await getTaskById(b._id!))?.title).toBe('Task B');
     expect(get(openLayers)).toBe(1);
     closeAll();
+  });
+});
+
+// Opening a project from the Dashboard with the keyboard dropped the focus.
+describe('opening a project from the Dashboard', () => {
+  it('lands the keyboard on the project\'s name', async () => {
+    const { container } = await renderReady(false);
+    await fireEvent.click([...container.querySelectorAll<HTMLElement>('.nav-btn')].find(b => b.textContent!.includes('Dashboard'))!);
+    const card = await waitFor(() => { const c = container.querySelector<HTMLElement>('.proj-card'); if (!c) throw new Error('no card'); return c; });
+    card.focus();
+    await fireEvent.keyDown(card, { key: 'Enter' });
+    await waitFor(() => expect(document.activeElement?.classList.contains('board-title')).toBe(true));
   });
 });

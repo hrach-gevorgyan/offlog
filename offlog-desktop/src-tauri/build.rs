@@ -28,6 +28,8 @@ const COMMANDS: &[&str] = &[
     "get_sync_secret",
     "set_snap_overlay",
     "get_diagnostics",
+    "get_start_with_windows",
+    "set_start_with_windows",
 ];
 
 fn main() {

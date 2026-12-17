@@ -58,7 +58,7 @@
     {/if}
   </div>
 {:else}
-  <span class="col-name">{col.name}</span>
+  <span class="col-name" role="heading" aria-level="2">{col.name}</span>
   <button class="col-rename" title="Rename or move status" aria-label="Rename or move {col.name}" onclick={(e) => { e.stopPropagation(); onrename(); }}>
     <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.pen}</svg>
   </button>
@@ -83,6 +83,7 @@
   .col-move {
     width: 24px; height: 24px; padding: 0; flex-shrink: 0; border: 0; border-radius: 5px; background: none;
     color: var(--muted); font: inherit; font-size: var(--fs-m); line-height: 1; cursor: pointer;
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .col-move:hover { background: var(--hover); color: var(--text); }
   .col-move:disabled { opacity: .35; cursor: default; background: none; }

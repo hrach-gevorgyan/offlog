@@ -30,6 +30,11 @@ public class FocusCard extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         // The task the button was drawn for: a second tap must not finish the next one.
+        // A restart wipes every notification: today's card comes back with it.
+        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+            if (isOn(context) && !isStopped(context)) draw(context);
+            return;
+        }
         if (ACTION_DONE.equals(intent.getAction())) finish(context, intent.getStringExtra("id"));
         else if (ACTION_STOP.equals(intent.getAction())) stop(context, intent.getStringExtra("date"));
         else return;

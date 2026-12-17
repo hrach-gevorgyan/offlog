@@ -401,3 +401,36 @@ describe('FilterBar saved filters', () => {
     expect(container.querySelector('.prio-chips')).not.toBeNull();
   });
 });
+
+describe('FilterBar saved filter Undo and dates', () => {
+  it('deleting a saved filter offers Undo, which brings it back whole', async () => {
+    const { get } = await import('svelte/store');
+    const { undoToasts, runUndo, dismissUndo } = await import('../src/lib/undoToast');
+    const drop = { name: 'Drop', search: 'b', filterCol: 'col:todo', filterPrio: 3, filterTag: 'home', customFieldFilters: [{ fieldId: 'field:aaa', value: 'Acme' }] };
+    const { container } = mount({}, withSaved([drop]));
+    await openMenu(container);
+    await fireEvent.click(container.querySelector('[aria-label="Delete filter Drop"]') as HTMLButtonElement);
+    await waitFor(() => expect(savedNames()).toEqual([]));
+    const toast = get(undoToasts).find(t => t.msg === 'Deleted filter "Drop"');
+    expect(toast).toBeTruthy();
+    await runUndo(toast!.key);
+    expect(savedNames()).toEqual(['Drop']);
+    expect(saved('Drop')).toMatchObject(drop);
+    await waitFor(() => expect(container.querySelector('[aria-label="Delete filter Drop"]')).not.toBeNull());
+    for (const t of get(undoToasts)) dismissUndo(t.key);
+  });
+
+  it('offers a date field\'s values as dates, not as 2026-12-23', async () => {
+    const { fmtDay, dayOf } = await import('../src/lib/utils');
+    const { container } = mount({
+      customFields: [{ id: 'field:due', name: 'Ship', type: 'date' }],
+      tasks: [mkTask({ 'field:due': '2026-12-23' })],
+      customFieldFilters: [{ fieldId: 'field:due', value: '' }],
+    });
+    await openMenu(container);
+    const valueSelect = container.querySelector('.field-filter-selects .custom-select:nth-child(2)') as HTMLElement;
+    await fireEvent.click(valueSelect.querySelector('.cs-trigger') as HTMLButtonElement);
+    const labels = [...valueSelect.querySelectorAll('.cs-option')].map(o => o.textContent?.trim());
+    expect(labels).toEqual(['Any value', fmtDay(dayOf('2026-12-23'), { year: true })]);
+  });
+});

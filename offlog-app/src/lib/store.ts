@@ -22,7 +22,9 @@ export function showError(msg: string) {
   noteError(msg);
   clearTimeout(_errorTimer);
   errorToast.set(msg);
-  _errorTimer = setTimeout(() => errorToast.set(''), 4000);
+  // Four seconds for a short one; a long one stays as long as it takes to
+  // read (about 60 ms a letter), up to twelve.
+  _errorTimer = setTimeout(() => errorToast.set(''), Math.min(12_000, Math.max(4000, msg.length * 60)));
 }
 
 export const spaces = writable<SpaceDoc[]>([]);

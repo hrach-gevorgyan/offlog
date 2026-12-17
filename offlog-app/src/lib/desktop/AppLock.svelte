@@ -166,7 +166,7 @@
           onkeydown={onRecoveryKey}
           aria-label="Recovery code"
         />
-        {#if recoveryError}<div class="lock-hint lock-hint-error">{recoveryError}</div>{/if}
+        {#if recoveryError}<div class="lock-hint lock-hint-error" role="alert">{recoveryError}</div>{/if}
         <div class="lock-confirm-row">
           <button class="lock-cancel" onclick={() => goRecovery(false)}>Cancel</button>
           <button class="lock-submit" onclick={submitRecovery} disabled={!recoveryCode.trim() || recoverySaving}>Continue</button>
@@ -199,7 +199,7 @@
       />
 
       {#if cooldown}
-        <div class="lock-hint lock-hint-error">{WAIT}</div>
+        <div class="lock-hint lock-hint-error" role="alert">{WAIT}</div>
       {:else if wrong}
         <div class="lock-hint lock-hint-error" role="alert">That isn't your PIN.</div>
       {/if}

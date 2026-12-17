@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, afterEach, afterAll } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/svelte';
+// Clears the minute and hour timers the app's start-up leaves running.
+import './bootTimers';
 
 // What App.svelte hands the Windows tray: while locked, the tray's Quick Add
 // and Settings must not open anything behind the lock screen. The tray events

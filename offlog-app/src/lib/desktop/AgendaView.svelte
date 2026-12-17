@@ -1,7 +1,8 @@
 <script lang="ts">
   import { taskToOpen } from './openTask';
   import { ICON } from '../shared/iconPaths';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { prefersReducedMotion } from '../theme';
   import { watch } from '../watch.svelte';
   import { slide } from 'svelte/transition';
   import { revealIn, revealOut } from '../motion';
@@ -71,18 +72,21 @@
   // this density, so month cells never try to fit titles below 700px;
   // tapping a day opens its tasks in the panel below the grid instead,
   // same interaction on every platform.
-  let monthOffset = $state(0);
+  // The month on show, by year and month; null follows today's. An offset
+  // from today would jump ahead when the month turns.
+  let shownMonth = $state.raw<{ y: number; m: number } | null>(null);
   let selectedDay = $state<string | null>(null);
   const DOW_MONDAY_FIRST = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const DOW_SUNDAY_FIRST = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   let orderedDayNames = $derived(weekStartsMonday ? DOW_MONDAY_FIRST : DOW_SUNDAY_FIRST);
   let monthAnchor = $derived((() => {
+    if (shownMonth) return new Date(shownMonth.y, shownMonth.m, 1);
     const d = new Date(`${today}T12:00:00`);
     d.setDate(1);
     d.setHours(0, 0, 0, 0);
-    d.setMonth(d.getMonth() + monthOffset);
     return d;
   })());
+  let onTodayMonth = $derived(`${monthAnchor.getFullYear()}-${String(monthAnchor.getMonth() + 1).padStart(2, '0')}` === today.slice(0, 7));
   let monthLabel = $derived(monthAnchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
   let monthLeadDays = $derived(daysSinceWeekStart(monthAnchor, weekStartsMonday));
   let monthDaysInMonth = $derived(new Date(monthAnchor.getFullYear(), monthAnchor.getMonth() + 1, 0).getDate());
@@ -98,14 +102,20 @@
     return d;
   }));
   function inCurrentMonth(d: Date): boolean { return d.getMonth() === monthAnchor.getMonth(); }
-  function monthPrev() { monthOffset -= 1; }
-  function monthNext() { monthOffset += 1; }
-  function goToTodayMonth() { monthOffset = 0; selectedDay = today; }
+  const stepMonth = (by: number) => { shownMonth = { y: monthAnchor.getFullYear(), m: monthAnchor.getMonth() + by }; };
+  function monthPrev() { stepMonth(-1); }
+  function monthNext() { stepMonth(1); }
+  function goToTodayMonth() { shownMonth = null; selectedDay = today; }
   // Today picked yesterday is today after midnight, or a new task from the
   // day panel is dated yesterday.
   let seenToday = untrack(() => today);
   watch(() => today, () => { if (selectedDay === seenToday) selectedDay = today; seenToday = today; });
   function toggleSelectedDay(dStr: string) { selectedDay = selectedDay === dStr ? null : dStr; }
+  // A picked day's tasks open under the month, out of sight in a short
+  // window: they are brought up once there.
+  let dayPanelEl = $state<HTMLElement>();
+  const showDayPanel = () => dayPanelEl?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  watch(() => selectedDay, () => { if (selectedDay && dayPanelEl) tick().then(showDayPanel); });
   // "Add task" in the day panel — QuickAdd (opened at the App level)
   // prefills its due date from this, same as any other Quick Add open.
   // Accepts null because the call site reads `selectedDay` inside an
@@ -189,6 +199,18 @@
   const moveAllOverdue = () => runAll('move', movableOverdue.length, () => moveAllToToday(movableOverdue, today));
   const finishAllOverdue = () => runAll('complete', finishableOverdue.length, () => completeAll(finishableOverdue, $projects));
 
+  // A finished row leaves the list with the circle that held the keyboard:
+  // it goes on to the circle that took its place.
+  let rootEl = $state<HTMLElement>();
+  const circles = () => [...(rootEl?.querySelectorAll<HTMLElement>('.circle') ?? [])];
+  async function keepFocus(at: number) {
+    if (at < 0) return;
+    await tick();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const left = circles();
+    left[Math.min(at, left.length - 1)]?.focus();
+  }
+
   const markDone = (t: DueTask) => finishOnce(t, () => writeDone(t));
   async function writeDone(t: DueTask) {
     const proj = $projects.find(p => p._id === t.project_id);
@@ -196,19 +218,22 @@
     const lastCol = proj.columns.at(-1)?.id;
     if (!lastCol || t.column_id === lastCol) return;
     const id = t._id, before = completionSnapshot(t);
+    const at = circles().indexOf(document.activeElement as HTMLElement);
     try {
       await updateTask(id!, { column_id: lastCol });
-      await load();
-      hapticToggle();
     } catch {
       showError('Could not update task. Please try again.');
       return;
     }
+    hapticToggle();
+    // A refresh failing after the write leaves the change saved: no error.
+    await load().catch(() => {});
+    await keepFocus(at);
     offerUndo(`done:${id}`, `Finished "${shortTitle(t.title)}"`, async () => { await updateTask(id!, before); await load(); });
   }
 </script>
 
-<div class="agenda">
+<div class="agenda" bind:this={rootEl}>
   <div class="fluid-stage over-scroll">
   <div class="agenda-header fluid-panel view-head">
     <button class="hamburger" onclick={() => onmenu?.()} aria-label="Menu">
@@ -236,10 +261,10 @@
     <div class="month-nav">
       <div class="month-nav-center">
         <button class="cal-nav-btn" onclick={monthPrev} aria-label="Previous month">‹</button>
-        <span class="cal-label">{monthLabel}</span>
+        <span class="cal-label" aria-live="polite">{monthLabel}</span>
         <button class="cal-nav-btn" onclick={monthNext} aria-label="Next month">›</button>
       </div>
-      {#if monthOffset !== 0}
+      {#if !onTodayMonth}
         <button class="month-today-btn" onclick={goToTodayMonth}>Today</button>
       {/if}
     </div>
@@ -256,6 +281,7 @@
             class:selected={dStr === selectedDay}
             aria-pressed={dStr === selectedDay}
             aria-current={dStr === today ? 'date' : undefined}
+            aria-label="{fmtDay(day, { long: true })}{dayTasks.length ? `, ${dayTasks.length} due` : ''}"
             onclick={() => toggleSelectedDay(dStr)}
           >
             <div class="month-daynum-row">
@@ -280,7 +306,7 @@
         {/each}
       </div>
       {#if selectedDay}
-        <div class="month-day-panel glass flat" in:slide={revealIn} out:slide={revealOut}>
+        <div class="month-day-panel glass flat" bind:this={dayPanelEl} in:slide={revealIn} out:slide={revealOut} onintroend={showDayPanel}>
           <div class="month-day-panel-head">
             <span>{fmtDay(dayOf(selectedDay), { weekday: true })}</span>
             <button class="month-day-close" onclick={() => selectedDay = null} aria-label="Close">×</button>
@@ -314,12 +340,12 @@
   {:else}
   <div class="agenda-body">
     {#if all.length === 0}
-      <div class="empty">No tasks with due dates across any project.</div>
+      <div class="empty">No tasks with due dates yet. Give a task a due date and it shows up here.</div>
     {:else}
 
       {#if overdue.length}
         <section class="glass flat">
-          <div class="group-label overdue-label">Overdue <span class="badge-count">{overdue.length}</span>{#if movableOverdue.length || finishableOverdue.length}<span class="group-acts">{#if movableOverdue.length}<button class="group-act" onclick={moveAllOverdue} disabled={busyAll}>Move all to today</button>{/if}{#if finishableOverdue.length}<button class="group-act" onclick={finishAllOverdue} disabled={busyAll}>Complete all</button>{/if}</span>{/if}</div>
+          <div class="group-label overdue-label" role="heading" aria-level="2">Overdue <span class="badge-count">{overdue.length}</span>{#if movableOverdue.length || finishableOverdue.length}<span class="group-acts">{#if movableOverdue.length}<button class="group-act" onclick={moveAllOverdue} disabled={busyAll}>Move all to today</button>{/if}{#if finishableOverdue.length}<button class="group-act" onclick={finishAllOverdue} disabled={busyAll}>Complete all</button>{/if}</span>{/if}</div>
           {#each overdue as t (t._id)}
             <div
               class="task-row"
@@ -339,7 +365,7 @@
 
       {#if dueToday.length}
         <section class="glass flat">
-          <div class="group-label">Today <span class="badge-count">{dueToday.length}</span></div>
+          <div class="group-label" role="heading" aria-level="2">Today <span class="badge-count">{dueToday.length}</span></div>
           {#each dueToday as t (t._id)}
             <div
               class="task-row"
@@ -358,7 +384,7 @@
 
       {#if dueTomorrow.length}
         <section class="glass flat">
-          <div class="group-label">Tomorrow <span class="badge-count">{dueTomorrow.length}</span></div>
+          <div class="group-label" role="heading" aria-level="2">Tomorrow <span class="badge-count">{dueTomorrow.length}</span></div>
           {#each dueTomorrow as t (t._id)}
             <div
               class="task-row"
@@ -377,7 +403,7 @@
 
       {#if thisWeek.length}
         <section class="glass flat">
-          <div class="group-label">This week <span class="badge-count">{thisWeek.length}</span></div>
+          <div class="group-label" role="heading" aria-level="2">This week <span class="badge-count">{thisWeek.length}</span></div>
           {#each thisWeek as t (t._id)}
             <div
               class="task-row"
@@ -397,7 +423,7 @@
 
       {#if later.length}
         <section class="glass flat">
-          <div class="group-label">Later <span class="badge-count">{later.length}</span></div>
+          <div class="group-label" role="heading" aria-level="2">Later <span class="badge-count">{later.length}</span></div>
           {#each later as t (t._id)}
             <div
               class="task-row"
@@ -599,7 +625,7 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .month-title-chip .month-dot { display: inline-block; width: 5px; height: 5px; margin-right: 4px; vertical-align: middle; }
-  .month-more { font-size: var(--fs-2xs); color: var(--faint); }
+  .month-more { font-size: var(--fs-2xs); color: var(--muted); }
 
   .month-day-panel { border-radius: var(--r-l); padding: 12px 16px; margin-top: 4px; }
   .month-day-panel-head {
@@ -680,7 +706,7 @@
   .circle {
     width: 18px; height: 18px; border-radius: 50%;
     background: none; padding: 0;
-    border: 1.5px solid var(--border-strong); flex-shrink: 0; cursor: pointer; position: relative; z-index: 1;
+    border: 1.5px solid var(--check-ring); flex-shrink: 0; cursor: pointer; position: relative; z-index: 1;
     transition: border-color var(--dur-hover) var(--ease-hover); display: block;
   }
   /* A wider tap area than the circle looks, as in List. */
@@ -691,7 +717,10 @@
   .task-body { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
   /* The row's one way in, stretched over it; the circle sits above. */
   .task-title::after { content: ''; position: absolute; inset: 0; }
+  /* The project gives way first; the title is cut only when it alone is too
+     long for the row. */
   .task-title {
+    flex-shrink: 0; max-width: 100%;
     padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer;
     font-size: var(--fs-m); font-weight: 500; color: var(--text);
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -707,12 +736,14 @@
   .due-chip.overdue { color: var(--overdue-ink); }
   .due-chip .due-date { color: var(--muted); }
 
+  /* The same width as the hamburger's (and the project header's), so the
+     title stays put from one view to the next. */
   @media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
     .hamburger { display: flex; }
+    .agenda-header { padding: 14px 16px 10px; }
   }
 
   @media (max-width: 700px) {
-    .agenda-header { padding: 14px 16px 10px; }
     .agenda-body   { padding: 14px 14px 32px; }
     .agenda-title  { font-size: var(--fs-xl); }
   }

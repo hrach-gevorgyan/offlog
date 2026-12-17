@@ -13,7 +13,7 @@ export function conflictSubject(c: Pick<ConflictInfo, 'docId' | 'type' | 'label'
 }
 
 // Bookkeeping no one can choose by.
-const HIDDEN = new Set(['device_id']);
+const HIDDEN = new Set(['device_id', 'archivedWithProject']);
 export const conflictFields = (differing: string[]) => differing.filter(f => !HIDDEN.has(f) || differing.length === 1);
 
 // How the Resolve conflicts screen shows a field's value, on both shells.
@@ -81,9 +81,9 @@ export const placeNamesOf = (docs: { _id: string; name: string }[]): Record<stri
 const CONFLICT_FIELD_LABELS: Record<string, string> = {
   title: 'Title', name: 'Name', body: 'Notes', priority: 'Priority',
   due_date: 'Due date', reminder_at: 'Reminder', tags: 'Tags',
-  column_id: 'Status', project_id: 'Project', space_id: 'Space', checklist: 'Checklist', custom_values: 'Fields',
+  column_id: 'Status', project_id: 'Project', space_id: 'Space', checklist: 'Steps', custom_values: 'Fields',
   related: 'Related', blocked_by: 'Blocked by', pinned: 'Pinned',
-  archived: 'Archived', deleted: 'In Recycle bin', position: 'Order',
+  archived: 'Archived', archivedWithProject: 'Archived with its project', deleted: 'In Recycle bin', position: 'Order',
   attachments: 'Attachments', recurrence: 'Repeats', recurrenceInterval: 'Repeats every', recurrenceWeekdaysOnly: 'Weekdays only',
   repeat_day: 'Repeats on day', remindOnDue: 'Remind on due date', snoozed_from: 'Snoozed from', last_done: 'Last done',
   columns: 'Statuses', fields: 'Fields', device_id: 'Computer', search: 'Search', filterCol: 'Status', filterPrio: 'Priority', filterTag: 'Tag', customFieldFilters: 'Field filters', color: 'Color', icon: 'Icon', default_view: 'Default view',

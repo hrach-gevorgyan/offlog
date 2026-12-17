@@ -7,6 +7,7 @@
   import PinStar from '../PinStar.svelte';
   import RowCheck from './RowCheck.svelte';
   import { isCustomCol, type ColKey } from './listColumns';
+  import { formatExtrasSummary } from '../../shared/taskHelpers';
 
   // The cells of one .grid-row, rendered without a wrapper: each is a grid
   // item of the parent's row.
@@ -17,12 +18,14 @@
     done: boolean;
     visibleOrder: ColKey[];
     colName: (id: string) => string;
+    /** A custom field holding a date, shown like every other date. */
+    isDateField: (key: string) => boolean;
     tagColor: (tag: string) => string;
     onopen: () => void;
     ontoggle: () => void;
     onmarkdone: () => void;
   }
-  let { task, selectionMode, selected, done, visibleOrder, colName, tagColor, onopen, ontoggle, onmarkdone }: Props = $props();
+  let { task, selectionMode, selected, done, visibleOrder, colName, isDateField, tagColor, onopen, ontoggle, onmarkdone }: Props = $props();
 
   // Only Overdue keeps its colour here; Today/Tomorrow read as plain dates.
   const listDueInk = (ink: string) => ink === 'var(--due-soon-ink)' ? 'var(--muted)' : ink;
@@ -32,6 +35,14 @@
   function fmtDate(iso: string): string {
     return fmtDay(iso.length === 10 ? dayOf(iso) : new Date(iso), { year: true });
   }
+  function fieldValue(key: string): string {
+    const v = task.custom_values?.[key];
+    if (v === undefined || v === null || v === '') return '—';
+    return isDateField(key) && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? fmtDate(String(v)) : String(v);
+  }
+  // The task window's own words: "Repeats weekdays", "Repeats every 2 weeks".
+  const repeatTitle = (t: TaskDoc) =>
+    formatExtrasSummary('', t.recurrence ?? null, t.recurrenceInterval ?? 1, !!t.recurrenceWeekdaysOnly, [], [], [], 0, [], '')[0];
 </script>
 
 {#if selectionMode}
@@ -40,8 +51,8 @@
 <button
   class="circle"
   class:done
-  title="Mark done"
-  aria-label="Mark done: {task.title}"
+  title={done ? 'Mark not done' : 'Mark done'}
+  aria-label="{done ? 'Mark not done' : 'Mark done'}: {task.title}"
   onclick={onmarkdone}
 >
   {#if done}
@@ -54,14 +65,14 @@
   {task.title}
   {#if task.pinned}<span class="pin-mark" title="Pinned" role="img" aria-label="Pinned"><PinStar size={11} filled={false} stroked /></span>{/if}
   {#if task.recurrence}
-    <span class="recur-mark" title="Repeats {task.recurrence}">
+    <span class="recur-mark" title={repeatTitle(task)}>
       <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.repeat}</svg>
     </span>
   {/if}
 </button>
 {#each visibleOrder as key (key)}
   {#if key === 'status'}
-    <span class="cell-status">{colName(task.column_id)}</span>
+    <span class="cell-status" title={colName(task.column_id)}>{colName(task.column_id)}</span>
   {:else if key === 'priority'}
     <span class="cell-prio" class:quiet={task.priority < 2} style:color={task.priority >= 2 ? PRIORITY_COLOR[task.priority] : null}>{PRIO_LABEL[task.priority]}</span>
   {:else if key === 'due'}
@@ -78,7 +89,7 @@
   {:else if key === 'source'}
     <span class="cell-date">{task.source}</span>
   {:else if isCustomCol(key)}
-    <span class="cell-date">{task.custom_values?.[key] ?? '—'}</span>
+    <span class="cell-date">{fieldValue(key)}</span>
   {/if}
 {/each}
 
@@ -92,7 +103,7 @@
     position: relative; z-index: 1;
     width: 18px; height: 18px; border-radius: 50%;
     background: none; padding: 0;
-    border: 1.5px solid var(--border-strong); flex-shrink: 0; cursor: pointer;
+    border: 1.5px solid var(--check-ring); flex-shrink: 0; cursor: pointer;
     transition: border-color var(--dur-hover) var(--ease-hover);
     display: flex; align-items: center; justify-content: center;
   }
@@ -103,15 +114,15 @@
      neighbouring cell. */
   .circle::before { content: ''; position: absolute; inset: -5px; }
 
-  /* Nothing in the grid truncates except a title longer than its capped
-     track, which ellipsizes with the full title on hover. Long content
+  /* Only a title longer than its capped track and a status longer than its
+     column end in "…", with the full words on hover. Other long content
      makes the row (and the whole grid, which scrolls) wider instead. */
   .cell-title { width: 100%; padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
   .cell-title::after { content: ''; position: absolute; inset: 0; }
   .cell-title { font-size: var(--fs-m); font-weight: 500; color: var(--text); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .recur-mark { display: inline-flex; align-items: center; color: var(--muted); opacity: .75; vertical-align: middle; margin-left: 4px; }
 
-  .cell-status { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
+  .cell-status { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* Same words and colours as the Board's cards; Low stays faint. */
   .cell-prio { font-size: var(--fs-s); font-weight: 600; color: var(--muted); white-space: nowrap; }
   .cell-prio.quiet { color: var(--faint); font-weight: 500; }

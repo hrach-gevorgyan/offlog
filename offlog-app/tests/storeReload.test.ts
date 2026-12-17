@@ -77,6 +77,17 @@ describe('showError', () => {
     vi.advanceTimersByTime(1001);
     expect(get(store.errorToast)).toBe('');
   });
+
+  // A two-sentence error was gone before it could be read.
+  it('a long message stays long enough to read', () => {
+    vi.useFakeTimers();
+    const long = 'Could not save the note: the task was deleted on another device. The note is copied, so you can paste it elsewhere.';
+    store.showError(long);
+    vi.advanceTimersByTime(6000);
+    expect(get(store.errorToast)).toBe(long);
+    vi.advanceTimersByTime(6100);
+    expect(get(store.errorToast)).toBe('');
+  });
 });
 
 describe('announceSyncHost', () => {

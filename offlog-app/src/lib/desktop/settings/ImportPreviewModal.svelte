@@ -35,7 +35,7 @@
           {#if preview.toCreate}
           Will restore {importSummary(preview)}
           Anything you already have that is also in this backup goes back to the backup's version, not a copy, so changes made to it since are replaced.
-          Anything created after the backup stays as it is.
+          Anything created after the backup stays as it is. History is not restored.
           {:else}
           Nothing in this file can be restored. Please pick a backup made by Offlog.
           {/if}
@@ -43,7 +43,7 @@
       </div>
       <div class="mini-modal-actions">
         <button class="export-btn" onclick={oncancel}>Cancel</button>
-        {#if preview.toCreate}<button class="btn-primary" onclick={onconfirm}>Import {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>{/if}
+        {#if preview.toCreate}<button class="btn-primary" onclick={onconfirm}>Restore {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>{/if}
       </div>
     </div>
   </div>

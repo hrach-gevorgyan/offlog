@@ -15,7 +15,7 @@
   import { picking } from '../nav';
   import { popIn, popOut, collapseIn, collapseOut } from '../../motion';
   import { leaves, returns } from '../rowMotion';
-  import { duePill } from '../format';
+  import { duePill, repeatsLabel } from '../format';
   import { today } from '../../today';
   import { I } from '../icons';
   import { toggleDone, canFinish } from './actions';
@@ -218,7 +218,7 @@
           <button class="open" onclick={() => openRow(t)} onpointerdown={e => holdDown(e, t._id)} onpointermove={holdMove}
             onpointerup={holdCancel} onpointercancel={holdCancel} onpointerleave={holdCancel} oncontextmenu={e => context(e, t._id)}>
             <span class="main">
-              <span class="t">{t.title}{#if t.pinned}<span class="pin" aria-hidden="true">{@html I.pin}</span>{/if}{#if t.priority >= 2 && PRIORITY_LABEL[t.priority]}<span class="p-sr">, {PRIORITY_LABEL[t.priority].toLowerCase()} priority</span>{/if}{#if t.recurrence}<span class="rep" title="Repeats {t.recurrence}">{@html I.repeat}</span>{/if}</span>
+              <span class="t"><span class="tt">{t.title}</span>{#if t.pinned}<span class="pin" aria-hidden="true">{@html I.pin}</span>{/if}{#if t.priority >= 2 && PRIORITY_LABEL[t.priority]}<span class="p-sr">, {PRIORITY_LABEL[t.priority].toLowerCase()} priority</span>{/if}{#if t.recurrence}<span class="rep" title={repeatsLabel(t)}>{@html I.repeat}</span>{/if}</span>
               {#if !g.name}<span class="st">{statusOf(t)}</span>{/if}
             </span>
             {#if pill}<span class="p-pill {pill.tone}">{pill.text}</span>{/if}
@@ -272,7 +272,7 @@
   .sx { width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--faint); cursor: pointer; }
   .sx :global(svg.i) { width: 17px; height: 17px; }
   .p-lab.gh { display: flex; gap: 6px; margin: var(--p-gap-l) var(--p-in) var(--p-gap-s); }
-  .gh span { font-weight: 600; opacity: .8; }
+  .gh span { font-weight: 600; }
   .rows { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); overflow: hidden; }
   .rows + .rows { margin-top: 10px; }
   .row { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 var(--p-in); min-height: 48px; font: inherit; font-size: var(--p-fs-m); color: var(--text); background: none; border: 0; text-align: left; transition: background var(--dur-hover) var(--ease-hover); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
@@ -283,10 +283,13 @@
   .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; align-self: stretch; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 6px 0; }
   .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  /* The marks sit after the title, outside what gets cut. */
+  .t:has(> .tt) { display: flex; align-items: center; min-width: 0; }
+  .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* After the title, so every title starts at the same place. */
-  .pin { color: var(--accent); display: inline-flex; vertical-align: -2px; margin-left: 5px; }
+  .pin { flex-shrink: 0; color: var(--accent); display: inline-flex; vertical-align: -2px; margin-left: 5px; }
   .pin :global(svg.i) { width: 13px; height: 13px; }
-  .rep { color: var(--faint); margin-left: 5px; display: inline-flex; vertical-align: -2px; }
+  .rep { flex-shrink: 0; color: var(--faint); margin-left: 5px; display: inline-flex; vertical-align: -2px; }
   .rep :global(svg.i) { width: 13px; height: 13px; }
   .done .t { color: var(--faint); text-decoration: line-through; }
   .st { font-size: var(--p-fs-xs); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }

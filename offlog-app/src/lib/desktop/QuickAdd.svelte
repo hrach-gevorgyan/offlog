@@ -4,7 +4,8 @@
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, quickAddIn, quickAddOut, exitMs } from '../motion';
   import { projects, reloadTasks, spaces, showError, activeProjectId } from '../store';
-  import { findTasksByTitleInProject } from '../db';
+  import { findTasksByTitleInProject, updateTask } from '../db';
+  import { offerUndo, shortTitle } from '../undoToast';
   import { closeOnBack, isTopLayer } from '../modalStack';
   import { panelOpened } from './openPanels';
   import { trapFocus } from '../focusTrap';
@@ -62,8 +63,9 @@
 
   async function add(t: QuickTask) {
     saving = true;
+    let id: string;
     try {
-      await createQuickTask(t);
+      id = (await createQuickTask(t))._id!;
     } catch (e) {
       showError(e instanceof QuickAddError ? e.message : 'Could not create task. Please try again.');
       saving = false;
@@ -75,6 +77,9 @@
     try { await reloadTasks(); } catch { /* lists catch up on the next change */ }
     oncreated?.();
     requestClose();
+    // The new task may land out of sight, in another project or further down.
+    const where = $projects.find(p => p._id === t.projectId)?.name;
+    offerUndo(`add:${id}`, where ? `Added to ${shortTitle(where)}` : 'Added', async () => { await updateTask(id, { deleted: true }); await reloadTasks(); });
   }
 </script>
 

@@ -58,7 +58,7 @@ describe('phone Recycle bin', () => {
     await waitFor(() => expect(undoDelete).toHaveBeenCalledWith('task:a'));
     expect(reloadTasks).toHaveBeenCalled();
     expect(confirmAction).not.toHaveBeenCalled();
-    await waitFor(() => expect(get(toast)?.text).toBe('Restored: Buy paint'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Restored "Buy paint"'));
   });
 
   it('a failed restore surfaces showError', async () => {

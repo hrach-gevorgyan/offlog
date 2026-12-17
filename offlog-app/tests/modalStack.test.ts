@@ -51,6 +51,49 @@ describe('modalStack', () => {
     closeAll();
   });
 
+  // Quick Add opened within a moment of Escape on a task was closed by the
+  // task's late Back, losing what was typed.
+  it('a layer opened while the one below is still closing stays open when that Back never arrives', () => {
+    closeAll();
+    vi.useFakeTimers();
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const closeA = vi.fn(), closeB = vi.fn();
+    const reqA = closeOnBack(closeA);
+    reqA();
+    const reqB = closeOnBack(closeB);
+    vi.advanceTimersByTime(500);
+    expect(closeA).toHaveBeenCalledOnce();
+    expect(closeB).not.toHaveBeenCalled();
+    expect(isTopLayer(reqB)).toBe(true);
+    back.mockRestore();
+    vi.useRealTimers();
+    closeAll();
+  });
+
+  it.each([['on the closing layer', true], ['below it', false]])('a layer opened while the one below is still closing stays open (late Back lands %s)', (_, onOld) => {
+    closeAll();
+    vi.useFakeTimers();
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const base = history.state;
+    const closeA = vi.fn(), closeB = vi.fn();
+    const reqA = closeOnBack(closeA);
+    const stateA = history.state;
+    reqA();
+    const reqB = closeOnBack(closeB);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: onOld ? stateA : base }));
+    vi.advanceTimersByTime(500);
+    expect(closeA).toHaveBeenCalledOnce();
+    expect(closeB).not.toHaveBeenCalled();
+    expect(isTopLayer(reqB)).toBe(true);
+    expect(get(openLayers)).toBe(1);
+    // The next Back is B's own and closes it.
+    window.dispatchEvent(new PopStateEvent('popstate', { state: base }));
+    expect(closeB).toHaveBeenCalledOnce();
+    back.mockRestore();
+    vi.useRealTimers();
+    closeAll();
+  });
+
   it('closes the top layer (LIFO) on back, leaving lower layers untouched', () => {
     const closeA = vi.fn();
     const closeB = vi.fn();
@@ -119,6 +162,8 @@ describe('modalStack', () => {
     expect(backSpy).toHaveBeenCalledOnce();
     expect(close).not.toHaveBeenCalled(); // only the popstate handler may call this
     backSpy.mockRestore();
+    // Its Back never lands here; a layer still closing must not outlive the test.
+    closeAll();
   });
 
   it('discardTop() removes the top entry without calling its close callback or navigating', () => {

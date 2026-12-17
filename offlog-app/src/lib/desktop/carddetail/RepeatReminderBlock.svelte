@@ -77,7 +77,7 @@
                       <!-- A visible word, not a bare "x" -- "x2" reads as
                            multiplication, not "every 2". -->
                       <span class="repeat-every-text">every</span>
-                      <input type="number" min="1" max="365" class="repeat-interval-input" bind:value={recurrenceIntervalStr} aria-label="Repeat every N {UNIT_WORD[recurrenceStr]}" />
+                      <input type="number" min="1" max="365" class="repeat-interval-input" bind:value={recurrenceIntervalStr} aria-label="Number of {UNIT_WORD[recurrenceStr]} between repeats" />
                       <!-- The unit must be visible, not only in the input's
                            aria-label: sighted users otherwise see "Weekly [2]"
                            with nothing confirming "2" means weeks. -->

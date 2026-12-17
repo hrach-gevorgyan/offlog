@@ -19,10 +19,11 @@ export class AppLockSettings {
   // Shown once by RecoveryCodeModal, right after setAppLockPin() makes one.
   recoveryCode = $state<string | null>(null);
 
-  /** The lock screen's "Forgot PIN?" clears the PIN while this page may be open. */
+  /** The lock screen's "Forgot PIN?" clears the PIN, and the switches with it, while this page may be open. */
   refresh = () => {
     this.enabled = isAppLockEnabled();
     this.biometricEnabled = isAppLockBiometricEnabled();
+    this.privacyScreenEnabled = isPrivacyScreenEnabled();
   };
 
   // Its own control, deliberately not tied to isAppLockEnabled() (see

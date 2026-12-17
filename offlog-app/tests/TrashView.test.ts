@@ -227,3 +227,44 @@ describe('TrashView Escape', () => {
     expect(container.querySelector('.close-btn')).toBeTruthy();
   });
 });
+
+describe('TrashView restore all count', () => {
+  it('counts from the list it started with, even when a reload empties it meanwhile', async () => {
+    const a = mkTrashed({ _id: 'task:a', title: 'A' }), b = mkTrashed({ _id: 'task:b', title: 'B' });
+    const { getByText } = await renderWith([a, b]);
+    // The first restore triggers a reload that already shows the bin empty.
+    undoDelete.mockImplementationOnce(async () => { getAllDeletedTasks.mockResolvedValue([]); })
+      .mockRejectedValueOnce(new Error('offline'));
+    await fireEvent.click(getByText('Restore all'));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Restored 1 of 2. 1 could not be restored.'));
+  });
+});
+
+describe('TrashView keyboard place', () => {
+  it('moves focus to the next row after a restore removes the pressed one', async () => {
+    const a = mkTrashed({ _id: 'task:a', title: 'A' }), b = mkTrashed({ _id: 'task:b', title: 'B' });
+    const { getByLabelText } = await renderWith([a, b]);
+    getAllDeletedTasks.mockResolvedValue([b]);
+    const btn = getByLabelText('Restore A');
+    btn.focus();
+    await fireEvent.click(btn);
+    await waitFor(() => expect(document.activeElement).toBe(getByLabelText('Restore B')));
+  });
+
+  it('moves focus to Close when the last row is deleted for good', async () => {
+    const a = mkTrashed({ _id: 'task:a', title: 'A' });
+    const { getByLabelText } = await renderWith([a]);
+    getAllDeletedTasks.mockResolvedValue([]);
+    const btn = getByLabelText('Delete forever: A');
+    btn.focus();
+    await fireEvent.click(btn);
+    await waitFor(() => expect(document.activeElement).toBe(getByLabelText('Close')));
+  });
+});
+
+describe('TrashView for a screen reader', () => {
+  it('names the panel with a level 2 heading', () => {
+    const { getByRole } = render(TrashView);
+    expect(getByRole('heading', { level: 2, name: 'Recycle bin' })).toBeTruthy();
+  });
+});

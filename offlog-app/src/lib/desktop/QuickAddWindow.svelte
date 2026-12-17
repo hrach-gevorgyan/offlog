@@ -11,6 +11,7 @@
   import { applyTheme } from '../theme';
   import { installNativeFeel } from './nativeFeel';
   import { shortcutLetter } from '../utils';
+  import { followStoredZoom } from './textSize';
   import QuickAddForm from './QuickAddForm.svelte';
 
   let data = $state.raw<{ projects: ProjectDoc[]; spaces: SpaceDoc[]; activeProjectId: string } | null>(null);
@@ -22,18 +23,26 @@
   const hide = () => invokeTauri('hide_quick_add').catch(() => {});
   function done() { session++; error = ''; saving = false; hide(); }
 
+  // The main window's text size (Ctrl with + −) applies here too; the window
+  // grows with it, as it is sized in screen units, not page ones.
+  let zoom = 1, box: HTMLElement | undefined;
+  const size = () => { if (box) invokeTauri('size_quick_add', { height: Math.ceil(box.getBoundingClientRect().height * zoom), zoom }).catch(() => {}); };
+
   async function show(d: typeof data) {
     data = d;
     applyTheme(); // the theme may have changed since the last time
+    const was = zoom;
+    zoom = followStoredZoom(zoom);
     await tick();
+    if (zoom !== was) size();
     await invokeTauri('show_quick_add').catch(() => {});
     form?.focus();
   }
 
-  function fit(box: HTMLElement) {
-    const size = () => invokeTauri('size_quick_add', { height: Math.ceil(box.getBoundingClientRect().height) }).catch(() => {});
+  function fit(el: HTMLElement) {
+    box = el;
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(size);
-    ro?.observe(box);
+    ro?.observe(el);
     return { destroy: () => ro?.disconnect() };
   }
 

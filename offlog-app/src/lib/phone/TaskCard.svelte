@@ -110,8 +110,7 @@
   <button class="g" onclick={click} onpointerdown={down} onpointermove={move} onpointerup={cancel} onpointercancel={cancel} onpointerleave={cancel} oncontextmenu={context}>
     <span class="t">{#if hit}{hit[0]}<mark>{hit[1]}</mark>{hit[2]}{:else}{task.title}{/if}{#if task.priority >= 2 && PRIORITY_LABEL[task.priority]}<span class="p-sr">, {PRIORITY_LABEL[task.priority].toLowerCase()} priority</span>{/if}</span>
     <span class="s">
-      {#if space}<span class="dot" style="background:{soften(space.color)}"></span>{/if}
-      {task.project_name ?? project?.name ?? ''}
+      <span class="pn">{#if space}<span class="dot" style="background:{soften(space.color)}"></span>{/if}{task.project_name ?? project?.name ?? ''}</span>
       {#if task.recurrence}<span class="ic">· {@html I.repeat}</span>{/if}
       {#if steps.length}<span>· {steps.filter(s => s.done).length}/{steps.length}</span>{/if}
     </span>
@@ -136,13 +135,14 @@
   .g { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .t { font-size: var(--p-fs-l); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
   .s { font-size: var(--p-fs-s); color: var(--faint); margin-top: 3px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  /* The space dot stays with the project name when the line wraps. */
+  .pn { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .n { font-size: var(--p-fs-xs); color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .n.where { color: var(--accent); font-weight: 600; }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .ic :global(svg) { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; vertical-align: -2px; }
   mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 3px; }
   .done .t { color: var(--faint); text-decoration: line-through; }
-  .done { opacity: .75; }
   .chk {
     width: 18px; height: 18px; margin: 2px; border-radius: 50%; flex-shrink: 0; position: relative;
     border: 1.5px solid var(--check-ring);

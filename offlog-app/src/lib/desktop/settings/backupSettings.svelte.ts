@@ -94,7 +94,7 @@ export class BackupSettings {
   openAutoBackup = async (b: AutoBackupFile) => {
     if (this.importBusy) return;
     try {
-      this.previewBackup(parseBackup(await readAutoBackup(b.name)), 'Daily safety copy', b.at);
+      this.previewBackup(parseBackup(await readAutoBackup(b.name)), 'Daily backup', b.at);
     } catch (e) {
       this.flashImportStatus(e instanceof Error && e.message.startsWith('That') ? e.message : 'Could not open that backup. Please try again.');
     }
@@ -114,12 +114,12 @@ export class BackupSettings {
     this.importBusy = true;
     clearTimeout(this.importStatusTimer);
     try {
-      this.importStatus = 'Importing…';
+      this.importStatus = 'Restoring…';
       const { ok, skipped } = await importJSON(docs);
       this.importStatus = restoreSummary(ok, skipped);
     } catch {
-      this.importStatus = 'Could not import. Please try again.';
-      showError('Could not import. Please try again.');
+      this.importStatus = 'Could not restore. Please try again.';
+      showError('Could not restore. Please try again.');
     }
     // The outcome stays until the next restore: a timed-out line was easy to miss.
     this.importBusy = false;
@@ -140,6 +140,9 @@ export class BackupSettings {
   // One export at a time: a second click while the save dialog or a large
   // backup is still being prepared would write the file twice.
   private exportBusy = false;
+  // Where the last file went; it stays until the next one.
+  backupStatus = $state('');
+  csvStatus = $state('');
   doBackup = async () => {
     if (this.exportBusy) return;
     this.exportBusy = true;
@@ -150,7 +153,8 @@ export class BackupSettings {
         // autoBackup.ts's collectBackupJson() for why a stub makes the
         // whole restore fail, not just lose the file.
         : (await db.allDocs({ include_docs: true, attachments: true, binary: false })).rows.map(r => r.doc).filter(d => !!d && !d._id.startsWith('_'));
-      await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', backupFileName(this.backupScope, get(projects)));
+      const saved = await downloadBlob(JSON.stringify(docs, null, 2), 'application/json', backupFileName(this.backupScope, get(projects)));
+      if (saved) this.backupStatus = `Backup saved as ${saved}`;
     } catch {
       showError('Could not back up. Please try again.');
     } finally {
@@ -163,7 +167,8 @@ export class BackupSettings {
     this.exportBusy = true;
     try {
       const csv = await exportTasksCSV();
-      await downloadBlob(csv, 'text/csv', `offlog-tasks-${localDateStr(new Date())}.csv`);
+      const saved = await downloadBlob(csv, 'text/csv', `offlog-tasks-${localDateStr(new Date())}.csv`);
+      if (saved) this.csvStatus = `Saved as ${saved}`;
     } catch {
       showError('Could not export CSV. Please try again.');
     } finally {

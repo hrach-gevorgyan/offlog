@@ -85,7 +85,7 @@
                   type="file" multiple class="file-pick"
                   onchange={onFilesPicked}
                 />
-                {#if attachmentError}<p class="dup-name-hint">{attachmentError}</p>{/if}
+                {#if attachmentError}<p class="dup-name-hint" role="alert">{attachmentError}</p>{/if}
               </div>
             {/if}
           </div>

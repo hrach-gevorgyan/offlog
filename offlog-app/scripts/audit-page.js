@@ -65,9 +65,13 @@ export function layoutReport() {
   const all = [...root.querySelectorAll('*')].filter(visible);
   const controls = all.filter(e => e.matches(CONTROLS));
   const texts = all.filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('[role=status], [role=alert]'));
-  // Its own words only: a child can hold text meant for screen readers.
+  // Its own words only: a child can hold text meant for screen readers. One
+  // Range for the whole report: the page keeps every Range it ever made up to
+  // date on each later change until it is collected, which slows the page
+  // being measured.
+  const g = document.createRange();
   const textBox = e => {
-    const g = document.createRange(), rs = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).flatMap(n => { g.selectNodeContents(n); return [...g.getClientRects()]; });
+    const rs = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).flatMap(n => { g.selectNodeContents(n); return [...g.getClientRects()]; });
     let left = Math.min(...rs.map(r => r.left)), right = Math.max(...rs.map(r => r.right)), top = Math.min(...rs.map(r => r.top)), bottom = Math.max(...rs.map(r => r.bottom));
     // Shortened with an ellipsis, the words still measure their full length.
     if (clips(getComputedStyle(e).overflowX)) { const b = e.getBoundingClientRect(); left = Math.max(left, b.left); right = Math.min(right, b.right); top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom); }

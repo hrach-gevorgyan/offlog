@@ -4,7 +4,7 @@
   import { scrimIn, scrimOut, dialogIn, dialogOut } from '../motion';
   import { confirmRequest } from '../confirm';
   import { closeOnBack } from '../modalStack';
-  import { trapFocus, keyIsFor } from '../focusTrap';
+  import { trapFocus, keyIsFor, keyboardScroll } from '../focusTrap';
 
   // Locking answers No: the PIN typed next must never confirm a deletion.
   let { locked = false }: { locked?: boolean } = $props();
@@ -57,7 +57,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="confirm-scrim" onclick={(e) => { if (e.target === e.currentTarget) respond(false); }} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div class="confirm-panel" bind:this={panel} role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" use:trapFocus in:dialogIn out:dialogOut>
-    <p class="confirm-msg" id="confirm-msg">{$confirmRequest.message}</p>
+    <p class="confirm-msg" id="confirm-msg" {@attach keyboardScroll}>{$confirmRequest.message}</p>
     <div class="confirm-actions">
       <button class="cancel-btn" onclick={() => respond(false)}>{$confirmRequest.cancelLabel}</button>
       <!-- svelte-ignore a11y_autofocus -->
@@ -80,12 +80,14 @@
     background: var(--surface); border: 1px solid var(--glass-edge); border-radius: var(--radius);
     box-shadow: var(--elev-3);
     padding: 1.35rem 1.5rem;
+    /* A long question at large text scrolls inside; the buttons stay in view. */
+    display: flex; flex-direction: column; max-height: calc(100vh - 2 * var(--chrome-top) - 32px); box-sizing: border-box;
   }
 
   /* pre-line so a caller can lay out a list; runs of spaces still collapse. */
-  .confirm-msg { margin: 0 0 1.2rem; font-size: var(--fs-l); color: var(--text); line-height: 1.5; white-space: pre-line; }
+  .confirm-msg { margin: 0 0 1.2rem; font-size: var(--fs-l); color: var(--text); line-height: 1.5; white-space: pre-line; overflow-y: auto; min-height: 0; overflow-wrap: anywhere; }
 
-  .confirm-actions { display: flex; justify-content: flex-end; gap: .6rem; }
+  .confirm-actions { display: flex; justify-content: flex-end; gap: .6rem; flex-shrink: 0; }
   /* The app's dialog buttons: a plain pill to back out, an outlined pill a
      shade stronger for the action, red-tinted (never solid) when it deletes. */
   .cancel-btn, .ok-btn {

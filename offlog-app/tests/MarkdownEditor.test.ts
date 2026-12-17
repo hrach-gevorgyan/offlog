@@ -276,6 +276,36 @@ describe('MarkdownEditor', () => {
     expect(onLink).toHaveBeenLastCalledWith('https://a.io/b');
   });
 
+  // A right click (for Copy) opened the website.
+  it('a right click on a link opens nothing', async () => {
+    const onLink = vi.fn();
+    const { el } = open('[site](https://offlog.io)', { onLink });
+    await fireEvent.mouseDown(el.querySelector('.md-link')!, { button: 2 });
+    expect(onLink).not.toHaveBeenCalled();
+    expect(el.querySelector('.md-link')!.getAttribute('role')).toBe('link');
+  });
+
+  // A link could only be opened with a mouse.
+  it('Ctrl+Enter opens the link the cursor is in', async () => {
+    const onLink = vi.fn();
+    const b = await bound('see [site](https://offlog.io) now', { onLink });
+    placeCaret(b.el, 6);
+    await fireEvent.keyDown(b.el, { key: 'Enter', ctrlKey: true });
+    expect(onLink).toHaveBeenCalledWith('https://offlog.io');
+    expect(b.value()).toBe('see [site](https://offlog.io) now');
+  });
+
+  // With a Russian layout Ctrl+Z arrives as "я": Undo did nothing.
+  it('Undo and Redo work by key position under any layout', async () => {
+    const b = await bound('ab');
+    placeCaret(b.el, 2);
+    typeText(b.el, 'c');
+    await fireEvent.keyDown(b.el, { key: 'я', code: 'KeyZ', ctrlKey: true });
+    expect(b.value()).toBe('ab');
+    await fireEvent.keyDown(b.el, { key: 'н', code: 'KeyY', ctrlKey: true });
+    expect(b.value()).toBe('abc');
+  });
+
   it('while editing, a plain click places the caret and Ctrl/Cmd+click opens', async () => {
     const onLink = vi.fn();
     const { el } = open('[site](https://offlog.io)', { onLink });

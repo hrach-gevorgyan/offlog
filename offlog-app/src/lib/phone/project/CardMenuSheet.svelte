@@ -2,13 +2,15 @@
   // The card menu (hold a card). Mount behind a {#key} bumped per open (Sheet rule).
   import type { ProjectDoc, TaskDoc } from '../../types';
   import { watch } from '../../watch.svelte';
-  import { updateTask, duplicateTask, archiveTask, unarchiveTask, deleteTask, computeDropPosition } from '../../db';
+  import { updateTask, duplicateTask, archiveTask, unarchiveTask, deleteTask, computeDropPosition, positionFor } from '../../db';
+  import type { Slot } from '../../db';
   import { reloadTasks, showError } from '../../store';
   import { hapticToggle } from '../../haptics';
   import { showToast } from '../nav';
+  import { shortTitle } from '../../undoToast';
   import { moveSnapshot } from '../../completion';
   import { restore, toggleDone } from './actions';
-  import { columnTasks, stepPosition } from '../../shared/cardOrder';
+  import { columnTasks, stepSlot } from '../../shared/cardOrder';
   import { shownColumnId } from '../../utils';
   import { I } from '../icons';
   import Sheet from '../Sheet.svelte';
@@ -42,8 +44,8 @@
   let here = $derived(shownColumnId(task, project.columns) ?? task.column_id);
   let col = $derived(columnTasks(tasks, here, project.columns));
   let seen = $derived(columnTasks(shown, here, project.columns));
-  let upPos = $derived(stepPosition(col, task, -1, seen));
-  let downPos = $derived(stepPosition(col, task, 1, seen));
+  let upPos = $derived(stepSlot(col, task, -1, seen));
+  let downPos = $derived(stepSlot(col, task, 1, seen));
 
   // Reversible changes go through at once and offer Undo.
   async function run(fn: () => Promise<unknown>, fail: string, done?: string, undo?: () => Promise<void>) {
@@ -63,7 +65,7 @@
     run(async () => { await updateTask(_id, { pinned: !pinned }); hapticToggle(); },
       'Could not update this task. Please try again.', pinned ? 'Unpinned' : 'Pinned', () => restore([[_id, { pinned: !!pinned }]]));
   }
-  const step = (position: number) => run(() => updateTask(task._id, { position }), 'Could not move this task. Please try again.');
+  const step = (slot: Slot<TaskDoc>) => run(async () => updateTask(task._id, { position: await positionFor(slot) }), 'Could not move this task. Please try again.');
   // Reaching the last status is finishing, with the checkbox's write and
   // feedback. Anything else is appended to the end of the target status, as a
   // drop onto a desktop column does.
@@ -87,7 +89,7 @@
   }
   function archive() {
     const id = task._id;
-    run(() => archiveTask(id), 'Could not archive this task. Please try again.', 'Archived', () => unarchive(id));
+    run(() => archiveTask(id), 'Could not archive this task. Please try again.', `Archived "${shortTitle(task.title)}"`, () => unarchive(id));
   }
   async function unarchive(id: string) {
     try { await unarchiveTask(id); }
@@ -111,8 +113,8 @@
   {/if}
   <div class="p-group">
     <button class="p-row" onclick={pin}>{task.pinned ? 'Unpin' : 'Pin'}</button>
-    {#if upPos !== null}<button class="p-row" onclick={() => step(upPos ?? 0)}>Move up</button>{/if}
-    {#if downPos !== null}<button class="p-row" onclick={() => step(downPos ?? 0)}>Move down</button>{/if}
+    {#if upPos !== null}<button class="p-row" onclick={() => upPos && step(upPos)}>Move up</button>{/if}
+    {#if downPos !== null}<button class="p-row" onclick={() => downPos && step(downPos)}>Move down</button>{/if}
     <button class="p-row" onclick={duplicate}>Duplicate</button>
     <button class="p-row" onclick={archive}>Archive</button>
   </div>

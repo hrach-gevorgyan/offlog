@@ -18,3 +18,12 @@ export function underPanel() {
   const at = last;
   return { subscribe: (run: (under: boolean) => void) => panels.subscribe(p => run(p.some(n => n > at))) };
 }
+
+// Menus open on the page. The floating + hides while one is: it would sit on
+// a long menu's last rows. An attachment on the menu's own element.
+export const menusOpen = writable(0);
+export function holdMenu(): () => void {
+  menusOpen.update(n => n + 1);
+  let released = false;
+  return () => { if (!released) { released = true; menusOpen.update(n => n - 1); } };
+}

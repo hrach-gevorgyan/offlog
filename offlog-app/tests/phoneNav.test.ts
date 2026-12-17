@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { waitFor } from '@testing-library/svelte';
-import { tab, stack, arrival, push, back, switchTab, backAtRoot, memo, navigate, showToast, sealUndo, toast, actions, takeQueuedAdd, popScreen } from '../src/lib/phone/nav';
+import { tab, stack, arrival, push, back, switchTab, backAtRoot, memo, navigate, showToast, sealUndo, toast, actions, takeQueuedAdd, popScreen, holdToast, toastSpeech } from '../src/lib/phone/nav';
 import { closeOnBack } from '../src/lib/modalStack';
 import { duePill, greeting, shortDate } from '../src/lib/phone/format';
 
@@ -213,43 +213,68 @@ describe('phone shell: reselect and the + on scroll', () => {
     expect(get(toast)).toBeNull();
     vi.useRealTimers();
   });
+
+  it('an Undo stays while its button has focus, then gets its full time again', () => {
+    vi.useFakeTimers();
+    try {
+      showToast('Finished "A"', () => {});
+      vi.advanceTimersByTime(5000);
+      holdToast(true);
+      vi.advanceTimersByTime(60000);
+      expect(get(toast)?.text).toBe('Finished "A"');
+      holdToast(false);
+      vi.advanceTimersByTime(5500);
+      expect(get(toast)).not.toBeNull();
+      vi.advanceTimersByTime(1000);
+      expect(get(toast)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('phone snackbar speech', () => {
+  it('says an Undo is there, after the message', () => {
+    expect(toastSpeech(null)).toBe('');
+    expect(toastSpeech({ id: 1, text: 'Saved' })).toBe('Saved');
+    expect(toastSpeech({ id: 2, text: 'Finished "A"', undo: () => {} })).toBe('Finished "A". Undo available.');
+    expect(toastSpeech({ id: 3, text: 'Date removed. It no longer repeats.', undo: () => {} })).toBe('Date removed. It no longer repeats. Undo available.');
+  });
 });
 
 describe('phone snackbar merging', () => {
   it('a second Undo while one is up merges, and Undo reverts both, newest first', async () => {
     toast.set(null);
     const order: string[] = [];
-    showToast('Done: A', async () => { order.push('A'); });
-    showToast('Done: B', async () => { order.push('B'); });
-    expect(get(toast)?.text).toBe('2 tasks done');
+    showToast('Finished "A"', async () => { order.push('A'); });
+    showToast('Finished "B"', async () => { order.push('B'); });
+    expect(get(toast)?.text).toBe('2 tasks finished');
     await get(toast)!.undo!();
     expect(order).toEqual(['B', 'A']);
   });
 
   it('mixed kinds read as changes; a toast without Undo starts over', () => {
     toast.set(null);
-    showToast('Done: A', () => {});
-    showToast('Deleted: B', () => {});
+    showToast('Finished "A"', () => {});
+    showToast('Deleted "B"', () => {});
     expect(get(toast)?.text).toBe('2 changes');
     showToast('Synced');
-    showToast('Done: C', () => {});
-    expect(get(toast)?.text).toBe('Done: C');
+    showToast('Finished "C"', () => {});
+    expect(get(toast)?.text).toBe('Finished "C"');
   });
 
   it('a write without Undo seals the group: the next Undo reverts only itself', async () => {
     toast.set(null);
     const order: string[] = [];
-    showToast('Done: A', async () => { order.push('A'); });
+    showToast('Finished "A"', async () => { order.push('A'); });
     sealUndo();
-    showToast('Done: B', async () => { order.push('B'); });
-    expect(get(toast)?.text).toBe('Done: B');
+    showToast('Finished "B"', async () => { order.push('B'); });
+    expect(get(toast)?.text).toBe('Finished "B"');
     await get(toast)!.undo!();
     expect(order).toEqual(['B']);
   });
 
   it('sealing retires a live Undo, so it cannot revert the write that sealed it', () => {
     toast.set(null);
-    showToast('Done: A', () => {});
+    showToast('Finished "A"', () => {});
     sealUndo();
     expect(get(toast)).toBeNull();
     showToast('Synced');
@@ -263,16 +288,16 @@ describe('phone snackbar merging', () => {
     showToast('Step removed', () => {});
     expect(get(toast)?.text).toBe('2 changes');
     toast.set(null);
-    showToast('Project archived: X', () => {});
-    showToast('Project archived: Y', () => {});
+    showToast('Archived project "X"', () => {});
+    showToast('Archived project "Y"', () => {});
     expect(get(toast)?.text).toBe('2 changes');
   });
 
   it('once the bar is gone, the next Undo stands alone', () => {
     toast.set(null);
-    showToast('Done: A', () => {});
+    showToast('Finished "A"', () => {});
     toast.set(null);
-    showToast('Done: B', () => {});
-    expect(get(toast)?.text).toBe('Done: B');
+    showToast('Finished "B"', () => {});
+    expect(get(toast)?.text).toBe('Finished "B"');
   });
 });

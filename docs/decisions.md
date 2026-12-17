@@ -240,8 +240,16 @@ shown before/after; the owner rejected them. Don't re-propose.
   Add's own window, print, List columns, and List sorting by own fields,
   source or in reverse (the phone sorts by status, date, priority, title,
   newest or last change): they need a keyboard, a mouse or the width.
+- **Windows text size** (Ctrl with + − 0, kept per device): the window's engine
+  has its own zoom keys off; the phone follows Android's font size instead.
+- **Dropping files on an open task** (PC layout only): it needs a mouse and a
+  folder beside the window; the phone attaches through the file picker or by
+  sharing into Offlog.
 - **Phone only:** widgets, Focus on the lock screen, sharing into Offlog,
   scanning a pairing code, haptics: they are Android's own.
+- **Hide Offlog in recent apps** (Android only, tablets too, offered once
+  App Lock is on): it is Android's screen protection, which also blocks
+  every screenshot, so it stays a separate switch, off by default.
 - **PC Quick Add has no reminder or tag picker and no "Keep as text":**
   there you type, and what was understood lights up as you do. Quotes around
   the title, or a \\ before a word, keep it as text.
@@ -299,6 +307,24 @@ Desktop Settings tabs write on click; only Advanced, while Sync is on,
 buffers its fields behind Cancel and "Save & restart sync". Other tabs show
 **Done**: keep it even though it saves nothing. Phone Settings has no
 footer. Escape in PIN entry backs out of PIN entry only.
+
+### Priority has Low, Medium and High, no "None"
+A task without a priority is Low, so a "None" choice saved as Low and only
+looked different. Quick Add offers the three; picking Low undoes a typed
+`!high`.
+
+### "Start Offlog with Windows" in three places
+The tray menu, Settings → Advanced, and a box on the installer's last page,
+ticked by default, all set the same per-user login entry. Offlog's reminders
+ring only while it runs, so starting with Windows is the useful default;
+updates skip that page and never change the choice.
+
+### One wording for the same change on both apps
+An undoable change reads `Verb "name"` on PC and phone alike (`Finished
+"Buy milk"`, `Deleted "Buy milk"`, `Archived project "House"`). Projects
+say "project" so the phone never counts them as tasks when it merges
+messages. The automatic backup is **Daily backup**, "Keeps the last 7", on
+both.
 
 ---
 

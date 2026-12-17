@@ -114,6 +114,8 @@ describe('formatExtrasSummary', () => {
   });
 
   it('with nothing set, names what could be', () => {
-    expect(formatExtrasSummary('', null, 1, false, [], [], [], 0, [], '  ').join(', ')).toBe('Repeat, reminder, steps, fields, linked tasks, attachments');
+    const [a, b] = formatExtrasSummary('', null, 1, false, [], [], [], 0, [], '  ');
+    expect(a.endsWith(',')).toBe(true);
+    expect(a + ' ' + b).toBe('Repeat, reminder, steps, fields, linked tasks, attachments');
   });
 });

@@ -6,7 +6,8 @@ import { getDefaultReminderTime } from '../../../config';
 import type { ProjectDoc, TaskDoc } from '../../types';
 import { wordSet, wordSetSimilarity, localDateStr, advanceDate } from '../../utils';
 import { mergeEdits, mergeText, statusNow } from './taskMerge';
-import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, queueTaskWrite } from '../core';
+import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, nanoid, logChange, queueTaskWrite, bulkWrite, computeDropPosition, slotIsTied } from '../core';
+import type { Slot } from '../core';
 
 // Filters the in-memory task list rather than querying a Mango index: an
 // index catches up on every edit at the next query (150-350ms at 20,000
@@ -393,4 +394,23 @@ export async function archiveColumnTasks(projectId: string, columnId: string, on
 
 export async function getTaskById(id: string): Promise<TaskDoc | null> {
   try { return await db.get<TaskDoc>(id); } catch { return null; }
+}
+
+// The position for a card placed into `slot`. When its neighbours tie, the
+// group is first numbered evenly in its shown order, so the card lands where
+// it was put. Reordering, so no History entries.
+export async function positionFor(slot: Slot<TaskDoc>): Promise<number> {
+  if (!slotIsTied(slot.group, slot.index)) return computeDropPosition(slot.group, slot.index);
+  const ids = slot.group.map(t => t._id!);
+  const r = await db.allDocs<TaskDoc>({ keys: ids, include_docs: true });
+  const fresh = new Map(r.rows.flatMap(row => ('doc' in row && row.doc ? [[row.id, row.doc] as const] : [])));
+  const ts = now();
+  const changed: TaskDoc[] = [];
+  const group = slot.group.map((t, i) => {
+    const position = (i + 1) * 1024, doc = fresh.get(t._id!);
+    if (doc && doc.position !== position) changed.push({ ...doc, position, updated_at: ts, source: currentSource() });
+    return { ...t, position };
+  });
+  if (changed.length) { await bulkWrite(changed); invalidateTaskCache(); }
+  return computeDropPosition(group, slot.index);
 }

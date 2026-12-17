@@ -4,7 +4,7 @@ import { db, currentSource, now } from '../core';
 // the network name it paired with. Written by the Windows app that hosts
 // sync, only when something changed; bookkeeping, so no History entry (as
 // with tag colors).
-const SYNC_HOST_DOC_ID = 'meta:sync-host';
+export const SYNC_HOST_DOC_ID = 'meta:sync-host';
 export interface SyncHostRecord { device_id: string; name: string }
 
 export async function getSyncHostRecord(): Promise<SyncHostRecord | null> {

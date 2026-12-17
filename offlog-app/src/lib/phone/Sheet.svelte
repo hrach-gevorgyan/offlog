@@ -7,7 +7,7 @@
   // (see modalStack.ts and CLAUDE.md). Close by calling the bound `close`
   // or through the scrim or Back; never by flipping the parent's
   // flag directly, or the history entry is left behind.
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { closeOnBack, releaseLayer } from '../modalStack';
   import { scrimIn, scrimOut, sheetIn, sheetOut } from '../motion';
@@ -42,6 +42,9 @@
 
   // `closing` fires as the exit starts, `close` once it has played.
   let open = $state(true);
+  // Svelte plays no intro on a component's own root while it is created:
+  // the sheet is drawn one step after mounting, so it slides in.
+  let drawn = $state(false);
   // The parent unmounts this on `close`; the outro runs first.
   const requestClose = closeOnBack(() => { open = false; onclosing?.(); });
   // Safe after the sheet already went (Android back during an await): a
@@ -68,6 +71,17 @@
   // a click on the scrim, which is no tap on the background.
   let pressed = false;
   function scrimTap(e: MouseEvent) { if (pressed || e.detail === 0) requestClose(); }
+  // The same lift can land a click on a row of the sheet that opened under
+  // the finger: a pointer click counts only after a press that began inside.
+  // A keyboard click (detail 0) always counts.
+  function pressFirst(node: HTMLElement) {
+    let began = false;
+    const down = () => { began = true; };
+    const click = (e: MouseEvent) => { if (!began && e.detail !== 0) { e.stopPropagation(); e.preventDefault(); } };
+    node.addEventListener('pointerdown', down, true);
+    node.addEventListener('click', click, true);
+    return () => { node.removeEventListener('pointerdown', down, true); node.removeEventListener('click', click, true); };
+  }
 
   // A confirm raised from inside the sheet owns Escape while it is open.
   function onKey(e: KeyboardEvent) {
@@ -106,7 +120,9 @@
   let release: (() => void) | undefined, opener: HTMLElement | null = null;
   onMount(() => {
     opener = document.activeElement as HTMLElement | null;
-    release = holdModal(); panel?.focus();
+    release = holdModal();
+    drawn = true;
+    tick().then(() => panel?.focus());
   });
   // Focus goes back to whatever opened the sheet, if it is still there.
   // Taken away without closing (its item deleted on another device): the Back
@@ -118,7 +134,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-{#if open}
+{#if open && drawn}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="psheet-scrim" class:raised class:soft={float} onpointerdown={() => (pressed = true)} onclick={scrimTap} in:fade={scrimIn} out:fade={scrimOut}></div>
   <div
@@ -126,6 +142,7 @@
     onscroll={() => (scrolled = panel.scrollTop > 4)}
     style:transform={dragY || kbOff ? `translateY(${dragY + kbOff}px)` : null}
     use:trapFocus
+    {@attach pressFirst}
     in:sheetIn
     out:sheetOut={{ from: dragY }}
     onoutroend={() => onclose?.()}

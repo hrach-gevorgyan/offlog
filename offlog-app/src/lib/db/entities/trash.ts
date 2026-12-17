@@ -9,14 +9,6 @@ import { updateTask } from './tasks';
 const _undoListeners = new Set<(id: string) => void>();
 export function subscribeUndo(fn: (id: string) => void) { _undoListeners.add(fn); return () => _undoListeners.delete(fn); }
 
-export async function getRecentlyDeleted(limit = 10): Promise<TaskDoc[]> {
-  const all = await getAllTasksRaw();
-  return all
-    .filter(d => d.deleted)
-    .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
-    .slice(0, limit);
-}
-
 export async function deleteTask(id: string): Promise<void> {
   await updateTask(id, { deleted: true });
   _undoListeners.forEach(fn => fn(id));
@@ -59,8 +51,7 @@ export async function undoDelete(id: string): Promise<void> {
 }
 
 // ── Recycle bin ──────────────────────────────────────────────────────────────
-// The full deleted-items list, unlike the last-10 getRecentlyDeleted()
-// returns for the undo toast, plus permanent deletion and bulk "Empty Recycle bin".
+// The deleted-items list, permanent deletion and "Empty Recycle bin".
 
 export async function getAllDeletedTasks(): Promise<(TaskDoc & { project_name?: string })[]> {
   const all = await getAllTasksRaw();

@@ -14,6 +14,9 @@ export class AdvancedTools {
   // registers the shortcuts before this panel (or any frontend) loads.
   globalShortcutEnabled = $state(true);
   quickShortcutEnabled = $state(true);
+  // Read from the login entry itself, which the tray menu and Windows' own
+  // Startup apps page can change too.
+  startWithWindows = $state(false);
 
   // tauri.conf.json's plugins.updater block points at a signed endpoint
   // (GitHub Releases' "latest" download URL) with a pubkey from
@@ -33,6 +36,7 @@ export class AdvancedTools {
       invokeTauri<boolean>('is_debug_build').then((v) => { this.isTauriDebug = v; }).catch(() => {});
       invokeTauri<boolean>('get_global_shortcut_enabled', { quick: false }).then((v) => { this.globalShortcutEnabled = v; }).catch(() => {});
       invokeTauri<boolean>('get_global_shortcut_enabled', { quick: true }).then((v) => { this.quickShortcutEnabled = v; }).catch(() => {});
+      invokeTauri<boolean>('get_start_with_windows').then((v) => { this.startWithWindows = v; }).catch(() => {});
       import('@tauri-apps/api/app').then(({ getVersion }) => getVersion()).then(v => { this.appVersion = v; }).catch(() => {});
     } else if (isNativePlatform()) {
       import('@capacitor/app').then(({ App }) => App.getInfo()).then(info => { this.appVersion = info.version; }).catch(() => {});
@@ -49,6 +53,15 @@ export class AdvancedTools {
     }
   }
   toggleGlobalShortcut = async () => { if (await this.setShortcut(false, !this.globalShortcutEnabled)) this.globalShortcutEnabled = !this.globalShortcutEnabled; };
+  toggleStartWithWindows = async () => {
+    const want = !this.startWithWindows;
+    try {
+      await invokeTauri('set_start_with_windows', { enabled: want });
+      this.startWithWindows = want;
+    } catch {
+      showError(want ? 'Could not turn on Start with Windows. Please try again.' : 'Could not turn off Start with Windows. Please try again.');
+    }
+  };
   toggleQuickShortcut = async () => { if (await this.setShortcut(true, !this.quickShortcutEnabled)) this.quickShortcutEnabled = !this.quickShortcutEnabled; };
 
   onCheckForUpdate = async () => {

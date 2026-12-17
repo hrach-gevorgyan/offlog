@@ -26,6 +26,9 @@
   import { isTauri } from '../../config';
   import { askOpenFile } from './openNotice';
   import { offerUndo, shortTitle } from '../undoToast';
+  import { offerMoveBack } from './taskUndo';
+  import { offerCopyUndo } from './kanban/cardActions';
+  import { moveSnapshot } from '../completion';
   const OPEN_NOTICE_KEY = 'offlog_attachment_open_notice_off';
   // Svelte does not run intro transitions on a component's own root elements
   // when the component itself is being created -- and every panel here is
@@ -158,10 +161,9 @@
   let reminder_at = $state.raw(reminderAtOpen);
   let remindOnDue = $state.raw(task.remindOnDue ?? false);
 
-  // Recurrence needs a due_date to advance from — see db.ts's
-  // spawnNextRecurrence() comment. Clearing the due date while a repeat
-  // rule is set would leave a rule nothing can act on, so clear it too
-  // rather than silently keep a rule the UI no longer shows a control for.
+  // Recurrence needs a due_date to advance from. Clearing the due date while
+  // a repeat rule is set would leave a rule nothing can act on, so clear it
+  // too rather than silently keep a rule the UI no longer shows a control for.
   // recurrenceStr is the single source of truth; recurrence is a pure
   // derived value, never assigned to.
   let recurrenceStr = $state.raw(task.recurrence ?? '');
@@ -267,8 +269,19 @@
     checklist = checklist.map((item, idx) => idx === i ? { ...item, done: !item.done } : item);
   }
   function setChecklist(next: typeof checklist) { checklist = next; }
+  // Undo puts the step back where it was: in the open window, or in the task
+  // as saved once the window has closed.
   function removeChecklistItem(i: number) {
+    const step = checklist[i];
     checklist = checklist.filter((_, idx) => idx !== i);
+    const at = (list: typeof checklist) => [...list.slice(0, i), step, ...list.slice(i)];
+    offerUndo(`step:${task._id}`, 'Step removed', async () => {
+      if (!destroyed) { checklist = at(checklist); return; }
+      const now = await getTaskById(task._id!);
+      if (!now) return;
+      await updateTask(task._id!, { checklist: at(now.checklist ?? []) });
+      await refresh();
+    }, true);
   }
   function onChecklistKey(e: KeyboardEvent) {
     if (e.key === 'Enter') { e.preventDefault(); addChecklistItem(); }
@@ -481,9 +494,12 @@
     } catch (e) {
       errors.push('Could not save the rest of the task. Please try again.');
     }
-    await reloadTasks();
+    await refresh();
     return errors;
   }
+  // After a write that landed, a list that cannot refresh is no failure of
+  // it: the lists catch up on the next change.
+  const refresh = () => reloadTasks().catch(() => {});
   let toldDeleted = false;
 
   function reportErrors(errors: string[]) {
@@ -497,20 +513,29 @@
     finally { saving = false; }
   }
 
+  // A new status is saved on its own, last, so Undo can put back what it
+  // changed (a repeating task moves on to its next date when finished).
   async function finish() {
     if (saving || leaving) return;
-    const errors = await saveFirst();
+    const moved = column_id !== base.column_id;
+    let errors = await saveFirst(moved ? 'all but status' : 'all');
+    let before: Partial<TaskDoc> | null = null;
+    if (moved && !errors.length) {
+      try { const now = await getTaskById(task._id!); if (now) before = moveSnapshot(now); } catch { /* no Undo then */ }
+      errors = await saveFirst();
+    }
     // Stays open so the user can see and fix what failed.
     if (errors.length) { reportErrors(errors); return; }
     leaving = true;
     requestClose();
+    if (moved && before) offerMoveBack({ ...task, title: base.title }, before, column_id, project.columns);
   }
 
   async function softDelete() {
     if (!(await confirmAction('Move this task to the Recycle bin?', { danger: true, confirmLabel: 'Delete' }))) return;
     try {
       await deleteTask(task._id!);
-      await reloadTasks();
+      await refresh();
       leaving = true;
       requestClose();
     } catch (e) {
@@ -526,7 +551,7 @@
     const id = task._id!, name = base.title;
     try {
       await archiveTask(id);
-      await reloadTasks();
+      await refresh();
       leaving = true;
       requestClose();
     } catch {
@@ -541,7 +566,7 @@
   async function restoreFromArchive() {
     try {
       await unarchiveTask(task._id!);
-      await reloadTasks();
+      await refresh();
       archived = false;
     } catch {
       showError('Could not restore this task. Please try again.');
@@ -553,14 +578,17 @@
     if (saving || leaving) return;
     const errors = await saveFirst();
     if (errors.length) { reportErrors(errors); return; }
+    let copyId: string;
     try {
-      await duplicateTask(task._id!);
-      await reloadTasks();
-      leaving = true;
-      requestClose();
+      copyId = (await duplicateTask(task._id!))._id!;
     } catch (e) {
       showError('Could not duplicate task. Please try again.');
+      return;
     }
+    await refresh();
+    leaving = true;
+    requestClose();
+    offerCopyUndo(copyId, base.title);
   }
 
   // Saves the edits first, so they go along to the new project.
@@ -572,7 +600,7 @@
     let was: Awaited<ReturnType<typeof moveTaskToProject>>;
     try {
       was = await moveTaskToProject(id, target._id);
-      await reloadTasks();
+      await refresh();
       leaving = true;
       requestClose();
     } catch {
@@ -599,7 +627,7 @@
     try {
       was = await getTaskById(id);
       next = await skipRecurrence(id);
-      await reloadTasks();
+      await refresh();
       requestClose();
     } catch (e) {
       leaving = false;

@@ -72,7 +72,7 @@
     } catch {
       const runningIdx = maintSteps.findIndex(s => s.status === 'running');
       if (runningIdx >= 0) setMaintStep(maintSteps[runningIdx].key, { status: 'error', note: 'Could not finish. Please try again.' });
-      showError('Could not finish maintenance. Please try again.');
+      showError('Could not finish Check and repair. Please try again.');
     } finally {
       maintRunning = false;
       maintCancelled = false;
@@ -85,9 +85,9 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if open}
   <div class="mini-modal-scrim" onclick={(e) => { if (e.target === e.currentTarget) open = false; }} in:fade={scrimIn} out:fade={scrimOut}>
-    <div class="mini-modal" use:trapFocus role="dialog" aria-modal="true" aria-label="Maintenance" in:dialogIn out:dialogOut>
+    <div class="mini-modal" use:trapFocus role="dialog" aria-modal="true" aria-label="Check and repair" in:dialogIn out:dialogOut>
       <div class="mini-modal-head">
-        <span class="mini-modal-title">Maintenance</span>
+        <span class="mini-modal-title">Check and repair</span>
         <button class="mini-modal-close" onclick={() => open = false} aria-label="Close">✕</button>
       </div>
       <div class="mini-modal-body">
@@ -149,7 +149,8 @@
 {/if}
 
 <style>
-  .progress-track { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+  /* In the body's flex column a long result list squeezed the bar to nothing. */
+  .progress-track { height: 6px; flex-shrink: 0; border-radius: 3px; background: var(--border); overflow: hidden; }
   .progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width var(--dur-small) var(--ease-standard); }
 
   .maint-steps { display: flex; flex-direction: column; gap: .5rem; }

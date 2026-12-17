@@ -2,6 +2,7 @@
   // Settings → Backup & restore on the phone: back up, restore, export, as
   // rows. PrefsPage owns the work; this is only the page.
   import { fmtLastSynced, fmtDay, fmtTime } from '../../utils';
+  import { today } from '../../today';
   import { formatAttachmentSize } from '../../attachments';
   import type { AutoBackupFile } from '../../autoBackup';
   import { isNativePlatform } from '../../../config';
@@ -61,9 +62,9 @@
       <span class="chev">{@html I.chev}</span>
     </button>
     {#if native}
-      <button class="p-row" role="switch" aria-checked={autoBackupEnabled} aria-label="Daily safety copy" onclick={toggleAutoBackup}>
+      <button class="p-row" role="switch" aria-checked={autoBackupEnabled} aria-label="Daily backup" onclick={toggleAutoBackup}>
         <span class="ri">{@html I.clock}</span>
-        <span class="p-k"><span>Daily safety copy</span><span class="p-sub">Keeps 7 on this phone{autoBackupEnabled && lastAutoBackupAt ? ` · last ${fmtLastSynced(lastAutoBackupAt)}` : ''}</span></span>
+        <span class="p-k"><span>Daily backup</span><span class="p-sub">Keeps the last 7 on this phone{autoBackupEnabled && lastAutoBackupAt ? ` · last ${fmtLastSynced(lastAutoBackupAt, $today)}` : ''}</span></span>
         <span class="p-sw" class:on={autoBackupEnabled}></span>
       </button>
     {/if}

@@ -105,6 +105,7 @@
   function onAppLockChanged() {
     appLockEnabled = isAppLockEnabled();
     biometricEnabled = isAppLockBiometricEnabled();
+    privacyScreenEnabled = isPrivacyScreenEnabled();
   }
   onMount(() => {
     window.addEventListener(APP_LOCK_CHANGED, onAppLockChanged);
@@ -340,7 +341,7 @@
   async function openAutoBackup(b: AutoBackupFile) {
     if (importBusy) return;
     try {
-      previewBackup(parseBackup(await readAutoBackup(b.name)), 'Daily safety copy', b.at);
+      previewBackup(parseBackup(await readAutoBackup(b.name)), 'Daily backup', b.at);
     } catch (e) {
       flashImportStatus(e instanceof Error && e.message.startsWith('That') ? e.message : 'Could not open that backup. Please try again.');
     }
@@ -356,12 +357,12 @@
     importBusy = true;
     clearTimeout(importStatusTimer);
     try {
-      importStatus = 'Importing…';
+      importStatus = 'Restoring…';
       const { ok, skipped } = await importJSON(docs);
       importStatus = restoreSummary(ok, skipped);
       showToast(importStatus);
     } catch {
-      importStatus = 'Could not import. Please try again.';
+      importStatus = 'Could not restore. Please try again.';
       showError(importStatus);
     }
     // The outcome stays until the next restore: a timed-out line was easy to miss.
@@ -441,7 +442,7 @@
     } catch {
       const running = maintSteps.find(s => s.status === 'running');
       if (running) setMaintStep(running.key, { status: 'error', note: 'Could not finish. Please try again.' });
-      showError('Could not finish maintenance. Please try again.');
+      showError('Could not finish Check and repair. Please try again.');
     } finally {
       maintRunning = false;
       maintCancelled = false;
@@ -470,7 +471,13 @@
   watch(() => showMaintenanceModal, () => { if (showMaintenanceModal && !wasMaint) maintSession++; wasMaint = showMaintenanceModal; });
   watch(() => importPreview, () => { if (importPreview && !wasImport) importSession++; wasImport = !!importPreview; });
   let backupScopeOptions = $derived([{ value: '', label: 'Everything' }, ...$projectsStore.map(p => ({ value: p._id!, label: p.name }))]);
-  let allTasks = $derived(breakdown ? breakdown.activeTasks + breakdown.archivedTasks + breakdown.deletedTasks : 0);
+  // The PC's words and sum: every task, the Recycle bin's too, then files and backups when there are any.
+  const count = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+  let holds = $derived(breakdown ? [
+    count(breakdown.activeTasks + breakdown.archivedTasks + breakdown.deletedTasks, 'task'),
+    breakdown.attachmentCount && count(breakdown.attachmentCount, 'file'),
+    backupUsage?.count && `${count(backupUsage.count, 'backup')} (${formatAttachmentSize(backupUsage.bytes)})`,
+  ].filter(Boolean).join(' · ') : '');
 </script>
 
 <TopBar title={TITLE[page] ?? 'Settings'} />
@@ -513,7 +520,7 @@
         </button>
         <div class="p-row still">
           <span class="ri">{@html I.disk}</span>
-          <span class="p-k"><span>Storage used</span>{#if breakdown}<span class="p-sub">{allTasks.toLocaleString()} task{allTasks === 1 ? '' : 's'} · {breakdown.attachmentCount} attachment{breakdown.attachmentCount === 1 ? '' : 's'}{#if backupUsage?.count}{' · '}plus {backupUsage.count} backup{backupUsage.count === 1 ? '' : 's'} ({formatAttachmentSize(backupUsage.bytes)}){/if}</span>{/if}</span>
+          <span class="p-k"><span>Storage used</span>{#if holds}<span class="p-sub">{holds}</span>{/if}</span>
           <span class="p-v">{storageAvailable ? storageUsed || '…' : '—'}</span>
         </div>
       </div>
@@ -579,7 +586,7 @@
 
   {#if showMaintenanceModal}
     {#key maintSession}
-      <Sheet title="Maintenance" onclose={onMaintClosed}>
+      <Sheet title="Check and repair" onclose={onMaintClosed}>
         <div class="sh">
           <p class="p-say">Checks for problems and clears old history.</p>
           <div class="p-group">
@@ -649,7 +656,7 @@
           Nothing in this file can be restored. Please pick a backup made by Offlog.
           {/if}
             </p>
-            {#if preview.toCreate}<button class="p-go" onclick={() => confirmImport(close)}>Import {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>{/if}
+            {#if preview.toCreate}<button class="p-go" onclick={() => confirmImport(close)}>Restore {preview.toCreate} item{preview.toCreate === 1 ? '' : 's'}</button>{/if}
             <button class="p-tbtn wide" onclick={close}>Cancel</button>
           </div>
                   {/snippet}

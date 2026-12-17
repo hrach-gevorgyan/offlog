@@ -30,6 +30,20 @@ describe('encryptedFetch', () => {
     expect(onRejected).toHaveBeenCalledTimes(1);
   });
 
+  it('a checkpoint planted in a listing is dropped and reported, never stored', async () => {
+    const good = await encryptId(k, 'task:1');
+    const planted = { _id: '_local/offlog_seed', _rev: '0-1', revs: { planted: 'not sealed' } };
+    const onRejected = vi.fn();
+    const f = encryptedFetch(DB, k, onRejected, async (u: string) => u.includes('_bulk_get')
+      ? json({ results: [{ id: planted._id, docs: [{ ok: planted }] }] })
+      : json({ results: [{ id: good, seq: 1, changes: [] }, { id: planted._id, seq: 2, changes: [{ rev: '0-1' }], doc: planted }], last_seq: 2 }));
+    const out = await (await f(DB + '/_changes?since=0&include_docs=true')).json();
+    expect(out.results.map((r: { id: string }) => r.id)).toEqual(['task:1']);
+    const got = await (await f(DB + '/_bulk_get?revs=true', { method: 'POST', body: JSON.stringify({ docs: [{ id: planted._id, rev: '0-1' }] }) })).json();
+    expect(got.results).toEqual([]);
+    expect(onRejected).toHaveBeenCalledTimes(1);
+  });
+
   it('a fetched document that does not open is dropped and reported', async () => {
     const sid = await encryptId(k, 'task:1');
     const sealed = await encryptDoc(k, { _id: 'task:1', _rev: '2-b', title: 'ok' });

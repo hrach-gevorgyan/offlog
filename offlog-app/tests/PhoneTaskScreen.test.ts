@@ -58,7 +58,7 @@ vi.mock('../src/lib/notifications', async () => {
 });
 
 import TaskScreen from '../src/lib/phone/TaskScreen.svelte';
-import { projects, showError } from '../src/lib/store';
+import { projects, showError, reloadTasks } from '../src/lib/store';
 import { subscribe, unlinkRelatedTask, unlinkBlockedBy, deleteAttachment } from '../src/lib/db';
 import { switchTab, push, stack, toast } from '../src/lib/phone/nav';
 import { dateFromToday } from '../src/lib/shared/taskHelpers';
@@ -192,7 +192,7 @@ describe('phone TaskScreen', () => {
     const { getByLabelText } = await open(task({ due_date: '2026-10-01' }));
     await fireEvent.click(getByLabelText('Finish'));
     expect(db.updateTask).toHaveBeenCalledWith('task:t', { column_id: 'col:done' });
-    await waitFor(() => expect(get(toast)?.text).toBe('Done: Order tiles'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Finished "Order tiles"'));
     await get(toast)!.undo!();
     expect(db.updateTask).toHaveBeenLastCalledWith('task:t', { column_id: 'col:doing', due_date: '2026-10-01', reminder_at: null, checklist: undefined });
   });
@@ -200,7 +200,7 @@ describe('phone TaskScreen', () => {
   it('a failed Undo of finishing surfaces an error', async () => {
     const { getByLabelText } = await open(task({ due_date: '2026-10-01' }));
     await fireEvent.click(getByLabelText('Finish'));
-    await waitFor(() => expect(get(toast)?.text).toBe('Done: Order tiles'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Finished "Order tiles"'));
     db.updateTask.mockRejectedValue(new Error('boom'));
     await get(toast)!.undo!();
     expect(db.updateTask).toHaveBeenLastCalledWith('task:t', { column_id: 'col:doing', due_date: '2026-10-01', reminder_at: null, checklist: undefined });
@@ -246,6 +246,29 @@ describe('phone TaskScreen', () => {
     await detail('Due');
     await fireEvent.click(sheetRow('No date'));
     expect(db.updateTask).toHaveBeenCalledWith('task:t', { due_date: null, recurrence: null });
+  });
+
+  it("clearing a repeating task's date says the repeat ended and offers Undo", async () => {
+    await open(task({ due_date: '2026-10-01', recurrence: 'weekly' }));
+    await detail('Due');
+    await fireEvent.click(sheetRow('No date'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Date removed. It no longer repeats.'));
+    await get(toast)!.undo!();
+    expect(db.updateTask).toHaveBeenLastCalledWith('task:t', { due_date: '2026-10-01', recurrence: 'weekly' });
+  });
+
+  it('removing a tag offers Undo; a held Backspace takes off one tag, not all', async () => {
+    await open(task({ tags: ['paint', 'tiles'] }));
+    await detail('Tags');
+    const input = document.querySelector('.psheet input') as HTMLInputElement;
+    await fireEvent.keyDown(input, { key: 'Backspace' });
+    await waitFor(() => expect(db.updateTask).toHaveBeenCalledWith('task:t', { tags: ['paint'] }));
+    await fireEvent.keyDown(input, { key: 'Backspace', repeat: true });
+    await fireEvent.keyDown(input, { key: 'Backspace', repeat: true });
+    expect(db.updateTask).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(get(toast)?.text).toBe('Removed #tiles'));
+    await get(toast)!.undo!();
+    expect(db.updateTask).toHaveBeenLastCalledWith('task:t', { tags: ['paint', 'tiles'] });
   });
 
   it('adds, toggles and removes steps', async () => {
@@ -309,6 +332,44 @@ describe('phone TaskScreen', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('an interrupted step drag moves nothing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const steps = [{ text: 'A', done: false }, { text: 'B', done: false }, { text: 'C', done: false }];
+      const { getByLabelText } = await open(task({ checklist: steps }));
+      const calls = db.updateTask.mock.calls.length;
+      const a = getByLabelText('Edit step: A');
+      await fireEvent.pointerDown(a, { clientX: 10, clientY: 10, pointerId: 1 });
+      await vi.advanceTimersByTimeAsync(450);
+      await fireEvent.pointerMove(a, { clientX: 10, clientY: 500, pointerId: 1 });
+      await fireEvent.pointerCancel(a, { pointerId: 1 });
+      expect(db.updateTask.mock.calls.length).toBe(calls);
+      expect(document.querySelector('.lifted')).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('a step held near the bottom edge scrolls the list under it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const box = document.body.appendChild(document.createElement('div'));
+    box.style.overflowY = 'auto';
+    box.getBoundingClientRect = () => ({ top: 0, bottom: 400, left: 0, right: 300, width: 300, height: 400, x: 0, y: 0, toJSON() {} });
+    try {
+      stored = task({ checklist: [{ text: 'A', done: false }, { text: 'B', done: false }] });
+      db.getTaskById.mockImplementation(async () => stored && { ...stored });
+      const r = render(TaskScreen, { target: box, props: { id: 'task:t' } });
+      const a = await waitFor(() => r.getByLabelText('Edit step: A'));
+      await fireEvent.pointerDown(a, { clientX: 10, clientY: 10, pointerId: 1 });
+      await vi.advanceTimersByTimeAsync(450);
+      await fireEvent.pointerMove(a, { clientX: 10, clientY: 395, pointerId: 1 });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(box.scrollTop).toBeGreaterThan(0);
+      const at = box.scrollTop;
+      await fireEvent.pointerUp(a, { pointerId: 1 });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(box.scrollTop).toBe(at);
+    } finally { vi.useRealTimers(); box.remove(); }
+  });
+
   it('a finger that moves before the hold is a scroll, not a drag', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -329,7 +390,7 @@ describe('phone TaskScreen', () => {
     const steps = [{ text: 'Measure', done: false }, { text: 'Pick colour', done: false }];
     const { getByLabelText } = await open(task({ checklist: steps }));
     await fireEvent.click(getByLabelText('Finish'));
-    await waitFor(() => expect(get(toast)?.text).toBe('Done: Order tiles'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Finished "Order tiles"'));
     await fireEvent.click(getByLabelText('Mark done: Measure'));
     await waitFor(() => getByLabelText('Mark not done: Measure'));
     await fireEvent.click(getByLabelText('Remove step: Pick colour'));
@@ -378,6 +439,17 @@ describe('phone TaskScreen', () => {
     await waitFor(() => expect(get(stack).map(s => s.k)).toEqual(['home']));
     await get(toast)!.undo!();
     expect(db.unarchiveTask).toHaveBeenCalledWith('task:t');
+  });
+
+  it('a list refresh that fails after archiving is no failure: it still goes back with Undo', async () => {
+    push({ k: 'task', id: 'task:t' });
+    db.archiveTask.mockResolvedValue(undefined);
+    const { getByLabelText } = await open();
+    vi.mocked(reloadTasks).mockRejectedValueOnce(new Error('reload'));
+    await fireEvent.click(getByLabelText('More'));
+    await fireEvent.click(sheetRow('Archive'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Archived'));
+    expect(showError).not.toHaveBeenCalled();
   });
 
   it('an archived task offers Restore from archive; a failure says so', async () => {
@@ -649,7 +721,7 @@ describe('phone TaskScreen', () => {
     db.updateTask.mockRejectedValue(new Error('boom'));
     await fireEvent.click(getByLabelText('Finish'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not update this task. Please try again.'));
-    expect(get(toast)?.text ?? '').not.toBe('Done: Order tiles');
+    expect(get(toast)?.text ?? '').not.toBe('Finished "Order tiles"');
   });
 
   it('unset details wait behind one Add row; empty Due and Tags invite adding', async () => {
@@ -762,6 +834,12 @@ describe('phone TaskScreen', () => {
     expect(getByText('Weekdays', { selector: '.vals .p-k span' })).toBeTruthy();
     await fireEvent.click(sheetRow('Daily'));
     expect(db.updateTask).toHaveBeenLastCalledWith('task:t', { recurrence: 'daily', recurrenceInterval: 1, recurrenceWeekdaysOnly: false });
+  });
+
+  it('the repeat interval box is named in words, plural even at 1', async () => {
+    await open(task({ due_date: '2026-10-01', recurrence: 'weekly', recurrenceInterval: 1 }));
+    await detail('Repeat');
+    expect(screen.getByRole('spinbutton', { name: 'Number of weeks between repeats' })).toBeTruthy();
   });
 
   it('offers "Later today" three hours out, rounded up to the hour', async () => {
@@ -878,6 +956,20 @@ describe('phone TaskScreen', () => {
       await waitFor(() => sheetRow('Get quotes'));
       await fireEvent.click(sheetRow('Get quotes'));
       await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not link "Get quotes" as a blocker. Please try again.'));
+    });
+
+    it('removing a related link offers Undo, which links it again', async () => {
+      db.getRelatedTasks.mockResolvedValue([other]);
+      vi.mocked(unlinkRelatedTask).mockResolvedValueOnce(undefined as never);
+      db.linkRelatedTask.mockResolvedValue(undefined);
+      const { getByLabelText } = await open();
+      await fireEvent.click(await screen.findByRole('button', { name: /^Related:/ }));
+      await fireEvent.click(getByLabelText('Unlink Get quotes'));
+      await waitFor(() => expect(get(toast)?.text).toBe('Link removed'));
+      db.linkRelatedTask.mockRejectedValueOnce(new Error('boom'));
+      await get(toast)!.undo!();
+      expect(db.linkRelatedTask).toHaveBeenCalledWith('task:t', 'task:o');
+      expect(showError).toHaveBeenCalledWith('Could not undo. Please try again.');
     });
 
     it('a failed related unlink', async () => {

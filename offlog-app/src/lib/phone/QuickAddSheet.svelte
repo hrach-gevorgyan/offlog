@@ -144,10 +144,8 @@
   const PICK_FALLBACK = 280, PICK_MIN = 220;
   let kbHeight = $state(keyboardHeight());
 
-  const PRIORITIES = [
-    ...([3, 2, 1] as const).map(p => ({ value: String(p), label: PRIORITY_LABEL[p], dot: soften(PRIORITY_COLOR[p]) })),
-    { value: '', label: 'None' },
-  ];
+  // No 'None': a task without one is Low, so Low is how a typed !high is undone.
+  const PRIORITIES = ([3, 2, 1] as const).map(p => ({ value: String(p), label: PRIORITY_LABEL[p], dot: soften(PRIORITY_COLOR[p]) }));
 
   // Hint only, never blocking: a same-titled task in the target project.
   let dupHint = $state('');
@@ -191,6 +189,19 @@
   function closeSheet() {
     if (panel) { afterPanel = () => sheet?.close(); closePanel(); }
     else sheet?.close();
+  }
+
+  // The date panel is shorter than its presets and month together: it opens
+  // with the picked day, or else today, in view.
+  function showDay(node: HTMLElement) {
+    const frame = requestAnimationFrame(() => {
+      const body = node.querySelector<HTMLElement>('.body');
+      const day = body?.querySelector<HTMLElement>('.day.on') ?? body?.querySelector<HTMLElement>('.day.today');
+      if (!body || !day) return;
+      const over = day.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom;
+      if (over > 0) body.scrollTop += over + 8;
+    });
+    return () => cancelAnimationFrame(frame);
   }
 
   function pickDue(v: string) { pickedDue = v || null; toTitle(); }
@@ -405,7 +416,7 @@
     {/if}
 
     {#if panel}
-      <div class="pick" style:height="{pickHeight}px" in:fade={revealIn}>
+      <div class="pick" style:height="{pickHeight}px" in:fade={revealIn} {@attach panel === 'due' ? showDay : null}>
         {#key panelSession}
           <Panel bind:this={panelRef} title={PANEL_TITLE[panel]} onclose={onPanelClosed} ondone={toTitle}>
             {#if panel === 'due'}

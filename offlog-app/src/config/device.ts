@@ -20,9 +20,11 @@ export function getDeviceName(): string {
   return generated;
 }
 
+// Cleared, it goes back to the device's own name when one was found
+// (initDeviceName), not to "PC" or "Android phone".
 export function setDeviceName(name: string) {
   const trimmed = name.trim();
-  localStorage.setItem(DEVICE_NAME_KEY, trimmed || defaultDeviceName());
+  localStorage.setItem(DEVICE_NAME_KEY, trimmed || localStorage.getItem(DEVICE_NAME_AUTO_KEY) || defaultDeviceName());
 }
 
 // The device's own name (Android's device name, else its model; Windows'

@@ -245,6 +245,38 @@ describe('phone Agenda', () => {
     expect(get(agendaDay)).toBe(pick);
   });
 
+  it('Month: a month on show stays on show when the month changes, open or rebuilt', async () => {
+    localStorage.setItem('offlog_agenda_view', 'month');
+    vi.setSystemTime(new Date(2026, 11, 31, 22, 0));
+    const a = render(AgendaScreen);
+    await waitFor(() => expect(getAllTasksDue).toHaveBeenCalled());
+    await fireEvent.click(a.getByLabelText('Next month'));
+    await fireEvent.click(a.getByLabelText('Next month'));
+    expect(a.container.querySelector('.ml')?.textContent).toBe('February 2027');
+    vi.setSystemTime(new Date(2027, 0, 1, 8, 0));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(a.container.querySelector('.ml')?.textContent).toBe('February 2027'));
+    a.unmount();
+    vi.setSystemTime(new Date(2027, 1, 2, 8, 0));
+    const b = render(AgendaScreen);
+    await waitFor(() => expect(b.container.querySelector('.ml')?.textContent).toBe('February 2027'));
+    expect(b.container.querySelector('.days button.sel')?.getAttribute('aria-label')).toBe(`${shortDate('2027-02-01')}, 0 due`);
+  });
+
+  it('Month: today tapped in the next month\'s grid keeps that month on show past midnight', async () => {
+    localStorage.setItem('offlog_agenda_view', 'month');
+    vi.setSystemTime(new Date(2026, 11, 31, 22, 0));
+    const a = render(AgendaScreen);
+    await waitFor(() => expect(getAllTasksDue).toHaveBeenCalled());
+    await fireEvent.click(a.getByLabelText('Next month'));
+    await fireEvent.click(a.getByLabelText(`${shortDate('2026-12-31')}, 0 due`));
+    expect(a.container.querySelector('.ml')?.textContent).toBe('January 2027');
+    vi.setSystemTime(new Date(2027, 0, 1, 8, 0));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(a.container.querySelector('.days button.sel')?.getAttribute('aria-label')).toBe(`${shortDate('2027-01-01')}, 0 due`));
+    expect(a.container.querySelector('.ml')?.textContent).toBe('January 2027');
+  });
+
   it('leaving Agenda clears the shared day', async () => {
     localStorage.setItem('offlog_agenda_view', 'month');
     const { unmount, findByText } = render(AgendaScreen);

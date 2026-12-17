@@ -390,7 +390,8 @@
 
   .extras-panel :global(.related-field) { display: flex; flex-direction: column; gap: .3rem; }
   .extras-panel :global(.related-row) { display: flex; align-items: center; gap: 7px; }
-  .extras-panel :global(.related-title) { flex: 1; font-size: var(--fs-m); color: var(--text); }
+  /* A long title wraps and a long project name is cut, so the × stays in the window. */
+  .extras-panel :global(.related-title) { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-m); color: var(--text); }
   .extras-panel :global(.related-title-link) {
     background: none; border: none; padding: 0; text-align: left;
     cursor: pointer; font-family: inherit;
@@ -398,6 +399,7 @@
   .extras-panel :global(.related-title-link:hover) { color: var(--accent); text-decoration: underline; }
   .extras-panel :global(.related-proj) {
     font-family: var(--mono); font-size: var(--fs-xs); color: var(--faint); white-space: nowrap;
+    max-width: 40%; overflow: hidden; text-overflow: ellipsis;
   }
   .extras-panel :global(.related-deleted .related-title) { color: var(--faint); font-style: italic; }
 
@@ -416,7 +418,7 @@
   .extras-panel :global(.checklist-row) { display: flex; align-items: center; gap: 7px; }
   .extras-panel :global(.checklist-check) {
     flex-shrink: 0; width: 17px; height: 17px; border-radius: 50%;
-    border: 1.5px solid var(--border-strong); background: var(--surface);
+    border: 1.5px solid var(--check-ring); background: var(--surface);
     display: flex; align-items: center; justify-content: center;
     font-size: var(--fs-xs); color: var(--on-accent); cursor: pointer; padding: 0;
     transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
@@ -431,14 +433,14 @@
      -- that last one deletes the file permanently. */
   .extras-panel :global(.checklist-remove) {
     flex-shrink: 0; cursor: pointer; font-size: var(--fs-l); line-height: 1;
-    color: var(--faint); opacity: .6; background: none; border: none; padding: 0;
+    color: var(--faint); background: none; border: none; padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; margin: -4px -2px;
-    transition: color var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover);
+    transition: color var(--dur-hover) var(--ease-hover);
   }
   /* Quiet until its row is pointed at, but never hidden: touch has no hover. */
-  .extras-panel :global(:hover > .checklist-remove), .extras-panel :global(.checklist-remove:focus-visible) { color: var(--muted); opacity: 1; }
-  .extras-panel :global(.checklist-remove:hover) { color: var(--danger); opacity: 1; }
+  .extras-panel :global(:hover > .checklist-remove), .extras-panel :global(.checklist-remove:focus-visible) { color: var(--muted); }
+  .extras-panel :global(.checklist-remove:hover) { color: var(--danger); }
   .extras-panel :global(.checklist-input) {
     border: 1px solid transparent; border-radius: var(--radius-sm);
     background: var(--field-bg); outline: none;

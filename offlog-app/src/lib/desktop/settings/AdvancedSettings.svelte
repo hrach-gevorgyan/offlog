@@ -1,9 +1,10 @@
 <script lang="ts">
   import { fmtLastSynced } from '../../utils';
+  import { today } from '../../today';
   import { isNativePlatform } from '../../../config';
   import { openWebLink } from '../openWebLink';
   import { copyText } from '../../shared/settingsHelpers';
-  import { FEEDBACK_URL, FEEDBACK_EMAIL } from '../../shared/privacyPoints';
+  import { FEEDBACK_URL, FEEDBACK_EMAIL, REPO_URL } from '../../shared/privacyPoints';
   import { showError } from '../../store';
   import { collectDiagnostics } from '../../diagnostics';
 
@@ -17,6 +18,8 @@
     toggleGlobalShortcut: () => void;
     quickShortcutEnabled: boolean;
     toggleQuickShortcut: () => void;
+    startWithWindows: boolean;
+    toggleStartWithWindows: () => void;
     appVersion: string;
     updateChecking: boolean;
     updateStatus: string;
@@ -25,6 +28,8 @@
     syncUrl: string;
     credentialUser: string;
     credentialPass: string;
+    ownServerInUse: boolean;
+    onstopServer: () => void;
     syncError: string | null;
     lastErrorAt: string | null;
     resetBusy: boolean;
@@ -41,6 +46,8 @@
     toggleGlobalShortcut,
     quickShortcutEnabled,
     toggleQuickShortcut,
+    startWithWindows,
+    toggleStartWithWindows,
     appVersion,
     updateChecking,
     updateStatus,
@@ -49,6 +56,8 @@
     syncUrl = $bindable(),
     credentialUser = $bindable(),
     credentialPass = $bindable(),
+    ownServerInUse,
+    onstopServer,
     syncError,
     lastErrorAt,
     resetBusy,
@@ -74,7 +83,7 @@
                 <div class="setting-group">
                   <div class="setting-row">
                     <span class="setting-label">Check for updates automatically</span>
-                    <button class="toggle-btn" class:on={autoUpdateCheckEnabled} onclick={toggleAutoUpdateCheck} aria-label="Toggle automatic update checks" role="switch" aria-checked={autoUpdateCheckEnabled}>
+                    <button class="toggle-btn" class:on={autoUpdateCheckEnabled} onclick={toggleAutoUpdateCheck} aria-label="Check for updates automatically" role="switch" aria-checked={autoUpdateCheckEnabled}>
                       <span class="toggle-knob"></span>
                     </button>
                   </div>
@@ -85,6 +94,15 @@
                     </button>
                   </div>
                   {#if updateStatus}<p class="setting-hint compact-hint">{updateStatus}</p>{/if}
+                </div>
+                <div class="setting-group">
+                  <div class="setting-row">
+                    <span class="setting-label">Start Offlog with Windows</span>
+                    <button class="toggle-btn" class:on={startWithWindows} onclick={toggleStartWithWindows} disabled={isTauriDebug} aria-label="Start Offlog with Windows" role="switch" aria-checked={startWithWindows}>
+                      <span class="toggle-knob"></span>
+                    </button>
+                  </div>
+                  <p class="setting-hint compact-hint">Offlog waits in the tray, so reminders ring on time. Also in the tray menu.</p>
                 </div>
                 <div class="setting-group">
                   <div class="setting-section-title">Shortcuts</div>
@@ -127,6 +145,10 @@
                   <button class="export-btn" onclick={() => openWebLink(FEEDBACK_URL)}>Open</button>
                 </div>
                 <div class="setting-row">
+                  <span class="setting-label">Source code on GitHub</span>
+                  <button class="export-btn" onclick={() => openWebLink(REPO_URL)} aria-label="Open the source code">Open</button>
+                </div>
+                <div class="setting-row">
                   <span class="setting-label">Email <span class="fb-mail">{FEEDBACK_EMAIL}</span></span>
                   <button class="export-btn" onclick={copyFeedbackEmail}>{emailCopied ? 'Copied' : 'Copy'}</button>
                 </div>
@@ -154,7 +176,10 @@
                     <input type="password" bind:value={credentialPass} />
                   </label>
                   {#if syncError && lastErrorAt}
-                    <p class="setting-hint setting-hint-warn">Last error at {fmtLastSynced(lastErrorAt)}: {syncError}</p>
+                    <p class="setting-hint setting-hint-warn">Last error at {fmtLastSynced(lastErrorAt, $today)}: {syncError}</p>
+                  {/if}
+                  {#if ownServerInUse}
+                    <div class="setting-row set-end"><button class="export-btn export-btn-danger" onclick={onstopServer}>Stop using it</button></div>
                   {/if}
                 </div>
               {/if}

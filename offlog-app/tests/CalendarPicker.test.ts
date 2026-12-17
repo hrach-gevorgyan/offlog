@@ -291,3 +291,35 @@ describe('CalendarPicker by keyboard', () => {
     expect(document.activeElement).toBe(trigger(container));
   });
 });
+
+describe('CalendarPicker placement', () => {
+  const rect = (top: number, height: number, width = 300) => ({ top, bottom: top + height, height, left: 20, right: 20 + width, width, x: 20, y: top, toJSON() {} });
+
+  it('opens upward no higher than just under the title bar, and scrolls inside when it cannot fit', async () => {
+    const realRect = Element.prototype.getBoundingClientRect;
+    const realH = window.innerHeight;
+    document.body.style.setProperty('--chrome-top', '40px');
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 });
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.classList.contains('cal-trigger')) return rect(400, 30) as DOMRect;
+      if (this.classList.contains('cal-popover')) return rect(0, 520, 318) as DOMRect;
+      return realRect.call(this);
+    };
+    try {
+      const { container } = renderPicker({ value: '', withTime: true });
+      await open(container);
+      await waitFor(() => expect(popover(container)!.style.top).not.toBe(''));
+      expect(parseFloat(popover(container)!.style.top)).toBe(48);
+      expect(parseFloat(popover(container)!.style.maxHeight)).toBe(544);
+    } finally {
+      Element.prototype.getBoundingClientRect = realRect;
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: realH });
+      document.body.style.removeProperty('--chrome-top');
+    }
+  });
+
+  it('names the field for a screen reader when given a label', () => {
+    const { container } = renderPicker({ value: '', label: 'Due date' });
+    expect(trigger(container).getAttribute('aria-label')).toBe('Due date: Select date…');
+  });
+});

@@ -1,7 +1,8 @@
 # Offlog — Contributor Guide
 
 A **single-user, local-first** task manager: no backend, accounts or telemetry. The only network
-call is optional sync to a self-hosted NyxDB (or any CouchDB-protocol server).
+calls are optional sync to a self-hosted NyxDB (or any CouchDB-protocol server) and, in the
+Windows app, the update check against GitHub Releases.
 
 Svelte 5 + TypeScript + PouchDB, wrapped by Tauri (Windows) and Capacitor (Android).
 `offlog-desktop/` sits beside `offlog-app/` and wraps `offlog-app/dist` unmodified. On phone-sized

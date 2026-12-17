@@ -57,6 +57,7 @@
 
   const colName = (id: string) => project.columns.find(c => c.id === id)?.name ?? '—';
   const lastColId = () => project.columns.at(-1)?.id ?? '';
+  const isDateField = (key: string) => customFields.find(f => f.id === key)?.type === 'date';
 
   // Plain click sorts by one column; Shift-click adds a tiebreaker (the
   // spreadsheet pattern). Pinned-first is an opt-in toggle, per device.
@@ -193,7 +194,8 @@
   // The mark-done circle is a single click with no confirmation, so it offers
   // Undo through the shared message, as Agenda does. The snapshot is
   // completion.ts's: a repeating task's date, reminder and checklist change in
-  // the same write as its status.
+  // the same write as its status. On a finished task it is "Mark not done",
+  // which sends it back to the first status, as on the phone.
 
   const markDone = (task: TaskDoc) => finishOnce(task, () => writeDone(task));
   async function writeDone(task: TaskDoc) {
@@ -202,18 +204,21 @@
     // that would orphan the task into a column that doesn't exist (which
     // checkIntegrity then flags as invalid_column). Every path that moves a
     // task to the last column guards this.
-    const target = lastColId();
+    const finishing = task.column_id !== lastColId();
+    const target = finishing ? lastColId() : project.columns[0]?.id;
     if (!target) { showError("This project has no statuses, so there's nowhere to mark this task done."); return; }
+    if (target === task.column_id) return;
     try {
       await updateTask(task._id!, { column_id: target });
-      await reloadTasks();
-      hapticToggle();
     } catch {
       showError('Could not update task. Please try again.');
       return;
     }
+    hapticToggle();
+    // A refresh failing after the write leaves the change saved: no error.
+    await reloadTasks().catch(() => {});
     const id = task._id!;
-    offerUndo(`done:${id}`, `Finished "${shortTitle(task.title)}"`, async () => { await updateTask(id, before); await reloadTasks(); });
+    if (finishing) offerUndo(`done:${id}`, `Finished "${shortTitle(task.title)}"`, async () => { await updateTask(id, before); await reloadTasks(); });
   }
   // Rows glide for something done to a task. While typing or filtering they
   // just appear: a list sliding on every key is hard to read.
@@ -264,7 +269,7 @@
   <!-- Toolbar + grid share one outer panel (single border/radius). -->
   <div class="list-panel" bind:this={panelEl} bind:clientWidth={panelWidth}>
   <ListToolbar {project} {tasks} {allTags} {customFields} bind:search bind:filterCol bind:filterPrio bind:filterTag bind:customFieldFilters
-    bind:showArchived archivedCount={archivedTasksRaw.length} {selectionMode} {pinnedFirst} {cols} {colOrder} {colLabel} {searchWidth} bind:searchEl
+    bind:showArchived archivedCount={archivedTasksRaw.length} {selectionMode} {pinnedFirst} {cols} {colOrder} {colLabel} {searchWidth} narrow={panelWidth > 0 && panelWidth < 460} bind:searchEl
     ontoggleselection={toggleSelectionMode} ontogglepinned={togglePinnedFirst} ontogglecol={toggleCol} onreorder={reorderCols} />
 
   {#if selectionMode}
@@ -287,7 +292,7 @@
           in:slide={rowIn} out:slide={rowOut}
           animate:flip={rowMove}
         >
-          <ListRowCells {task} {selectionMode} selected={selected.has(task._id!)} done={task.column_id === lastColId()} {visibleOrder} {colName} {tagColor}
+          <ListRowCells {task} {selectionMode} selected={selected.has(task._id!)} done={task.column_id === lastColId()} {visibleOrder} {colName} {isDateField} {tagColor}
             onopen={() => selectionMode ? toggleRowSelect(task._id!) : openDetail(task)} ontoggle={() => toggleRowSelect(task._id!)} onmarkdone={() => markDone(task)} />
         </div>
       {/each}
@@ -295,7 +300,8 @@
       {#if long.more(sorted)}{#key long.shown}<div {@attach long.end}></div>{/key}{/if}
 
       {#if sorted.length === 0}
-        <div class="empty">
+        <!-- As wide as the visible part, which a wide grid scrolls past. -->
+        <div class="empty grid-empty" style:width={panelWidth ? `${panelWidth}px` : null}>
           {#if activeFilters > 0}No tasks match the current filters.{:else}No tasks yet. Click + to add the first one.{/if}
         </div>
       {/if}
@@ -414,9 +420,11 @@
   .cell-status { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
 
   .empty { padding: 3rem; text-align: center; color: var(--faint); font-size: var(--fs-m); }
+  .grid-empty { position: sticky; left: 0; box-sizing: border-box; }
 
   /* ── Archived ────────────────────────────────────────────────────────── */
-  .archived-section { padding: 16px 0 0; }
+  /* Room under the last Restore for the floating + button. */
+  .archived-section { padding: 16px 0 44px; }
   .archived-label {
     font-family: var(--mono); font-size: var(--fs-2xs); text-transform: uppercase;
     letter-spacing: .08em; color: var(--faint); font-weight: 700;

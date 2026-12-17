@@ -9,8 +9,8 @@
 // getAllTasksRaw, logChange, queueTaskWrite) purely so its siblings can reach
 // them. Those are NOT re-exported here — the named list below is exactly the
 // set of core members that are part of './db's public surface.
-export type { LogDoc } from './db/core';
-export { initIndexes, invalidateTaskCache, posBetween, computeDropPosition, computeGroupDropPosition, getRecentLogs, getDeviceLastSeen, getLogsForTask, subscribe, storageState } from './db/core';
+export type { LogDoc, Slot } from './db/core';
+export { initIndexes, invalidateTaskCache, posBetween, computeDropPosition, groupDropSlot, slotIsTied, getRecentLogs, getDeviceLastSeen, getLogsForTask, subscribe, storageState } from './db/core';
 export * from './db/entities';
 export * from './db/sync';
 export * from './db/tags';

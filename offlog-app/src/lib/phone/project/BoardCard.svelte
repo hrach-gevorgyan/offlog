@@ -9,7 +9,7 @@
   import { holdTipOnTap, holdUsed } from '../holdTip';
   import { hapticDragStart } from '../../haptics';
   import { toggleDone, canFinish } from './actions';
-  import { duePill } from '../format';
+  import { duePill, repeatsLabel } from '../format';
   import { today } from '../../today';
   import { I } from '../icons';
 
@@ -91,7 +91,7 @@
           <span class="tag"><i style:background={c}></i>{tag}</span>
         {/each}
         {#if steps.length}<span class="mk">{@html I.steps}{stepsDone}/{steps.length}</span>{/if}
-        {#if task.recurrence}<span class="mk" title="Repeats {task.recurrence}">{@html I.repeat}</span>{/if}
+        {#if task.recurrence}<span class="mk" title={repeatsLabel(task)}>{@html I.repeat}</span>{/if}
         {#if related}<span class="mk" title="Has related tasks">{@html I.link}</span>{/if}
         {#if files}<span class="mk" title="{files} attached">{@html I.clip}{files}</span>{/if}
         {#if blocked}<span class="mk blk">{@html I.block}Blocked</span>{/if}
@@ -123,7 +123,6 @@
   .due.today { color: var(--text); font-weight: 700; }
   .mk.blk { color: var(--overdue-ink); font-weight: 600; }
   .done .t { color: var(--faint); text-decoration: line-through; }
-  .done { opacity: .75; }
   .chk {
     width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; position: relative; margin: 3px 2px 2px;
     border: 1.5px solid var(--check-ring);

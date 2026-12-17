@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   hubName: null as string | null,
   lockOn: false,
   native: false,
+  privacy: false,
   share: vi.fn(),
   invokeTauri: vi.fn(),
   syncState: { status: 'idle', lastSynced: null, error: null, lastErrorAt: null, conflictCount: 0, listeners: new Set<() => void>() },
@@ -52,7 +53,7 @@ vi.mock('../src/config', async () => {
     isAppLockBiometricEnabled: () => false, setAppLockBiometricEnabled: vi.fn(),
     syncPrivacyScreen: vi.fn(),
     isFocusCardEnabled: () => false, isHapticsEnabled: () => true, setHapticsEnabled: vi.fn(),
-    isPrivacyScreenEnabled: () => false, setPrivacyScreenEnabled: vi.fn(),
+    isPrivacyScreenEnabled: () => m.privacy, setPrivacyScreenEnabled: vi.fn(),
     otherHostsDetected: w([]),
   };
 });
@@ -183,6 +184,22 @@ describe('phone settings pages', () => {
     expect(setHighContrast).toHaveBeenCalledTimes(2);
   });
 
+  it('App lock: Enter on the first PIN moves on; Enter on a finished form saves it', async () => {
+    setAppLockPin.mockResolvedValue({ recoveryCode: 'ABCD-EFGH-1234' });
+    nav.push({ k: 'set', page: 'security' });
+    const { getByText, container } = render(SettingsPage, { page: 'security' });
+    await fireEvent.click(getByText('Set a PIN'));
+    const [pin, again] = container.querySelectorAll('input[type="password"]');
+    await fireEvent.input(pin, { target: { value: '1234' } });
+    await fireEvent.keyDown(pin, { key: 'Enter' });
+    expect(document.activeElement).toBe(again);
+    expect(setAppLockPin).not.toHaveBeenCalled();
+    await fireEvent.input(again, { target: { value: '1234' } });
+    await fireEvent.keyDown(again, { key: 'Enter' });
+    expect(setAppLockPin).toHaveBeenCalledWith('1234', '');
+    await waitFor(() => getByText('ABCD-EFGH-1234'));
+  });
+
   it('App lock: back cannot lose the one-time recovery code; the saved button is the way out', async () => {
     setAppLockPin.mockResolvedValue({ recoveryCode: 'ABCD-EFGH-1234' });
     nav.push({ k: 'set', page: 'security' });
@@ -228,6 +245,24 @@ describe('phone settings pages', () => {
       await waitFor(() => expect(m.share).toHaveBeenCalledWith({ title: 'Offlog recovery code', text: 'SHAR-E000-1111' }));
       expect(getByText('SHAR-E000-1111')).toBeTruthy();
     } finally { m.native = false; }
+  });
+
+  it('App lock: after Forgot PIN, Hide Offlog in recent apps reads off when the lock comes back', async () => {
+    m.native = true; m.lockOn = true; m.privacy = true;
+    setAppLockPin.mockImplementation(async () => { m.lockOn = true; return { recoveryCode: 'ABCD-EFGH-1234' }; });
+    try {
+      const { getByText, getByRole, container, findByText } = render(SettingsPage, { page: 'security' });
+      expect(getByRole('switch', { name: 'Hide Offlog in recent apps' }).getAttribute('aria-checked')).toBe('true');
+      // The lock screen's Forgot PIN clears the PIN and the privacy switch.
+      m.lockOn = false; m.privacy = false;
+      window.dispatchEvent(new Event('offlog:app-lock-changed'));
+      await fireEvent.click(await findByText('Set a PIN'));
+      const [pin, again] = container.querySelectorAll('input[type="password"]');
+      await fireEvent.input(pin, { target: { value: '1234' } });
+      await fireEvent.input(again, { target: { value: '1234' } });
+      await fireEvent.click(getByText('Save PIN'));
+      await waitFor(() => expect(getByRole('switch', { name: 'Hide Offlog in recent apps' }).getAttribute('aria-checked')).toBe('false'));
+    } finally { m.native = false; m.lockOn = false; m.privacy = false; setAppLockPin.mockReset(); }
   });
 
   describe('App lock is on', () => {
@@ -361,7 +396,7 @@ describe('phone settings pages', () => {
       const row = await findByRole('button', { name: /^Restore the daily copy from / });
       await fireEvent.click(row);
       expect(autoCopies.read).toHaveBeenCalledWith('offlog-autobackup-2026-10-13T09-00-00-000Z.json');
-      expect(await findByText('Import 2 items')).toBeTruthy();
+      expect(await findByText('Restore 2 items')).toBeTruthy();
       expect(vi.mocked(db.analyzeImport).mock.calls.at(-1)![0]).toHaveLength(2);
       await fireEvent.click(await findByText('Cancel'));
       autoCopies.read.mockRejectedValueOnce(new Error('gone'));
@@ -387,9 +422,9 @@ describe('phone settings pages', () => {
         await fireEvent.click(getByRole('button', { name: /^Restore from a file/ }));
         Object.defineProperty(picker!, 'files', { value: [new File(['[{"_id":"task:1","type":"task","project_id":"p"}]'], 'b.json')], configurable: true });
         await picker!.onchange!(new Event('change'));
-        await fireEvent.click(await findByText('Import 2 items'));
+        await fireEvent.click(await findByText('Restore 2 items'));
         if (outcome === 'ok') await waitFor(() => expect(get(nav.toast)?.text).toBe('Restored 2 items'));
-        else await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not import. Please try again.'));
+        else await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not restore. Please try again.'));
       }
     } finally { spy.mockRestore(); }
   });
@@ -399,8 +434,8 @@ describe('phone settings pages', () => {
     m.native = true;
     try {
       const { getByRole } = render(SettingsPage, { page: 'data' });
-      const sw = getByRole('switch', { name: 'Daily safety copy' });
-      expect(sw.textContent).toContain('Keeps 7 on this phone');
+      const sw = getByRole('switch', { name: 'Daily backup' });
+      expect(sw.textContent).toContain('Keeps the last 7 on this phone');
     } finally { m.native = false; delete (window as { Capacitor?: unknown }).Capacitor; }
   });
 
@@ -420,7 +455,7 @@ describe('phone settings pages', () => {
       answer = null;
       runMaintenanceSteps.mockImplementation(async (onStep: (r: unknown) => void, opts: { confirmRepair: (i: unknown[]) => Promise<boolean> }) => {
         onStep({ key: 'check', status: 'running', note: '' });
-        onStep({ key: 'check', status: 'done', note: '2 issues found' });
+        onStep({ key: 'check', status: 'done', note: '2 problems found' });
         answer = opts.confirmRepair(issues);
         const ok = await answer;
         onStep({ key: 'repair', status: ok ? 'done' : 'skipped', note: ok ? 'Fixed 1, 1 need manual review' : 'Skipped — not confirmed' });
@@ -431,6 +466,7 @@ describe('phone settings pages', () => {
       nav.push({ k: 'set', page: 'advanced' });
       const r = render(SettingsPage, { page: 'advanced' });
       await fireEvent.click(r.getByText('Check and repair'));
+      expect(r.getByRole('dialog', { name: 'Check and repair' })).toBeTruthy();
       await fireEvent.click(r.getByText('Run'));
       await waitFor(() => r.getByText('Found 2 problems'));
       return r;
@@ -471,7 +507,7 @@ describe('phone settings pages', () => {
       const { getByText } = render(SettingsPage, { page: 'advanced' });
       await fireEvent.click(getByText('Check and repair'));
       await fireEvent.click(getByText('Run'));
-      await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not finish maintenance. Please try again.'));
+      await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not finish Check and repair. Please try again.'));
       expect(getByText('Could not finish. Please try again.')).toBeTruthy();
     });
   });
@@ -596,17 +632,17 @@ describe('phone settings pages', () => {
       expect(getByText('Not used · syncing with Office PC')).toBeTruthy();
     });
 
-    it('Storage used counts every task and attachment', async () => {
+    it('Storage used counts every task and file, in the PC\'s words', async () => {
       vi.mocked(db.getStorageBreakdown).mockResolvedValueOnce({ activeTasks: 1200, archivedTasks: 30, deletedTasks: 10, logEntries: 9, attachmentCount: 1, attachmentBytes: 5 } as never);
       const { findByText } = render(SettingsPage, { page: 'advanced' });
-      expect(await findByText(/^1.?240 tasks · 1 attachment$/)).toBeTruthy();
+      expect(await findByText(/^1.?240 tasks · 1 file$/)).toBeTruthy();
     });
 
     it('Storage used also counts the automatic backups kept outside the database', async () => {
       vi.mocked(db.getStorageBreakdown).mockResolvedValueOnce({ activeTasks: 2, archivedTasks: 0, deletedTasks: 0, logEntries: 0, attachmentCount: 0, attachmentBytes: 0 } as never);
       vi.mocked(getAutoBackupUsage).mockResolvedValueOnce({ count: 7, bytes: 3 * 1048576 });
       const { container } = render(SettingsPage, { page: 'advanced' });
-      await waitFor(() => expect([...container.querySelectorAll('.p-sub')].map(e => e.textContent!.replace(/\s+/g, ' ')).join('|')).toMatch(/2 tasks · 0 attachments · plus 7 backups \(3(\.0)? MB\)/));
+      await waitFor(() => expect([...container.querySelectorAll('.p-sub')].map(e => e.textContent!.replace(/\s+/g, ' ')).join('|')).toMatch(/(^|\|)2 tasks · 7 backups \(3(\.0)? MB\)(\||$)/));
     });
 
     it('Source code opens the repository in a new tab', async () => {

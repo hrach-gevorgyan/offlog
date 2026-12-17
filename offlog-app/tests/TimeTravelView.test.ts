@@ -389,3 +389,22 @@ describe('TimeTravelView closing', () => {
     await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
   });
 });
+
+describe('TimeTravelView for the keyboard and screen readers', () => {
+  it('names the panel with a level 2 heading', async () => {
+    const { findByRole } = render(TimeTravelView);
+    expect(await findByRole('heading', { level: 2, name: 'History' })).toBeTruthy();
+  });
+
+  it('keeps Load more focusable while the next page loads', async () => {
+    const full = Array.from({ length: 150 }, (_, i) => mkLog('log:' + i));
+    const { container } = await renderTT(full);
+    getRecentLogs.mockImplementationOnce(() => new Promise(() => {}));
+    const btn = container.querySelector('.load-more-btn') as HTMLButtonElement;
+    btn.focus();
+    await fireEvent.click(btn);
+    await waitFor(() => expect(btn.textContent).toBe('Loading…'));
+    expect(btn.disabled).toBe(false);
+    expect(document.activeElement).toBe(btn);
+  });
+});

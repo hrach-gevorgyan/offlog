@@ -2,7 +2,7 @@
   import { nonpassive } from '../../touch';
   // A task's checklist, flat. The circle ticks a step; its text opens it for
   // editing; holding the text and dragging moves it (Alt+↑/↓ from a keyboard).
-  import { tick } from 'svelte';
+  import { tick, onDestroy } from 'svelte';
   import { watch } from '../../watch.svelte';
   import { findDuplicateChecklistItems } from '../../utils';
   import { dropIndex, moveItem, findStep, saveStepEdit, type OpenStep } from '../../shared/stepOrder';
@@ -99,14 +99,47 @@
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP) clearTimeout(holdTimer);
       return;
     }
-    target = dropIndex(rows, items.length, e.clientY, dragging);
+    fingerY = e.clientY;
+    target = dropIndex(rows, items.length, fingerY, dragging);
+    if (!edgeFrame) edgeFrame = requestAnimationFrame(edgeScroll);
+  }
+  // A finger held near the top or bottom of the screen scrolls the list under
+  // it, faster the closer it is to the edge.
+  const EDGE = 64, EDGE_SPEED = 14;
+  let fingerY = 0, edgeFrame = 0;
+  function scrollerOf(el: HTMLElement | undefined): HTMLElement | null {
+    for (let p = el?.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+    return null;
+  }
+  function edgeScroll() {
+    edgeFrame = 0;
+    if (dragging === null) return;
+    const box = scrollerOf(rows[dragging]);
+    if (!box) return;
+    const r = box.getBoundingClientRect();
+    const into = fingerY < r.top + EDGE ? fingerY - (r.top + EDGE) : fingerY > r.bottom - EDGE ? fingerY - (r.bottom - EDGE) : 0;
+    if (!into) return;
+    box.scrollTop += Math.sign(into) * Math.ceil(EDGE_SPEED * Math.min(1, Math.abs(into) / EDGE));
+    target = dropIndex(rows, items.length, fingerY, dragging);
+    edgeFrame = requestAnimationFrame(edgeScroll);
+  }
+  function endDrag() {
+    clearTimeout(holdTimer);
+    cancelAnimationFrame(edgeFrame);
+    edgeFrame = 0;
   }
   function onUp() {
-    clearTimeout(holdTimer);
+    endDrag();
     if (dragging === null) return;
     const from = dragging, to = target ?? from;
     dragging = null; target = null;
     if (to !== from) { hapticDragDrop(); move(from, to); }
+  }
+  onDestroy(endDrag);
+  // The system took the pointer (a call, a gesture): nothing moves.
+  function onCancel() {
+    endDrag();
+    dragging = null; target = null;
   }
   // A finished drag is not also a tap that opens the editor.
   function onLabelClick(i: number) {
@@ -127,7 +160,7 @@
       {:else}
         <button class="lbl" aria-label="Edit step: {s.text}" title="Tap to edit, hold to move"
           onclick={() => onLabelClick(i)} onkeydown={e => onLabelKey(e, i)}
-          onpointerdown={e => onDown(e, i)} onpointermove={onMove} onpointerup={onUp} onpointercancel={onUp}
+          onpointerdown={e => onDown(e, i)} onpointermove={onMove} onpointerup={onUp} onpointercancel={onCancel}
           {@attach nonpassive('touchmove', (e) => { if (dragging !== null) e.preventDefault(); })}
           oncontextmenu={(e) => e.preventDefault()}>{s.text}</button>
       {/if}

@@ -76,7 +76,7 @@
     aria-label="Current PIN"
   />
 </label>
-{#if error}<p class="gate-error">{error}</p>{/if}
+{#if error}<p class="gate-error" role="alert">{error}</p>{/if}
 <div class="gate-row">
   <button class="gate-btn" onclick={() => oncancel?.()}>Cancel</button>
   <button class="gate-btn" class:gate-btn-danger={danger} onclick={submit} disabled={!pin || busy}>

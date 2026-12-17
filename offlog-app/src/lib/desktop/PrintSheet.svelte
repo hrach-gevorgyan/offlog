@@ -97,6 +97,8 @@
     .box { flex: none; width: 9pt; height: 9pt; margin-top: 3pt; border: 1pt solid CanvasText; border-radius: 2pt; }
     .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .fact { flex: none; color: var(--soft); font-size: 10pt; line-height: 15.4pt; }
+    /* A task's name never ends a page with its steps on the next one. */
+    section > ul > li > .line:has(+ .steps) { break-after: avoid; }
     .steps { margin: 2pt 0 0 18pt; font-size: 10pt; }
     .steps .box { width: 7pt; height: 7pt; }
     .steps .done { color: var(--soft); text-decoration: line-through; }

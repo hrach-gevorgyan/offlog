@@ -436,3 +436,14 @@ describe('DashboardView summary', () => {
     expect(text(container, '.dash-week')).toBe('Nothing finished in the past 7 days.');
   });
 });
+
+describe('DashboardView for a screen reader', () => {
+  it('marks the projects and task sections as level 2 headings', async () => {
+    const { findAllByRole } = await renderDash(mkData({
+      todayTasks: [mkTask('task:t', { title: 'Due now', due_date: TODAY })],
+      overdueTasks: [mkTask('task:o', { title: 'Late', due_date: '2026-03-01' })],
+    }));
+    const names = (await findAllByRole('heading', { level: 2 })).map(h => h.textContent!.replace(/\d+/g, '').trim());
+    expect(names).toEqual(['Projects', 'Today', 'Overdue']);
+  });
+});

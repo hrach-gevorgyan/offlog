@@ -17,7 +17,7 @@ export type { SavedFilterRecord } from './projectMeta';
 export * from './syncHost';
 export * from './focus';
 export * from './customFields';
-export { getTasksForProject, findTasksByTitleInProject, findSimilarNotes, createTask, skipRecurrence, updateTask, saveTaskEdits, saveTaskNote, addTaskTag, removeTaskTag, clearReminderIfUnchanged, duplicateTask, moveTaskToProject, getArchivedTasksForProject, unarchiveTask, archiveTask, archiveColumnTasks, getTaskById } from './tasks';
+export { getTasksForProject, findTasksByTitleInProject, findSimilarNotes, createTask, skipRecurrence, updateTask, saveTaskEdits, saveTaskNote, addTaskTag, removeTaskTag, clearReminderIfUnchanged, duplicateTask, moveTaskToProject, getArchivedTasksForProject, unarchiveTask, archiveTask, archiveColumnTasks, getTaskById, positionFor } from './tasks';
 export type { TaskPlace } from './tasks';
 export { getRelatedTasks, getTaskIdsWithRelatedLinks, searchTasksForLinking, linkRelatedTask, unlinkRelatedTask, getBlockingTasks, isBlockerResolved, getTaskIdsBlocked, linkBlockedBy, unlinkBlockedBy } from './taskLinks';
 export * from './taskAttachments';

@@ -90,5 +90,7 @@
     .rp > * { grid-column: 1; min-width: 0; }
     .rp > .m { grid-column: 2; grid-row: 1 / span 8; }
     .tm { margin: 6px 0 10px; }
+    /* The column is narrow: shortcuts wrap rather than cut the chosen one. */
+    .rp .sc { flex-wrap: wrap; overflow-x: visible; }
   }
 </style>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { taskToOpen } from './openTask';
   import { ICON } from '../shared/iconPaths';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { getOpenTasksForFocusPicker, updateTask, getTaskById, subscribe } from '../db';
   import { projects, showError } from '../store';
   import { PRIORITY_COLOR as PRIO_COLOR, PRIORITY_LABEL as PRIO_LABEL } from '../constants';
@@ -130,13 +130,25 @@
     else if (selected.length < room) selected = [...selected, id];
   }
 
+  // Committing or removing takes away the button that held the keyboard:
+  // it goes on to the row at that place, else to the first button left.
+  let bodyEl = $state<HTMLElement>();
+  async function keepFocus(index: number) {
+    await tick();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const rows = bodyEl?.querySelectorAll<HTMLElement>('.task-open') ?? [];
+    (rows[Math.min(index, rows.length - 1)] ?? bodyEl?.querySelector<HTMLElement>('button'))?.focus();
+  }
+
   async function commit() {
     if (!selected.length) return;
+    const kept = lock ? lockedTasks.length : 0;
     const ids = [...(lock ? lockedTasks.map(t => t._id!) : []), ...selected].slice(0, MAX_COMMIT);
     saveFocusLock({ date: today(), taskIds: ids });
     selected = [];
     adding = false;
     await refresh();
+    await keepFocus(kept);
   }
 
   // Removing and resetting act at once; Undo puts the previous lock back.
@@ -146,9 +158,11 @@
 
   async function removeFromFocus(t: TaskDoc) {
     const prev = lock;
+    const at = lockedTasks.findIndex(x => x._id === t._id);
     const ids = lockedTasks.map(x => x._id!).filter(id => id !== t._id);
     saveFocusLock(ids.length ? { date: today(), taskIds: ids } : null);
     await refresh();
+    await keepFocus(at);
     offerUndo(`focus-remove:${t._id}`, 'Removed from focus', restoreLock(prev));
   }
 
@@ -196,12 +210,13 @@
     const id = t._id, before = completionSnapshot(t);
     try {
       await updateTask(id!, { column_id: target });
-      await refresh();
-      hapticToggle();
     } catch {
       showError('Could not update task. Please try again.');
       return;
     }
+    hapticToggle();
+    // A refresh failing after the write leaves the change saved: no error.
+    await refresh().catch(() => {});
     if (finishing) offerUndo(`done:${id}`, `Finished "${shortTitle(t.title)}"`, async () => { await updateTask(id!, before); await refresh(); });
   }
 
@@ -281,30 +296,25 @@
   </div>
   </div>
 
-  <div class="fc-body">
+  <div class="fc-body" bind:this={bodyEl}>
     {#if lock}
       {#if allDone}
         <div class="empty">All {lockedTasks.length} committed today — nicely done. Come back tomorrow, or reset to pick more.</div>
       {/if}
       {#each lockedTasks as t (t._id)}
         {@const done = isDone(t)}
-        <div
-          class="task-row"
-          title={PRIO_LABEL[t.priority]}
-          role="button"
-          tabindex="0"
-          onclick={() => openDetail(t)}
-          onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(t); } }}
-        >
-          <button class="circle" class:done onclick={(e) => { e.stopPropagation(); markDone(t); }} title={done ? 'Mark not done' : 'Mark done'} aria-label="{done ? 'Mark not done' : 'Mark done'}: {t.title}">
+        <div class="task-row" title={PRIO_LABEL[t.priority]}>
+          <button class="circle" class:done onclick={() => markDone(t)} title={done ? 'Mark not done' : 'Mark done'} aria-label="{done ? 'Mark not done' : 'Mark done'}: {t.title}">
             {#if done}<svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,6.5 5,9.5 10,3"/></svg>{/if}
           </button>
-          <div class="task-body">
+          <!-- The row's one way in, stretched over it (as in Agenda), so the
+               circle and × beside it are not buttons inside a button. -->
+          <button class="task-body task-open" onclick={() => openDetail(t)}>
             <span class="task-title" class:done>{t.title}</span>
             <span class="proj-badge">{$projects.find(p => p._id === t.project_id)?.name ?? '—'}</span>
-          </div>
+          </button>
           {#if t.priority >= 2 && PRIO_LABEL[t.priority]}<span class="row-prio" style:color={PRIO_COLOR[t.priority]}>{PRIO_LABEL[t.priority]}</span>{/if}
-          <button class="remove-btn" onclick={(e) => { e.stopPropagation(); removeFromFocus(t); }} title="Remove from focus" aria-label="Remove {t.title} from focus">
+          <button class="remove-btn" onclick={() => removeFromFocus(t)} title="Remove from focus" aria-label="Remove {t.title} from focus">
             <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>
           </button>
         </div>
@@ -482,7 +492,11 @@
     transition: border-color var(--dur-hover) var(--ease-hover);
   }
   .task-row:hover { border-color: var(--glass-edge-hover); }
+  .task-row { position: relative; }
   .task-row .task-body { flex: 1; }
+  .task-open { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .task-open::after { content: ''; position: absolute; inset: 0; }
+  .remove-btn { position: relative; z-index: 1; }
   .row-prio { font-size: var(--fs-s); font-weight: 700; white-space: nowrap; }
   .remove-btn {
     background: none; border: none; padding: 6px; border-radius: var(--r-s); cursor: pointer;
@@ -509,10 +523,10 @@
     width: 18px; height: 18px; border-radius: 50%;
     background: none; padding: 0;
     display: flex; align-items: center; justify-content: center;
-    border: 1.5px solid var(--border-strong); flex-shrink: 0; cursor: pointer;
+    border: 1.5px solid var(--check-ring); flex-shrink: 0; cursor: pointer;
     transition: border-color var(--dur-hover) var(--ease-hover);
   }
-  .circle { position: relative; }
+  .circle { position: relative; z-index: 1; }
   .circle::before { content: ''; position: absolute; inset: -10px -8px; }
   .circle:hover { border-color: var(--accent); }
   .circle.done { border-color: var(--accent); }
@@ -529,7 +543,7 @@
     position: absolute; top: 10px; right: 10px;
     width: 20px; height: 20px; border-radius: 50%;
     background: none;
-    border: 1.6px solid var(--border-strong); flex-shrink: 0;
+    border: 1.6px solid var(--check-ring); flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
     transition: border-color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
   }
@@ -555,7 +569,8 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
-  .proj-badge { font-size: var(--fs-xs); color: var(--faint); white-space: nowrap; }
+  /* A long name ends in "…" instead of running out of its note. */
+  .proj-badge { font-size: var(--fs-xs); color: var(--faint); white-space: nowrap; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
   /* No strip of its own: a hairline over the page's own background. */
   .fc-footer {
@@ -574,12 +589,14 @@
   .commit-btn:disabled { background: var(--surface); color: var(--faint); border-color: var(--glass-edge); cursor: not-allowed; }
   .commit-btn:not(:disabled):hover { opacity: .9; }
 
+  /* The same width as the hamburger's (and the project header's), so the
+     title stays put from one view to the next. */
   @media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
     .hamburger { display: flex; }
+    .fc-header { padding: 14px 16px 10px; }
   }
 
   @media (max-width: 700px) {
-    .fc-header { padding: 14px 16px 10px; }
     .fc-body   { padding: 14px 14px 32px; }
     .fc-footer { padding: 12px 16px; }
     .fc-title  { font-size: var(--fs-xl); }

@@ -9,10 +9,11 @@
     task: TaskDoc;
     colors: Record<string, string>;
     save: (changes: Partial<TaskDoc>, err: string) => Promise<boolean>;
+    saveUndoable: (changes: Partial<TaskDoc>, text: string, err: string) => void;
     oncolors?: () => void;
   }
 
-  let { task, colors, save, oncolors }: Props = $props();
+  let { task, colors, save, saveUndoable, oncolors }: Props = $props();
 
   // Fired after a brand-new tag got its colour, so the parent re-reads overrides.
   const ERR = 'Could not save the tags. Please try again.';
@@ -34,6 +35,7 @@
   let color = $derived((t: string) => soften(resolveTagColor(t, colors)));
 
   function set(next: string[]) { return save({ tags: next }, ERR); }
+  function remove(t: string) { saveUndoable({ tags: tags.filter(x => x !== t) }, `Removed #${t}`, ERR); }
 
   async function add(raw: string) {
     const t = raw.trim().toLowerCase().replace(/\s+/g, '-');
@@ -54,15 +56,16 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(input); }
-    else if (e.key === 'Backspace' && !input && tags.length) set(tags.slice(0, -1));
+    // A held key repeats: only a fresh press takes a tag off.
+    else if (e.key === 'Backspace' && !e.repeat && !input && tags.length) remove(tags[tags.length - 1]);
   }
 </script>
 
 {#if tags.length}
   <div class="p-cpick">
     {#each [...new Set(tags)] as t (t)}
-      <button class="rm" onclick={() => set(tags.filter(x => x !== t))} aria-label="Remove tag {t}">
-        <span class="p-tag" style="--tag:{color(t)}">#{t}<span class="x">{@html I.x}</span></span>
+      <button class="rm" onclick={() => remove(t)} aria-label="Remove tag {t}">
+        <span class="p-tag" style="--tag:{color(t)}"><span class="nm">#{t}</span><span class="x">{@html I.x}</span></span>
       </button>
     {/each}
   </div>
@@ -92,9 +95,12 @@
 {/if}
 
 <style>
-  .rm { min-height: 44px; display: inline-flex; align-items: center; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
-  .rm .p-tag { font-size: var(--p-fs-s); padding: 4px 6px 4px 10px; }
+  .rm { max-width: 100%; min-height: 44px; display: inline-flex; align-items: center; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+  .rm .p-tag { max-width: 100%; box-sizing: border-box; font-size: var(--p-fs-s); padding: 4px 6px 4px 10px; }
+  /* A long name is cut; its × stays whole beside it. */
+  .rm .p-tag::before { flex-shrink: 0; }
+  .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rm:active .p-tag { background: color-mix(in srgb, var(--tag, var(--faint)) 30%, transparent); }
-  .x { display: flex; opacity: .6; }
+  .x { flex-shrink: 0; display: flex; opacity: .6; }
   .x :global(svg.i) { width: 14px; height: 14px; }
 </style>

@@ -3,6 +3,7 @@
 import { get } from 'svelte/store';
 import { createTask, ensureFreshTagColor } from './db';
 import { projects } from './store';
+import type { TaskDoc } from './types';
 
 export interface QuickTask {
   title: string;
@@ -17,7 +18,7 @@ export interface QuickTask {
 // A reason to show as it is.
 export class QuickAddError extends Error {}
 
-export async function createQuickTask(t: QuickTask): Promise<void> {
+export async function createQuickTask(t: QuickTask): Promise<TaskDoc> {
   const proj = get(projects).find(p => p._id === t.projectId);
   if (!proj) throw new QuickAddError('That project is gone. Choose another one.');
   const firstCol = proj.columns[0]?.id;
@@ -30,7 +31,7 @@ export async function createQuickTask(t: QuickTask): Promise<void> {
     try { await ensureFreshTagColor(tag, t.tags.filter(x => x !== tag)); }
     catch (e) { console.warn('tag color assignment failed', e); }
   }
-  await createTask(proj._id, proj.space_id, firstCol, t.title, {
+  return createTask(proj._id, proj.space_id, firstCol, t.title, {
     priority: t.priority ?? undefined,
     due_date: t.due_date,
     reminder_at: t.reminder_at,

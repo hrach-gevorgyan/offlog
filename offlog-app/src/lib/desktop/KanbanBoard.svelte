@@ -1,11 +1,13 @@
 <script lang="ts">
   import { taskToOpen } from './openTask';
   import { nonpassive } from '../touch';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { watch } from '../watch.svelte';
   import { fade, scale } from 'svelte/transition';
   import { itemIn, itemOut, reflow, formIn, formOut } from '../motion';
   import { flip } from 'svelte/animate';
   import type { ProjectDoc, TaskDoc } from '../types';
+  import type { Slot } from '../db';
   import { createTask, addColumn, renameColumn, removeColumn, archiveColumnTasks, unarchiveTask, getTaskIdsWithRelatedLinks, getTaskIdsBlocked, getTagColorOverrides, ensureFreshTagColor, subscribe } from '../db';
   import { parseQuickAdd } from '../nlpParse';
   import { offerUndo } from '../undoToast';
@@ -17,7 +19,7 @@
   import CardList from './kanban/CardList.svelte';
   import { BoardDrag } from './kanban/boardDrag.svelte';
   import { filterTasks, shownColumnId, type CustomFieldFilter } from '../utils';
-  import { columnTasks, stepPosition } from '../shared/cardOrder';
+  import { columnTasks, stepSlot } from '../shared/cardOrder';
   import { resolveTagColor, soften } from '../tagColors';
 
   interface Props {
@@ -58,9 +60,9 @@
   const tasksIn = (colId: string) => tasksByCol[colId] ?? [];
 
   // Against every card of the status, past the neighbour the filters show.
-  function stepPos(task: TaskDoc, dir: -1 | 1): number | null {
+  function stepPos(task: TaskDoc, dir: -1 | 1): Slot<TaskDoc> | null {
     const colId = shownColumnId(task, project.columns) ?? '';
-    return stepPosition(columnTasks(tasks, colId, project.columns), task, dir, tasksIn(colId));
+    return stepSlot(columnTasks(tasks, colId, project.columns), task, dir, tasksIn(colId));
   }
 
   function applyProject(updated: ProjectDoc) {
@@ -68,7 +70,16 @@
     onprojectUpdated?.(updated);
   }
 
-  const drag = new BoardDrag({ project: () => project, tasksIn, heldBy, onreordered: applyProject });
+  // Another project's statuses replace these at once: none slide in beside
+  // the old ones on their way out.
+  let settledProject = untrack(() => project._id);
+  watch(() => project._id, () => { const id = project._id; setTimeout(() => { settledProject = id; }, 50); });
+  const calm = (ms: number) => project._id === settledProject ? ms : 0;
+  const colIn = { get duration() { return calm(itemIn.duration); }, start: itemIn.start, easing: itemIn.easing };
+  const colOut = { get duration() { return calm(itemOut.duration); }, easing: itemOut.easing };
+  const colMove = { get duration() { return calm(reflow.duration); }, easing: reflow.easing };
+
+  const drag = new BoardDrag({ project: () => project, tasksIn, wholeIn: colId => columnTasks(tasks, colId, project.columns), heldBy, onreordered: applyProject });
   onMount(() => drag.attach());
 
   // ── Quick add ──────────────────────────────────────────────────────────────
@@ -207,10 +218,13 @@
     if (name) [...drag.boardEl?.querySelectorAll<HTMLElement>('.col-rename') ?? []].find(b => b.getAttribute('aria-label') === `Rename or move ${name}`)?.focus();
   }
 
+  let addingColBusy = false;
   async function doAddCol() {
     const name = newColName.trim();
-    // Same reasoning as quickAdd() above -- stay open on empty submit.
-    if (!name) return;
+    // Same reasoning as quickAdd() above -- stay open on empty submit, and a
+    // second Enter while the first is saving would add the status twice.
+    if (!name || addingColBusy) return;
+    addingColBusy = true;
     try {
       applyProject(await addColumn(project._id, name, addColBefore ?? undefined));
       newColName = '';
@@ -219,6 +233,8 @@
       focusStatus(name);
     } catch {
       showError('Could not add status. Please try again.');
+    } finally {
+      addingColBusy = false;
     }
   }
 
@@ -294,7 +310,7 @@
   <div class="board-empty-hint">No tasks yet — click "+ Add task" under any status to add one.</div>
 {/if}
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="board" bind:this={drag.boardEl} {@attach nonpassive('touchmove', drag.onTouchMove)} ontouchend={drag.onTouchEnd} ontouchcancel={drag.onTouchCancel}>
+<div class="board" bind:this={drag.boardEl} {@attach nonpassive('touchmove', drag.onTouchMove)} ontouchend={drag.onTouchEnd} ontouchcancel={drag.onTouchCancel} ondragover={drag.onBoardDragOver} ondragleave={drag.onBoardDragLeave}>
   {#each project.columns as col, colIdx (col.id)}
     <div
       class="column glass flat"
@@ -302,9 +318,9 @@
       ondragover={(e) => drag.onColDragOver(e, col.id)}
       ondrop={(e) => drag.onColDrop(e, col.id)}
       ondragend={drag.onColDragEnd}
-      in:scale={itemIn}
-      out:fade={itemOut}
-      animate:flip={reflow}
+      in:scale={colIn}
+      out:fade={colOut}
+      animate:flip={colMove}
     >
       <!-- Lives inside the column, over the gap to its left: animate:flip
            needs the column to be the each block's only child. -->
@@ -321,7 +337,7 @@
       <!-- Column header — this is the drag handle for reordering columns -->
       <div
         class="col-header"
-        draggable="true"
+        draggable={editingColId === col.id ? 'false' : 'true'}
         ondragstart={(e) => drag.onColHeaderDragStart(e, col.id)}
       >
         <ColumnHeader

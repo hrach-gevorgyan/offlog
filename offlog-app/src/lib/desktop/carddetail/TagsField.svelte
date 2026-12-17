@@ -46,7 +46,8 @@
 
   function onTagKey(e: KeyboardEvent) {
     if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(); }
-    if (e.key === 'Backspace' && !tagInput && tags.length) { tags = tags.slice(0, -1); }
+    // A held Backspace repeats: only a fresh press may take a tag off.
+    if (e.key === 'Backspace' && !e.repeat && !tagInput && tags.length) { tags = tags.slice(0, -1); }
   }
 
   // Tags already used in *this* project are the most likely match, so
@@ -69,7 +70,7 @@
   <div class="tags-input-row">
     {#each tags as tag}
       <span class="tag-chip" style="background:color-mix(in srgb, {soften(resolveTagColor(tag, tagColorOverrides))} 45%, transparent)">
-        {tag}
+        <span class="tag-name" title={tag}>{tag}</span>
         <button class="tag-remove" onclick={() => removeTag(tag)} aria-label="Remove tag {tag}">×</button>
       </span>
     {/each}
@@ -122,13 +123,16 @@
     display: inline-flex; align-items: center; gap: 2px;
     border: 0; color: var(--text); border-radius: 999px;
     font-size: var(--fs-s); font-weight: 600; height: 28px; padding: 0 2px 0 10px;
+    max-width: 100%; min-width: 0; box-sizing: border-box;
   }
+  /* A long tag is cut, never the × beside it. */
+  .tag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   /* 24x24 hit box, not a 24px glyph: the × glyph stays small and the chip
      keeps its height. Below 24 this fails WCAG 2.2's minimum target size
      (2.5.8). */
   .tag-remove {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 24px; height: 24px; border-radius: 999px;
+    width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0;
     cursor: pointer; font-size: var(--fs-l); line-height: 1; color: var(--muted);
     background: none; border: none;
     /* Box-centered math already puts it dead center of its own 24x24 --

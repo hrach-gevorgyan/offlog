@@ -19,3 +19,12 @@ it('the app and its plugins declare exactly the permissions written down', () =>
   expect([...new Set(found)].sort()).toEqual(ALLOWED);
   expect(readdirSync('node_modules/@capacitor').length).toBeGreaterThan(5);
 });
+
+// Without these Android rebuilds the activity on rotation or a window resize,
+// and the WebView reloads: an open editor and its unsaved text are gone.
+it('the main screen survives rotation and resizing', () => {
+  const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const main = /<activity\b[^>]*android:name="\.MainActivity"[^>]*>/.exec(manifest)?.[0] ?? '';
+  const changes = /android:configChanges="([^"]*)"/.exec(main)?.[1].split('|') ?? [];
+  expect(changes).toEqual(expect.arrayContaining(['orientation', 'screenSize', 'smallestScreenSize', 'screenLayout']));
+});

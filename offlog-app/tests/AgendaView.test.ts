@@ -375,3 +375,84 @@ describe('AgendaView mark done', () => {
     await waitFor(() => expect(vi.mocked(showError)).toHaveBeenCalled());
   });
 });
+
+describe('AgendaView month view details', () => {
+  afterEach(() => localStorage.removeItem('offlog_agenda_view'));
+  const label = (c: HTMLElement) => c.querySelector('.cal-label')!.textContent;
+
+  it('a later month on show stays on show when the month turns', async () => {
+    localStorage.setItem('offlog_agenda_view', 'month');
+    vi.setSystemTime(new Date('2026-03-31T10:00:00'));
+    const { container, getByLabelText } = render(AgendaView);
+    await waitFor(() => expect(label(container)).toBe('March 2026'));
+    await fireEvent.click(getByLabelText('Next month'));
+    expect(label(container)).toBe('April 2026');
+
+    vi.setSystemTime(new Date('2026-04-01T10:00:00'));
+    window.dispatchEvent(new Event('focus'));
+    await new Promise(r => setTimeout(r, 30));
+    expect(label(container)).toBe('April 2026');
+    expect(container.querySelector('.month-today-btn')).toBeNull();
+  });
+
+  it('names each day in full with how many tasks are due, and the month as it changes', async () => {
+    localStorage.setItem('offlog_agenda_view', 'month');
+    getAllTasksDue.mockResolvedValueOnce([mkTask('task:a', '2026-03-12'), mkTask('task:b', '2026-03-12')]);
+    const { container } = render(AgendaView);
+    const { fmtDay } = await import('../src/lib/utils');
+    const name = `${fmtDay(new Date(2026, 2, 12), { long: true })}, 2 due`;
+    await waitFor(() => expect(container.querySelector(`.month-cell[aria-label="${name}"]`)).not.toBeNull());
+    expect(container.querySelector('.cal-label')!.getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('brings a picked day\'s tasks into sight', async () => {
+    localStorage.setItem('offlog_agenda_view', 'month');
+    const seen = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      const { container } = render(AgendaView);
+      await waitFor(() => expect(container.querySelectorAll('.month-cell').length).toBeGreaterThan(10));
+      await fireEvent.click(container.querySelectorAll('.month-cell')[10]);
+      await fireEvent.click(container.querySelectorAll('.month-cell')[11]);
+      await waitFor(() => expect(seen.mock.contexts.some(el => (el as Element).classList.contains('month-day-panel'))).toBe(true));
+    } finally { seen.mockRestore(); }
+  });
+});
+
+describe('AgendaView for the keyboard and screen readers', () => {
+  it('marks each group name as a level 2 heading', async () => {
+    getAllTasksDue.mockResolvedValueOnce([mkTask('task:a', '2026-03-11'), mkTask('task:o', '2026-03-01')]);
+    const { findAllByRole } = render(AgendaView);
+    const names = (await findAllByRole('heading', { level: 2 })).map(h => h.textContent!.replace(/\d+.*$/, '').trim());
+    expect(names).toEqual(['Overdue', 'Today']);
+  });
+
+  it('says what to do when nothing has a date', async () => {
+    const { findByText } = render(AgendaView);
+    expect(await findByText('No tasks with due dates yet. Give a task a due date and it shows up here.')).toBeTruthy();
+  });
+
+  it('moves the keyboard to the next circle when a finished row leaves', async () => {
+    getAllTasksDue.mockResolvedValueOnce([mkTask('task:a', '2026-03-11', { title: 'A' }), mkTask('task:b', '2026-03-11', { title: 'B' })]);
+    const { getByLabelText } = render(AgendaView);
+    const a = await waitFor(() => getByLabelText('Mark done: A'));
+    getAllTasksDue.mockResolvedValueOnce([mkTask('task:b', '2026-03-11', { title: 'B' })]);
+    a.focus();
+    await fireEvent.click(a);
+    await waitFor(() => expect(document.activeElement).toBe(getByLabelText('Mark done: B')));
+  });
+});
+
+describe('AgendaView mark done when the Agenda cannot refresh', () => {
+  it('the saved change offers Undo and reports no error', async () => {
+    const { undoToasts, dismissUndo } = await import('../src/lib/undoToast');
+    const { get } = await import('svelte/store');
+    getAllTasksDue.mockResolvedValueOnce([mkTask('task:nr', '2026-03-11', { title: 'NR' })]);
+    const { getByLabelText } = render(AgendaView);
+    const c = await waitFor(() => getByLabelText('Mark done: NR'));
+    getAllTasksDue.mockRejectedValueOnce(new Error('read failed'));
+    await fireEvent.click(c);
+    await waitFor(() => expect(get(undoToasts).some(t => t.key === 'done:task:nr')).toBe(true));
+    expect(vi.mocked(showError)).not.toHaveBeenCalled();
+    for (const t of get(undoToasts)) dismissUndo(t.key);
+  });
+});

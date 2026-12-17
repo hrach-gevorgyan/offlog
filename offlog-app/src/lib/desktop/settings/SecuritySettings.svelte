@@ -62,36 +62,31 @@
     togglePrivacyScreen
   }: Props = $props();
 
-  // Matches ConfirmPinGate's own onPinInput -- that re-auth field already
-  // strips non-digits live; this, the primary entry form for the same PIN
-  // value, only rejected them on Save, so a stray letter went unnoticed
-  // until after Confirm PIN and the hint were filled in too.
+  // Non-digits are dropped as typed, as in ConfirmPinGate.
   function onNewPinInput(e: Event) { newPin = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 8); }
   function onConfirmPinInput(e: Event) { confirmPin = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 8); }
 
-  // Previously all four checks in savePin() (length, digits, match, hint)
-  // ran only on click -- a mismatched Confirm PIN surfaced only after
-  // filling in the hint too. This one is worth catching live: it's the
-  // check most likely to trip on a simple typo, and the earliest point a
-  // typo becomes checkable is the moment Confirm PIN is at least as long
-  // as New PIN (before that, of course it doesn't match yet).
+  // The one check shown while typing: a mismatch, once Confirm PIN is as
+  // long as New PIN. The rest wait for Save.
   let confirmMismatch = $derived(confirmPin.length >= newPin.length && confirmPin.length > 0 && confirmPin !== newPin);
+  // Enter in any box of the form saves it, as the Save PIN button does.
+  function onPinFormKey(e: KeyboardEvent) { if (e.key === 'Enter' && !pinSaving) { e.preventDefault(); savePin(); } }
   const PIN_INTRO = "Asked for when Offlog opens. It isn't encryption, so keep this device's own lock on too.";
 </script>
 
 {#snippet pinForm()}
                 <label class="field-label">
                   New PIN
-                  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} oninput={onNewPinInput} placeholder="4–8 digits" />
+                  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={newPin} oninput={onNewPinInput} onkeydown={onPinFormKey} placeholder="4–8 digits" />
                 </label>
                 <label class="field-label">
                   Confirm PIN
-                  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={confirmPin} oninput={onConfirmPinInput} placeholder="4–8 digits" />
+                  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" value={confirmPin} oninput={onConfirmPinInput} onkeydown={onPinFormKey} placeholder="4–8 digits" />
                 </label>
                 {#if confirmMismatch && !pinError}<p class="setting-hint setting-hint-warn compact-hint">Doesn't match yet</p>{/if}
                 <label class="field-label">
                   Hint (optional)
-                  <input type="text" maxlength="60" bind:value={pinHint} placeholder="A reminder only you'd understand" />
+                  <input type="text" maxlength="60" bind:value={pinHint} onkeydown={onPinFormKey} placeholder="A reminder only you'd understand" />
                 </label>
                 {#if pinError}<p class="setting-hint setting-hint-warn">{pinError}</p>{/if}
                 <div class="setting-row set-end">

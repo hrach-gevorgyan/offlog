@@ -105,7 +105,7 @@
   const moveAll = () => runAll('move', movable.length, () => moveAllToToday(movable, today));
   const finishAll = () => runAll('complete', finishable.length, () => completeAll(finishable, $projects));
 
-  let sub = $derived(kind === 'today' ? `${shortDate(today)} · ${count} due` : kind === 'late' ? `${count} past their date` : `${count} pinned`);
+  let sub = $derived(kind === 'today' ? `${shortDate(today)} · ${count} due` : kind === 'late' ? `${count} past ${count === 1 ? 'its' : 'their'} date` : `${count} pinned`);
 </script>
 
 <TopBar panel title={TITLE[kind]} {sub} {root}>

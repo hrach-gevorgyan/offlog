@@ -183,7 +183,7 @@
         <!-- Left: Project cards -->
         <div class="col-projects">
           <div class="section-title proj-head">
-            <span>{showAllProjects || attention.length === 0 ? 'Projects' : 'Needs attention'}</span>
+            <span role="heading" aria-level="2">{showAllProjects || attention.length === 0 ? 'Projects' : 'Needs attention'}</span>
             {#if attention.length > 0 && attention.length < data.allProjects.length}
               <button class="proj-toggle" onclick={() => showAllProjects = !showAllProjects}>
                 {showAllProjects ? 'Show fewer' : 'All ' + data.allProjects.length + ' projects ›'}
@@ -230,7 +230,7 @@
         <div class="col-tasks" use:fabRoom>
           {#if data.todayTasks.length > 0 || pinnedRest.length > 0}
             <section class="section">
-              <div class="section-title">Today <span class="section-count">{data.todayOpenCount}</span></div>
+              <div class="section-title" role="heading" aria-level="2">Today <span class="section-count">{data.todayOpenCount}</span></div>
               <div class="task-list glass">
                 {#each data.todayTasks.slice(0, TASK_CAP) as t (t._id)}
                   <div
@@ -280,7 +280,7 @@
 
           {#if data.overdueTasks.length > 0}
             <section class="section">
-              <div class="section-title">Overdue <span class="section-count">{data.overdueCount}</span></div>
+              <div class="section-title" role="heading" aria-level="2">Overdue <span class="section-count">{data.overdueCount}</span></div>
               <div class="task-list glass">
                 {#each data.overdueTasks.slice(0, TASK_CAP) as t (t._id)}
                   <div
@@ -530,11 +530,13 @@
     .dash-cols { grid-template-columns: minmax(0, 1fr); }
     .col-tasks { gap: 16px; position: static; max-height: none; overflow: visible; }
   }
+  /* The same width as the hamburger's (and the project header's), so the
+     title stays put from one view to the next. */
   @media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
     .hamburger { display: flex; }
+    .dash-header { padding: 14px 16px 10px; }
   }
   @media (max-width: 600px) {
-    .dash-header { padding: 14px 16px 10px; }
     .dash-body { padding: 14px 14px 32px; }
     .project-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
   }

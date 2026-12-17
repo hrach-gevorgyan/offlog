@@ -38,11 +38,10 @@
 
 <div class="rows">
   <div class="row">
-    <span class="sr">Due date</span>
     <!-- Picker and shortcut pills share one row; the picker keeps a
          fixed-ish width so the pills have real room next to it. -->
     <div class="due-date-row">
-      <CalendarPicker value={due_date} shortcuts={false} onchange={(v) => due_date = v} />
+      <CalendarPicker label="Due date" value={due_date} shortcuts={false} onchange={(v) => due_date = v} />
       <div class="due-shortcuts">
         {#each DUE_SHORTCUTS as s}
           <button

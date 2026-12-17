@@ -98,7 +98,8 @@
 
   function onWindowKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.preventDefault(); decline(); }
-    if (e.key === 'Enter' && step === 1) { e.preventDefault(); next(); }
+    // A focused button (Skip) answers Enter itself.
+    if (e.key === 'Enter' && step === 1 && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); next(); }
   }
 </script>
 
@@ -154,13 +155,13 @@
           <span class="pref-label">Notifications</span>
           <span class="pref-sublabel">
             {#if $permissionState === 'denied'}
-              Blocked — allow them for Offlog in {isTauri() ? 'Windows Settings → Notifications' : isNativePlatform() ? 'Android settings' : 'your browser settings'}, then tap Enable to check again
+              {isTauri() ? 'Allow Offlog in Windows Settings → Notifications.' : isNativePlatform() ? 'Allow Offlog in Android settings.' : 'Allow them for this site in your browser settings.'}
             {:else}
               Needed for reminders to fire
             {/if}
           </span>
         </span>
-        <button class="notif-btn" onclick={() => requestPermission()}>Enable</button>
+        <button class="notif-btn" onclick={() => requestPermission()}>{isTauri() && $permissionState === 'denied' ? 'Check again' : 'Enable'}</button>
       </div>
     {/if}
 

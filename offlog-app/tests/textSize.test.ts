@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 const setZoom = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('@tauri-apps/api/webview', () => ({ getCurrentWebview: () => ({ setZoom }) }));
-import { installTextSize, storedZoom, zoomFor } from '../src/lib/desktop/textSize';
+import { installTextSize, storedZoom, zoomFor, followStoredZoom } from '../src/lib/desktop/textSize';
 
 const key = (k: string, over = {}) => new KeyboardEvent('keydown', { key: k, ctrlKey: true, cancelable: true, ...over });
 beforeEach(() => { localStorage.clear(); setZoom.mockClear(); });
@@ -24,5 +24,13 @@ describe('page size on the PC', () => {
     expect(setZoom).toHaveBeenCalledTimes(2);
     localStorage.setItem('offlog_page_zoom', '40');
     expect(storedZoom()).toBe(1);
+  });
+  // Quick Add's own window ignored the size set in the main one.
+  it('a second window takes on the stored size, and only when it changed', () => {
+    localStorage.setItem('offlog_page_zoom', '1.25');
+    expect(followStoredZoom(1)).toBe(1.25);
+    expect(setZoom.mock.lastCall).toEqual([1.25]);
+    expect(followStoredZoom(1.25)).toBe(1.25);
+    expect(setZoom).toHaveBeenCalledTimes(1);
   });
 });

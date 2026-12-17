@@ -3,7 +3,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { fade } from 'svelte/transition';
   import { scrimIn, scrimOut, dialogIn, dialogOut } from '../../motion';
-  import { trapFocus } from '../../focusTrap';
+  import { trapFocus, keyboardScroll } from '../../focusTrap';
   import { showError } from '../../store';
   import { getDeviceLastSeen } from '../../db';
   import { invokeTauri } from '../../../config';
@@ -199,10 +199,10 @@
         <span class="mini-modal-title">{connectTitle}</span>
         <button class="mini-modal-close" onclick={close} aria-label="Close">✕</button>
       </div>
-      <div class="mini-modal-body">
+      <div class="mini-modal-body" {@attach keyboardScroll}>
         {#if isAndroid}
           {#if pairSuccessName}
-            <p class="setting-hint success-hint">✓ Connected to "{pairSuccessName}" — syncing now.</p>
+            <p class="setting-hint success-hint" role="status">✓ Connected to "{pairSuccessName}" — syncing now.</p>
           {:else if !selectedHost}
             <button class="export-btn" onclick={startDeviceScan} disabled={$isScanning}>
               {$isScanning ? 'Looking for your computer…' : 'Find my computer'}
@@ -214,7 +214,7 @@
               </div>
             {/each}
             {#if scanFoundNothing}
-              <p class="setting-hint setting-hint-warn">No computer found. Make sure Sync is turned on there and both devices are on the same Wi-Fi network, then try again.</p>
+              <p class="setting-hint setting-hint-warn" role="status">No computer found. Make sure Sync is turned on there and both devices are on the same Wi-Fi network, then try again.</p>
             {/if}
           {:else}
             <p class="setting-hint">Enter the code shown on the "{selectedHost.name}" screen.</p>
@@ -222,11 +222,11 @@
               Pairing code
               <input bind:value={pairingCode} placeholder="K7P2-9XQM-R4" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="16" disabled={pairingBusy} />
             </label>
-            {#if pairingError}<p class="setting-hint setting-hint-warn">{pairingError}</p>{/if}
+            {#if pairingError}<p class="setting-hint setting-hint-warn" role="alert">{pairingError}</p>{/if}
           {/if}
         {:else if isTauri}
           {#if pcPairedDeviceName}
-            <p class="pair-done">Connected to {pcPairedDeviceName}</p>
+            <p class="pair-done" role="status">Connected to {pcPairedDeviceName}</p>
             <p class="pair-note">Your tasks are syncing now.</p>
           {:else if pcJustPaired}
             <!-- The name isn't known yet -- pairing-succeeded fires before
@@ -235,10 +235,10 @@
                  learns a device's chosen name. The poll above keeps
                  running and upgrades this to the named message once it
                  resolves. -->
-            <p class="pair-done">Your phone is connected</p>
+            <p class="pair-done" role="status">Your phone is connected</p>
             <p class="pair-note">Your tasks are syncing now.</p>
           {:else if pcOffer && pcPairingExpired}
-            <p class="setting-hint setting-hint-warn">This code has expired. Each one works for 5 minutes.</p>
+            <p class="setting-hint setting-hint-warn" role="status">This code has expired. Each one works for 5 minutes.</p>
           {:else if pcOffer}
             <ol class="pair-steps">
               <li><span>Open Offlog on your phone</span></li>
@@ -250,7 +250,7 @@
             {/if}
             <p class="pairing-code">{formatPairingCode(pcOffer.code)}</p>
             <p class="pair-note">Works once, for 5 minutes. Use the same Wi-Fi on both.</p>
-            {#if pcOldAppRefused}<p class="setting-hint setting-hint-warn">A phone with an older Offlog tried this code. Update Offlog on the phone, then try again.</p>{/if}
+            {#if pcOldAppRefused}<p class="setting-hint setting-hint-warn" role="alert">A phone with an older Offlog tried this code. Update Offlog on the phone, then try again.</p>{/if}
           {:else if !pcPairingBusy}
             <p class="setting-hint setting-hint-warn">Sync is still starting. Try again in a moment.</p>
           {/if}

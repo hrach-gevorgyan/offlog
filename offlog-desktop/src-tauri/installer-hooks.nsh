@@ -49,3 +49,29 @@
     WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
   ${EndIf}
 !macroend
+
+; A third box on the finish page, "Start Offlog with Windows", ticked by
+; default. It writes the same per-user Run entry as the tray's switch
+; (autostart.rs: the app's name, its path and --minimized). Updates run
+; passive, skip this page, and so leave the choice as it is. The functions
+; live in the macro because this file is read before PRODUCTNAME exists.
+!macro NSIS_HOOK_PREFINISHPAGE
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW OfflogFinishShow
+  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE OfflogFinishLeave
+  Var OfflogLoginBox
+  Function OfflogFinishShow
+    ${NSD_CreateCheckbox} 120u 150u 195u 10u "Start Offlog with Windows"
+    Pop $OfflogLoginBox
+    SetCtlColors $OfflogLoginBox "" "ffffff"
+    ${NSD_Check} $OfflogLoginBox
+  FunctionEnd
+  Function OfflogFinishLeave
+    ${NSD_GetState} $OfflogLoginBox $0
+    ${If} $0 == ${BST_CHECKED}
+      WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" "$INSTDIR\${MAINBINARYNAME}.exe --minimized"
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCTNAME}"
+    ${Else}
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
+    ${EndIf}
+  FunctionEnd
+!macroend

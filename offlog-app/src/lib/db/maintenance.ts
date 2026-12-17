@@ -2,7 +2,7 @@
 // Settings maintenance run, and backup import/export.
 import type { SpaceDoc, ProjectDoc, TaskDoc, Column } from '../types';
 import { db, currentSource, getAllTasksRaw, invalidateTaskCache, now, DEFAULT_COLS, bulkWrite, conflictRevs } from './core';
-import { getProjects, getArchivedProjects, getSpaces, getCustomFieldDefs, createProject, tombstone, mergeColumns, ATTACHMENT_MAX_PER_TASK, NOTE_PREFIX } from './entities';
+import { getProjects, getArchivedProjects, getSpaces, getCustomFieldDefs, createProject, tombstone, mergeColumns, ATTACHMENT_MAX_PER_TASK, NOTE_PREFIX, FOCUS_DOC_ID, SYNC_HOST_DOC_ID } from './entities';
 import { ATTACHMENT_MAX_BYTES } from '../attachments';
 // repairDatabase() re-scans for conflicts after rewriting docs. maintenance ->
 // sync is the one edge beyond core <- entities; sync never imports back.
@@ -55,11 +55,9 @@ export function maybePruneOldLogs(): void {
 // ── Deleted-task retention ──────────────────────────────────────────────────
 // Soft-deleted tasks (deleted: true) are never hard-removed by any other
 // code path either — the same unbounded-growth problem as logs above, just
-// for a different doc type. The "Recently Deleted" list in Settings is
-// already capped to the last 10 by getRecentlyDeleted(), so nothing older
-// than that is ever reachable for undo anyway; a shorter retention window
-// than logs (which are a genuine historical record worth keeping longer) is
-// safe here — 3 months is well past the point anyone would still want undo.
+// for a different doc type. The Recycle bin keeps them for 3 months, well
+// past the point anyone would still want one back; logs, a historical record,
+// are kept longer.
 
 const TASK_RETENTION_MONTHS = 3;
 const TASK_PRUNE_KEY = 'offlog_deleted_tasks_pruned_at';
@@ -189,10 +187,14 @@ function sanitizeImportedDoc(d: ImportedDoc, local?: ImportedDoc): ImportedDoc {
   return out;
 }
 
+// Today's Focus picks and which PC hosts sync describe now, not the day of
+// the backup: a restore keeps the ones already here.
+const NOT_RESTORED = new Set([FOCUS_DOC_ID, SYNC_HOST_DOC_ID]);
+
 export async function importJSON(docs: ImportedDoc[]): Promise<{ ok: number; skipped: number }> {
   const candidates = docs
     .filter(d =>
-      d && d._id && typeof d._id === 'string' &&
+      d && d._id && typeof d._id === 'string' && !NOT_RESTORED.has(d._id) &&
       // 'meta' carries the custom-field definitions and 'tag_color' the
       // per-tag colour overrides -- dropping either orphans restored custom
       // values (see #2 above).
@@ -253,9 +255,32 @@ export async function importJSON(docs: ImportedDoc[]): Promise<{ ok: number; ski
     }
   }
   invalidateTaskCache();
+  await alignTasksWithProjects(clean.filter((d, i) => d.type === 'project' && !results[i]?.error) as ProjectDoc[]);
   const ok = results.filter(r => !r.error).length;
   const skipped = results.filter(r => r.error).length;
   return { ok, skipped };
+}
+
+// Tasks made after the backup follow their restored project: its space, and
+// its archived state the way archiving and unarchiving it would leave them.
+// Part of the restore, so no History entries.
+async function alignTasksWithProjects(projects: ProjectDoc[]): Promise<void> {
+  if (!projects.length) return;
+  const byId = new Map(projects.map(p => [p._id, p]));
+  const ts = now();
+  const fixed: TaskDoc[] = [];
+  for (const t of await getAllTasksRaw()) {
+    const p = t.deleted ? undefined : byId.get(t.project_id);
+    if (!p) continue;
+    let next = t;
+    if (p.space_id && t.space_id !== p.space_id) next = { ...next, space_id: p.space_id };
+    if (p.archived && !next.archived && next.column_id !== p.columns.at(-1)?.id) next = { ...next, archived: true, archivedWithProject: true };
+    else if (!p.archived && next.archived && next.archivedWithProject) next = { ...next, archived: false, archivedWithProject: false };
+    if (next !== t) fixed.push({ ...next, updated_at: ts, source: currentSource() });
+  }
+  if (!fixed.length) return;
+  await bulkWrite(fixed);
+  invalidateTaskCache();
 }
 
 // Read-only pass over a parsed import file so the UI can preview "what will
@@ -272,7 +297,7 @@ export function analyzeImport(docs: ImportedDoc[]): { toCreate: number; toSkip: 
   for (const d of docs) {
     // History entries ride along in every backup and are left out on
     // purpose; counting them as "unrecognized" made a fresh backup look broken.
-    if (d?.type === 'log') continue;
+    if (d?.type === 'log' || NOT_RESTORED.has(d?._id)) continue;
     const usable = !!d && typeof d._id === 'string' && d.type in byType
       && !(d.type === 'task' && typeof d.project_id !== 'string');
     if (usable) byType[d.type]++;
@@ -643,7 +668,7 @@ export async function runMaintenanceSteps(
 
   onStep({ key: 'check', status: 'running', note: '' });
   const { issues, checked } = await checkIntegrity();
-  onStep({ key: 'check', status: 'done', note: issues.length === 0 ? `No problems found (${checked} spaces, projects and tasks checked)` : `${issues.length} issue${issues.length === 1 ? '' : 's'} found` });
+  onStep({ key: 'check', status: 'done', note: issues.length === 0 ? `No problems found (${checked} spaces, projects and tasks checked)` : `${issues.length} problem${issues.length === 1 ? '' : 's'} found` });
 
   if (cancelled()) return stop('repair', 'history', 'trash', 'compact');
 

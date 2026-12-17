@@ -54,7 +54,8 @@ Never animate:
 
 `--dur` (`.26s`) and `--ease` are legacy aliases; don't use them in new code. Remaining users:
 the Board's `.card` and `.card-menu-wrap` (kanban/BoardCard, kanban/CardMenu), and SettingsPanel's
-height animation (a literal `.28s` set from JavaScript, which escapes Reduce Motion).
+height animation (a literal `.28s` set from JavaScript, so it checks `prefersReducedMotion()` itself and
+skips the animation under Reduce Motion).
 
 ## Enter and exit
 
@@ -88,7 +89,7 @@ entering values**:
 | Popover, menu, dropdown | `popIn`/`popOut` | `y: 4`, 150/113ms. Used by `CustomSelect`, `CalendarPicker`, `FilterBar`, `carddetail/ActionsMenu`, `kanban/CardMenu`, `SpaceManager`, phone `project/ListPane.svelte`. A ticked checkbox's check scales in at `--dur-small --ease-standard`; box fill and edge use the hover pair. |
 | Inline form (add task, add status, "+" between statuses) | `formIn`/`formOut` | Grows from 0.95 in place, 150/113ms. |
 | Disclosure opening in place | `transition:slide` with `revealIn`/`revealOut` | `slide` measures height; the preset carries only timing. |
-| Toast | `toastIn`/`toastOut` | Rise 12px in, drop 8px out, 200/150ms. Centered with `left:50%; translateX(-50%)`, offset baked in. |
+| Toast | `toastIn`/`toastOut` | Rise 12px in, drop 8px out, 200/150ms. Centered with `left:50%; translateX(-50%)`, offset baked in. A toast inside the Undo stack (itself the centered, always-mounted element) uses `stackedToastIn`/`stackedToastOut`: the same rise with no offset. |
 | Quick Add bar (bottom-docked) | `quickAddIn`/`quickAddOut` | Toast shape, 24px travel, 300ms. |
 | GlobalSearch | `searchIn`/`searchOut` | Centered horizontally only, scale 0.94→1, 200/150ms. |
 | Selection glow | `.is-selected` `::after` opacity, `--dur-small` | Never animate `box-shadow` itself. No idle pulsing. |
@@ -153,9 +154,10 @@ parent's `{#if showThing}` animates **nothing**, whatever its preset. (`.view-fa
 gates its markup on a flag set in `onMount`:
 
 ```svelte
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
-  let __introReady = false;
+  // $state, or setting it never re-renders and the dialog stays hidden.
+  let __introReady = $state(false);
   onMount(() => { __introReady = true; });
 </script>
 

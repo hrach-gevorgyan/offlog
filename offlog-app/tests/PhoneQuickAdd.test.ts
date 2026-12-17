@@ -208,6 +208,22 @@ describe('phone Quick add', () => {
     }));
   });
 
+  it('the date panel opens with today in view, below its presets', async () => {
+    const rect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const box = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 300, width: 300, height: bottom - top, x: 0, y: top, toJSON() {} });
+      if (this.classList.contains('body')) return box(0, 200);
+      if (this.classList.contains('today')) return box(300 - (this.closest('.body') as HTMLElement).scrollTop, 340 - (this.closest('.body') as HTMLElement).scrollTop);
+      return rect.call(this);
+    };
+    try {
+      const { getByLabelText } = render(QuickAddSheet);
+      await type(getByLabelText, 'Plan');
+      await fireEvent.click(getByLabelText('Due: No date'));
+      await waitFor(() => expect(document.querySelector<HTMLElement>('.pick .body')!.scrollTop).toBe(148));
+    } finally { Element.prototype.getBoundingClientRect = rect; }
+  });
+
   it('the date panel offers Next Monday and a month to pick any day from', async () => {
     const { getByLabelText, getByRole, findByLabelText } = render(QuickAddSheet);
     await type(getByLabelText, 'Plan');
@@ -235,15 +251,16 @@ describe('phone Quick add', () => {
     }));
   });
 
-  it('None in the priority panel overrides a typed priority', async () => {
-    const { getByLabelText, getByRole, findByLabelText } = render(QuickAddSheet);
+  it('Low in the priority panel overrides a typed priority; there is no None', async () => {
+    const { getByLabelText, getByRole, queryByRole, findByLabelText } = render(QuickAddSheet);
     await type(getByLabelText, 'Taxes !high');
     await fireEvent.click(getByLabelText('Priority: High'));
-    await fireEvent.click(getByRole('button', { name: 'None' }));
-    await findByLabelText('Priority: not set');
+    expect(queryByRole('button', { name: 'None' })).toBeNull();
+    await fireEvent.click(getByRole('button', { name: /^Low/ }));
+    await findByLabelText('Priority: Low');
     await fireEvent.click(getByLabelText('Add'));
     await waitFor(() => expect(createTask).toHaveBeenCalled());
-    expect(createTask.mock.calls[0][4].priority).toBeUndefined();
+    expect(createTask.mock.calls[0][4].priority).toBe(1);
   });
 
   it('tags toggle in their panel alongside typed ones; a new tag is normalised', async () => {

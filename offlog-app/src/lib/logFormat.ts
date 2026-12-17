@@ -31,7 +31,7 @@ const FIELD_LABEL: Record<string, string> = {
   due_date: 'Due date', reminder_at: 'Reminder', remindOnDue: 'Remind on due date',
   tags: 'Tags', name: 'Name', columns: 'Statuses',
   pinned: 'Pinned', archived: 'Archived', column_id: 'Status',
-  checklist: 'Checklist', custom_values: 'Fields',
+  checklist: 'Steps', custom_values: 'Fields', archivedWithProject: 'Archived with its project',
   color: 'Color', icon: 'Icon', recurrence: 'Repeat', related: 'Related tasks',
   recurrenceInterval: 'Repeat interval', recurrenceWeekdaysOnly: 'Weekdays only',
   blocked_by: 'Blocked by', attachments: 'Attachments',
@@ -72,11 +72,11 @@ export function describeField(field: string, from: unknown, to: unknown): string
   if (field === 'priority') return `Priority changed to ${fmtVal(field, to)}`;
   if (field === 'title' || field === 'name') return `Renamed to "${to}"`;
   if (field === 'body') return 'Notes updated';
-  if (field === 'checklist') return 'Checklist updated';
+  if (field === 'checklist') return 'Steps updated';
   if (field === 'custom_values') return 'Fields updated';
   if (field === 'columns') return 'Statuses updated';
   if (field === 'related') return 'Related tasks changed';
-  if (field === 'blocked_by') return 'Blocked by tasks updated';
+  if (field === 'blocked_by') return 'Blocking tasks changed';
   if (field === 'repaired') return 'Fixed by Check and repair';
   if (field === 'conflict') return 'Version chosen after a sync conflict';
   return `${FIELD_LABEL[field] ?? field} changed`;

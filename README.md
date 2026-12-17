@@ -135,7 +135,7 @@ gets its own layout, with Home, Today, Agenda and Search tabs.
 - Markdown notes, priority, due date, checklists, tags, your own
   **Fields**, and attachments up to 10 MB.
 - **Reminders** with Done and Snooze in the notification, quiet hours and
-  a default reminder time. Snooze can also mean tomorrow morning.
+  a default reminder time. Snooze is an hour, or the same time the next day.
 - Related tasks, dependencies ("blocked by"), and **Duplicate**.
 - **Recurring tasks** reset in place instead of piling up copies. Skip one
   time when needed.

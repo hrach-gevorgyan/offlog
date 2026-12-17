@@ -225,6 +225,16 @@ describe('phone Sync page', () => {
     expect(m.look).toHaveBeenCalledTimes(1);
   });
 
+  it('with an own server, Sync now offline names the server and looks for no computer', async () => {
+    m.uuid = null; m.hub = null; m.url = 'https://couch.example.org/offlog';
+    Object.assign(m.syncState, { status: 'offline' });
+    syncNow.mockRejectedValueOnce(new Error('x'));
+    const { getByText } = render(SettingsPage, { page: 'sync' });
+    await fireEvent.click(getByText('Sync now'));
+    await waitFor(() => expect(get(nav.toast)?.text).toBe("Your server isn't in reach. This syncs by itself when it is."));
+    expect(m.look).not.toHaveBeenCalled();
+  });
+
   it('resolving the last conflict closes the sheet and says so', async () => {
     m.syncState.conflictCount = 1;
     getConflicts.mockResolvedValue([conflict]);
@@ -364,6 +374,17 @@ describe('phone Sync page', () => {
     const { getByRole, getByText } = render(SettingsPage, { page: 'sync' });
     expect(getByRole('heading', { name: 'Sync stopped' })).toBeTruthy();
     await waitFor(() => getByText('Edited on two devices. Pick which to keep.'));
+  });
+
+  it('each Keep this names the item and the device; the kind keeps its space', async () => {
+    m.syncState.conflictCount = 1;
+    getConflicts.mockResolvedValue([conflict]);
+    const { getByText, getByRole } = render(SettingsPage, { page: 'sync' });
+    await waitFor(() => getByText('Review conflicts'));
+    await fireEvent.click(getByText('Review conflicts'));
+    await waitFor(() => getByRole('button', { name: 'Keep this: Buy paint, from PC' }));
+    expect(getByRole('button', { name: 'Keep this: Buy paint, from Pixel' })).toBeTruthy();
+    expect(document.querySelector('.ctitle')!.textContent).toMatch(/Buy paint \(task\)$/);
   });
 
   it('a conflict opens in a sheet and "Keep this" resolves it after confirming', async () => {

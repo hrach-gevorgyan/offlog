@@ -13,10 +13,12 @@
     // The bar sits above the lock screen so the window can still be moved and
     // closed, so the app's own buttons must go inert with it.
     locked?: boolean;
+    // Before the app is up (or when it could not start) there is nothing to search.
+    ready?: boolean;
     onsearch?: () => void;
   }
 
-  let { left = $bindable(null), right = $bindable(null), locked = false, onsearch }: Props = $props();
+  let { left = $bindable(null), right = $bindable(null), locked = false, ready = true, onsearch }: Props = $props();
 
   type Win = import('@tauri-apps/api/window').Window;
   let win: Win | null = null;
@@ -87,7 +89,7 @@
 <header class="titlebar" data-tauri-drag-region bind:clientWidth={barW}>
   <div class="slot slot-left" class:dim={appInert} inert={appInert} bind:this={left} bind:clientWidth={leftW}></div>
   <div class="spacer" data-tauri-drag-region></div>
-  <button class="search" class:gone={!searchFits} class:dim={appInert} inert={appInert} bind:clientWidth={searchW} style:left={barW ? `${searchX}px` : null} style:max-width={barW ? `${searchRoom}px` : null} onclick={() => onsearch?.()} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
+  <button class="search" class:gone={!searchFits || !ready} class:dim={appInert} inert={appInert} bind:clientWidth={searchW} style:left={barW ? `${searchX}px` : null} style:max-width={barW ? `${searchRoom}px` : null} onclick={() => onsearch?.()} title="Commands and search (Ctrl+K)" aria-label="Commands and search (Ctrl+K)">
     <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg>
     <span>Search</span>
     <span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span>
@@ -162,4 +164,7 @@
   .cap-btn svg { fill: none; stroke: currentColor; stroke-width: 1; }
   .cap-btn:hover, .cap-btn.hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
   .cap-close:hover { background: color-mix(in srgb, var(--danger) 85%, transparent); color: var(--on-accent); }
+  /* Over a full dimming (Settings, a question, windows stacked) the light
+     theme's gray buttons all but vanish into the gray: they turn white. */
+  :global(body:not(.dark):has(.scrim:not(.soft), .settings-overlay, .confirm-scrim, .mini-modal-scrim, .prompt-scrim, .update-scrim, .notice-scrim)) .cap-btn:not(:hover):not(.hover) { color: var(--on-accent); }
 </style>

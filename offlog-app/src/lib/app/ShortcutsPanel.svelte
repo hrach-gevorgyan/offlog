@@ -2,12 +2,22 @@
   import { fade, scale } from 'svelte/transition';
   import { scrimIn, scrimOut, centredIn, centredOut } from '../motion';
   import { trapFocus } from '../focusTrap';
-  import { isTauri } from '../../config';
+  import { isTauri, invokeTauri } from '../../config';
+  import { watch } from '../watch.svelte';
 
   // The "?" list. Its back-button layer and Escape live in App.svelte, which
   // owns the open state. Always mounted: an intro on the root of a component
   // being created does not play (motion.md).
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
+
+  // The keys that work from any app are listed only while switched on in
+  // Settings; read at each open, as they are changed there.
+  let anyApp = $state.raw({ front: false, quick: false });
+  watch(() => open, () => {
+    if (!open || !isTauri()) return;
+    Promise.all([false, true].map(quick => invokeTauri<boolean>('get_global_shortcut_enabled', { quick }).catch(() => false)))
+      .then(([front, quick]) => { anyApp = { front, quick }; });
+  });
 </script>
 
 {#if open}
@@ -22,8 +32,8 @@
       <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>K</kbd><span class="shortcut-desc">Commands and search</span></div>
       <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>F</kbd><span class="shortcut-desc">Search (same as Ctrl+K)</span></div>
       <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>N</kbd><span class="shortcut-desc">Add a task (Quick Add)</span></div>
-      {#if isTauri()}<div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>O</kbd><span class="shortcut-desc">Bring Offlog to the front, from any app</span></div>
-      <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>N</kbd><span class="shortcut-desc">Quick Add, from any app</span></div>{/if}
+      {#if anyApp.front}<div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>O</kbd><span class="shortcut-desc">Bring Offlog to the front, from any app</span></div>{/if}
+      {#if anyApp.quick}<div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd><span>+</span><kbd>N</kbd><span class="shortcut-desc">Quick Add, from any app</span></div>{/if}
       {#if isTauri()}<div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd><span class="shortcut-desc">Larger, smaller or normal size</span></div>{/if}
       <div class="shortcut-row"><kbd>Ctrl</kbd><span>+</span><kbd>P</kbd><span class="shortcut-desc">Print the open project</span></div>
       <div class="shortcut-row"><kbd>?</kbd><span class="shortcut-desc">Show this list</span></div>
@@ -47,6 +57,7 @@
   .shortcuts-close {
     background: var(--hover); border: none; cursor: pointer;
     width: 26px; height: 26px; border-radius: var(--r-s); color: var(--muted); font-size: var(--fs-s);
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .shortcuts-close:hover { background: var(--border-strong); color: var(--text); }
   .shortcuts-list { display: flex; flex-direction: column; gap: .6rem; }

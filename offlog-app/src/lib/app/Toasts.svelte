@@ -1,8 +1,9 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
-  import { toastIn, toastOut, snackIn, snackOut } from '../motion';
+  import { toastIn, toastOut, stackedToastIn, stackedToastOut, snackIn, snackOut } from '../motion';
   import { errorToast } from '../store';
   import { tick } from 'svelte';
+  import { get } from 'svelte/store';
   import { watch } from '../watch.svelte';
   import { undoToasts, dismissUndo, runUndo, holdUndo, releaseUndo, setKeyboardInUse } from '../undoToast';
   import { isPhone } from '../phone/nav';
@@ -29,6 +30,26 @@
       if (seen === key && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>('.toast-undo')?.focus();
     }, 350);
   });
+  // Undo or ✕ pressed from the keyboard takes its toast away: the keyboard
+  // goes on to the next toast, else back to where it was before the toasts.
+  let cameFrom: HTMLElement | null = null;
+  function onFocusIn(e: FocusEvent) {
+    const from = e.relatedTarget;
+    if (from instanceof HTMLElement && !from.closest('.toast-stack')) cameFrom = from;
+  }
+  async function answer(key: string, act: (key: string) => unknown) {
+    const i = get(undoToasts).findIndex(t => t.key === key);
+    // Still on screen, and focused, while it slides away.
+    const gone = document.activeElement?.closest('.toast');
+    act(key);
+    if (!keyboard) return;
+    await tick();
+    const now = document.activeElement;
+    if (now && now !== document.body && !gone?.contains(now)) return;
+    const left = get(undoToasts), next = left[i] ?? left[i - 1];
+    const el = next && [...document.querySelectorAll<HTMLElement>('.toast-stack .toast')].find(t => t.dataset.key === next.key);
+    (el?.querySelector<HTMLElement>('.toast-undo') ?? (cameFrom?.isConnected ? cameFrom : null))?.focus();
+  }
   const phoneErrIn = { y: -16, get duration() { return snackIn.duration; }, easing: snackIn.easing };
   const phoneErrOut = { y: -16, get duration() { return snackOut.duration; }, easing: snackOut.easing };
 </script>
@@ -43,17 +64,16 @@
 
 <svelte:window onkeydowncapture={() => using(true)} onpointerdowncapture={() => using(false)} />
 <div class="announce" role="status">{newest ? `${newest.msg}. Undo is available.` : ''}</div>
-{#if $undoToasts.length}
-  <div class="toast-stack">
-    {#each $undoToasts as t (t.key)}
-      <div class="toast glass" role="group" aria-label="Undo" onmouseenter={() => holdUndo(t.key, 'pointer')} onmouseleave={() => releaseUndo(t.key, 'pointer')} onfocusin={() => holdUndo(t.key, 'focus')} onfocusout={() => releaseUndo(t.key, 'focus')} in:toastIn out:toastOut>
-        <span class="toast-msg">{t.msg}</span>
-        <button class="toast-undo" onclick={() => runUndo(t.key)}>Undo</button>
-        <button class="toast-close" onclick={() => dismissUndo(t.key)} aria-label="Dismiss">✕</button>
-      </div>
-    {/each}
-  </div>
-{/if}
+<!-- Always there, so the first toast rises in like the rest. -->
+<div class="toast-stack">
+  {#each $undoToasts as t (t.key)}
+    <div class="toast glass" data-key={t.key} role="group" aria-label="Undo" onmouseenter={() => holdUndo(t.key, 'pointer')} onmouseleave={() => releaseUndo(t.key, 'pointer')} onfocusin={(e) => { onFocusIn(e); holdUndo(t.key, 'focus'); }} onfocusout={() => releaseUndo(t.key, 'focus')} in:fly={stackedToastIn} out:fly={stackedToastOut}>
+      <span class="toast-msg">{t.msg}</span>
+      <button class="toast-undo" onclick={() => answer(t.key, runUndo)}>Undo</button>
+      <button class="toast-close" onclick={() => answer(t.key, dismissUndo)} aria-label="Dismiss">✕</button>
+    </div>
+  {/each}
+</div>
 
 <style>
   /* Fixed: after the page in the flow, one pixel of it would give the window a
@@ -100,6 +120,7 @@
   .toast-close {
     background: none; border: none; cursor: pointer; color: inherit;
     opacity: .5; font-size: var(--fs-m); padding: 0 2px;
+    transition: opacity var(--dur-hover) var(--ease-hover);
   }
   .toast-close:hover { opacity: 1; }
 </style>

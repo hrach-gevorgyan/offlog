@@ -20,6 +20,14 @@ function apply(zoom: number) {
   getCurrentWebview().setZoom(zoom).catch(() => {});
 }
 
+/** For a second window of the app (Quick Add): takes on the size set in the
+    main window, which may have changed while it was hidden. */
+export function followStoredZoom(current: number): number {
+  const zoom = storedZoom();
+  if (zoom !== current) apply(zoom);
+  return zoom;
+}
+
 export function installTextSize(): () => void {
   if (storedZoom() !== 1) apply(storedZoom());
   const onKey = (e: KeyboardEvent) => {

@@ -56,9 +56,21 @@
     if (next) setChecklist(next);
   }
   // Both keys are the step's alone: Escape would close the whole task.
-  function onEditKey(e: KeyboardEvent) {
-    if (e.key === 'Enter') { e.preventDefault(); commitEdit(); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); open = null; }
+  // The keyboard stays on the step, not on the page behind.
+  async function onEditKey(e: KeyboardEvent) {
+    if (e.key !== 'Enter' && e.key !== 'Escape') return;
+    e.preventDefault();
+    const at = editing;
+    if (e.key === 'Enter') commitEdit(); else { e.stopPropagation(); open = null; }
+    await tick();
+    if (at !== null) rows[at]?.querySelector<HTMLElement>('.checklist-text')?.focus();
+  }
+  // A removed step's place goes to the next one's ×, else the box for a new step.
+  let addInput = $state<HTMLInputElement>();
+  async function removeStep(i: number) {
+    removeChecklistItem(i);
+    await tick();
+    (rows[i]?.isConnected ? rows[i].querySelector<HTMLElement>('.checklist-remove') : rows[i - 1]?.isConnected ? rows[i - 1].querySelector<HTMLElement>('.checklist-remove') : addInput)?.focus();
   }
 
   // ── Reorder ──
@@ -114,12 +126,21 @@
     dragging = null; target = null;
     move(from, to);
   }
+  // Escape drops a dragged step back where it was; the task window stays open.
+  function onWindowKey(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || dragging === null) return;
+    e.preventDefault();
+    clearTimeout(holdTimer);
+    pressed = null; dragging = null; target = null;
+  }
   // A finished drag is not also a click that opens the editor.
   function onLabelClick(i: number) {
     if (dragged) { dragged = false; return; }
     startEdit(i);
   }
 </script>
+
+<svelte:window onkeydown={onWindowKey} />
 
           <div class="extra-block">
             <button type="button" class="extra-block-toggle" onclick={() => showChecklistBlock = !showChecklistBlock} aria-expanded={showChecklistBlock}>
@@ -143,11 +164,12 @@
                         onpointerdown={e => onDown(e, i)} onpointermove={onMove} onpointerup={onUp} onpointercancel={onUp}
                         {@attach nonpassive('touchmove', (e) => { if (dragging !== null) e.preventDefault(); })}>{item.text}</button>
                     {/if}
-                    <button type="button" class="checklist-remove" onclick={() => removeChecklistItem(i)} aria-label="Remove step: {item.text}">×</button>
+                    <button type="button" class="checklist-remove" onclick={() => removeStep(i)} aria-label="Remove step: {item.text}">×</button>
                   </div>
                 {/each}
                 <input
                   class="checklist-input"
+                  bind:this={addInput}
                   bind:value={checklistInput}
                   placeholder="Add a step"
                   enterkeyhint="done"

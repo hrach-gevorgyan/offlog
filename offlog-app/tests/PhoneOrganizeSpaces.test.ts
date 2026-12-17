@@ -129,7 +129,7 @@ describe('phone Organize → Spaces', () => {
     await fireEvent.input(input, { target: { value: ' House ' } });
     await fireEvent.change(input);
     await waitFor(() => expect(updateSpace).toHaveBeenCalledWith('space:a', { name: 'House' }));
-    await waitFor(() => expect(get(toast)?.text).toBe('Renamed to House'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Renamed to "House"'));
     await get(toast)!.undo!();
     expect(updateSpace).toHaveBeenLastCalledWith('space:a', { name: 'Home' });
     expect(findSpacesByName).toHaveBeenCalledWith('House', 'space:a');
@@ -209,7 +209,7 @@ describe('phone Organize → Spaces', () => {
     confirmAction.mockResolvedValueOnce(true);
     await fireEvent.click(r.getByText('Delete space'));
     await waitFor(() => expect(deleteSpace).toHaveBeenCalledWith('space:a'));
-    await waitFor(() => expect(get(toast)?.text).toBe('Deleted Home'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Deleted "Home"'));
   });
 
   it('an empty space deletes with the short question', async () => {

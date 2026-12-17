@@ -80,7 +80,7 @@
       showError('Could not archive project. Please try again.');
       return;
     }
-    offerUndo(`archive-project:${id}`, `Archived "${shortTitle(name)}"`, async () => {
+    offerUndo(`archive-project:${id}`, `Archived project "${shortTitle(name)}"`, async () => {
       await unarchiveProject(id);
       await reloadTasks();
       if (wasOpen && !$activeProjectId) activeProjectId.set(id);

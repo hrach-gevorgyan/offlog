@@ -82,8 +82,9 @@ export async function encryptId(k: SyncKeys, id: string): Promise<string> {
   return ID_PREFIX + b64url(await seal(k.id, iv, utf8.encode(id), 'offlog-id-v1'));
 }
 
+// A checkpoint is read only through openLocal(): one turning up in a listing
+// or as a document was planted, so it opens to null like any forgery.
 export async function decryptId(k: SyncKeys, serverId: string): Promise<string | null> {
-  if (passesThrough(serverId)) return serverId;
   if (!serverId.startsWith(ID_PREFIX)) return null;
   let sealed: Bytes;
   try { sealed = unb64url(serverId.slice(ID_PREFIX.length)); } catch { return null; }
@@ -161,7 +162,6 @@ export async function encryptDoc(k: SyncKeys, doc: AnyDoc): Promise<AnyDoc> {
 // The server's copy back to the device's own document, or null when it was
 // not written with this key, was altered, or claims another id or revision.
 export async function decryptDoc(k: SyncKeys, serverDoc: AnyDoc): Promise<AnyDoc | null> {
-  if (passesThrough(serverDoc._id)) return serverDoc;
   if (typeof serverDoc.e !== 'string') return null;
   const id = await decryptId(k, serverDoc._id);
   if (id === null) return null;

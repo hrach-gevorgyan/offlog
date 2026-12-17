@@ -156,6 +156,7 @@
     background: none; border: none; border-radius: var(--r-m);
     padding: .42rem .6rem; font-size: var(--fs-m); font-weight: 500;
     color: var(--text); cursor: pointer; text-align: left;
+    transition: background var(--dur-hover) var(--ease-hover);
   }
   .menu-item:hover, .menu-item.open { background: var(--hover); }
   .menu-more { margin-left: auto; }

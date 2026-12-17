@@ -17,7 +17,7 @@ export const isWebUrl = (url: string): boolean => WEB_URL.test(url);
 const span = (cls: string, inner: string) => `<span class="${cls}">${inner}</span>`;
 const mark = (s: string) => (s ? span('md-mark', escapeHtml(s)) : '');
 const linkSpan = (href: string, inner: string) =>
-  `<span class="md-link"${isWebUrl(href) ? ` data-u="${escapeHtml(href)}"` : ''}>${inner}</span>`;
+  `<span class="md-link"${isWebUrl(href) ? ` data-u="${escapeHtml(href)}" role="link"` : ''}>${inner}</span>`;
 
 const ASCII_PUNCT = /[!-/:-@[-`{-~]/;
 const isSpace = (c: string) => /\s/.test(c);

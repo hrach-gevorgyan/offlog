@@ -50,7 +50,7 @@ describe('phone TaskCard', () => {
   it('finishing offers Undo, which moves the task back to where it was', async () => {
     const { getByLabelText } = render(TaskCard, { task: task() });
     await fireEvent.click(getByLabelText('Finish: Order tiles'));
-    await waitFor(() => expect(get(toast)?.text).toBe('Done: Order tiles'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Finished "Order tiles"'));
     await get(toast)!.undo!();
     // The whole snapshot comes back: a repeating task's date and steps too.
     expect(updateTask).toHaveBeenLastCalledWith('task:t', expect.objectContaining({ column_id: 'col:doing', due_date: null }));
@@ -93,7 +93,7 @@ describe('phone TaskCard', () => {
   it('un-finishing offers Undo too', async () => {
     const { getByLabelText } = render(TaskCard, { task: task({ column_id: 'col:done' }) });
     await fireEvent.click(getByLabelText('Mark not done: Order tiles'));
-    await waitFor(() => expect(get(toast)?.text).toBe('Not done: Order tiles'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Moved "Order tiles" to To do'));
     await get(toast)!.undo!();
     expect(updateTask).toHaveBeenLastCalledWith('task:t', expect.objectContaining({ column_id: 'col:done' }));
   });

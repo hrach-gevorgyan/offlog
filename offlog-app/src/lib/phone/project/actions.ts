@@ -4,6 +4,7 @@ import { projects, reloadTasks, showError } from '../../store';
 import { hapticToggle } from '../../haptics';
 import { openBlockersNote } from '../../shared/blockers';
 import { showToast } from '../nav';
+import { shortTitle } from '../../undoToast';
 import type { ProjectDoc, TaskDoc } from '../../types';
 import { markLeaving, markReturning } from '../rowMotion';
 import { moveSnapshot, finishOnce } from '../../completion';
@@ -76,7 +77,9 @@ async function writeDone(task: TaskDoc, project: ProjectDoc): Promise<boolean> {
     return false;
   }
   try { await reloadTasks(); } catch { /* the write landed; lists catch up on the next change */ }
-  showToast(`${done ? 'Not done' : 'Done'}: ${task.title}${note}`, () => { markReturning(task._id); return restore([[task._id, before]]); });
+  // The PC's words for the same change (taskUndo.ts offerMoveBack).
+  const title = shortTitle(task.title);
+  showToast(done ? `Moved "${title}" to ${project.columns[0]?.name ?? ''}` : `Finished "${title}"${note}`, () => { markReturning(task._id); return restore([[task._id, before]]); });
   return true;
 }
 

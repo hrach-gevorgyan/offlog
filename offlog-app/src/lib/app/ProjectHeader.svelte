@@ -60,7 +60,8 @@
         {space.name}
       </div>
     {/if}
-    <h1 class="board-title">{project.name}</h1>
+    <!-- Focusable from script only: where the keyboard lands on arriving. -->
+    <h1 class="board-title" tabindex="-1">{project.name}</h1>
   </div>
 
   <div class="spacer"></div>
@@ -137,7 +138,8 @@
   }
   .hamburger:hover { background: var(--hover); }
 
-  .title-block { min-width: 0; }
+  /* Crowded (Notes open in a small window), the name keeps a few letters. */
+  .title-block { min-width: 6rem; }
   .breadcrumb {
     display: flex; align-items: center; gap: 6px;
     font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: .06em;
@@ -169,7 +171,7 @@
   }
   .search-btn:hover { color: var(--text); background: var(--rail-hover); }
   /* Pale while empty, dark once something is written. */
-  .notes-btn:not(.has, :hover) { color: color-mix(in srgb, var(--faint) 72%, transparent); }
+  .notes-btn:not(.has, :hover) { color: var(--faint); }
   .notes-btn.has { color: var(--text); }
   .notes-btn.open { background: var(--surface); }
 

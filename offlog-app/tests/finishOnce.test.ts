@@ -33,7 +33,7 @@ it('a task that does not repeat is held only while its write runs, a failed one 
 
 it('the phone rows hold a double tap the same way', async () => {
   const p = { _id: 'project:p', columns: [{ id: 'a' }, { id: 'z' }] } as ProjectDoc;
-  const t = { _id: 'task:phone', column_id: 'a', recurrence: 'daily' } as TaskDoc;
+  const t = { _id: 'task:phone', title: 'Water plants', column_id: 'a', recurrence: 'daily' } as TaskDoc;
   expect(await toggleDone(t, p)).toBe(true);
   expect(await toggleDone(t, p)).toBe(false);
   expect(updateTask).toHaveBeenCalledTimes(1);

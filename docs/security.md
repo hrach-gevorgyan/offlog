@@ -144,7 +144,7 @@ readable, so the app works the same.
 |---|---|
 | Read titles, notes, tags, dates, checklists, file names, types or contents, or which item is which | See how many items there are, their sizes, each id's length (hinting at its kind and a tag name's length), revision numbers, full edit and conflict history, which items are deleted, and when anything changes |
 | Add, change or forge an item, move one version's content onto another, strip a photo from a task, or invent an edit history | Tell whether an attachment changed between edits (an unchanged one encrypts to the same bytes) |
-| Make a device skip changes (replication checkpoints are sealed too) | Withhold a new version or an item from a device |
+| Make a device skip changes (replication checkpoints are sealed too), or plant a record of its own (a checkpoint inside a listing is refused) | Withhold a new version or an item from a device |
 
 - **How forgery is stopped.** Each encrypted item is bound to its id,
   revision, deleted flag and full set of attachments, and carries its own
@@ -453,7 +453,8 @@ start.
 
 - **Every automated build step is pinned by full checksum**, not a label
   that could be moved; so is the Gradle download that builds the Android
-  app. The Tauri build tool is pinned to one exact version and installed
+  app. The Rust compiler and the `cargo-audit` scanner are pinned to exact
+  versions, raised by hand. The Tauri build tool is pinned to one exact version and installed
   in its own step before the Windows build, which never sees the update
   signing key.
 - **Each automation has minimum permissions**, almost all read-only. The

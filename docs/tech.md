@@ -162,7 +162,9 @@ it. `tests/notices.test.ts` fails when a dependency is missing from it.
 ## Source File Map
 
 Paths relative to `offlog-app/`. A note marks files with a rule attached;
-the rest are listed by name.
+the rest are listed by name. Every file is named here, except the screens and
+sheets under `phone/` and the Settings categories and modals under
+`desktop/settings/`, which their line covers (`tests/fileMap.test.ts`).
 
 ```
 src/
@@ -197,6 +199,7 @@ src/
     diagnostics.ts    Copy diagnostics: counts, versions, recent errors (names and addresses removed)
     watch.svelte.ts   watch(deps, body): runs body before paint when deps change
     touch.ts          nonpassive(): a touch listener that may preventDefault()
+    textField.ts      TEXT_FIELD, isTextField(): where typing happens, the notes editor's contenteditable included
     syncCrypto.ts     End-to-end sync encryption
     completion.ts     COMPLETION_FIELDS: what a status change rewrites; Undo restores it. finishOnce(): one finish per double click
     openEdits.ts      Open editors save when the window is left, on Quit and before an update
@@ -223,6 +226,8 @@ src/
       lockGate.svelte.ts  App lock's idle and background timers
       deepLinks.ts        Widget and share links (com.offlog.app://…), both shells
       shortcuts.ts, backButton.ts, undoDelete.ts   Window keys, Android Back, Undo after a delete
+      connectionLost.ts   A sync request cut off by a lost connection: unhandled, but not an error
+      StorageLost.svelte  Stays up once storage has closed, since every action fails until a restart
       ProjectHeader, ShortcutsPanel, Toasts, UpdateBanner, StartScreen, QuickAddFab .svelte
 
     shared/           Pieces both shells use (cardOrder.ts: a status's cards and Move up/down; blockers.ts)
@@ -234,6 +239,10 @@ src/
       editorCaret.ts      Text offset <-> DOM position; reads back what the browser typed
       editHistory.ts      The editor's undo/redo, typing grouped by word and pause
       ProjectNote.svelte  A project's note: load, autosave, follow other devices
+      grows.svelte.ts     Grows: a long list drawn only as far as it has been scrolled
+      importSummary.ts    What a backup would restore, in words that add up to the button's number
+      projectNameHint.ts  The "already exists" nudge while naming a project; never blocks
+      Licenses.svelte     The licenses of everything shipped, fetched only when opened
       AppearanceSettings, TaskHistoryPanel .svelte; calendarDots,
       conflictFormat, conflictPrompt, focusRank, mark, overdueActions, parsedSegments,
       projectGroups, settingsHelpers, shareFile, stepOrder, taskHelpers .ts
@@ -243,6 +252,11 @@ src/
       TitleBar.svelte     Windows app only; portal.ts moves sidebar parts into it
       nativeFeel.ts       Windows app only: keeps browser habits (reload etc.) out of it
       openWebLink.ts      On Windows via the open_web_link command (http(s) only)
+      textSize.ts         Windows app only: Ctrl with + − 0 sizes the page, kept per device
+      openTask.ts         taskToOpen(): a linked task and its project, or the reason shown
+      openPanels.ts       Panels drawn over the page in opening order: which task sits under which;
+                          menusOpen/holdMenu, so the floating + hides while a menu is open
+      fabRoom.ts          Room under a scrolling list's last row for the floating +
       AppLock.svelte      PIN lock; Escape must not dismiss it
       ConfirmPinGate.svelte  Proves the current PIN before changing or removing it
       CardDetail.svelte + carddetail/  one .svelte per block (ActionsMenu, AttachmentsBlock, ChecklistBlock,
@@ -269,18 +283,24 @@ src/
       PhoneApp.svelte     Tabs, stacks, nav bar, +, snackbar, keyboard handling
       nav.ts              Tab/stack stores, push/back, navigate(), actions, memo()
       keepScroll.ts       A covered screen's scroll position, put back on Back or tab return
+      screenFocus.ts      Focus on a new screen's title; Back puts it on the control that opened it
+      reopen.ts           Puts back what was open after Android closed the app in the background
       settings/PrefsPage.svelte  Carries SettingsPanel's state and handlers so every
                           setting behaves as on desktop
       One .svelte per screen/sheet (Home, TaskScreen, …); PhoneLock, Welcome, Sheet,
       ConfirmSheet, TaskCard, TaskMenu, TopBar, Wheel, TimeWheels, Month; phone.css
       Helpers: format, icons, livingHero, noteEditor, sideways, fabScroll, holdTip,
       presets, rowMotion, openLink .ts
-      project/ quickadd/ task/ settings/ agenda/   Per-screen sheets, pages, helpers
+      project/ quickadd/ task/ settings/ agenda/   Per-screen sheets, pages, helpers:
+          quickadd/memory.ts (last project, keyboard height), agenda/month.ts (Month grid, picked day),
+          settings/syncNow.ts (the one Sync now), settings/rowTaps.ts (a tap on a row toggles its
+          switch), settings/cameraPermission.ts (hands the camera permission back to Android)
 ```
 
 Windows Rust (`offlog-desktop/src-tauri/src/`): `lib.rs` (plugin setup,
 `setup()`, the command list), `window.rs` (show/hide, saved state, close to
-tray), `tray.rs` (tray menu, login entry), `shortcuts.rs` (global hotkeys),
+tray), `tray.rs` (tray menu), `autostart.rs` (the login entry, this user's
+only), `shortcuts.rs` (global hotkeys),
 `quick_add.rs` (Quick Add window), `notifications.rs` (reminder toasts),
 `open_external.rs` (links and attachments), `sidecar.rs` (NyxDB start with
 retries, supervision, teardown), `page_recovery.rs` (reload after a page crash), `sync_commands.rs` (device name, sync info and
@@ -327,6 +347,12 @@ One PouchDB database, `offlog`. The `_id` prefix is the document type.
 CLAUDE.md's Database invariants cover positional done, soft delete,
 ordering, `column_id` and the prefixes. In addition:
 
+- **Ties.** Two cards of one status can share a position (pin and unpin, two
+  devices adding while apart, a gap halved past what a number holds). A move
+  goes through `positionFor()`, which first numbers that group evenly when
+  its neighbours tie (`slotIsTied`). A Board drop places the card before the
+  shown card it was dropped above, among every card of the status
+  (`groupDropSlot`), so filtered-out cards keep their places.
 - **Missing status.** A task whose status was removed elsewhere shows under
   the first status (`shownColumnId`) until Repair or a move.
 - **Recycle bin** clears tasks binned over 3 months ago (`TASK_RETENTION_MONTHS`).
@@ -490,6 +516,11 @@ as a manual export goes to app-private storage (desktop
 - `_deleted` and `_revisions` are stripped (a deletion can only come from an
   edited file and would hard-delete across devices). Attachments over
   `ATTACHMENT_MAX_BYTES` or past `ATTACHMENT_MAX_PER_TASK` are dropped.
+- Today's Focus picks (`meta:focus`) and the sync-host record are not
+  restored: they describe now, not the backup's day.
+- Tasks made after the backup follow their restored project: its space, and
+  its archived state as archiving or unarchiving it would leave them
+  (`alignTasksWithProjects`). A task archived on its own stays archived.
 
 ## Testing & Dev Workflows
 
@@ -513,6 +544,7 @@ runs on the same ref.
 | `codeql.yml` | any non-docs change + weekly | JS/TS, Rust, Actions; build-mode `none` |
 | `codeql-android.yml` | `android/**`, `capacitor.config.ts`, `package-lock.json` + weekly | Java/Kotlin via `compileDebugJavaWithJavac --no-build-cache` (a cached compile runs no javac). The JDK must install *before* CodeQL init, or the extractor sees nothing. `node_modules` excluded in `.github/codeql/codeql-config.yml` |
 | `release.yml` | `vX.Y.Z` tag | version/type/tests first; then the APK (refuses without the release keystore; never debug-signed) and, after the encrypted-sync e2e and an updater-key check, the Windows installers; all to a draft Release |
+| `audit.yml` | weekly (Monday) + by hand | known vulnerabilities: `npm audit` in `offlog-app`, `cargo audit` on both desktop `Cargo.lock` files (Rust and `cargo-audit` at pinned versions). "Unmaintained" notices don't fail it; SECURITY.md lists the accepted ones |
 | `pages.yml`, `release-published.yml` | see Website | |
 
 ### Windows distribution
@@ -615,7 +647,8 @@ server or a PC without a key).
 - **What the fetch covers.** It rewrites `_bulk_docs`, `_revs_diff`,
   `_bulk_get`, `_changes`, `_all_docs` and single-doc/attachment reads, and
   seals `_local/` checkpoints (`sealLocal`; one that won't open reads as
-  404, so comparison restarts). `_design/` docs are encrypted like any
+  404, so comparison restarts; one turning up in a listing or as a document
+  was planted and is refused and counted). `_design/` docs are encrypted like any
   other. Only the server root (its uuid feeds the replication id) and the
   database's info and create request pass through. Docs are sealed one at a
   time.
@@ -766,7 +799,7 @@ reminder, tags): `keepOpen()` saves them to `localStorage`
 `com.offlog.app://restore` on the restart, which calls `reopen()` (read once,
 then removed). Unfolding a foldable (the phone layout goes away) keeps the
 Quick Add draft too, and reopens it when the phone layout comes back.
-Back keeps each covered screen's scroll place (`phone/keepScroll.ts`).
+Back keeps each covered screen's scroll place (`phone/keepScroll.ts`) and its focused control (`phone/screenFocus.ts`); a newly opened screen puts focus on its title.
 
 ## Notifications
 
@@ -989,7 +1022,7 @@ change.
 | WebView2 profile | `%LOCALAPPDATA%\com.offlog.app\EBWebView` | `…\com.offlog.app\webview-dev\` |
 | log | `…\com.offlog.app\logs\Offlog.log` | `…\logs\Offlog-dev.log` |
 | single-instance lock | yes | none (keyed on identifier; would surface the installed app) |
-| "Start on login" | toggles and refreshes | disabled, never rewritten |
+| "Start with Windows" | toggles and refreshes | disabled, never rewritten |
 
 Both load `tauri.localhost`, so without the WebView2 split a dev run would
 use the installed app's data. Debug sets `create: false` on the window in
@@ -1029,7 +1062,7 @@ Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-
   (`checkForOtherHosts()`, `otherHostsDetected`).
 
 **Tray-resident** (`window.rs`, `tray.rs`). Closing hides; Quit is only in the tray (Show
-Offlog / Quick Add / Settings / Start on login / Quit), with the same NyxDB
+Offlog / Quick Add / Settings / Start with Windows / Quit), with the same NyxDB
 cleanup. Quit first emits `quitting`, waits up to 4 s for the page to save an
 open task and call `quit_now`, then exits anyway. Every hide goes through
 `hide_to_tray()`, whose `window-away` event (true: hidden, false: minimized)
@@ -1037,9 +1070,12 @@ saves open editors and drives App Lock. Only Offlog's own pages may load
 (`is_own_page`). `bring_to_front()` toggles `always_on_top` because a bare
 `set_focus()` from a background thread hits Windows' foreground lock.
 
-- **Start on login**: HKCU `Run` = `Offlog.exe --minimized` (stays in
-  tray). Release starts rewrite an enabled entry, except when Windows'
-  Startup apps switch is off (`enable()` would turn it back on).
+- **Start with Windows** (tray menu, Settings → Advanced, and a ticked-by-default
+  box on the installer's last page, `installer-hooks.nsh`): HKCU `Run` = `Offlog.exe --minimized` (stays in
+  tray). `autostart.rs` writes only this user's entry, never HKLM, even when
+  Offlog runs as administrator (the tray switch could not remove that one).
+  Release starts rewrite an enabled entry, except when Windows' Startup apps
+  switch is off (`enable()` would turn it back on).
   `markUpdateRelaunch` makes the post-update start show the window. The
   tray checkmark is re-read from the registry each time.
 - **Window placement** (tauri-plugin-window-state) never restores

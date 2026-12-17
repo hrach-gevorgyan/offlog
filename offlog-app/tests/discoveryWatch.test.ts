@@ -47,6 +47,9 @@ const say = () => { for (const l of sync.state.listeners) l(); };
 const lost = () => { sync.state.status = 'offline'; sync.state.unreachable = true; say(); };
 
 beforeEach(() => {
+  // watchForHost() looks every minute; a real interval would outlive the file
+  // and run against the next one's globals.
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   (window as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
   zc.cb = null; zc.open = false;
   zc.watch.mockReset().mockImplementation(async (_o: unknown, cb: Cb) => { if (!zc.open) { zc.open = true; zc.cb = cb; } return 'w1'; });

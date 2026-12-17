@@ -7,7 +7,7 @@ vi.mock('../src/lib/store', () => ({ showError }));
 const launcher = vi.hoisted(() => ({ openUrl: vi.fn() }));
 vi.mock('@capacitor/app-launcher', () => ({ AppLauncher: { openUrl: (o: unknown) => launcher.openUrl(o) } }));
 
-import { trapFocus } from '../src/lib/focusTrap';
+import { trapFocus, keyboardScroll } from '../src/lib/focusTrap';
 import { openLink } from '../src/lib/phone/openLink';
 
 // jsdom does no layout, so offsetParent is always null and every element
@@ -72,6 +72,59 @@ describe('trapFocus', () => {
     b.focus();
     t.destroy();
     expect(document.activeElement).toBe(b);
+  });
+
+  // Quick Add opened while a task window was still fading out lost its focus.
+  it('a closing dialog leaves focus in a dialog opened meanwhile', () => {
+    const t = trapFocus(panel);
+    const next = document.body.appendChild(document.createElement('div'));
+    const field = next.appendChild(document.createElement('input'));
+    field.setAttribute('autofocus', '');
+    const t2 = trapFocus(next);
+    expect(document.activeElement).toBe(field);
+    t.destroy();
+    expect(document.activeElement).toBe(field);
+    t2.destroy();
+  });
+
+  it('a redraw that removes the focused button puts focus on the dialog', async () => {
+    const t = trapFocus(panel);
+    a.focus();
+    a.remove();
+    await new Promise(r => setTimeout(r, 0));
+    expect(document.activeElement).toBe(panel);
+    t.destroy();
+  });
+
+  it('Tab with focus on the page goes into the dialog, not behind it', () => {
+    const t = trapFocus(panel);
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    expect(tab(document.body).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(a);
+    t.destroy();
+    (document.activeElement as HTMLElement).blur();
+    expect(tab(document.body).defaultPrevented).toBe(false);
+  });
+});
+
+describe('keyboardScroll', () => {
+  // A dialog part that scrolls was out of keyboard reach (Connect a phone at large text).
+  it('Tab reaches the part only while it overflows', () => {
+    document.body.innerHTML = '';
+    const dialog = document.body.appendChild(document.createElement('div'));
+    dialog.setAttribute('role', 'dialog');
+    const body = dialog.appendChild(document.createElement('div'));
+    let content = 100;
+    Object.defineProperty(body, 'scrollHeight', { get: () => content, configurable: true });
+    Object.defineProperty(body, 'clientHeight', { get: () => 100, configurable: true });
+    const off = keyboardScroll(body);
+    tab(dialog);
+    expect(body.tabIndex).toBe(-1);
+    content = 400;
+    tab(dialog);
+    expect(body.tabIndex).toBe(0);
+    off();
   });
 });
 

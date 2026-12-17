@@ -169,7 +169,7 @@ describe('phone Organize → Fields', () => {
     confirmAction.mockResolvedValueOnce(true);
     await fireEvent.click(r.getByText('Remove field'));
     await waitFor(() => expect(removeCustomFieldDef).toHaveBeenCalledWith('field:1'));
-    await waitFor(() => expect(get(toast)?.text).toBe('Removed Cost'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Deleted "Cost"'));
   });
 
   it('an unused field asks the short question', async () => {

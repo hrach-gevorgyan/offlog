@@ -14,6 +14,7 @@
   import { confirmAction } from '../../confirm';
   import { getSyncUrl, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, shouldAskDeviceNameForSync, markDeviceNameAskedForSync, getPairedHostName, getPairedHostUuid, getDeviceId } from '../../../config';
   import { fmtLastSynced, timeAgo } from '../../utils';
+  import { today } from '../../today';
   import { discoveredHosts, isScanning, scanForHosts, stopScan, pairWithHost, pairFromQr, staleHostAlert, type DiscoveredHost } from '../../discovery';
   import { isPairingCodeComplete } from '../../pairingCode';
   import type { PairingOffer } from '../../pairingQr';
@@ -233,8 +234,8 @@
     if (!syncEnabled) return { tone: 'idle', title: 'Sync is off', text: `Everything stays on this ${here}.`, act: 'on' };
     if (!$lanAllowed && syncsOverLan()) return { tone: 'bad', title: 'Sync needs your OK', text: `${LAN_WHY} Your changes are safe here until then.`, act: 'lan' };
     if ($staleHostAlert) return { tone: 'bad', title: `Connect to ${hubInText} again`, text: `${cap(hubInText)} is on this network, but Offlog on it was set up again since. Connect once more. Your changes are safe here.`, act: isAndroid ? 'connect' : undefined };
-    if (syncStatus === 'syncing') return { tone: 'ok', title: 'Syncing…', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced)}` : 'First sync', act: 'sync' };
-    if (syncStatus === 'offline') return { tone: 'idle', title: 'Offline', text: `${lastSynced ? `Synced ${fmtLastSynced(lastSynced)}. ` : ''}Your changes are kept here and sync by themselves when ${ownServer ? 'your server is in reach again' : `this ${here} and ${hubInText} are on the same Wi-Fi`}.`, act: 'sync' };
+    if (syncStatus === 'syncing') return { tone: 'ok', title: 'Syncing…', text: lastSynced ? `Synced ${fmtLastSynced(lastSynced, $today)}` : 'First sync', act: 'sync' };
+    if (syncStatus === 'offline') return { tone: 'idle', title: 'Offline', text: `${lastSynced ? `Synced ${fmtLastSynced(lastSynced, $today)}. ` : ''}Your changes are kept here and sync by themselves when ${ownServer ? 'your server is in reach again' : `this ${here} and ${hubInText} are on the same Wi-Fi`}.`, act: 'sync' };
     if (hostHere === 'moved') return { tone: 'bad', title: `Connect to ${hubInText} again`, text: `${cap(hubInText)} is on this network, at a new address this ${here} couldn't confirm. Connect once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
     if (hostHere === 'blocked') return { tone: 'bad', title: `${cap(hubInText)} isn't letting Offlog in`, text: 'It is on this network, but something on it is in the way, usually Windows Firewall. On the computer, open Windows Security, Firewall & network protection, Allow an app through firewall, and allow Offlog and nyxdb. Your changes are safe here.', act: 'retry' };
     if (syncStatus === 'error' && !ownServer && /pair it again/i.test(syncError ?? '')) return { tone: 'bad', title: `Pair this ${here} again`, text: `${cap(hubInText)} no longer accepts this ${here}, usually after an update. Pair once more. Your changes are safe here.`, act: isAndroid ? 'connect' : 'retry' };
@@ -242,7 +243,7 @@
     // Sync itself is fine, but a choice is waiting: the card says so, rather
     // than "Up to date" with a row further down that is easy to miss.
     if (conflictsShown > 0) return { tone: 'attn', title: `${conflictsShown} conflict${conflictsShown === 1 ? '' : 's'} to resolve`, text: 'Edited on two devices. Pick which version to keep. Everything else is synced.', act: 'conflicts' };
-    if (lastSynced) return { tone: 'ok', title: 'Up to date', text: `Synced ${fmtLastSynced(lastSynced)}`, act: 'sync' };
+    if (lastSynced) return { tone: 'ok', title: 'Up to date', text: `Synced ${fmtLastSynced(lastSynced, $today)}`, act: 'sync' };
     return { tone: 'ok', title: 'Waiting for the first sync', text: 'This can take a minute.', act: 'sync' };
   })());
   // A name alone says "this device" only for an old entry without an id:
@@ -434,7 +435,7 @@
           </div>
           {#each conflictList as c (c.docId)}
             <div class="p-group conflict">
-              <div class="ctitle">{conflictSubject(c).name}{#if conflictSubject(c).kind} <span class="ctype">({conflictSubject(c).kind})</span>{/if}</div>
+              <div class="ctitle">{conflictSubject(c).name}{#if conflictSubject(c).kind}{' '}<span class="ctype">({conflictSubject(c).kind})</span>{/if}</div>
               <div class="cnote">
                 {#if c.differing.length}
                   Differs in {conflictFields(c.differing).map(conflictFieldLabel).join(', ')}. Keeping one discards the other{c.versions.length > 2 ? 's' : ''}.
@@ -447,9 +448,9 @@
                   <div class="crow">
                     <span class="cmeta">
                       {v.doc.source ?? 'Unknown device'}{v.doc.source === deviceName ? ' (this device)' : ''}{v.isCurrent ? ' · shown now' : ''}{v.isNewest ? ' · newest' : ''}
-                      · {fmtLastSynced(String(v.doc.updated_at ?? v.doc.created_at ?? ''))}
+                      · {fmtLastSynced(String(v.doc.updated_at ?? v.doc.created_at ?? ''), $today)}
                     </span>
-                    <button class="p-tbtn" onclick={() => resolve(c, v)}>Keep this</button>
+                    <button class="p-tbtn" onclick={() => resolve(c, v)} aria-label="Keep this: {conflictSubject(c).name}, from {v.doc.source ?? 'Unknown device'}">Keep this</button>
                   </div>
                   {#each conflictFields(c.differing) as f}
                     <div class="cfield"><span class="cfname">{conflictFieldLabel(f)}</span><span>{#if f === 'color' && typeof v.doc[f] === 'string'}<i class="cswatch" style:background={v.doc[f]}></i>{/if}{fmtConflictValue(f, v.doc[f], conflictFieldNames, statusNamesOf($projects), placeNamesOf([...$projects, ...$spaces]))}</span></div>
@@ -491,7 +492,7 @@
   .card h2 { margin: 0; font-size: 19px; font-weight: 700; }
   .card p { margin: 4px 0 16px; font-size: var(--p-fs-m); color: var(--muted); line-height: 1.45; }
   .card p.refused { margin-top: -8px; color: var(--due-soon-ink); }
-  .cbtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; border: 0; border-radius: 12px; cursor: pointer;
+  .cbtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 16px; text-align: center; border: 0; border-radius: 12px; cursor: pointer;
     font: inherit; font-size: var(--p-fs-l); font-weight: 700; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
   .cbtn.solid { color: var(--bg); background: var(--text); }
   .cbtn:disabled { opacity: .5; cursor: default; }
@@ -532,11 +533,11 @@
   .crow { display: flex; align-items: center; gap: 10px; }
   .cmeta { flex: 1; min-width: 0; font-size: var(--p-fs-s); color: var(--muted); }
   .conflict { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
-  .ctitle { font-weight: 600; font-size: var(--p-fs-m); }
+  .ctitle { font-weight: 600; font-size: var(--p-fs-m); overflow-wrap: anywhere; }
   .ctype { font-weight: 400; color: var(--faint); }
   .cnote { font-size: var(--p-fs-s); color: var(--muted); }
   .cver { border-top: 1px solid var(--border); padding-top: 6px; display: flex; flex-direction: column; gap: 3px; }
   .cfield { display: flex; gap: 8px; font-size: var(--p-fs-s); line-height: 1.45; }
   .cfname { color: var(--faint); min-width: 6rem; flex-shrink: 0; }
-  .cfield span:last-child { word-break: break-word; }
+  .cfield span:last-child { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 </style>

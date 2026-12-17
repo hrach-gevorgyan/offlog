@@ -10,6 +10,7 @@
   import Sheet from '../Sheet.svelte';
   import { moveLocalSavedFilters } from '../../shared/savedFilters';
   import { showError } from '../../store';
+  import { showToast } from '../nav';
 
   interface Props {
     project: ProjectDoc;
@@ -74,9 +75,14 @@
       showError('Could not save the filter. Please try again.');
     }
   }
-  async function remove(nm: string) {
-    try { saved = await deleteSaved(project._id, nm); }
-    catch { showError('Could not delete the filter. Please try again.'); }
+  async function remove(s: { name: string; filter: Filter }) {
+    const pid = project._id;
+    try { saved = await deleteSaved(pid, s.name); }
+    catch { showError('Could not delete the filter. Please try again.'); return; }
+    showToast('Filter deleted', async () => {
+      try { saved = await saveFilter(pid, s.name, s.filter); }
+      catch { showError('Could not undo. Please try again.'); }
+    });
   }
 </script>
 
@@ -87,7 +93,7 @@
       {#each saved as s (s.name)}
         <span class="saved">
           <button class="p-chip" onclick={() => apply(s.filter)}>{s.name}</button>
-          <button class="del" aria-label="Delete filter {s.name}" onclick={() => remove(s.name)}>{@html I.x}</button>
+          <button class="del" aria-label="Delete filter {s.name}" onclick={() => remove(s)}>{@html I.x}</button>
         </span>
       {/each}
     </div>

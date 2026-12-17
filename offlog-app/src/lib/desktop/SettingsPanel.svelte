@@ -26,6 +26,7 @@
   import { projects as projectsStore, spaces as spacesStore } from '../store';
   import { getSyncUrl, setSyncUrl, clearPairedHost, getSyncCredentials, setSyncCredentials, getDeviceName, setDeviceName, isSyncEnabled, setSyncEnabled, getPairedHostUuid, syncsWithOwnSidecar, isTauri as isTauriCheck, APP_LOCK_CHANGED } from '../../config';
   import { fmtLastSynced, fmtTime } from '../utils';
+  import { today } from '../today';
   import { confirmAction } from '../confirm';
   import { plainOverInternet, PLAIN_INTERNET_WARNING } from '../pairingQr';
   import { prefersReducedMotion } from '../theme';
@@ -101,16 +102,22 @@
 
   onMount(() => { activeCategory = initialCategory; });
 
-  async function selectCategory(key: Category) {
+  function selectCategory(key: Category) {
     if (key === activeCategory) return;
-    // Measured FLIP, not a CSS `transition: height` — the panel's height
-    // is otherwise auto (content-fit, capped by max-height), and auto
-    // can't be transitioned directly. See the .settings-panel CSS comment.
+    resize(() => {
+      activeCategory = key;
+      if (!popDetailLayer) {
+        popDetailLayer = closeOnBack(() => { popDetailLayer = null; resize(() => { activeCategory = null; }); });
+      }
+    });
+  }
+  // Into a topic and back out alike, the panel's height glides to the new
+  // content. Measured FLIP, not a CSS `transition: height` — the panel's
+  // height is otherwise auto (content-fit, capped by max-height), and auto
+  // can't be transitioned directly. See the .settings-panel CSS comment.
+  async function resize(change: () => void) {
     const fromHeight = panelEl?.getBoundingClientRect().height;
-    activeCategory = key;
-    if (!popDetailLayer) {
-      popDetailLayer = closeOnBack(() => { activeCategory = null; popDetailLayer = null; });
-    }
+    change();
     if (!panelEl || !fromHeight || prefersReducedMotion()) return;
     await tick();
     const toHeight = panelEl.getBoundingClientRect().height;
@@ -140,7 +147,7 @@
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     // A manager opened from here is a layer of its own and takes this Escape.
     if (spaceManager.active || tagManager.active || customFieldManager.active || archivedProjectsManager.active) return;
-    if (!isTopLayer(requestClose) && !isTopLayer(popDetailLayer)) return;
+    if (!isTopLayer(requestClose) && !isTopLayer(popDetailLayer) && !miniOnTop.some(onTop => onTop())) return;
     // No Escape-to-dismiss while the one-time recovery code is showing —
     // it must be acknowledged via the explicit button below, or someone
     // reflexively hitting Escape loses their only chance to see it.
@@ -239,6 +246,34 @@
     return subscribeDb(() => backup.loadBreakdown());
   });
   onMount(backup.loadStorage);
+
+  // Each small window over Settings is a Back layer of its own, so Back
+  // closes it rather than the page behind it. The recovery code is never
+  // closed by Back: it is shown once and goes only when confirmed.
+  function backLayer(isOpen: () => boolean, close: () => void, holdOnBack = false) {
+    let layer: { request: () => void; ending: boolean } | null = null;
+    const push = () => {
+      const l = { request: () => {}, ending: false };
+      l.request = closeOnBack(() => {
+        if (layer === l) layer = null;
+        if (l.ending) return;
+        if (holdOnBack) push(); else close();
+      });
+      layer = l;
+    };
+    watch(() => isOpen(), () => {
+      if (isOpen() && !layer) push();
+      else if (!isOpen() && layer) { const l = layer; layer = null; l.ending = true; l.request(); }
+    });
+    return () => !!layer && isTopLayer(layer.request);
+  }
+  const miniOnTop = [
+    backLayer(() => showConnectModal, () => { showConnectModal = false; }),
+    backLayer(() => showConflictsModal, () => { showConflictsModal = false; }),
+    backLayer(() => showMaintenanceModal, () => { showMaintenanceModal = false; }),
+    backLayer(() => !!backup.importPreview, () => backup.cancelImport()),
+    backLayer(() => !!lock.recoveryCode, () => {}, true),
+  ];
   // Re-check on every open, not just at app-start init — the user may have
   // just come back from the OS "Alarms & reminders" settings screen.
   onMount(() => { if (isAndroid) checkExactAlarmPermission(); });
@@ -256,6 +291,12 @@
   // page reload for nothing — and with App Lock on it re-triggers the
   // cold-start lock check, which reads as "Save opens the PIN screen".
   async function saveSettings() {
+    // A PIN typed on this page but not saved is saved by Done, or its problem
+    // shown; a new recovery code must be seen before Settings closes.
+    if (activeCategory === 'security' && lock.showPinForm && (lock.newPin || lock.confirmPin)) {
+      await lock.savePin();
+      if (lock.showPinForm || lock.recoveryCode) return;
+    }
     if (serverEdited) {
       const next = serverUrl.trim();
       // Emptied: back to this PC's built-in server, which the reload sets up.
@@ -281,6 +322,21 @@
     }
     requestClose();
   }
+  // The visible way back from a server typed in by hand: the reload sets up
+  // this PC's built-in one again, as emptying the address does.
+  async function stopOwnServer() {
+    if (!(await confirmAction('Stop using this server? This PC goes back to its own built-in sync.', { confirmLabel: 'Stop using it', danger: true }))) return;
+    try {
+      await setSyncCredentials('', '');
+    } catch {
+      showError('Could not remove the server. Please try again.');
+      return;
+    }
+    clearPairedHost();
+    setSyncUrl('');
+    requestClose();
+    location.reload();
+  }
   const clock = (hm: string) => fmtTime(new Date(`1970-01-01T${hm}`));
   // One line per tile on the Settings home: how that topic stands right now.
   let tileStatus = $derived({
@@ -288,7 +344,7 @@
     notifications: !prefs.notificationsEnabled ? 'Off' : $permissionState === 'denied' ? (isTauri ? 'Blocked by Windows' : 'Blocked') : prefs.quietHours.enabled ? `On · quiet ${clock(prefs.quietHours.start)}–${clock(prefs.quietHours.end)}` : 'On',
     sync: !syncUrl ? 'Not set up' : !syncEnabled ? 'Off' : sync.status === 'syncing' ? 'Syncing…' : sync.status === 'offline' ? 'Offline' : sync.status === 'error' ? 'Needs attention' : sync.conflictCount > 0 ? `${sync.conflictCount} conflict${sync.conflictCount === 1 ? '' : 's'} to resolve` : !sync.lastSynced ? 'Not synced yet' : 'Up to date',
     organize: `${$spacesStore.length} space${$spacesStore.length === 1 ? '' : 's'} · ${$projectsStore.length} project${$projectsStore.length === 1 ? '' : 's'}`,
-    data: !backup.autoBackupEnabled ? 'Automatic backup off' : backup.lastAutoBackupAt ? `Last backup ${fmtLastSynced(backup.lastAutoBackupAt)}` : 'Automatic backup on',
+    data: !backup.autoBackupEnabled ? 'Automatic backup off' : backup.lastAutoBackupAt ? `Last backup ${fmtLastSynced(backup.lastAutoBackupAt, $today)}` : 'Automatic backup on',
     security: lock.enabled ? 'On' : 'Off',
     privacy: 'What stays on this device',
     advanced: advanced.appVersion ? `Version ${advanced.appVersion}` : 'Updates and maintenance',
@@ -314,7 +370,7 @@
     sync.status === 'syncing' ? { text: 'Syncing…', tone: 'muted' } :
     sync.status === 'offline' ? { text: 'Offline. Your changes are kept here and sync by themselves when your computer is in reach.', tone: 'muted' } :
     sync.status === 'error' ? { text: sync.error || 'Sync error.', tone: 'warn' } :
-    sync.lastSynced ? { text: `Connected — last synced ${fmtLastSynced(sync.lastSynced)}`, tone: 'ok' } :
+    sync.lastSynced ? { text: `Connected — last synced ${fmtLastSynced(sync.lastSynced, $today)}`, tone: 'ok' } :
     { text: 'Connected — waiting for first sync…', tone: 'muted' });
   // A device paired while the dialog was open shows up in the Sync tab's list.
   watch(() => showConnectModal, () => { if (!showConnectModal) sync.deviceLastSeenLoaded = false; });
@@ -385,7 +441,7 @@
                 storageAvailable={backup.storageAvailable} storagePercent={backup.storagePercent} storageInfo={backup.storageInfo} breakdown={backup.breakdown}
                 autoBackupEnabled={backup.autoBackupEnabled} toggleAutoBackup={backup.toggleAutoBackup} lastAutoBackupAt={backup.lastAutoBackupAt}
                 bind:backupScope={backup.backupScope} {backupScopeOptions} doBackup={backup.doBackup} doExportCSV={backup.doExportCSV}
-                importStatus={backup.importStatus} handleImport={backup.handleImport} importBusy={backup.importBusy} autoBackups={backup.autoBackups} openAutoBackup={backup.openAutoBackup}
+                importStatus={backup.importStatus} backupStatus={backup.backupStatus} csvStatus={backup.csvStatus} handleImport={backup.handleImport} importBusy={backup.importBusy} autoBackups={backup.autoBackups} openAutoBackup={backup.openAutoBackup}
               />
 
             {:else if activeCategory === 'security'}
@@ -405,9 +461,10 @@
               <AdvancedSettings
                 {isTauri} isTauriDebug={advanced.isTauriDebug} bind:showMaintenanceModal
                 autoUpdateCheckEnabled={advanced.autoUpdateCheckEnabled} toggleAutoUpdateCheck={advanced.toggleAutoUpdateCheck} appVersion={advanced.appVersion}
-                globalShortcutEnabled={advanced.globalShortcutEnabled} toggleGlobalShortcut={advanced.toggleGlobalShortcut} quickShortcutEnabled={advanced.quickShortcutEnabled} toggleQuickShortcut={advanced.toggleQuickShortcut}
+                globalShortcutEnabled={advanced.globalShortcutEnabled} toggleGlobalShortcut={advanced.toggleGlobalShortcut} quickShortcutEnabled={advanced.quickShortcutEnabled} toggleQuickShortcut={advanced.toggleQuickShortcut} startWithWindows={advanced.startWithWindows} toggleStartWithWindows={advanced.toggleStartWithWindows}
                 updateChecking={advanced.updateChecking} updateStatus={advanced.updateStatus} onCheckForUpdate={advanced.onCheckForUpdate}
                 {syncEnabled} bind:syncUrl={serverUrl} bind:credentialUser bind:credentialPass
+                ownServerInUse={!!savedUrl} onstopServer={stopOwnServer}
                 syncError={sync.error} lastErrorAt={sync.lastErrorAt} resetBusy={advanced.resetBusy} resetPcTestData={advanced.resetPcTestData}
               />
             {/if}

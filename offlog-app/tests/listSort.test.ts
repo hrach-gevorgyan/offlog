@@ -68,7 +68,7 @@ describe('nextSort and sortIconFor', () => {
 
   it('numbers the arrow only when there is more than one key', () => {
     expect(sortIconFor('title', DEFAULT_SORT)).toBe('↕');
-    expect(sortIconFor('priority', DEFAULT_SORT)).toBe('↑');
+    expect(sortIconFor('priority', DEFAULT_SORT)).toBe('↓');
     expect(sortIconFor('due', [{ col: 'priority', asc: true }, { col: 'due', asc: false }])).toBe('↓2');
   });
 });
@@ -87,5 +87,13 @@ describe('list columns', () => {
     expect(sortKeyFor('status')).toBe('column');
     expect(sortKeyFor('tags')).toBeNull();
     expect(sortKeyFor('due')).toBe('due');
+  });
+});
+
+describe('Priority\'s arrow', () => {
+  it('reads High first as descending, and Low first as ascending', () => {
+    expect(sortIconFor('priority', [{ col: 'priority', asc: true }])).toBe('↓');
+    expect(sortIconFor('priority', [{ col: 'priority', asc: false }])).toBe('↑');
+    expect(sortIconFor('title', [{ col: 'title', asc: true }])).toBe('↑');
   });
 });

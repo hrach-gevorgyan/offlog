@@ -43,7 +43,8 @@
   async function doAddProject() {
     if (cancellingAddProject || busy) return;
     const name = newProjectName.trim();
-    if (!name) { closeAddProject(); return; }
+    // A copy being set up waits for its name instead of being thrown away.
+    if (!name) { if (!templateMode) closeAddProject(); return; }
     if (templateMode && !templateProjectId) return; // Create button is disabled for this case too; belt and suspenders
     // A double Enter or click made two projects.
     busy = true;
@@ -110,7 +111,7 @@
     </label>
     <div class="template-actions">
       <button type="button" onmousedown={(e) => e.preventDefault()} onclick={closeAddProject}>Cancel</button>
-      <button type="button" class="template-create-btn" disabled={!templateProjectId} onmousedown={(e) => e.preventDefault()} onclick={doAddProject}>Create</button>
+      <button type="button" class="template-create-btn" disabled={!templateProjectId || !newProjectName.trim()} onmousedown={(e) => e.preventDefault()} onclick={doAddProject}>Create</button>
     </div>
   {/if}
 </div>

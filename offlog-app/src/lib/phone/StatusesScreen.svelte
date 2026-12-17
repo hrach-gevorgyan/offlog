@@ -123,17 +123,20 @@
   }
 
   let newName = $state('');
+  // A second Enter or tap while the first is saving must not add it twice.
+  let adding = $state(false);
   async function add() {
     const name = newName.trim();
-    if (!project || !name) return;
+    if (!project || !name || adding) return;
     const pid = project._id;
     let added: ProjectDoc;
+    adding = true;
     try {
       added = await addColumn(pid, name);
     } catch {
       showError('Could not add a status. Please try again.');
       return;
-    }
+    } finally { adding = false; }
     adopt(added);
     newName = '';
   }
@@ -160,7 +163,7 @@
     {/each}
     <div class="p-row st">
       <input class="name" bind:value={newName} placeholder="Add a status" aria-label="New status name" enterkeyhint="done" onkeydown={e => e.key === 'Enter' && add()} />
-      <button class="p-tbtn" disabled={!newName.trim()} onclick={add}>Add</button>
+      <button class="p-tbtn" disabled={!newName.trim() || adding} onclick={add}>Add</button>
     </div>
   </div>
 

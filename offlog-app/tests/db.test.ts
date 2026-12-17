@@ -6,7 +6,7 @@ import db, {
   createProject, createProjectFromTemplate, getProjects, deleteProject, removeColumn, addColumn, archiveProject, unarchiveProject, getRecentLogs, getLogsForTask,
   archiveTask, unarchiveTask,
   createTask, getTasksForProject, updateTask, deleteTask, getTaskById, getAllTags,
-  getRecentlyDeleted, getAllDeletedTasks, undoDelete, deleteForever, emptyTrash, subscribeUndo,
+  getAllDeletedTasks, undoDelete, deleteForever, emptyTrash, subscribeUndo,
   getAllTasksDue, getDashboardData, getStorageBreakdown,
   checkIntegrity, repairDatabase, runMaintenanceSteps,
   getConflicts, resolveConflict,
@@ -439,20 +439,7 @@ describe('createProjectFromTemplate', () => {
 });
 
 describe('undo / Deleted (trash)', () => {
-  it('getRecentlyDeleted returns the most recent deletions first, capped at the given limit', async () => {
-    await seedSpace();
-    const project = await createProject('space:unsorted', 'Test Project');
-    const colId = project.columns[0].id;
-    const tasks = [];
-    for (let i = 0; i < 15; i++) {
-      tasks.push(await createTask(project._id, 'space:unsorted', colId, `Task ${i}`));
-    }
-    for (const t of tasks) await deleteTask(t._id!);
-    const recent = await getRecentlyDeleted(10);
-    expect(recent).toHaveLength(10);
-  });
-
-  it('getAllDeletedTasks returns every deleted task, unlike the capped undo list', async () => {
+  it('getAllDeletedTasks returns every deleted task', async () => {
     await seedSpace();
     const project = await createProject('space:unsorted', 'Test Project');
     const colId = project.columns[0].id;
@@ -1577,7 +1564,7 @@ describe('runMaintenanceSteps', () => {
     const steps: Record<string, { status: string; note: string }> = {};
     await runMaintenanceSteps((s) => { if (s.status !== 'running') steps[s.key] = { status: s.status, note: s.note }; });
 
-    expect(steps.check.note).toMatch(/1 issue/);
+    expect(steps.check.note).toMatch(/1 problem/);
     expect(steps.repair.status).toBe('done');
     expect(steps.repair.note).toMatch(/Fixed 1/);
     const fixedDoc = await db.get<any>('task:orphan');
@@ -3319,21 +3306,75 @@ describe('getDeviceLastSeen() merges a device that upgraded from legacy source-s
   });
 });
 
-describe('computeGroupDropPosition (pinned cards sort first)', () => {
+describe('groupDropSlot (pinned cards sort first)', () => {
+  const computeGroupDropPosition = async (...a: Parameters<typeof import('../src/lib/db').groupDropSlot>) => {
+    const { groupDropSlot, computeDropPosition } = await import('../src/lib/db');
+    const s = groupDropSlot(...a);
+    return computeDropPosition(s.group, s.index);
+  };
   it('places a dropped unpinned card among unpinned neighbours only', async () => {
-    const { computeGroupDropPosition } = await import('../src/lib/db');
     const P = { _id: 'p', position: 5000, pinned: true };
     const U1 = { _id: 'u1', position: 1024 };
     const U2 = { _id: 'u2', position: 2048 };
     // Shown as P, U1, U2; dropping U2 just before U1 (index 1).
-    const pos = computeGroupDropPosition([P, U1, U2], 1, U2);
+    const pos = await computeGroupDropPosition([P, U1, U2], 1, U2);
     expect(pos).toBeLessThan(1024);
   });
   it('appends after the group when dropped past its last card', async () => {
-    const { computeGroupDropPosition } = await import('../src/lib/db');
     const P = { _id: 'p', position: 5000, pinned: true };
     const U1 = { _id: 'u1', position: 1024 };
-    expect(computeGroupDropPosition([P, U1], 2, { _id: 'x', position: 10 })).toBeGreaterThan(1024);
+    expect(await computeGroupDropPosition([P, U1], 2, { _id: 'x', position: 10 })).toBeGreaterThan(1024);
+  });
+});
+
+describe('cards sharing a position', () => {
+  beforeEach(seedSpace);
+  const place = async (positions: number[]) => {
+    const { positionFor, getTaskById } = await import('../src/lib/db');
+    const project = await createProject('space:unsorted', 'Ties');
+    const col = project.columns[0].id;
+    const cards = [];
+    for (const [i, position] of positions.entries()) {
+      const t = await createTask(project._id, 'space:unsorted', col, 'C' + i);
+      await updateTask(t._id!, { position });
+      cards.push((await getTaskById(t._id!))!);
+    }
+    return { positionFor, getTaskById, cards };
+  };
+
+  it('a drop between two tied cards renumbers them and lands between', async () => {
+    const { positionFor, getTaskById, cards } = await place([1024, 2048, 2048, 3072]);
+    const p = await positionFor({ group: cards, index: 2 });
+    const after = await Promise.all(cards.map(c => getTaskById(c._id!)));
+    expect(after.map(c => c!.position)).toEqual([1024, 2048, 3072, 4096]);
+    // Cards already in their even place are not written again.
+    expect(after.slice(0, 2).map(c => c!._rev)).toEqual(cards.slice(0, 2).map(c => c._rev));
+    expect(p).toBeGreaterThan(2048);
+    expect(p).toBeLessThan(3072);
+  });
+
+  it('without a tie nothing else is written', async () => {
+    const { positionFor, getTaskById, cards } = await place([1024, 2048]);
+    const revs = cards.map(c => c._rev);
+    expect(await positionFor({ group: cards, index: 1 })).toBe(1536);
+    expect((await Promise.all(cards.map(c => getTaskById(c._id!)))).map(c => c!._rev)).toEqual(revs);
+  });
+
+  it('a gap halved until it holds nothing counts as a tie', async () => {
+    const { slotIsTied } = await import('../src/lib/db');
+    const a = 1024, b = 1024 + 1024 * Number.EPSILON;
+    expect(slotIsTied([{ position: a }, { position: b }], 1)).toBe(true);
+    expect(slotIsTied([{ position: 1024 }, { position: 2048 }], 1)).toBe(false);
+    expect(slotIsTied([{ position: 0 }], 0)).toBe(true);
+  });
+
+  it('a drop while filtered lands just before the shown card, past hidden ones', async () => {
+    const { groupDropSlot, computeDropPosition } = await import('../src/lib/db');
+    const A = { _id: 'a', position: 1024 }, H = { _id: 'h', position: 2048 }, B = { _id: 'b', position: 3072 }, D = { _id: 'd', position: 4096 };
+    const s = groupDropSlot([A, B, D], 1, D, [A, H, B, D]);
+    const p = computeDropPosition(s.group, s.index);
+    expect(p).toBeGreaterThan(2048);
+    expect(p).toBeLessThan(3072);
   });
 });
 

@@ -17,6 +17,7 @@
   import { resolveTagColor, soften } from '../tagColors';
   import { PRIORITY_COLOR, PRIORITY_LABEL } from '../constants';
   import { back, push, showToast, sealUndo } from './nav';
+  import { shortTitle } from '../undoToast';
   import { duePill, shortDate, reminderWhen } from './format';
   import { today } from '../today';
   import { I } from './icons';
@@ -158,10 +159,13 @@
     if (await save(changes, err, true)) showToast(text, () => restore(tid, before));
   }
 
+  // After a write that landed, a failed list refresh is no failure of the
+  // write: the lists catch up on the next change.
+  const refresh = () => reloadTasks().catch(() => {});
   async function restore(tid: string, before: Partial<TaskDoc>) {
     try {
       await updateTask(tid, before);
-      await reloadTasks();
+      await refresh();
       load();
     } catch {
       showError('Could not undo. Please try again.');
@@ -175,7 +179,7 @@
     const target = done ? project.columns[0]?.id : lastCol;
     if (!target) return;
     hapticToggle();
-    saveUndoable({ column_id: target }, done ? `Not done: ${task.title}` : `Done: ${task.title}`, 'Could not update this task. Please try again.');
+    saveUndoable({ column_id: target }, done ? `Moved "${shortTitle(task.title)}" to ${project.columns[0]?.name ?? ''}` : `Finished "${shortTitle(task.title)}"`, 'Could not update this task. Please try again.');
   }
 
   function setStatus(colId: string) {
@@ -189,9 +193,10 @@
   function setDue(v: string) {
     if (!task || (task.due_date ?? '') === v) return;
     const changes: Partial<TaskDoc> = { due_date: v || null };
-    if (!v && task.recurrence) changes.recurrence = null;
     if (v && task.remindOnDue) changes.reminder_at = new Date(dueDateToReminderInput(v)).toISOString();
-    save(changes, 'Could not save the due date. Please try again.');
+    const err = 'Could not save the due date. Please try again.';
+    if (!v && task.recurrence) saveUndoable({ ...changes, recurrence: null }, 'Date removed. It no longer repeats.', err);
+    else save(changes, err);
   }
 
   function togglePin() {
@@ -264,7 +269,7 @@
     const tid = task._id;
     try {
       const next = await skipRecurrence(tid);
-      await reloadTasks();
+      await refresh();
       load();
       showToast(next?.due_date ? `Next: ${shortDate(next.due_date)}` : 'Skipped', () => restore(tid, before));
     } catch {
@@ -276,7 +281,7 @@
     if (!task) return;
     try {
       const copy = await duplicateTask(task._id);
-      await reloadTasks();
+      await refresh();
       push({ k: 'task', id: copy._id });
     } catch {
       showError('Could not duplicate this task. Please try again.');
@@ -288,10 +293,10 @@
     const tid = task._id;
     try {
       await archiveTask(tid);
-      await reloadTasks();
+      await refresh();
       back();
       showToast('Archived', async () => {
-        try { await unarchiveTask(tid); await reloadTasks(); }
+        try { await unarchiveTask(tid); await refresh(); }
         catch { showError('Could not undo. Please try again.'); }
       });
     } catch {
@@ -304,7 +309,7 @@
     if (!task) return;
     try {
       await unarchiveTask(task._id);
-      await reloadTasks();
+      await refresh();
       showToast('Restored from archive');
     } catch {
       showError('Could not restore this task. Please try again.');
@@ -317,7 +322,7 @@
     const tid = task._id;
     try {
       await deleteTask(tid);
-      await reloadTasks();
+      await refresh();
       back();
     } catch {
       showError('Could not delete this task. Please try again.');
@@ -603,7 +608,7 @@
           <Pick options={[3, 2, 1].map(p => ({ value: String(p), label: PRIORITY_LABEL[p], dot: soften(PRIORITY_COLOR[p]) }))} current={String(task.priority)}
             onpick={(v) => { save({ priority: Number(v) as 1 | 2 | 3 }, 'Could not save the priority. Please try again.'); close(); }} />
         {:else if sheet === 'tags'}
-          <TagsSheet {task} {colors} {save} oncolors={loadColors} />
+          <TagsSheet {task} {colors} {save} {saveUndoable} oncolors={loadColors} />
         {:else if sheet === 'reminder'}
           <ReminderSheet {task} {save} ondone={close} />
         {:else if sheet === 'repeat'}

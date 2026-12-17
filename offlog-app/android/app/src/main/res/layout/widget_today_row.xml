@@ -12,14 +12,20 @@
         android:layout_height="8dp"
         android:layout_marginEnd="11dp"
         android:src="@drawable/widget_dot" />
+    <!-- The row is a fixed ROW high; large system text shrinks to fit it
+         instead of being cut. -->
     <TextView
         android:id="@+id/today_title"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_weight="1"
+        android:gravity="center_vertical"
         android:textColor="@color/colorWidgetText"
         android:fontFamily="sans-serif-medium"
-        android:textSize="15sp"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="10sp"
+        android:autoSizeMaxTextSize="15sp"
+        android:autoSizeStepGranularity="1sp"
         android:ellipsize="end"
         android:maxLines="1" />
     <TextView

@@ -77,6 +77,21 @@ describe('CustomFieldManager add', () => {
     await waitFor(() => expect(input.value).toBe(''));
   });
 
+  it('Enter twice while saving adds the field once', async () => {
+    let finish!: (v: unknown) => void;
+    addCustomFieldDef.mockImplementationOnce(() => new Promise(r => { finish = r; }));
+    const { container } = await open([]);
+
+    const input = addNameInput(container);
+    await fireEvent.input(input, { target: { value: 'Owner' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    finish(FIELDS);
+
+    await waitFor(() => expect(input.value).toBe(''));
+    expect(addCustomFieldDef).toHaveBeenCalledTimes(1);
+  });
+
   it('writes nothing for a blank name', async () => {
     const { container } = await open([]);
 

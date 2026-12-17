@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, afterEach, afterAll } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/svelte';
+// Clears the minute and hour timers the app's start-up leaves running.
+import './bootTimers';
 
 // Every way out of the window saves what an open editor holds: Windows can end
 // the app any time after its window is left, and the page is told nothing.

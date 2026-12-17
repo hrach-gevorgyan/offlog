@@ -188,3 +188,27 @@ describe('CustomSelect for a screen reader', () => {
     expect(active()).toBe('One');
   });
 });
+
+describe('CustomSelect outside click', () => {
+  it('leaves the cursor in the text box that was clicked', async () => {
+    const box = document.createElement('input');
+    document.body.appendChild(box);
+    try {
+      const { container } = render(CustomSelect, { options: OPTIONS, value: 'p1' });
+      await openWithMouse(container);
+      box.focus();
+      await fireEvent.click(box);
+      await waitFor(() => { if (isOpen(container)) throw new Error('outside click left the panel open'); });
+      expect(document.activeElement).toBe(box);
+    } finally {
+      box.remove();
+    }
+  });
+
+  it('gives focus back to the trigger when the click lands on nothing focusable', async () => {
+    const { container } = render(CustomSelect, { options: OPTIONS, value: 'p1' });
+    await openWithMouse(container);
+    await fireEvent.click(document.body);
+    expect(document.activeElement).toBe(trigger(container));
+  });
+});

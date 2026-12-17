@@ -160,6 +160,19 @@ describe('attachSyncHandlers settle-once guard', () => {
     expect(syncState.status).toBe('idle');
   });
 
+  it('going active alone clears the stashed error, before that direction pauses again', () => {
+    const handler = fakeHandlerWithSubReplications();
+    const onSettle = vi.fn();
+    attachSyncHandlers(handler, onSettle);
+
+    handler.push.fire('paused', new Error('unreachable'));
+    handler.push.fire('active');
+    handler.fire('paused', undefined);
+
+    expect(onSettle).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(syncState.status).toBe('idle');
+  });
+
   it('still marks a genuinely successful sync as synced (no regression)', () => {
     const handler = fakeHandlerWithSubReplications();
     const onSettle = vi.fn();

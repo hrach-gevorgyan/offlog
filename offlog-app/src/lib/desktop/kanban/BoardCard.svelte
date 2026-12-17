@@ -7,6 +7,7 @@
   import { today } from '../../today';
   import { PRIORITY_COLOR, PRIORITY_LABEL } from '../../constants';
   import type { BoardDrag } from './boardDrag.svelte';
+  import { formatExtrasSummary } from '../../shared/taskHelpers';
 
   interface Props {
     task: TaskDoc;
@@ -29,6 +30,10 @@
   // on what counts as soon.
   // A finished task (last status -- done is positional) has no deadline
   // left, so it gets no urgency colour however long ago its date was.
+  // The task window's own words: "Repeats weekdays", "Repeats every 2 weeks".
+  const repeatTitle = (t: TaskDoc) =>
+    formatExtrasSummary('', t.recurrence ?? null, t.recurrenceInterval ?? 1, !!t.recurrenceWeekdaysOnly, [], [], [], 0, [], '')[0];
+
   function dueDateClass(task: TaskDoc, today: string): 'overdue' | 'soon' | '' {
     if (!task.due_date || task.column_id === doneId) return '';
     const days = daysDiff(task.due_date, today);
@@ -59,7 +64,7 @@
   </div>
   {#if task.tags.length}
     <div class="card-tags">
-      {#each task.tags as tag}<span class="card-tag"><span class="card-tag-dot" style="background:{tagColor(tag)}"></span>{tag}</span>{/each}
+      {#each task.tags as tag}<span class="card-tag" title={tag}><span class="card-tag-dot" style="background:{tagColor(tag)}"></span><span class="card-tag-name">{tag}</span></span>{/each}
     </div>
   {/if}
   <!-- Fixed order, every card: pin · date · priority on the left,
@@ -88,7 +93,7 @@
           </span>
         {/if}
         {#if task.recurrence}
-          <span class="meta-badge recur-badge" title="Repeats {task.recurrence}">
+          <span class="meta-badge recur-badge" title={repeatTitle(task)}>
             <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html ICON.repeat}</svg>
           </span>
         {/if}
@@ -146,6 +151,9 @@
   .card-tag {
     display: inline-flex; align-items: center; gap: 5px;
     font-size: var(--fs-xs); font-weight: 500; color: var(--muted); white-space: nowrap;
+    max-width: 100%; min-width: 0;
   }
+  /* A tag longer than the card ends in "…" instead of running out of it. */
+  .card-tag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .card-tag-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 </style>

@@ -10,10 +10,12 @@ const setWeekStartsMonday = vi.fn();
 const setTimeFormat24h = vi.fn();
 const isNativePlatform = vi.fn(() => false);
 const getSyncUrl = vi.fn(() => '');
+const isTauri = vi.fn(() => false);
 vi.mock('../src/config', () => ({
   getDeviceName: () => 'PC',
   setDeviceName: (...a: unknown[]) => setDeviceName(...a),
   isNativePlatform: () => isNativePlatform(),
+  isTauri: () => isTauri(),
   getSyncUrl: () => getSyncUrl(),
   getWeekStartsMonday: () => false,
   setWeekStartsMonday: (...a: unknown[]) => setWeekStartsMonday(...a),
@@ -36,6 +38,7 @@ vi.mock('../src/lib/notifications', () => ({
 }));
 
 import NamePrompt from '../src/lib/desktop/NamePrompt.svelte';
+import { permissionState } from '../src/lib/notifications';
 import { expectNoAxeViolations } from './axe';
 
 const title = (c: HTMLElement) => c.querySelector('.prompt-title')!.textContent;
@@ -71,6 +74,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   isNativePlatform.mockReturnValue(false);
   getSyncUrl.mockReturnValue('');
+  isTauri.mockReturnValue(false);
+  (permissionState as unknown as { set(v: string): void }).set('default');
 });
 afterEach(cleanup);
 
@@ -112,6 +117,18 @@ describe('NamePrompt step 1', () => {
     await fireEvent.keyDown(window, { key: 'Enter' });
 
     expect(setDeviceName).toHaveBeenCalledWith('Laptop');
+  });
+
+  // Enter on a focused Skip must skip, not run Next.
+  it('Enter on Skip skips', async () => {
+    const { container, close } = renderPrompt();
+    await fireEvent.input(input(container), { target: { value: 'Laptop' } });
+    await fireEvent.keyDown(btn(container, 'Skip'), { key: 'Enter' });
+
+    expect(setDeviceName).not.toHaveBeenCalled();
+    expect(title(container)).toContain('call this device');
+    await fireEvent.click(btn(container, 'Skip'));
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
   });
 
   it('Escape leaves the flow, same as Skip', async () => {
@@ -183,6 +200,17 @@ describe('NamePrompt sync step', () => {
 });
 
 describe('NamePrompt preferences step', () => {
+  it('on Windows with notifications blocked, offers Check again with the Settings wording', async () => {
+    isTauri.mockReturnValue(true);
+    (permissionState as unknown as { set(v: string): void }).set('denied');
+    const { container } = renderPrompt();
+    await toPrefs(container);
+    expect(container.textContent).toContain('Allow Offlog in Windows Settings → Notifications.');
+    expect(container.textContent).not.toContain('tap');
+    await fireEvent.click(btn(container, 'Check again'));
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+  });
+
   it('persists each preference with the value its button stands for', async () => {
     const { container } = renderPrompt();
     await toPrefs(container);

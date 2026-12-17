@@ -180,12 +180,13 @@
      (script) is a single mutually-exclusive value, so exactly one of
      these ever applies -- no cascade ambiguity about which status should
      win when several are true at once (e.g. syncing while a conflict
-     also exists). */
-  .icon-btn-sync.sync-synced { color: color-mix(in srgb, var(--success) 55%, var(--muted)); }
-  .icon-btn-sync.sync-syncing { color: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
-  .icon-btn-sync.sync-error { color: color-mix(in srgb, var(--danger) 55%, var(--muted)); }
-  .icon-btn-sync.sync-conflict { color: color-mix(in srgb, var(--due-soon-ink) 55%, var(--muted)); }
-  .icon-btn-sync.sync-offline { color: var(--faint); }
+     also exists). Prefixed with .bottom to outrank the title bar's plain
+     icon color above. */
+  .bottom .icon-btn-sync.sync-synced { color: color-mix(in srgb, var(--success) 55%, var(--muted)); }
+  .bottom .icon-btn-sync.sync-syncing { color: color-mix(in srgb, var(--accent) 55%, var(--muted)); }
+  .bottom .icon-btn-sync.sync-error { color: color-mix(in srgb, var(--danger) 55%, var(--muted)); }
+  .bottom .icon-btn-sync.sync-conflict { color: color-mix(in srgb, var(--due-soon-ink) 55%, var(--muted)); }
+  .bottom .icon-btn-sync.sync-offline { color: var(--faint); }
   .conflict-badge {
     /* Absolutely positioned as a corner overlay on the icon: the footer
        is icon-only, so there's no inline label row for this to sit next

@@ -3,7 +3,9 @@
   import { popIn, popOut } from '../../motion';
   import { ICON } from '../../shared/iconPaths';
   import type { Column, TaskDoc } from '../../types';
+  import type { Slot } from '../../db';
   import PinStar from '../PinStar.svelte';
+  import { holdMenu } from '../openPanels';
   import { togglePin, archiveCard, duplicateCard, moveCard, stepCard, deleteCard } from './cardActions';
 
   // A card's "⋯" quick-actions menu. Sits beside the card, not inside it
@@ -15,8 +17,8 @@
     open: boolean;
     /** The cards a status shows, so "Move to" appends after them. */
     tasksIn: (colId: string) => TaskDoc[];
-    /** The position one place up or down, or null at that end. */
-    stepPos: (task: TaskDoc, dir: -1 | 1) => number | null;
+    /** The place one up or down, or null at that end. */
+    stepPos: (task: TaskDoc, dir: -1 | 1) => Slot<TaskDoc> | null;
     triggerEl?: HTMLButtonElement | null;
     panelEl?: HTMLDivElement | null;
     ontoggle: () => void;
@@ -26,13 +28,22 @@
   let { task, columns, open, tasksIn, stepPos, triggerEl = $bindable(), panelEl = $bindable(), ontoggle, onclose, onkey }: Props = $props();
 
   let wrap = $state<HTMLElement>();
+  // Opens upward when it would run off the bottom or under the floating +
+  // button there, and there is room above.
+  const FAB_ROOM = 84;
+  let upward = $state(false);
+  function place(menu: HTMLElement) {
+    const h = menu.getBoundingClientRect().height, t = wrap?.getBoundingClientRect();
+    const chromeTop = parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top')) || 0;
+    upward = !!t && t.bottom + 2 + h > window.innerHeight - FAB_ROOM && t.top - h - 2 >= chromeTop + 8;
+  }
   let up = $derived(open ? stepPos(task, -1) : null), down = $derived(open ? stepPos(task, 1) : null);
   // Choosing removes the menu that had the focus; it goes back to the ⋯, and
   // again after a move, which takes the card out of the page and back.
   const refocus = () => wrap?.querySelector<HTMLElement>('.card-menu-trigger')?.focus();
   function choose(act: () => unknown) { refocus(); onclose(); return act(); }
-  async function step(position: number) {
-    if (await choose(() => stepCard(task, position))) refocus();
+  async function step(slot: Slot<TaskDoc>) {
+    if (await choose(() => stepCard(task, slot))) refocus();
   }
 </script>
 
@@ -49,7 +60,7 @@
   </button>
   {#if open}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="card-menu glass pop" bind:this={panelEl} onclick={(e) => e.stopPropagation()} onkeydown={(e) => { onkey(e); e.stopPropagation(); }} in:fly={popIn} out:fly={popOut}>
+    <div class="card-menu glass pop" class:upward bind:this={panelEl} {@attach place} {@attach holdMenu} onclick={(e) => e.stopPropagation()} onkeydown={(e) => { onkey(e); e.stopPropagation(); }} in:fly={popIn} out:fly={popOut}>
       <button type="button" class="card-menu-item" onclick={() => choose(() => togglePin(task))}>
         <PinStar size={12} filled={task.pinned} stroked />
         {task.pinned ? 'Unpin' : 'Pin to top'}
@@ -63,13 +74,13 @@
         Duplicate
       </button>
       {#if up !== null}
-        <button type="button" class="card-menu-item" onclick={() => step(up ?? 0)}>
+        <button type="button" class="card-menu-item" onclick={() => up && step(up)}>
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
           Move up
         </button>
       {/if}
       {#if down !== null}
-        <button type="button" class="card-menu-item" onclick={() => step(down ?? 0)}>
+        <button type="button" class="card-menu-item" onclick={() => down && step(down)}>
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
           Move down
         </button>
@@ -108,11 +119,13 @@
     width: 190px; border-radius: var(--r-l);
     padding: .35rem; display: flex; flex-direction: column; z-index: 10;
   }
+  .card-menu.upward { top: auto; bottom: calc(100% + 2px); }
   .card-menu-item {
     display: flex; align-items: center; gap: 9px;
     background: none; border: none; border-radius: var(--r-m);
     padding: .42rem .6rem; font-size: var(--fs-m); font-weight: 500;
     color: var(--text); cursor: pointer; text-align: left;
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .card-menu-item:hover { background: var(--hover); }
   .card-menu-item svg { flex-shrink: 0; color: var(--muted); }

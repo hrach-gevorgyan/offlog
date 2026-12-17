@@ -47,11 +47,17 @@
     }
   }
 
+  const monthsApart = (from: string, to: string) => (+to.slice(0, 4) - +from.slice(0, 4)) * 12 + +to.slice(5, 7) - +from.slice(5, 7);
   // Re-read so a screen left open past midnight regroups.
   let today = $state.raw(localDateStr(new Date()));
   function refreshToday() {
     const t = localDateStr(new Date());
-    if (t !== today) { if (selected === today) selected = t; today = t; }
+    if (t === today) return;
+    // Only today in this month follows the clock; any other month on show
+    // stays, its offset moved back by the months that passed.
+    if (selected !== today || offset !== 0) offset -= monthsApart(today, t);
+    if (selected === today) selected = t;
+    today = t;
   }
 
   let mondayFirst = $state.raw(getWeekStartsMonday());
@@ -83,7 +89,8 @@
   // Month and day survive opening a task and coming back.
   // Today picked on an earlier day comes back as today.
   const m = memo({ offset: 0, selected: untrack(() => today), day: untrack(() => today) });
-  let offset = $state.raw(m.offset);
+  const following = m.selected === m.day && m.offset === 0;
+  let offset = $state.raw(following ? 0 : m.offset - monthsApart(m.day, untrack(() => today)));
   let selected = $state.raw(m.selected === m.day ? untrack(() => today) : m.selected);
   watch(() => offset, () => { m.offset = offset; });
   watch(() => [selected, today], () => { m.selected = selected; m.day = today; });

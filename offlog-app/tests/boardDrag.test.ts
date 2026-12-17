@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/lib/haptics', () => ({ hapticDragStart: vi.fn(), hapticDragDrop: vi.fn() }));
-vi.mock('../src/lib/db', () => ({ updateTask: vi.fn(), computeGroupDropPosition: vi.fn(), reorderColumns: vi.fn() }));
+vi.mock('../src/lib/db', () => ({ updateTask: vi.fn(), groupDropSlot: vi.fn(), positionFor: vi.fn(), reorderColumns: vi.fn(), getTaskById: vi.fn() }));
 vi.mock('../src/lib/store', () => ({ reloadTasks: vi.fn(), showError: vi.fn() }));
 import { BoardDrag, indexAt } from '../src/lib/desktop/kanban/boardDrag.svelte';
 import type { TaskDoc } from '../src/lib/types';

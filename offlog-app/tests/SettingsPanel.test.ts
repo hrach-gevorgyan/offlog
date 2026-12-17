@@ -2,6 +2,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { writable } from 'svelte/store';
+import { tick } from 'svelte';
+import { localDateStr, fmtDay } from '../src/lib/utils';
 
 // SettingsPanel pulls in config, db, discovery, notifications and the
 // update checker just to mount. All mocked so this stays a component test
@@ -122,7 +124,15 @@ vi.mock('../src/lib/theme', () => ({
   prefersReducedMotion: () => false,
 }));
 
+// A day that can be moved on, for Settings left open overnight.
+vi.mock('../src/lib/today', async (orig) => {
+  const { writable, get } = await import('svelte/store');
+  const real = await orig<typeof import('../src/lib/today')>();
+  return { ...real, today: writable(get(real.today)) };
+});
+
 import dbDefault, { importJSON, syncState } from '../src/lib/db';
+import { today } from '../src/lib/today';
 import { spaces as spacesStore, projects as projectsStore } from '../src/lib/store';
 import { closeOnBack } from '../src/lib/modalStack';
 import SettingsPanel from '../src/lib/desktop/SettingsPanel.svelte';
@@ -407,10 +417,10 @@ describe('SettingsPanel restore failure', () => {
     Object.defineProperty(picked!, 'files', { value: [file], configurable: true });
     await (picked!.onchange as () => Promise<void>)();
 
-    await fireEvent.click(await findByText(/^Import 1 item$/));
+    await fireEvent.click(await findByText(/^Restore 1 item$/));
     await new Promise(r => setTimeout(r, 0));
 
-    expect(showError).toHaveBeenCalledWith('Could not import. Please try again.');
+    expect(showError).toHaveBeenCalledWith('Could not restore. Please try again.');
   });
 
   it('a daily copy opens in the restore preview', async () => {
@@ -425,7 +435,9 @@ describe('SettingsPanel restore failure', () => {
       await fireEvent.click(nav);
       await fireEvent.click(await findByRole('button', { name: /^Restore the copy from / }));
       expect(autoCopies.read).toHaveBeenCalledWith('offlog-autobackup-2026-10-13T09-00-00-000Z.json');
-      expect(await findByText(/^Import 1 item$/)).toBeTruthy();
+      expect(await findByText(/^Restore 1 item$/)).toBeTruthy();
+      // History is never part of a restore, and the preview says so.
+      expect(container.ownerDocument.body.textContent).toContain('History is not restored.');
     } finally { autoCopies.list = []; }
   });
 
@@ -451,7 +463,7 @@ describe('SettingsPanel restore failure', () => {
       vi.mocked(analyzeImport).mockReturnValue({ toCreate: 4, toSkip: 0, byType: { space: 0, project: 0, task: 4 } } as never);
       Object.defineProperty(picked!, 'files', { value: [new File(['[{"_id":"task:1","type":"task"}]'], 'ok.json')], configurable: true });
       await (picked!.onchange as () => Promise<void>)();
-      await fireEvent.click(await findByText(/^Import 4 items$/));
+      await fireEvent.click(await findByText(/^Restore 4 items$/));
       await findByText('Restored 3 items, 1 skipped');
       await vi.advanceTimersByTimeAsync(10000);
       expect(getByText('Restored 3 items, 1 skipped')).toBeTruthy();
@@ -547,6 +559,24 @@ describe('SettingsPanel sync tab load failures', () => {
     } finally { Element.prototype.animate = animate; (syncState as { conflictCount: number }).conflictCount = 0; getConflicts.mockResolvedValue([]); }
   });
 
+  // The name ran into its kind, and every choice was read as just "Keep this".
+  it('names each version to keep, and keeps a space before the kind', async () => {
+    const { syncState } = await import('../src/lib/db');
+    const doc = (source: string) => ({ _id: 'task:a', _rev: '2-a', title: 'Fix roof', source, updated_at: '' });
+    getConflicts.mockResolvedValueOnce([{ docId: 'task:a', label: 'Fix roof', type: 'task', differing: [], versions: [
+      { rev: '', isCurrent: true, isNewest: true, doc: doc('PC') }, { rev: '2-b', isCurrent: false, isNewest: false, doc: doc('Phone') },
+    ] }]);
+    (syncState as { conflictCount: number }).conflictCount = 1;
+    try {
+      const r = render(SettingsPanel, { initialCategory: 'sync' });
+      await fireEvent.click(await r.findByText('Resolve conflicts'));
+      await r.findByRole('button', { name: 'Keep this: the version from Phone, of Fix roof' });
+      r.getByRole('button', { name: 'Keep this: the version from PC, shown now, of Fix roof' });
+      const title = r.container.ownerDocument.querySelector('.conflict-item-title')!.textContent!;
+      expect(title).toMatch(/^Fix roof \(/);
+    } finally { (syncState as { conflictCount: number }).conflictCount = 0; getConflicts.mockResolvedValue([]); }
+  });
+
   it('surfaces a specific error instead of an unhandled rejection when conflicts fail to load', async () => {
     getConflicts.mockRejectedValueOnce(new Error('IDB transaction failed'));
     // loadConflicts() only fires when conflictCount > 0 -- syncState is a
@@ -636,6 +666,36 @@ describe('SettingsPanel Windows shortcut switch', () => {
     await fireEvent.click(toggle);
     await vi.waitFor(() => expect(showError).toHaveBeenCalledWith('Could not turn the shortcut off. Please try again.'));
     expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+describe('SettingsPanel Start with Windows', () => {
+  const answer = (on: boolean, failSet = false) => invokeTauri.mockImplementation(async (cmd: string) => {
+    if (cmd === 'get_start_with_windows') return on;
+    if (cmd === 'set_start_with_windows' && failSet) throw new Error('registry');
+    return undefined;
+  });
+
+  it('shows the login entry as it is and turns it on', async () => {
+    tauri = true;
+    answer(false);
+    const { findByRole } = render(SettingsPanel, { initialCategory: 'advanced' });
+    const sw = await findByRole('switch', { name: 'Start Offlog with Windows' });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    await fireEvent.click(sw);
+    expect(invokeTauri).toHaveBeenCalledWith('set_start_with_windows', { enabled: true });
+    await vi.waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('true'));
+  });
+
+  it('says so and keeps the switch as it was when it could not be changed', async () => {
+    tauri = true;
+    answer(true, true);
+    const { findByRole } = render(SettingsPanel, { initialCategory: 'advanced' });
+    const sw = await findByRole('switch', { name: 'Start Offlog with Windows' });
+    await vi.waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('true'));
+    await fireEvent.click(sw);
+    await vi.waitFor(() => expect(showError).toHaveBeenCalledWith('Could not turn off Start with Windows. Please try again.'));
+    expect(sw.getAttribute('aria-checked')).toBe('true');
   });
 });
 
@@ -789,6 +849,22 @@ describe('SettingsPanel home', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+  // Left open overnight, yesterday's time read as today's.
+  it('the last backup time gains its day once the day changes', async () => {
+    const now = new Date(); now.setHours(10, 0, 0, 0);
+    backup.at = now.toISOString();
+    const day = get(today);
+    const { container } = render(SettingsPanel);
+    const label = [...container.querySelectorAll('.tile-label')].find(l => /Backup/.test(l.textContent!))!.textContent!;
+    const before = status(container, label);
+    const nextDay = new Date(now); nextDay.setDate(now.getDate() + 1);
+    (today as unknown as { set: (v: string) => void }).set(localDateStr(nextDay));
+    await tick();
+    expect(status(container, label)).not.toBe(before);
+    expect(status(container, label)).toContain(fmtDay(now));
+    (today as unknown as { set: (v: string) => void }).set(day);
+  });
+
   it('glows nothing when every topic is fine', () => {
     backup.at = new Date().toISOString();
     const { container } = render(SettingsPanel);
@@ -876,10 +952,154 @@ describe('SettingsPanel storage', () => {
     Object.defineProperty(navigator, 'storage', { configurable: true, value: { estimate: async () => ({ usage: 12.3 * 1048576, quota: 1e12 }) } });
     try {
       const { container } = render(SettingsPanel, { initialCategory: 'data' });
-      await vi.waitFor(() => expect([...container.querySelectorAll('.storage-summary span')].map(x => x.textContent)).toEqual(['Using 12.3 MB', '54 tasks · 1 file']));
+      await vi.waitFor(() => expect([...container.querySelectorAll('.storage-summary span')].map(x => x.textContent)).toEqual(['Using 12.3 MB', '63 tasks · 1 file']));
     } finally {
       if (original) Object.defineProperty(navigator, 'storage', original);
       else delete (navigator as { storage?: unknown }).storage;
     }
+  });
+});
+
+describe('SettingsPanel small windows and Back', () => {
+  // Back with Check and repair open changed the page behind it instead.
+  it('Back closes Check and repair, not the page behind it', async () => {
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    const r = render(SettingsPanel, { initialCategory: 'advanced' });
+    const below = history.state;
+    await fireEvent.click(r.getByText('Check and repair'));
+    r.getByRole('dialog', { name: 'Check and repair' });
+    await waitFor(() => expect(history.state).not.toEqual(below));
+    window.dispatchEvent(new PopStateEvent('popstate', { state: below }));
+    // Svelte marks a closing element inert while it fades out.
+    const fading = (el: Element | null): boolean => !!el && ((el as HTMLElement).inert || fading(el.parentElement));
+    await waitFor(() => expect(fading(r.getByRole('dialog', { name: 'Check and repair' }))).toBe(true));
+    expect(r.getAllByText('Check and repair').length).toBeGreaterThan(0);
+    back.mockRestore();
+  });
+
+  async function setPin(r: ReturnType<typeof render>) {
+    await fireEvent.click(r.getByText('Set a PIN'));
+    await fireEvent.input(r.getByLabelText('New PIN'), { target: { value: '2580' } });
+    await fireEvent.input(r.getByLabelText('Confirm PIN'), { target: { value: '2580' } });
+  }
+
+  // The one-time code went for good on a second Back.
+  it('Back leaves the new recovery code on screen', async () => {
+    const { setAppLockPin } = await import('../src/config');
+    vi.mocked(setAppLockPin).mockResolvedValueOnce({ recoveryCode: 'ABCDE-FGHIJ' } as never);
+    const r = render(SettingsPanel, { initialCategory: 'security' });
+    await setPin(r);
+    const below = history.state;
+    await fireEvent.click(r.getByText('Save PIN'));
+    await r.findByText('ABCDE-FGHIJ');
+    await waitFor(() => expect(history.state).not.toEqual(below));
+    const depth = history.length;
+    window.dispatchEvent(new PopStateEvent('popstate', { state: below }));
+    await new Promise(res => setTimeout(res, 0));
+    expect(r.getByText('ABCDE-FGHIJ')).toBeTruthy();
+    // It stands in the way of the next Back too.
+    expect(history.length).toBe(depth + 1);
+  });
+
+  it('Enter in the PIN form saves it', async () => {
+    const { setAppLockPin } = await import('../src/config');
+    vi.mocked(setAppLockPin).mockResolvedValueOnce({} as never);
+    const r = render(SettingsPanel, { initialCategory: 'security' });
+    await setPin(r);
+    await fireEvent.keyDown(r.getByLabelText('Confirm PIN'), { key: 'Enter' });
+    await waitFor(() => expect(setAppLockPin).toHaveBeenCalledWith('2580', ''));
+  });
+
+  // Typing the PIN twice and pressing Done left the lock off, silently.
+  it('Done saves a filled PIN form, or shows its problem and stays open', async () => {
+    const { setAppLockPin } = await import('../src/config');
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    const r = render(SettingsPanel, { initialCategory: 'security' });
+    await fireEvent.click(r.getByText('Set a PIN'));
+    await fireEvent.input(r.getByLabelText('New PIN'), { target: { value: '2580' } });
+    await fireEvent.input(r.getByLabelText('Confirm PIN'), { target: { value: '2581' } });
+    await fireEvent.click(r.getByText('Done'));
+    expect(setAppLockPin).not.toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+    await fireEvent.input(r.getByLabelText('Confirm PIN'), { target: { value: '2580' } });
+    vi.mocked(setAppLockPin).mockResolvedValueOnce({} as never);
+    await fireEvent.click(r.getByText('Done'));
+    await waitFor(() => expect(setAppLockPin).toHaveBeenCalledWith('2580', ''));
+    await waitFor(() => expect(back).toHaveBeenCalled());
+    back.mockRestore();
+  });
+});
+
+describe('SettingsPanel storage used', () => {
+  // The phone counted Recycle bin tasks; the PC left them out.
+  it('counts every stored task, Recycle bin included, as the phone does', async () => {
+    getStorageBreakdown.mockResolvedValue({ activeTasks: 3, archivedTasks: 1, deletedTasks: 2, attachmentCount: 0, attachmentBytes: 0 });
+    tauri = true;
+    const r = render(SettingsPanel, { initialCategory: 'data' });
+    await r.findByText('6 tasks');
+    expect(r.getByLabelText('Daily backup')).toBeTruthy();
+  });
+});
+
+describe('SettingsPanel stop using your own server', () => {
+  // The PC had no visible way back; you had to guess to empty the address.
+  it('asks, clears the server and its credentials, and restarts', async () => {
+    const { confirmRequest } = await import('../src/lib/confirm');
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    const r = render(SettingsPanel, { initialCategory: 'advanced' });
+    await fireEvent.click(await r.findByText('Stop using it'));
+    await waitFor(() => expect(get(confirmRequest)).toBeTruthy());
+    get(confirmRequest)!.resolve(true);
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(setSyncCredentials).toHaveBeenCalledWith('', '');
+    expect(setSyncUrl).toHaveBeenCalledWith('');
+    confirmRequest.set(null);
+    back.mockRestore();
+  });
+
+  it('is not offered for the built-in server', async () => {
+    server.builtIn = true;
+    const r = render(SettingsPanel, { initialCategory: 'advanced' });
+    await new Promise(res => setTimeout(res, 10));
+    expect(r.queryByText('Stop using it')).toBeNull();
+  });
+
+  it('a failed credential wipe changes nothing and says so', async () => {
+    const { confirmRequest } = await import('../src/lib/confirm');
+    setSyncCredentials.mockRejectedValueOnce(new Error('vault'));
+    const r = render(SettingsPanel, { initialCategory: 'advanced' });
+    await fireEvent.click(await r.findByText('Stop using it'));
+    await waitFor(() => expect(get(confirmRequest)).toBeTruthy());
+    get(confirmRequest)!.resolve(true);
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not remove the server. Please try again.'));
+    expect(setSyncUrl).not.toHaveBeenCalled();
+    confirmRequest.set(null);
+  });
+});
+
+describe('SettingsPanel source code', () => {
+  it('opens the source code on GitHub, as the phone does', async () => {
+    tauri = true;
+    const { getByRole } = render(SettingsPanel, { initialCategory: 'advanced' });
+    await fireEvent.click(getByRole('button', { name: 'Open the source code' }));
+    await waitFor(() => expect(invokeTauri).toHaveBeenCalledWith('open_web_link', { url: 'https://github.com/hrach-gevorgyan/offlog' }));
+  });
+});
+
+// The PC said nothing after a backup or a CSV export.
+describe('SettingsPanel says where a file went', () => {
+  it('names the saved backup and CSV beside their buttons', async () => {
+    // The download link's click would start a navigation jsdom leaves pending.
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const { container, findByText } = render(SettingsPanel, { initialCategory: 'data' });
+    const nav = [...container.querySelectorAll('.nav-item')]
+      .find(b => /Backup/i.test((b as HTMLElement).textContent!)) as HTMLButtonElement;
+    await fireEvent.click(nav);
+    const button = (name: string) => [...container.querySelectorAll('button')].find(b => b.textContent!.trim() === name) as HTMLButtonElement;
+    await fireEvent.click(button('Back up'));
+    expect((await findByText(/^Backup saved as offlog-.*\.json$/)).getAttribute('role')).toBe('status');
+    await fireEvent.click(button('Export CSV'));
+    expect((await findByText(/^Saved as offlog-tasks-.*\.csv$/)).getAttribute('role')).toBe('status');
+    vi.mocked(HTMLAnchorElement.prototype.click).mockRestore();
   });
 });

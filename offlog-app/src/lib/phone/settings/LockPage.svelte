@@ -76,6 +76,14 @@
     return { destroy: () => clearTimeout(t) };
   }
   const digits = (e: Event) => (e.currentTarget as HTMLInputElement).value.replace(/\D/g, '').slice(0, 8);
+  let canSavePin = $derived(!pinSaving && newPin.length >= 4 && confirmPin === newPin);
+  // The keyboard's Enter saves a finished form; on the first PIN it moves on to the second.
+  function pinEnter(e: KeyboardEvent) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (canSavePin) savePin();
+    else if ((e.currentTarget as HTMLElement).id === 'pin-new') document.getElementById('pin-again')?.focus();
+  }
   let confirmMismatch = $derived(confirmPin.length >= newPin.length && confirmPin.length > 0 && confirmPin !== newPin);
   let timeoutLabel = $derived(LOCK_TIMEOUT_OPTIONS.find(o => o.value === lockTimeoutStr)?.label ?? `${lockTimeoutStr} minutes`);
 
@@ -168,15 +176,15 @@
       <div class="sh">
         <label class="lbl" for="pin-new">PIN, 4 to 8 digits</label>
         <input id="pin-new" class="p-fld pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" use:focusSoon
-          value={newPin} oninput={(e) => (newPin = digits(e))} />
+          value={newPin} oninput={(e) => (newPin = digits(e))} onkeydown={pinEnter} />
         <label class="lbl" for="pin-again">Same PIN again</label>
         <input id="pin-again" class="p-fld pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"
-          value={confirmPin} oninput={(e) => (confirmPin = digits(e))} />
+          value={confirmPin} oninput={(e) => (confirmPin = digits(e))} onkeydown={pinEnter} />
         {#if confirmMismatch}<p class="err">Doesn't match yet</p>{/if}
         <label class="lbl" for="pin-hint">Hint, if you want one</label>
-        <input id="pin-hint" class="p-fld" type="text" maxlength="60" bind:value={pinHint} placeholder="Something only you'd understand" />
+        <input id="pin-hint" class="p-fld" type="text" maxlength="60" bind:value={pinHint} placeholder="Something only you'd understand" onkeydown={pinEnter} />
         {#if pinError}<p class="err">{pinError}</p>{/if}
-        <button class="p-go" onclick={savePin} disabled={pinSaving || newPin.length < 4 || confirmPin !== newPin}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
+        <button class="p-go" onclick={savePin} disabled={!canSavePin}>{pinSaving ? 'Saving…' : 'Save PIN'}</button>
       </div>
     </Sheet>
   {/key}

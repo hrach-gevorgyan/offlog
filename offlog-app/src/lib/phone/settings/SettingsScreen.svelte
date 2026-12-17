@@ -5,6 +5,7 @@
   import { getSyncUrl, isSyncEnabled, getNotificationsEnabled, isAppLockEnabled, isNativePlatform } from '../../../config';
   import { getThemeMode } from '../../theme';
   import { fmtLastSynced } from '../../utils';
+  import { today } from '../../today';
   import TopBar from '../TopBar.svelte';
   import { push } from '../nav';
   import { I } from '../icons';
@@ -41,7 +42,7 @@
     status === 'error' ? { value: 'Error', tone: 'bad' } :
     status === 'syncing' ? { value: 'Syncing…', tone: 'ok' } :
     status === 'offline' ? { value: 'Offline', tone: '' } :
-    { value: lastSynced ? fmtLastSynced(lastSynced) : 'Waiting', tone: 'ok' });
+    { value: lastSynced ? fmtLastSynced(lastSynced, $today) : 'Waiting', tone: 'ok' });
   let remindTile = $derived(!notifications ? { value: 'Off', tone: '' } : $permissionState === 'denied' ? { value: 'Blocked', tone: 'bad' } : $permissionState === 'granted' ? { value: 'On', tone: 'ok' } : { value: 'Not yet', tone: '' });
   let lockTile = $derived(appLock ? { value: 'On', tone: 'ok' } : { value: 'Off', tone: '' });
   let conflictsText = $derived(`${conflicts} sync conflict${conflicts === 1 ? '' : 's'} to resolve`);

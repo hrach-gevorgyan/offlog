@@ -12,8 +12,8 @@
   let { taskId }: Props = $props();
 
   let history = $state.raw<Awaited<ReturnType<typeof getLogsForTask>>>([]);
-  let loaded = $state(false);
-  getLogsForTask(untrack(() => taskId)).then(h => { history = h; }, () => {}).finally(() => { loaded = true; });
+  let loaded = $state(false), failed = $state(false);
+  getLogsForTask(untrack(() => taskId)).then(h => { history = h; }, () => { failed = true; }).finally(() => { loaded = true; });
 
   const ACTION_LABEL: Record<string, string> = { create: 'Created', update: 'Edited', move: 'Moved', delete: 'Deleted' };
 
@@ -46,6 +46,8 @@
 <div class="history">
   {#if !loaded}
     <div class="history-empty"><span class="spinner"></span>Loading…</div>
+  {:else if failed}
+    <div class="history-empty" role="alert">Could not load the task's history. Please try again.</div>
   {:else if history.length === 0}
     <div class="history-empty">No history recorded.</div>
   {:else}

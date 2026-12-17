@@ -96,7 +96,11 @@
     if (!open) return;
     const t = e.target as Node;
     if (triggerEl?.contains(t) || panelEl?.contains(t)) return;
-    close();
+    // The click already moved focus to whatever it landed on (a text box):
+    // only take focus back when it would otherwise be lost with the panel.
+    open = false;
+    const a = document.activeElement;
+    if (!a || a === document.body || panelEl?.contains(a)) triggerEl?.focus();
   }
   let selected = $derived(options.find(o => o.value === value));
   let grouped = $derived(groupOptions(options));

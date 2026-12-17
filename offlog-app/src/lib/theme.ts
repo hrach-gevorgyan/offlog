@@ -168,6 +168,8 @@ function syncAndroidStatusBar(dark: boolean): Promise<void> | null {
     Promise.all([
       StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }),
       SystemBars.setStyle({ style: dark ? S.Dark : S.Light, bar: Bar.StatusBar }),
+      // The strip behind the three buttons too, or it follows the phone's theme.
+      SystemBars.setStyle({ style: dark ? S.Dark : S.Light, bar: Bar.NavigationBar }),
     ]),
   ).then(() => {}, () => {});
 }

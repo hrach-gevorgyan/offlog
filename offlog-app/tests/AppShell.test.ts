@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/svelte';
 import type { Writable } from 'svelte/store';
+// Clears the minute and hour timers the app's start-up leaves running.
+import './bootTimers';
 
 // The desktop views are a chunk App.svelte imports only off the phone. This
 // counts evaluations of Sidebar, which only that chunk imports, so the phone

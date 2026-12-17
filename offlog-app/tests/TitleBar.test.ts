@@ -69,6 +69,12 @@ describe('TitleBar', () => {
     expect(win.close).toHaveBeenCalledTimes(1);
   });
 
+  // The start-up error screen offered a search with nothing to search.
+  it('has no search before the app is up', () => {
+    const { getByLabelText } = render(TitleBar, { props: { ready: false } });
+    expect(getByLabelText('Commands and search (Ctrl+K)').classList.contains('gone')).toBe(true);
+  });
+
   it('opens search from the bar', async () => {
     const onSearch = vi.fn();
     const { getByLabelText } = render(TitleBar, { props: { onsearch: onSearch } });

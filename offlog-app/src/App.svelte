@@ -17,7 +17,7 @@
   import { getCommands, printCommand, projectCommands, syncCommand } from './lib/desktop/commands';
   import { printGroups } from './lib/desktop/printGroups';
   import { installNativeFeel, isTextField } from './lib/desktop/nativeFeel';
-  import { panelOpened } from './lib/desktop/openPanels';
+  import { panelOpened, menusOpen } from './lib/desktop/openPanels';
   // Type-only: the desktop views load through desktopViews.ts (see below).
   import type Sidebar from './lib/desktop/Sidebar.svelte';
   import ConfirmDialog from './lib/desktop/ConfirmDialog.svelte';
@@ -27,6 +27,7 @@
   import NamePrompt from './lib/desktop/NamePrompt.svelte';
   import AppLock from './lib/desktop/AppLock.svelte';
   import UpdateModal from './lib/desktop/UpdateModal.svelte';
+  import { showUpdateModal } from './lib/desktop/updateChecker';
   import { hasShownNamePrompt, markNamePromptShown, isTauri, isSyncEnabled, isNativePlatform } from './config';
   import { closeOnBack, openLayers } from './lib/modalStack';
   import { isPhone, navigate, tab as phoneTab } from './lib/phone/nav';
@@ -67,9 +68,10 @@
   let quickAddDueDate = $state<string | null>(null);
   let quickAddShared = $state.raw<SharedDraft | null>(null);
   // Overlays are inert while locked, but one opened then would wait on top
-  // once unlocked: nothing opens behind the App Lock screen.
-  function openQuickAdd(dueDate: string | null = null, shared: SharedDraft | null = null) { if (lock.locked || quickAddLive) return; quickAddLive = true; quickAddSession++; quickAddDueDate = dueDate; quickAddShared = shared; showQuickAdd = true; }
-  function openSearch() { if (lock.locked || searchLive) return; searchLive = true; searchSession++; showSearch = true; }
+  // once unlocked: nothing opens behind the App Lock screen. Nor before the app
+  // is up: on the start-up error screen there is nothing to add to or find.
+  function openQuickAdd(dueDate: string | null = null, shared: SharedDraft | null = null) { if (lock.locked || !view.ready || quickAddLive) return; quickAddLive = true; quickAddSession++; quickAddDueDate = dueDate; quickAddShared = shared; showQuickAdd = true; }
+  function openSearch() { if (lock.locked || !view.ready || searchLive) return; searchLive = true; searchSession++; showSearch = true; }
 
   // The open project's filter, one for Board and List alike.
   let kbSearch = $state('');
@@ -138,6 +140,15 @@
   let popShortcutsLayer = $state<(() => void) | null>(null);
   function closeShortcuts() { if (popShortcutsLayer) popShortcutsLayer(); else showShortcuts = false; }
 
+  // A row pressed on the Dashboard goes away with it: the keyboard lands on
+  // the project's name, not the top of the page.
+  async function landOnTitle() {
+    const from = document.activeElement;
+    await tick();
+    const now = document.activeElement;
+    if (!now || now === document.body || now === from) document.querySelector<HTMLElement>('.board-title')?.focus({ preventScroll: true });
+  }
+
   // The mobile sidebar drawer deliberately gets no closeOnBack history layer.
   // It is a launchpad: a tap inside opens something else, which pushes its own
   // history entry the instant the drawer closes, and routing the close through
@@ -157,8 +168,9 @@
 
   const onKeydown = (e: KeyboardEvent) => handleShortcut(e, {
     openSearch, openQuickAdd: () => openQuickAdd(), printProject, locked: () => lock.locked,
-    asking: () => !!get(confirmRequest) || !!get(openNoticeRequest),
-    shortcutsOpen: () => showShortcuts, showShortcuts: () => { showShortcuts = true; }, closeShortcuts,
+    // The update window too: Quick Add opened by its key landed under it.
+    asking: () => !!get(confirmRequest) || !!get(openNoticeRequest) || get(showUpdateModal),
+    shortcutsOpen: () => showShortcuts, showShortcuts: () => { if (view.ready) showShortcuts = true; }, closeShortcuts,
     sidebarOpen: () => sidebarOpen, closeSidebar,
     notesShown: () => notesOpen && inProject, closeNotes: () => { notesOpen = false; },
   });
@@ -314,7 +326,7 @@
 {/if}
 
 {#if Desktop && useTitleBar}
-  <Desktop.TitleBar bind:left={titleBarLeft} bind:right={titleBarRight} locked={lock.locked} onsearch={openSearch} />
+  <Desktop.TitleBar bind:left={titleBarLeft} bind:right={titleBarRight} locked={lock.locked} ready={view.ready} onsearch={openSearch} />
 {/if}
 
 {#if view.ready && ($isPhone || Desktop)}
@@ -354,6 +366,7 @@
             onopenProject={(v) => {
               view.showDashboard = false;
               view.goToProject(v);
+              landOnTitle();
             }}
             onfocus={view.goToFocus}
             onsearch={openSearch}
@@ -433,7 +446,7 @@
   <UpdateBanner />
 {/if}
 
-{#if !$isPhone && !showQuickAdd && !showSearch && !searchDetailTask && !sidebarOpen && !$modalOpen && !view.showAgenda && !view.showFocus}
+{#if view.ready && !$isPhone && !showQuickAdd && !showSearch && !searchDetailTask && !sidebarOpen && !$modalOpen && !$menusOpen && !view.showAgenda && !view.showFocus}
   <QuickAddFab besideNotes={inProject && notesOpen} onclick={() => openQuickAdd()} />
 {/if}
 

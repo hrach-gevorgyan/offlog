@@ -2,6 +2,7 @@
   import { watch } from '../watch.svelte';
   import { onMount, onDestroy, untrack } from 'svelte';
   import { renderLines, isWebUrl, newlineEdit } from './markdownLive';
+  import { shortcutLetter } from '../utils';
   import { readText, pointAt, type DomPoint } from './editorCaret';
   import { EditHistory, type EditKind, type Snapshot } from './editHistory';
   import { mergeText } from '../db';
@@ -263,9 +264,16 @@
 
   function onkeydown(e: KeyboardEvent) {
     if (e.isComposing || composing) return;
+    // Ctrl+Enter opens the link the cursor is in: the keyboard's way to what a
+    // click does.
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && onLink) {
+      const url = linkAtCaret();
+      if (url) { e.preventDefault(); onLink(url); return; }
+    }
     if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); newline(!e.shiftKey); return; }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const k = e.key.toLowerCase();
+    // By key position too: a Russian or Armenian layout sends another letter.
+    const k = shortcutLetter(e);
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); travel(true); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); travel(false); }
   }
@@ -329,7 +337,16 @@
   }
 
   // mousedown, not click: by click time the editor has taken focus.
+  function linkAtCaret(): string | null {
+    const n = document.getSelection()?.focusNode ?? null;
+    const el = n instanceof Element ? n : n?.parentElement;
+    const url = el && content.contains(el) ? el.closest('.md-link')?.getAttribute('data-u') : null;
+    return url && isWebUrl(url) ? url : null;
+  }
+
   function onmousedown(e: MouseEvent) {
+    // The left button only: a right click is for the text menu.
+    if (e.button !== 0) return;
     if (!onLink || (focused() && !(e.ctrlKey || e.metaKey))) return;
     const url = (e.target as Element | null)?.closest?.('.md-link')?.getAttribute('data-u');
     if (!url || !isWebUrl(url)) return;

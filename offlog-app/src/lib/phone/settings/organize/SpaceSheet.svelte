@@ -5,10 +5,11 @@
   import { showError } from '../../../store';
   import { confirmAction } from '../../../confirm';
   import type { SpaceDoc } from '../../../types';
-  import { SPACE_ICONS, DEFAULT_SPACE_ICON_KEY } from '../../../spaceIcons';
+  import { SPACE_ICONS, DEFAULT_SPACE_ICON_KEY, shownSpaceIconKey } from '../../../spaceIcons';
   import { TAG_PALETTE, soften, colourName } from '../../../tagColors';
   import Sheet from '../../Sheet.svelte';
   import { showToast } from '../../nav';
+  import { shortTitle } from '../../../undoToast';
 
   interface Props {
     id: string | null;
@@ -38,7 +39,8 @@
   let newIcon = $state.raw(DEFAULT_SPACE_ICON_KEY);
   let color = $derived(space ? space.color : newColor);
   let custom = $derived(!SWATCHES.some(c => same(c, color)));
-  let icon = $derived(space ? (space.icon ?? DEFAULT_SPACE_ICON_KEY) : newIcon);
+  // An old space without an icon field may show a glyph that is none of these.
+  let icon = $derived(space ? (shownSpaceIconKey(space) ?? null) : newIcon);
 
   // A hint only, never blocking.
   let dupHint = $state('');
@@ -72,7 +74,7 @@
       showError('Could not rename space. Please try again.');
       return;
     }
-    showToast(`Renamed to ${next}`, async () => {
+    showToast(`Renamed to "${shortTitle(next)}"`, async () => {
       try { await updateSpace(s._id, { name: old }); } catch { showError('Could not rename space. Please try again.'); }
     });
   }
@@ -131,7 +133,7 @@
     renamed = true;
     sheet?.close();
     onchanged?.();
-    showToast(`Deleted ${s.name}`);
+    showToast(`Deleted "${shortTitle(s.name)}"`);
   }
 
   let creating = $state(false);

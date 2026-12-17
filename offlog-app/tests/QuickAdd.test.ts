@@ -6,9 +6,11 @@ import type { ProjectDoc } from '../src/lib/types';
 // tests cover the full type → parse → createTask pipeline, which is the
 // path a Quick Add regression would actually break. nlpParse's own
 // parsing edge cases live in nlpParse.test.ts; here it's the wiring.
-const createTask = vi.fn().mockResolvedValue(undefined);
+const createTask = vi.fn().mockResolvedValue({ _id: 'task:new' });
+const updateTask = vi.fn().mockResolvedValue(undefined);
 vi.mock('../src/lib/db', () => ({
   createTask: (...args: unknown[]) => createTask(...args),
+  updateTask: (...args: unknown[]) => updateTask(...args),
   findTasksByTitleInProject: vi.fn().mockResolvedValue([]),
   ensureFreshTagColor: vi.fn().mockResolvedValue(undefined),
 }));
@@ -50,6 +52,8 @@ vi.mock('../src/lib/modalStack', () => ({
 let topLayer = true;
 
 import QuickAdd from '../src/lib/desktop/QuickAdd.svelte';
+import { get } from 'svelte/store';
+import { undoToasts, runUndo } from '../src/lib/undoToast';
 import { expectNoAxeViolations } from './axe';
 import { localDateStr } from '../src/lib/utils';
 
@@ -75,7 +79,8 @@ function renderQuickAdd() {
 beforeEach(() => {
   topLayer = true;
   createTask.mockClear();
-  createTask.mockResolvedValue(undefined);
+  createTask.mockResolvedValue({ _id: 'task:new' });
+  undoToasts.set([]);
   reloadTasks.mockClear();
   showError.mockClear();
   projects.set([mkProject('1', 'Errands'), mkProject('2', 'Fitness')]);
@@ -110,8 +115,8 @@ describe('QuickAdd create pipeline', () => {
     expect(spaceId).toBe('space:unsorted');
     expect(columnId).toBe('col:1-todo');
     expect(title).toBe('Buy milk');
+    await waitFor(() => expect(q.created).toHaveBeenCalledTimes(1));
     expect(reloadTasks).toHaveBeenCalledTimes(1);
-    expect(q.created).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(q.close).toHaveBeenCalledTimes(1));
   });
 
@@ -161,7 +166,7 @@ describe('QuickAdd create pipeline', () => {
 
   it('a second Enter while the first add is still saving adds nothing', async () => {
     let release!: () => void;
-    createTask.mockImplementationOnce(() => new Promise<void>(r => { release = r; }));
+    createTask.mockImplementationOnce(() => new Promise(r => { release = () => r({ _id: 'task:new' }); }));
     const q = renderQuickAdd();
     await fireEvent.input(titleInput(q), { target: { value: 'Buy milk' } });
     await fireEvent.keyDown(titleInput(q), { key: 'Enter' });
@@ -322,11 +327,34 @@ describe('QuickAdd date and priority buttons', () => {
     expect(q.container.querySelector('.mirror')!.textContent).toBe('Call friday about tea #home ');
   });
 
-  it('cleared, a typed date and priority are dropped', async () => {
+  it('cleared, a typed date is dropped; Low replaces a typed priority', async () => {
     const q = renderQuickAdd();
     await fireEvent.input(titleInput(q), { target: { value: 'Call tomorrow !high' } });
     await pickDate(q, 'Clear');
-    await pickPriority(q, 'None');
-    expect(await add(q)).toMatchObject({ due_date: null, priority: undefined });
+    expect(q.queryByRole('button', { name: 'None' })).toBeNull();
+    await pickPriority(q, 'Low');
+    expect(await add(q)).toMatchObject({ due_date: null, priority: 1 });
+  });
+});
+
+describe('QuickAdd says what it did', () => {
+  // The PC said nothing after an add; the task can land out of sight.
+  it('names the project it added to, and Undo takes the task back', async () => {
+    activeProjectId.set('project:2');
+    const q = renderQuickAdd();
+    await fireEvent.input(titleInput(q), { target: { value: 'Run' } });
+    await fireEvent.keyDown(titleInput(q), { key: 'Enter' });
+    await waitFor(() => expect(get(undoToasts).map(t => t.msg)).toEqual(['Added to Fitness']));
+    await runUndo(get(undoToasts)[0].key);
+    expect(updateTask).toHaveBeenCalledWith('task:new', { deleted: true });
+  });
+
+  // Only details typed, Enter did nothing and nothing said why.
+  it('says a title is still needed when everything typed was read as details', async () => {
+    const q = renderQuickAdd();
+    await fireEvent.input(titleInput(q), { target: { value: '!high #home' } });
+    expect(q.getByText('Add a title: everything typed so far was read as details')).toBeTruthy();
+    await fireEvent.input(titleInput(q), { target: { value: 'Paint !high #home' } });
+    expect(q.queryByText('Add a title: everything typed so far was read as details')).toBeNull();
   });
 });

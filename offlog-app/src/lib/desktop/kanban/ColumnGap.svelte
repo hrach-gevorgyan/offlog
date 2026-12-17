@@ -1,6 +1,7 @@
 <script lang="ts">
   import { scale } from 'svelte/transition';
   import { formIn, formOut } from '../../motion';
+  import { prefersReducedMotion } from '../../theme';
 
   // The "+" in the gap left of a status, and the form it opens to add a
   // status there.
@@ -14,11 +15,13 @@
     oncancel: () => void;
   }
   let { name, open, value = $bindable(), onopen, onadd, oncancel }: Props = $props();
+  // Opened beside a status near the window's edge, it would sit half outside.
+  const reveal = (el: HTMLElement) => { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); };
 </script>
 
 <div class="col-gap">
   {#if open}
-    <div class="gap-form glass pop" in:scale={formIn} out:scale={formOut}>
+    <div class="gap-form glass pop" {@attach reveal} in:scale={formIn} out:scale={formOut}>
       <!-- svelte-ignore a11y_autofocus -->
       <input
         autofocus

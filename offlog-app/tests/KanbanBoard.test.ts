@@ -22,7 +22,8 @@ const changeFeed = new Set<() => void>();
 vi.mock('../src/lib/db', () => ({
   updateTask: (...args: unknown[]) => updateTask(...args),
   computeDropPosition: (...args: unknown[]) => computeDropPosition(...args),
-  computeGroupDropPosition: (...args: unknown[]) => computeDropPosition(...args),
+  groupDropSlot: (shown: unknown[], index: number | null) => ({ group: shown, index }),
+  positionFor: async (s: { group: unknown[]; index: number | null }) => computeDropPosition(s.group, s.index),
   createTask: (...args: unknown[]) => createTask(...args),
   ensureFreshTagColor: vi.fn().mockResolvedValue(undefined),
   addColumn: (...args: unknown[]) => addColumn(...args),
@@ -32,9 +33,10 @@ vi.mock('../src/lib/db', () => ({
   archiveColumnTasks: (...args: unknown[]) => archiveColumnTasks(...args),
   archiveTask: vi.fn().mockResolvedValue(undefined),
   unarchiveTask: (...args: unknown[]) => unarchiveTask(...args),
-  duplicateTask: vi.fn().mockResolvedValue(undefined),
+  duplicateTask: vi.fn(async (id: string) => ({ ...mkTask(), _id: id + ':copy' })),
   deleteTask: vi.fn().mockResolvedValue(undefined),
-  getTaskById: vi.fn().mockResolvedValue(null),
+  // A drop looks the carried card up again: it is still there.
+  getTaskById: vi.fn(async (id: string) => ({ ...mkTask(), _id: id })),
   // both resolve to a Set, not an array — the board calls .has() on them
   getTaskIdsWithRelatedLinks: vi.fn().mockResolvedValue(new Set<string>()),
   getTaskIdsBlocked: vi.fn().mockResolvedValue(new Set<string>()),
@@ -74,6 +76,7 @@ vi.mock('../src/lib/confirm', () => ({
 }));
 
 import KanbanBoard from '../src/lib/desktop/KanbanBoard.svelte';
+import { menusOpen } from '../src/lib/desktop/openPanels';
 import { get } from 'svelte/store';
 import { expectNoAxeViolations } from './axe';
 import { undoToasts, runUndo, dismissUndo } from '../src/lib/undoToast';
@@ -112,6 +115,18 @@ const itemsIn = (menu: HTMLElement) =>
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
+
+// The floating + sat on a low card menu's last rows.
+describe('KanbanBoard card menu and the + button', () => {
+  it('holds the + button aside while open', async () => {
+    const { container, unmount } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    await openCardMenu(container);
+    expect(get(menusOpen)).toBe(1);
+    // Let go with the menu itself (here, at once; on screen, once it has faded).
+    unmount();
+    expect(get(menusOpen)).toBe(0);
+  });
+});
 
 // The card menu is the only keyboard/touch route to a column change —
 // drag-and-drop cannot be driven without a pointer.
@@ -425,8 +440,8 @@ describe('moving cards', () => {
     const { trigger, items } = await steps(1);
     
     await fireEvent.click(items['Move up']);
-    // Before the first card, or after the third, among the other two.
-    expect(new Set(computeDropPosition.mock.calls.map(c => c[1]))).toEqual(new Set([0, 2]));
+    // Before the first card, among the other two.
+    await vi.waitFor(() => expect(computeDropPosition.mock.calls.map(c => c[1])).toEqual([0]));
     await vi.waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:2', { position: 4242 }));
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
   });
@@ -540,8 +555,7 @@ describe('dragging a card', () => {
     expect(card().classList.contains('dragging')).toBe(true);
     await fireEvent.drop(container.querySelectorAll('.card-list')[1], { dataTransfer: data });
     await vi.waitFor(() => expect(updateTask).toHaveBeenCalled());
-    await tick();
-    expect(card().classList.contains('dragging')).toBe(false);
+    await vi.waitFor(() => expect(card().classList.contains('dragging')).toBe(false));
   });
 
   it('a drop on another status offers Undo; a new place in the same one does not', async () => {
@@ -578,4 +592,181 @@ it.each(['CardMenu', 'ColumnHeader'])('%s keeps its controls visible on touch sc
   const { resolve } = await import('node:path');
   const css = readFileSync(resolve(__dirname, `../src/lib/desktop/kanban/${name}.svelte`), 'utf8').split('<style>')[1];
   expect(css.indexOf('@media (hover: none)')).toBeGreaterThan(css.lastIndexOf('opacity: 0;'));
+});
+
+describe('KanbanBoard card words', () => {
+  it('names a repeat as the task window does', () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [
+      { ...mkTask(), _id: 'task:wd', recurrence: 'daily', recurrenceWeekdaysOnly: true },
+      { ...mkTask(), _id: 'task:2w', recurrence: 'weekly', recurrenceInterval: 2 },
+    ] });
+    const titles = [...container.querySelectorAll('.recur-badge')].map(e => e.getAttribute('title'));
+    expect(titles.sort()).toEqual(['Repeats every 2 weeks', 'Repeats weekdays']);
+  });
+
+  it('keeps a long tag inside its card, with the full tag on hover', () => {
+    const tag = 'a-very-long-tag-name-that-runs-past-the-card-edge';
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [{ ...mkTask(), tags: [tag] }] });
+    const el = container.querySelector('.card-tag')!;
+    expect(el.getAttribute('title')).toBe(tag);
+    expect(el.querySelector('.card-tag-name')!.textContent).toBe(tag);
+  });
+});
+
+describe('KanbanBoard status edits', () => {
+  beforeEach(() => { addColumn.mockReset(); showError.mockReset(); });
+
+  it('adds a status once when Add is pressed twice while saving', async () => {
+    let finish!: (p: ProjectDoc) => void;
+    addColumn.mockImplementation(() => new Promise(r => { finish = r; }));
+    const { container, getByPlaceholderText } = render(KanbanBoard, { project: mkProject(), tasks: [] });
+    await fireEvent.click(container.querySelector('[aria-label="Add status before Completed"]')!);
+    await fireEvent.input(getByPlaceholderText('Status name…'), { target: { value: 'Waiting' } });
+    const add = container.querySelector('.gap-form .add-btn')!;
+    await fireEvent.click(add);
+    await fireEvent.click(add);
+    expect(addColumn).toHaveBeenCalledTimes(1);
+    finish(mkProject());
+  });
+
+  it('a status being renamed cannot be dragged, so selecting its name with the mouse works', async () => {
+    const r = render(KanbanBoard, { project: mkProject(), tasks: [] });
+    const header = () => r.container.querySelectorAll('.col-header')[0];
+    expect(header().getAttribute('draggable')).toBe('true');
+    await fireEvent.click(r.getByLabelText('Rename or move Idea'));
+    expect(header().getAttribute('draggable')).toBe('false');
+  });
+});
+
+describe('dragging a card past the cards', () => {
+  afterEach(() => { for (const t of get(undoToasts)) dismissUndo(t.key); });
+  const data = { effectAllowed: '', setData() {}, types: [] };
+
+  it('a drop on a status name lands in that status', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const { getTaskById } = await import('../src/lib/db');
+    vi.mocked(getTaskById).mockResolvedValueOnce(mkTask());
+    await fireEvent.dragStart(container.querySelector('.card')!, { dataTransfer: data });
+    const column = container.querySelectorAll('.column')[1];
+    const over = new Event('dragover', { bubbles: true, cancelable: true });
+    column.querySelector('.col-header')!.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    await fireEvent.drop(column.querySelector('.col-header')!, { dataTransfer: data });
+    await vi.waitFor(() => expect(updateTask).toHaveBeenCalledWith('task:1', expect.objectContaining({ column_id: 'col:doing' })));
+  });
+
+  it('the drop marker goes away once the card is carried off every status', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    await fireEvent.dragStart(container.querySelector('.card')!, { dataTransfer: data });
+    const lists = container.querySelectorAll('.card-list');
+    await fireEvent.dragOver(lists[1], { dataTransfer: data });
+    expect(lists[1].classList.contains('cards-drag-over')).toBe(true);
+    await fireEvent.dragOver(container.querySelector('.board')!, { dataTransfer: data });
+    expect(lists[1].classList.contains('cards-drag-over')).toBe(false);
+  });
+
+  it('a card deleted elsewhere while carried is not reported as moved', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const { getTaskById } = await import('../src/lib/db');
+    vi.mocked(getTaskById).mockResolvedValueOnce({ ...mkTask(), deleted: true });
+    await fireEvent.dragStart(container.querySelector('.card')!, { dataTransfer: data });
+    await fireEvent.drop(container.querySelectorAll('.card-list')[1], { dataTransfer: data });
+    await vi.waitFor(() => expect(showError).toHaveBeenCalledWith('Could not move task. It was deleted meanwhile.'));
+    expect(updateTask).not.toHaveBeenCalled();
+    expect(get(undoToasts)).toEqual([]);
+  });
+});
+
+describe('KanbanBoard per-status Add task with only details', () => {
+  it('says that a title is still needed when everything typed was read as details', async () => {
+    const { container, getByPlaceholderText, queryByText } = render(KanbanBoard, { project: mkProject(), tasks: [] });
+    await fireEvent.click(container.querySelector('.add-card-btn')!);
+    const box = getByPlaceholderText('Task title…');
+    await fireEvent.input(box, { target: { value: '!high #home' } });
+    expect(queryByText('Add a title: everything typed so far was read as details')).not.toBeNull();
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    expect(createTask).not.toHaveBeenCalled();
+    await fireEvent.input(box, { target: { value: 'Buy milk !high' } });
+    expect(queryByText('Add a title: everything typed so far was read as details')).toBeNull();
+  });
+});
+
+describe('KanbanBoard card menu near the bottom', () => {
+  it('opens upward when it would run under the floating + button', async () => {
+    const realH = window.innerHeight, realRect = Element.prototype.getBoundingClientRect;
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 });
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.classList.contains('card-menu-wrap')) return { top: 560, bottom: 586, left: 0, right: 26, width: 26, height: 26, x: 0, y: 560, toJSON() {} } as DOMRect;
+      if (this.classList.contains('card-menu')) return { top: 588, bottom: 868, left: 0, right: 190, width: 190, height: 280, x: 0, y: 588, toJSON() {} } as DOMRect;
+      return realRect.call(this);
+    };
+    try {
+      const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+      const menu = await openCardMenu(container);
+      await vi.waitFor(() => expect(menu.classList.contains('upward')).toBe(true));
+    } finally {
+      Element.prototype.getBoundingClientRect = realRect;
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: realH });
+    }
+  });
+
+  it('opens downward with room below', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const menu = await openCardMenu(container);
+    await tick();
+    expect(menu.classList.contains('upward')).toBe(false);
+  });
+});
+
+describe('KanbanBoard for a screen reader', () => {
+  it('names each status with a level 2 heading', () => {
+    const { getAllByRole } = render(KanbanBoard, { project: mkProject(), tasks: [] });
+    expect(getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Idea', 'In Process', 'Completed']);
+  });
+});
+
+describe('KanbanBoard card actions say what they did', () => {
+  afterEach(() => { for (const t of get(undoToasts)) dismissUndo(t.key); });
+
+  it('Duplicate confirms the copy, and Undo sets it aside', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const menu = await openCardMenu(container);
+    await fireEvent.click([...menu.querySelectorAll('.card-menu-item')].find(b => b.textContent!.trim() === 'Duplicate')!);
+    await vi.waitFor(() => expect(get(undoToasts).map(t => t.msg)).toContain('Duplicated "Movable task"'));
+    await runUndo(get(undoToasts).find(t => t.msg === 'Duplicated "Movable task"')!.key);
+    expect(updateTask).toHaveBeenCalledWith('task:1:copy', { deleted: true });
+  });
+
+  it('a list that cannot refresh after a saved archive still offers Undo, with no error', async () => {
+    reloadTasks.mockRejectedValueOnce(new Error('read failed'));
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const menu = await openCardMenu(container);
+    await fireEvent.click([...menu.querySelectorAll('.card-menu-item')].find(b => b.textContent!.trim() === 'Archive')!);
+    await vi.waitFor(() => expect(get(undoToasts).map(t => t.msg)).toContain('Archived "Movable task"'));
+    expect(showError).not.toHaveBeenCalled();
+  });
+});
+
+describe('dragging a card when the Board cannot refresh', () => {
+  afterEach(() => { for (const t of get(undoToasts)) dismissUndo(t.key); });
+  it('the saved move offers Undo and reports no error', async () => {
+    const { container } = render(KanbanBoard, { project: mkProject(), tasks: [mkTask()] });
+    const data = { effectAllowed: '', setData() {}, types: [] };
+    reloadTasks.mockRejectedValueOnce(new Error('read failed'));
+    await fireEvent.dragStart(container.querySelector('.card')!, { dataTransfer: data });
+    await fireEvent.drop(container.querySelectorAll('.card-list')[1], { dataTransfer: data });
+    await vi.waitFor(() => expect(get(undoToasts).map(t => t.msg)).toEqual(['Moved "Movable task" to In Process']));
+    expect(showError).not.toHaveBeenCalled();
+  });
+});
+
+describe('KanbanBoard new status box', () => {
+  it('is brought into sight when it opens', async () => {
+    const seen = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      const { container } = render(KanbanBoard, { project: mkProject(), tasks: [] });
+      await fireEvent.click(container.querySelector('[aria-label="Add status before Completed"]')!);
+      expect(seen.mock.contexts.some(el => (el as Element).classList.contains('gap-form'))).toBe(true);
+    } finally { seen.mockRestore(); }
+  });
 });

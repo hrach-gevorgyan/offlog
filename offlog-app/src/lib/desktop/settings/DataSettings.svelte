@@ -2,6 +2,7 @@
   import CustomSelect from '../CustomSelect.svelte';
   import { formatAttachmentSize } from '../../attachments';
   import { fmtLastSynced, fmtDay, fmtTime } from '../../utils';
+  import { today } from '../../today';
   import type { AutoBackupFile } from '../../autoBackup';
   import { isNativePlatform, isTauri as isTauriCheck } from '../../../config';
   import type { StorageBreakdown } from '../../db';
@@ -24,6 +25,8 @@
     doBackup: () => void;
     doExportCSV: () => void;
     importStatus: string;
+    backupStatus: string;
+    csvStatus: string;
     handleImport: () => void;
     importBusy: boolean;
     autoBackups?: AutoBackupFile[];
@@ -44,6 +47,8 @@
     doBackup,
     doExportCSV,
     importStatus,
+    backupStatus,
+    csvStatus,
     handleImport,
     importBusy,
     autoBackups = [],
@@ -52,7 +57,7 @@
 
   const count = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
   let holds = $derived(breakdown ? [
-    count(breakdown.activeTasks + breakdown.archivedTasks, 'task'),
+    count(breakdown.activeTasks + breakdown.archivedTasks + breakdown.deletedTasks, 'task'),
     breakdown.attachmentCount && count(breakdown.attachmentCount, 'file'),
     backupUsage?.count && count(backupUsage.count, 'backup'),
   ].filter(Boolean).join(' · ') : '');
@@ -61,8 +66,8 @@
               {#if isNativePlatform() || isTauriCheck()}
               <div class="setting-group">
                 <div class="setting-row">
-                  <span class="set-text"><span class="setting-label">Back up automatically</span><span class="setting-hint">A copy on this device every day{lastAutoBackupAt ? `, last at ${fmtLastSynced(lastAutoBackupAt)}` : ''}.</span></span>
-                  <button class="toggle-btn" class:on={autoBackupEnabled} onclick={toggleAutoBackup} aria-label="Toggle automatic backups" role="switch" aria-checked={autoBackupEnabled}>
+                  <span class="set-text"><span class="setting-label">Daily backup</span><span class="setting-hint">Keeps the last 7 on this PC{lastAutoBackupAt ? `, last at ${fmtLastSynced(lastAutoBackupAt, $today)}` : ''}.</span></span>
+                  <button class="toggle-btn" class:on={autoBackupEnabled} onclick={toggleAutoBackup} aria-label="Daily backup" role="switch" aria-checked={autoBackupEnabled}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
@@ -77,16 +82,16 @@
 
               <div class="setting-group">
                 <div class="setting-row">
-                  <span class="set-text"><span class="setting-label">Back up now</span><span class="setting-hint">A file to keep anywhere.</span></span>
+                  <span class="set-text"><span class="setting-label">Back up now</span><span class="setting-hint" role="status">{backupStatus || 'A file to keep anywhere.'}</span></span>
                   <div class="set-select"><CustomSelect options={backupScopeOptions} bind:value={backupScope} /></div>
                   <button class="export-btn" onclick={doBackup}>Back up</button>
                 </div>
                 <div class="setting-row">
-                  <span class="set-text"><span class="setting-label">Restore</span><span class="setting-hint">{importStatus || 'From a backup file. You see what is inside first.'}</span></span>
+                  <span class="set-text"><span class="setting-label">Restore</span><span class="setting-hint" role="status">{importStatus || 'From a backup file. You see what is inside first.'}</span></span>
                   <button class="export-btn" onclick={handleImport} disabled={importBusy}>Choose backup file</button>
                 </div>
                 <div class="setting-row">
-                  <span class="set-text"><span class="setting-label">Spreadsheet</span><span class="setting-hint">Every task as a CSV. It can't be restored.</span></span>
+                  <span class="set-text"><span class="setting-label">Spreadsheet</span><span class="setting-hint" role="status">{csvStatus || "Every task as a CSV. It can't be restored."}</span></span>
                   <button class="export-btn" onclick={doExportCSV}>Export CSV</button>
                 </div>
               </div>
@@ -105,8 +110,7 @@
                 </div>
                 {#if storageAvailable && storagePercent >= STORAGE_WARN_THRESHOLD}
                   <p class="setting-hint setting-hint-warn">
-                    Try the maintenance tools in Advanced (prune old history, empty the Recycle bin), or free up
-                    space on this device — once storage is truly full, new changes would stop saving.
+                    Use Check and repair in Advanced, or free up space.
                   </p>
                 {/if}
               </div>

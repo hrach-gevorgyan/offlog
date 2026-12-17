@@ -21,6 +21,8 @@
     withTime?: boolean;
     disabled?: boolean;
     placeholder?: string;
+    // What the field is, for a screen reader: "Due date".
+    label?: string;
     // Off where the parent already offers its own date shortcuts.
     shortcuts?: boolean;
     // Only the calendar, in the parent's own place: no trigger, nothing floating.
@@ -33,6 +35,7 @@
     withTime = false,
     disabled = false,
     placeholder = 'Select date…',
+    label = undefined,
     shortcuts = true,
     inline = false,
     onchange
@@ -45,21 +48,25 @@
   // .cal-popover is position:fixed with JS-measured coordinates: an
   // absolutely-positioned popover is clipped by any ancestor with
   // overflow:hidden/auto (e.g. a scrollable modal panel). Flips to open
-  // upward when there's no room below.
+  // upward when there's no room below, never under the title bar; when it
+  // fits neither way it scrolls inside.
   let popoverStyle = $state('');
   async function positionPopover() {
     await tick();
     if (!triggerEl || !popoverEl) return;
     const r = triggerEl.getBoundingClientRect();
     const pr = popoverEl.getBoundingClientRect();
+    // Its full height, not the measured one a cap from last time shortens.
+    const h = Math.max(pr.height, popoverEl.scrollHeight);
+    const minTop = (parseFloat(getComputedStyle(document.body).getPropertyValue('--chrome-top')) || 0) + 8;
     let top = r.bottom + 6;
-    if (top + pr.height > window.innerHeight - 8) {
-      top = Math.max(8, r.top - pr.height - 6);
+    if (top + h > window.innerHeight - 8) {
+      top = Math.max(minTop, r.top - h - 6);
     }
     let left = r.left;
     if (left + pr.width > window.innerWidth - 8) left = window.innerWidth - pr.width - 8;
     if (left < 8) left = 8;
-    popoverStyle = `top:${top}px; left:${left}px;`;
+    popoverStyle = `top:${top}px; left:${left}px; max-height:${Math.max(0, window.innerHeight - 8 - top)}px;`;
   }
 
   function parseDate(v: string): Date | null {
@@ -210,7 +217,7 @@
 
 <div class="cal-field" bind:this={wrapEl}>
   {#if !inline}
-  <button type="button" class="cal-trigger" class:has-value={!!value} class:open bind:this={triggerEl} onclick={toggle} {disabled} aria-haspopup="dialog" aria-expanded={open}>
+  <button type="button" class="cal-trigger" class:has-value={!!value} class:open bind:this={triggerEl} onclick={toggle} {disabled} aria-haspopup="dialog" aria-expanded={open} aria-label={label ? `${label}: ${displayLabel}` : undefined}>
     <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <rect x="2" y="3" width="12" height="11" rx="1.5"/><line x1="2" y1="6.5" x2="14" y2="6.5"/><line x1="5.5" y1="1.5" x2="5.5" y2="4.5"/><line x1="10.5" y1="1.5" x2="10.5" y2="4.5"/>
     </svg>
@@ -298,7 +305,7 @@
      absolute positioning would be clipped by scrollable ancestors. */
   .cal-popover {
     position: fixed; z-index: 220;
-    border-radius: var(--r-l); padding: 12px; width: 318px;
+    border-radius: var(--r-l); padding: 12px; width: 318px; overflow-y: auto;
     /* Sits inside field labels; none of their lettering applies here. */
     text-transform: none; letter-spacing: normal; font-family: 'Hanken Grotesk', sans-serif;
   }

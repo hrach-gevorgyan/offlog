@@ -67,6 +67,24 @@ describe('malformed server input reads as missing, never throws', () => {
     expect(await native.decryptDoc(k, { ...other, _id: sid1 })).toBeNull();
   });
 
+  // The case above already fails on the sealed id; this one passes every
+  // other check, so only the id inside the body can refuse it.
+  it('a body sealed for this server id but naming another document is refused', async () => {
+    const subtle = globalThis.crypto.subtle;
+    const master = await subtle.importKey('raw', Uint8Array.from(atob(KEY), c => c.charCodeAt(0)), 'HKDF', false, ['deriveKey']);
+    const docKey = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: new TextEncoder().encode('offlog sync v1 doc') },
+      master, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const sid1 = await native.encryptId(k, 'task:1');
+    const seal = async (i: string) => {
+      const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+      const body = new TextEncoder().encode(JSON.stringify({ i, d: { n: 1 }, a: {} }));
+      const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(`offlog-doc-v1\n${sid1}\n1-a\n0`) }, docKey, body));
+      return btoa(String.fromCharCode(...iv, ...ct));
+    };
+    expect(await native.decryptDoc(k, { _id: sid1, _rev: '1-a', e: await seal('task:1') })).toEqual({ _id: 'task:1', _rev: '1-a', n: 1 });
+    expect(await native.decryptDoc(k, { _id: sid1, _rev: '1-a', e: await seal('task:2') })).toBeNull();
+  });
+
   it('a stub attachment comes back as a stub with its revpos', async () => {
     const sealed = await native.encryptDoc(k, { _id: 'task:1', _rev: '2-b', _attachments: { a: { content_type: 'text/plain', digest: 'md5-1', data: btoa('hi') } } });
     const stubbed = { ...sealed, _attachments: { a: { stub: true, revpos: 2 } } };

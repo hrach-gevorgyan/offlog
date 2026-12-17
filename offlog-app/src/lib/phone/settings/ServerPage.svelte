@@ -9,6 +9,7 @@
   import { plainOverInternet, PLAIN_INTERNET_WARNING } from '../../pairingQr';
   import { getSyncUrl, setSyncUrl, getSyncCredentials, setSyncCredentials, setSyncEnabled, isSyncEnabled, getPairedHostUuid, getPairedHostName, clearPairedHost } from '../../../config';
   import { fmtLastSynced } from '../../utils';
+  import { today } from '../../today';
   import { closeAll } from '../../modalStack';
   import { back } from '../nav';
   import { I } from '../icons';
@@ -36,11 +37,11 @@
     : !isSyncEnabled()
       ? { tone: 'idle', title: 'Sync is off', text: 'Turn sync on in Settings → Sync to use this server.' }
     : status === 'error'
-      ? { tone: 'bad', title: "Can't reach it", text: `Check the address and that the server is on.${lastErrorAt ? ` Last tried ${fmtLastSynced(lastErrorAt)}.` : ''}` }
+      ? { tone: 'bad', title: "Can't reach it", text: `Check the address and that the server is on.${lastErrorAt ? ` Last tried ${fmtLastSynced(lastErrorAt, $today)}.` : ''}` }
       : status === 'offline'
         ? { tone: 'idle', title: 'Offline', text: 'Sync picks up again when this phone is back online.' }
         : lastSynced
-          ? { tone: 'ok', title: status === 'syncing' ? 'Syncing…' : 'Connected', text: `Synced ${fmtLastSynced(lastSynced)}` }
+          ? { tone: 'ok', title: status === 'syncing' ? 'Syncing…' : 'Connected', text: `Synced ${fmtLastSynced(lastSynced, $today)}` }
           : { tone: 'idle', title: status === 'syncing' ? 'Syncing…' : 'Not reached yet', text: 'Waiting for the first sync' });
 
   let urlError = $state('');

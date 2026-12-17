@@ -70,6 +70,12 @@ describe('phone task lists', () => {
     expect(get(stack).at(-1)?.k).toBe('late');
   });
 
+  it('Late: the count line is singular for one task', async () => {
+    getAllTasksDue.mockResolvedValue([task('task:Old', day(-3))]);
+    const { findByText } = render(TaskListScreen, { kind: 'late' });
+    await findByText('1 past its date');
+  });
+
   it('Late: Move all to today moves every late task to today; Undo puts each date back', async () => {
     const { findByText, getByRole } = render(TaskListScreen, { kind: 'late' });
     await findByText('Old');

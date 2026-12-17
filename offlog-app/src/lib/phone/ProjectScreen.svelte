@@ -8,6 +8,7 @@
   import { onMount, onDestroy, tick } from 'svelte';
   import { I } from './icons';
   import { sideways } from './sideways';
+  import { shortDate } from './format';
   import { applyFilter, activeCount, EMPTY, type Filter, type Sort } from './project/filter';
   import { isList, setView } from './project/actions';
   import TopBar from './TopBar.svelte';
@@ -92,14 +93,14 @@
   function openSheet(k: 'filter' | 'more' | 'card', t: TaskDoc | null = null) { menuTask = t; session++; sheet = k; }
 
   const colName = (cid: string) => project?.columns.find(c => c.id === cid)?.name ?? '';
-  const fieldName = (fid: string) => customFields.find(f => f.id === fid)?.name ?? '';
+  const fieldOf = (fid: string) => customFields.find(f => f.id === fid);
   let chips = $derived([
     // List shows its search in its own field.
     ...(filter.search && !list ? [`“${filter.search}”`] : []),
     ...(filter.col && colName(filter.col) ? [colName(filter.col)] : []),
     ...(filter.prio ? [PRIORITY_LABEL[filter.prio]] : []),
     ...(filter.tag ? [`#${filter.tag}`] : []),
-    ...filter.fields.filter(f => f.fieldId && f.value).map(f => `${fieldName(f.fieldId)}: ${f.value}`),
+    ...filter.fields.filter(f => f.fieldId && f.value).map(f => `${fieldOf(f.fieldId)?.name ?? ''}: ${fieldOf(f.fieldId)?.type === 'date' ? shortDate(f.value) : f.value}`),
   ]);
 </script>
 
@@ -125,7 +126,7 @@
     {#if list}
       <ListPane bind:this={pane} {project} tasks={shown} {searching} oncloseSearch={closeSearch} bind:search={filter.search} bind:sort filtered={nFilters > 0 || !!filter.search} onopen={(v) => actions.openTask(v)} />
     {:else}
-      <Board {project} tasks={shown} filtered={nFilters > 0} bind:ci {blockedIds} {relatedIds} {tagColors}
+      <Board {project} tasks={shown} filtered={nFilters > 0 || !!filter.search} bind:ci {blockedIds} {relatedIds} {tagColors}
         onopen={(v) => actions.openTask(v)} onmenu={(v) => openSheet('card', v)} />
     {/if}
   </div>

@@ -6,6 +6,7 @@
   import { showError, projects as projectsStore, spaces as spacesStore } from '../../store';
   import { resolveConflict, type ConflictInfo, type ConflictVersion } from '../../db';
   import { fmtLastSynced } from '../../utils';
+  import { today } from '../../today';
   import { keepVersionPrompt } from '../../shared/conflictPrompt';
   import { fmtConflictValue, conflictFieldLabel, conflictSubject, conflictFields, statusNamesOf, placeNamesOf } from '../../shared/conflictFormat';
 
@@ -61,7 +62,7 @@
         </div>
         {#each conflictList as c (c.docId)}
           <div class="conflict-item">
-            <div class="conflict-item-title">{conflictSubject(c).name}{#if conflictSubject(c).kind} <span class="conflict-item-type">({conflictSubject(c).kind})</span>{/if}</div>
+            <div class="conflict-item-title">{conflictSubject(c).name}{#if conflictSubject(c).kind}{' '}<span class="conflict-item-type">({conflictSubject(c).kind})</span>{/if}</div>
             {#if c.differing.length}
               <div class="conflict-diff-note">
                 Differs in {conflictFields(c.differing).map(conflictFieldLabel).join(', ')} — keeping one discards the other{c.versions.length > 2 ? 's' : ''}.
@@ -75,9 +76,9 @@
                   <span class="conflict-item-meta"
                         title={v.isNewest ? "Latest by this device's own clock — a device set to the wrong time can claim this wrongly, so check the values below" : ''}>
                     {v.doc.source ?? 'Unknown device'}{v.doc.source === deviceName ? ' (this device)' : ''}{v.isCurrent ? ' · shown now' : ''}{v.isNewest ? ' · newest' : ''}
-                    — updated {fmtLastSynced(String(v.doc.updated_at ?? v.doc.created_at ?? ''))}
+                    — updated {fmtLastSynced(String(v.doc.updated_at ?? v.doc.created_at ?? ''), $today)}
                   </span>
-                  <button class="export-btn" onclick={() => resolve(c, v)}>Keep this</button>
+                  <button class="export-btn" onclick={() => resolve(c, v)} aria-label="Keep this: the version from {v.doc.source ?? 'an unknown device'}{v.isCurrent ? ', shown now' : ''}, of {conflictSubject(c).name}">Keep this</button>
                 </div>
                 {#each conflictFields(c.differing) as f}
                   <div class="conflict-field">
@@ -101,10 +102,10 @@
     background: var(--surface); border: 1px solid transparent; border-radius: var(--radius-sm);
     padding: .5rem .65rem; box-shadow: var(--elev-1);
   }
-  .conflict-item-title { font-size: var(--fs-s); font-weight: 600; color: var(--text); }
+  .conflict-item-title { font-size: var(--fs-s); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
   .conflict-item-type { font-weight: 400; color: var(--faint); }
   .conflict-item-row { display: flex; align-items: center; gap: .75rem; }
-  .conflict-item-meta { font-size: var(--fs-xs); color: var(--muted); flex: 1; }
+  .conflict-item-meta { font-size: var(--fs-xs); color: var(--muted); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
   /* What actually differs. Without this the screen asks a person to choose
      between two device names and two timestamps, with no way to see what
@@ -116,5 +117,6 @@
   }
   .conflict-field { display: flex; gap: .5rem; font-size: var(--fs-s); line-height: 1.45; }
   .conflict-field-name { color: var(--faint); min-width: 5.5rem; flex-shrink: 0; }
-  .conflict-field-value { color: var(--text); word-break: break-word; }
+  /* A note keeps its line breaks; a long word wraps instead of being cut. */
+  .conflict-field-value { color: var(--text); min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 </style>

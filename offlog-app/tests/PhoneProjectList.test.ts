@@ -42,6 +42,11 @@ vi.mock('../src/lib/db', () => {
       if (i === null) { const l = col.at(-1); return l ? l.position + 1024 : 1024; }
       return posBetween(i > 0 ? col[i - 1]?.position ?? null : null, col[i]?.position ?? null);
     },
+    positionFor: async (s: { group: { position: number }[]; index: number | null }) => {
+      const { group: col, index: i } = s;
+      if (i === null) { const l = col.at(-1); return l ? l.position + 1024 : 1024; }
+      return posBetween(i > 0 ? col[i - 1]?.position ?? null : null, col[i]?.position ?? null);
+    },
   };
 });
 vi.mock('../src/lib/store', async () => {
@@ -117,7 +122,7 @@ describe('phone Project screen — list', () => {
   const list = (p: Partial<ProjectDoc> = {}, ts: TaskDoc[] = tasks) => setup({ default_view: 'list', ...p }, ts);
   // A title as seen: the screen-reader-only priority note left out.
   const seen = (e: Element) => [...e.childNodes].filter(n => !(n as Element).classList?.contains('p-sr')).map(n => n.textContent).join('').trim();
-  const rowTitles = (c: HTMLElement) => [...c.querySelectorAll('.rows .t')].map(seen);
+  const rowTitles = (c: HTMLElement) => [...c.querySelectorAll('.rows .tt')].map(seen);
   const bar = (c: HTMLElement) => c.querySelector('.bulkbar b')?.textContent;
   async function select(r: ReturnType<typeof setup>) {
     await menu(r, 'Select tasks');
@@ -210,7 +215,7 @@ describe('phone Project screen — list', () => {
     const r = list();
     await fireEvent.click(r.getByLabelText('Finish: b'));
     expect(updateTask).toHaveBeenCalledWith('task:b', { column_id: 'col:done' });
-    await waitFor(() => expect(get(toast)?.text).toBe('Done: b'));
+    await waitFor(() => expect(get(toast)?.text).toBe('Finished "b"'));
     cleanup();
     const one = list({ columns: [{ id: 'col:todo', name: 'To do' }] }, tasks.slice(0, 3));
     expect(rowTitles(one.container)).toEqual(['a', 'b', 'c']);
@@ -297,10 +302,10 @@ describe('phone Project screen — list', () => {
   it('holding a row enters Select mode with that row picked; a tap still opens it', async () => {
     const open = vi.spyOn(actions, 'openTask').mockImplementation(() => {});
     const r = list();
-    await fireEvent.click(r.getByText('a', { selector: '.rows .t' }));
+    await fireEvent.click(r.getByText('a', { selector: '.rows .tt' }));
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ _id: 'task:a' }));
     vi.useFakeTimers();
-    await fireEvent.pointerDown(r.getByText('b', { selector: '.rows .t' }), { clientX: 10, clientY: 10 });
+    await fireEvent.pointerDown(r.getByText('b', { selector: '.rows .tt' }), { clientX: 10, clientY: 10 });
     vi.advanceTimersByTime(500);
     vi.useRealTimers();
     await waitFor(() => expect(bar(r.container)).toBe('1 selected'));
@@ -321,7 +326,7 @@ describe('phone Project screen — list', () => {
   it('a row that moves while held stays a scroll, not a selection', async () => {
     const r = list();
     vi.useFakeTimers();
-    const row = r.getByText('b', { selector: '.rows .t' });
+    const row = r.getByText('b', { selector: '.rows .tt' });
     await fireEvent.pointerDown(row, { clientX: 10, clientY: 10 });
     await fireEvent.pointerMove(row, { clientX: 10, clientY: 40 });
     vi.advanceTimersByTime(500);

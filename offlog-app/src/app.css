@@ -22,6 +22,9 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 :root {
+  /* System-drawn parts (tick boxes, the PIN field's eye, scrollbars) follow
+     Offlog's theme, not the system's. */
+  color-scheme: light;
   /* soft neutral gray + indigo palette */
   --bg: #f6f7f9;
   --surface: #ffffff;
@@ -195,6 +198,7 @@ body.reduce-motion {
 
 /* Dark mode — charcoal + brighter indigo, not pure black */
 body.dark {
+  color-scheme: dark;
   --bg: #181a20;
   --surface: #242934;
   --sidebar-bg: #101218;
@@ -412,6 +416,11 @@ body.dark {
 /* More contrast, from the OS or Settings: solid, with a strong edge. The
    selector matches the see-through rule's weight so it wins either way. */
 body.high-contrast .glass { background: var(--surface); border: 2px solid var(--border-strong); }
+/* A selected choice shown only by a faint tint (sidebar item, Board/List,
+   Appearance, pills) gets one strong ring with More contrast. */
+body.high-contrast :is(.is-selected, .active, .on:not([role="switch"]), [aria-pressed="true"], [aria-current="page"], [aria-checked="true"]:not([role="switch"])) {
+  outline: 2px solid var(--text); outline-offset: -2px;
+}
 @media (prefers-contrast: more) {
   body:not(.reduce-transparency):not(.high-contrast) .glass, body .glass { background: var(--surface); backdrop-filter: none; border: 2px solid var(--border-strong); }
 }
@@ -475,6 +484,8 @@ body.has-titlebar .cmd-entry, body.has-titlebar .cmd-entry + .search-filter-divi
 }
 
 html, body { margin: 0; padding: 0; height: 100%; color: var(--text); background: var(--bg); }
+/* Hint text in a box: the browser's own gray falls short of 4.5:1 in dark. */
+::placeholder { color: var(--faint); opacity: 1; }
 /* The page never scrolls, so it must not bounce at a list's end either, as a
    web page does, showing empty space under the app. */
 html, body { overscroll-behavior: none; }

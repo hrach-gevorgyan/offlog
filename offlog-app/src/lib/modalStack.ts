@@ -43,7 +43,7 @@ import { writable } from 'svelte/store';
 import { TEXT_FIELD } from './textField';
 
 type CloseFn = () => void;
-interface Entry { close: CloseFn; id: number; request?: CloseFn }
+interface Entry { close: CloseFn; id: number; request?: CloseFn; leftAt?: number }
 
 const stack: Entry[] = [];
 // How many layers are open, for anything that must react to "nothing is
@@ -80,15 +80,30 @@ const dropped = new Map<number, number | undefined>();
 function onPopState(e: PopStateEvent) {
   let landedId = (e.state as { offlogId?: number } | null)?.offlogId;
   while (landedId !== undefined && dropped.has(landedId)) landedId = dropped.get(landedId);
-  const idx = landedId === undefined ? -1 : stack.findIndex((entry) => entry.id === landedId);
-  closeFrom(idx + 1);
+  let idx = landedId === undefined ? -1 : stack.findIndex((entry) => entry.id === landedId);
+  // A layer opened while the one below was still closing (Quick Add right
+  // after Escape on a task) can make that Back land on the closing layer's
+  // own slot: it still means "below it".
+  const leftAt = idx >= 0 ? stack[idx].leftAt : undefined;
+  if (leftAt !== undefined && stack.at(-1)!.id >= leftAt) idx--;
+  closeFrom(idx + 1, true);
 }
 
 // Takes the layers off the stack before closing any: a close callback may
 // open the next layer (Welcome's Connect opens Sync), and a pop-until-short
 // loop would close that new layer too.
-function closeFrom(i: number) {
-  const gone = stack.splice(i);
+// keepNewer: a Back answers the layers that asked to close, not the layers
+// opened after that request, which stay.
+function closeFrom(i: number, keepNewer = false) {
+  let gone = stack.splice(i);
+  // Only a Back landing right below a closing layer is its answer.
+  const last = keepNewer && gone[0]?.leftAt !== undefined ? gone.findLastIndex(e => e.leftAt !== undefined) : -1;
+  if (last !== -1) {
+    const after = gone[last].leftAt!;
+    const keep = gone.slice(last + 1).filter(e => e.id >= after);
+    gone = gone.filter(e => !keep.includes(e));
+    stack.push(...keep);
+  }
   // A dropped entry whose layer below has closed resolves to "not on the
   // stack" whether or not it is remembered, so it can be forgotten.
   const live = new Set(stack.map(e => e.id));
@@ -146,6 +161,7 @@ export function closeOnBack(close: CloseFn): CloseFn {
   entry.request = () => {
     if (requested) return;
     requested = true;
+    entry.leftAt = nextId;
     const inert = inertAbove(id);
     if (inert) history.go(-1 - inert); else history.back();
     // Fallback: history.back() is a request, not a guarantee — Android
@@ -158,7 +174,7 @@ export function closeOnBack(close: CloseFn): CloseFn {
     // already removed the entry, so stack.indexOf finds nothing here.
     setTimeout(() => {
       const idx = stack.indexOf(entry);
-      if (idx !== -1) closeFrom(idx);
+      if (idx !== -1) closeFrom(idx, true);
     }, 400);
   };
   return entry.request;

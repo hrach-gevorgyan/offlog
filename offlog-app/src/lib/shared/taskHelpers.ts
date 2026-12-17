@@ -49,6 +49,8 @@ const RECURRENCE_LABEL: Record<string, string> = { daily: 'Repeats daily', weekl
 function balanceIntoTwoLines(parts: string[], sep: string): [string, string] {
   if (parts.length <= 1) return [parts.join(sep), ''];
   const join = (arr: string[]) => arr.join(sep);
+  // A list in words keeps its comma where the line breaks.
+  const carry = sep.trim() === ',' ? ',' : '';
   const total = join(parts).length;
   let bestSplit = 1, bestDiff = Infinity;
   for (let i = 1; i < parts.length; i++) {
@@ -56,7 +58,7 @@ function balanceIntoTwoLines(parts: string[], sep: string): [string, string] {
     const diff = Math.abs(lenA - (total - lenA));
     if (diff < bestDiff) { bestDiff = diff; bestSplit = i; }
   }
-  return [join(parts.slice(0, bestSplit)), join(parts.slice(bestSplit))];
+  return [join(parts.slice(0, bestSplit)) + carry, join(parts.slice(bestSplit))];
 }
 
 const EXTRAS_EMPTY_PARTS = ['Repeat', 'reminder', 'steps', 'fields', 'linked tasks', 'attachments'];

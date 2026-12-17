@@ -64,15 +64,20 @@
     if (e.key === 'Escape' && !e.defaultPrevented && isTopLayer(requestClose)) requestClose();
   }
 
+  // A second Enter or click while the first add is saving would add the field twice.
+  let addingField = false;
   async function add() {
     const name = newName.trim();
-    if (!name || (newType === 'select' && !hasOptions(newOptions))) return;
+    if (addingField || !name || (newType === 'select' && !hasOptions(newOptions))) return;
     const options = newType === 'select' ? newOptions.split(',').map(o => o.trim()).filter(Boolean) : undefined;
+    addingField = true;
     try {
       fields = await addCustomFieldDef(name, newType, options);
       newName = ''; newOptions = ''; newType = 'text';
     } catch {
       showError('Could not add field. Please try again.');
+    } finally {
+      addingField = false;
     }
   }
 
@@ -149,7 +154,7 @@
                 <CustomSelect options={typeOptions} value={editType} placement="up" onchange={(v) => editType = v as CustomFieldDef['type']} />
               </div>
               {#if editType === 'select'}
-                <input class="name-input" bind:value={editOptions} placeholder="Options, comma-separated" />
+                <input class="name-input options-input" bind:value={editOptions} placeholder="Options, comma-separated" />
               {/if}
               <div class="row-edit-actions">
                 <button class="edit-cancel-btn" onclick={cancelEdit}>Cancel</button>
@@ -176,7 +181,7 @@
       <CustomSelect options={typeOptions} value={newType} placement="up" onchange={(v) => newType = v as CustomFieldDef['type']} />
     </div>
     {#if newType === 'select'}
-      <input class="name-input" bind:value={newOptions} placeholder="Options, comma-separated" />
+      <input class="name-input options-input" bind:value={newOptions} placeholder="Options, comma-separated" />
     {/if}
     <button class="add-btn" onclick={add} disabled={!newName.trim() || (newType === 'select' && !hasOptions(newOptions))}>+ Add field</button>
   </div>
@@ -259,6 +264,8 @@
     background: none; color: var(--text); font-size: var(--fs-m); flex: 1; min-width: 90px;
   }
   .type-select { flex: 1; min-width: 90px; }
+  /* A list of choices needs the full width to be read while edited. */
+  .options-input { flex-basis: 100%; }
   .add-form :global(.custom-select .cs-trigger), .row-editing :global(.custom-select .cs-trigger) { background: none; border-color: var(--glass-edge); border-radius: 999px; min-height: 34px; padding: 0 14px; }
   .add-btn {
     height: 34px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--text);

@@ -122,6 +122,8 @@
     else dx = 0;
   }
   function touchCancel() { tracking = false; axis = null; dx = 0; }
+  // Turning the phone swaps the swipe area for the side-by-side view mid-swipe: its touchend never comes.
+  watch(() => $sideways, touchCancel);
 </script>
 
 {#if $sideways}
@@ -198,7 +200,7 @@
   .pills button::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
   .pills button.on { background: var(--p-on); color: var(--text); box-shadow: var(--sel-ring); }
   .pills button:not(.on):active { background: var(--col-bg); }
-  .pills i { font-style: normal; font-size: var(--p-fs-xs); opacity: .75; }
+  .pills i { font-style: normal; font-size: var(--p-fs-xs); }
   /* pan-y: the browser keeps vertical scrolling, horizontal moves come here. */
   .body { min-height: 45vh; touch-action: pan-y; }
   /* Both panes share one cell while one leaves and the next arrives. */
@@ -215,5 +217,5 @@
   .cols::-webkit-scrollbar { display: none; }
   .cols section { min-width: 0; scroll-snap-align: start; }
   .cols h2 { margin: 0; padding: 2px 4px 8px; font-size: var(--p-fs-s); font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cols h2 i { font-style: normal; font-size: var(--p-fs-xs); opacity: .75; }
+  .cols h2 i { font-style: normal; font-size: var(--p-fs-xs); }
 </style>

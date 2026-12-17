@@ -8,6 +8,8 @@
   import { showError } from '../store';
   import type { CustomFieldFilter } from '../utils';
   import { PRIORITY_COLOR as PRIO_COLOR } from '../constants';
+  import { offerUndo } from '../undoToast';
+  import { fmtDay, dayOf } from '../utils';
 
   // Explicit tuple type, declared outside the {#each}: inline, TS widens it
   // to (string | number)[][], which silently degrades the filterPrio
@@ -27,9 +29,11 @@
   }
   function fieldValueOptionsFor(fieldId: string) {
     if (!fieldId) return [];
+    // A date reads as every other date does, never as 2026-12-23.
+    const dateField = customFields.find(f => f.id === fieldId)?.type === 'date';
     return [{ value: '', label: 'Any value' }, ...[...new Set(
       tasks.map(t => t.custom_values?.[fieldId]).filter((v): v is string | number => v !== undefined && v !== null && v !== '')
-    )].map(v => ({ value: String(v), label: String(v) }))];
+    )].map(v => ({ value: String(v), label: dateField && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? fmtDay(dayOf(String(v)), { year: true }) : String(v) }))];
   }
   function addFieldFilter() { customFieldFilters = [...customFieldFilters, { fieldId: '', value: '' }]; }
   function removeFieldFilter(i: number) { customFieldFilters = customFieldFilters.filter((_, idx) => idx !== i); }
@@ -113,9 +117,15 @@
     document.querySelector<HTMLElement>('.filter-menu-wrap > button')?.focus();
   }
 
-  async function deleteSavedFilter(name: string) {
-    try { savedFilters = await removeSavedFilter(project._id, name); }
-    catch { showError('Could not delete the filter. Please try again.'); }
+  // At once, with Undo: one click on the × is easy to make by mistake.
+  async function deleteSavedFilter(f: SavedFilterDoc) {
+    const projectId = project._id;
+    try { savedFilters = await removeSavedFilter(projectId, f.name); }
+    catch { showError('Could not delete the filter. Please try again.'); return; }
+    offerUndo(`filter-delete:${projectId}:${f.name}`, `Deleted filter "${f.name}"`, async () => {
+      const list = await putSavedFilter(projectId, f);
+      if (projectId === project._id) savedFilters = list;
+    }, true);
   }
 
   function clearFilters() { search = ''; filterCol = ''; filterPrio = 0; filterTag = ''; customFieldFilters = []; }
@@ -212,7 +222,7 @@
           {#each savedFilters as f (f.name)}
             <div class="filter-row">
               <button class="filter-apply-btn" onclick={() => applySavedFilter(f)}>{f.name}</button>
-              <button class="filter-del-btn" onclick={() => deleteSavedFilter(f.name)} aria-label="Delete filter {f.name}">×</button>
+              <button class="filter-del-btn" onclick={() => deleteSavedFilter(f)} aria-label="Delete filter {f.name}">×</button>
             </div>
           {/each}
         </div>
@@ -288,6 +298,7 @@
     flex-shrink: 0; background: none; border: none; cursor: pointer;
     color: var(--faint); font-size: var(--fs-l); line-height: 1;
     padding: .3rem .3rem; border-radius: var(--r-s); margin-top: 2px;
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .field-filter-remove:hover { color: color-mix(in srgb, var(--danger) 82%, var(--text)); background: color-mix(in srgb, var(--danger) 10%, transparent); }
   .add-field-filter-btn {
@@ -326,11 +337,13 @@
   .filter-apply-btn {
     flex: 1; text-align: left; background: none; border: none; cursor: pointer;
     padding: .42rem .6rem; border-radius: var(--r-m); font-size: var(--fs-s); font-weight: 500; color: var(--text);
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .filter-apply-btn:hover { background: var(--hover); }
   .filter-del-btn {
     background: none; border: none; cursor: pointer; color: var(--faint);
     font-size: var(--fs-m); padding: .2rem .4rem; border-radius: var(--r-s); flex-shrink: 0;
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .filter-del-btn:hover { color: color-mix(in srgb, var(--danger) 82%, var(--text)); background: color-mix(in srgb, var(--danger) 10%, transparent); }
   .searching { flex: 1; min-width: 0; padding: 0 .5rem; font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

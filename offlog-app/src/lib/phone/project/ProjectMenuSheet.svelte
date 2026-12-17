@@ -11,6 +11,7 @@
   import { soften } from '../../tagColors';
   import { I } from '../icons';
   import { push, popScreen, showToast } from '../nav';
+  import { shortTitle } from '../../undoToast';
   import { patchProject, forgetView } from './actions';
   import Sheet from '../Sheet.svelte';
 
@@ -98,7 +99,7 @@
   async function archive() {
     if (busy) return;
     busy = true;
-    const { _id } = project;
+    const { _id, name } = project;
     try {
       await archiveProject(_id);
     } catch {
@@ -107,7 +108,7 @@
       return;
     }
     leave(_id);
-    showToast('Project archived', async () => {
+    showToast(`Archived project "${shortTitle(name)}"`, async () => {
       try { await unarchiveProject(_id); await reloadTasks(); }
       catch { showError('Could not undo. Please try again.'); }
     });
@@ -136,13 +137,13 @@
     if (!n || n === name) return;
     const fail = 'Could not rename this project. Please try again.';
     if (await patchProject(_id, { name: n }, fail))
-      showToast(`Renamed to ${n}`, async () => { await patchProject(_id, { name }, fail); });
+      showToast(`Renamed to "${shortTitle(n)}"`, async () => { await patchProject(_id, { name }, fail); });
   }
 
   // ── Move to another space ──
   let spaceList = $derived([...$spaces].sort((a, b) => a.position - b.position));
   async function move(spaceId: string) {
-    const { _id, space_id: from, position } = project;
+    const { _id, name, space_id: from, position } = project;
     if (spaceId === from) { view = 'main'; return; }
     const to = $spaces.find(x => x._id === spaceId)?.name ?? 'another space';
     // Last in its new space, where a person looks for something just moved.
@@ -150,7 +151,7 @@
     sheet?.close();
     const fail = 'Could not move this project. Please try again.';
     if (await patchProject(_id, { space_id: spaceId, position: last + 1 }, fail))
-      showToast(`Moved to ${to}`, async () => { await patchProject(_id, { space_id: from, position }, fail); });
+      showToast(`Moved "${shortTitle(name)}" to ${shortTitle(to)}`, async () => { await patchProject(_id, { space_id: from, position }, fail); });
   }
 
   let total = $derived(tasks.length + archived.length);
@@ -173,7 +174,7 @@
       <button aria-label="Rename project" onclick={() => { newName = project.name; view = 'rename'; }}>{@html I.pen}<span>Rename</span></button>
       <button aria-label="Edit statuses" onclick={() => then(() => push({ k: 'statuses', id: project._id }))}>{@html I.status}<span>Statuses</span></button>
       <button aria-label="Move to another space" disabled={spaceList.length < 2} onclick={() => view = 'move'}>{@html I.moveTo}<span>Move</span></button>
-      <button aria-label="Archived tasks, {archived.length}" onclick={() => view = 'archived'}>{@html I.history}<span>Archived{archived.length ? ` ${archived.length}` : ''}</span></button>
+      <button aria-label="Archived tasks, {archived.length}" onclick={() => view = 'archived'}>{@html I.history}<span>Archived</span>{#if archived.length}<span class="k">{archived.length.toLocaleString()}</span>{/if}</button>
       <button aria-label="Archive project" disabled={busy} onclick={archive}>{@html I.arch}<span>Archive</span></button>
       <button class="danger" aria-label="Delete project" onclick={() => view = 'delete'}>{@html I.trash}<span>Delete</span></button>
     </div>
@@ -222,7 +223,7 @@
   .tiles { display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; margin-bottom: 4px; }
   .tiles.five { grid-template-columns: repeat(5, 1fr); }
   .tiles button {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 68px; padding: 0 2px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; min-height: 68px; padding: 12px 2px 0; border: 0; border-radius: 10px; background: none; cursor: pointer;
     color: var(--text); font: inherit; font-size: var(--p-fs-s); transition: background var(--dur-hover) var(--ease-hover);
   }
   .tiles button:active { background: var(--col-bg); }
@@ -230,6 +231,8 @@
   .tiles button.danger { color: var(--danger); }
   .tiles span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tiles :global(svg.i) { width: 21px; height: 21px; }
+  /* A count on its own line: beside the word it would be cut. Icons stay level across the row. */
+  .tiles .k { margin-top: -5px; font-size: var(--p-fs-xs); color: var(--faint); }
   /* The note's icon is pale while empty, dark once something is written. */
   .tiles .pale :global(svg.i) { color: color-mix(in srgb, var(--faint) 72%, transparent); }
   .cancel { justify-content: center; font-weight: 600; margin-top: 4px; }

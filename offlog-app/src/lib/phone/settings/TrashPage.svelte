@@ -9,6 +9,7 @@
   import type { TaskDoc } from '../../types';
   import TopBar from '../TopBar.svelte';
   import { showToast } from '../nav';
+  import { shortTitle } from '../../undoToast';
   import { I } from '../icons';
 
   type TrashedTask = TaskDoc & { project_name?: string };
@@ -40,7 +41,7 @@
       await undoDelete(t._id!);
       await reloadTasks();
       await load();
-      showToast(`Restored: ${t.title}`);
+      showToast(`Restored "${shortTitle(t.title)}"`);
     } catch (e) {
       if (isGoneForever(e)) {
         showError('That task no longer exists — it was removed permanently.');

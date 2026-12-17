@@ -180,6 +180,10 @@ export function toastOut(_node: Element) {
   };
 }
 
+// A toast inside a stack that is itself centred: the same rise, no offset.
+export const stackedToastIn = { y: 12, get duration() { return d(DUR.medium); }, easing: easeDecelerate };
+export const stackedToastOut = { y: 8, get duration() { return d(OUT(DUR.medium)); }, easing: easeAccelerate };
+
 // QuickAdd's bottom-docked bar: further travel than a toast, same shape.
 export function quickAddIn(_node: Element) {
   return {

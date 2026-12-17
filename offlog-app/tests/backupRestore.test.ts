@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import db, {
   invalidateTaskCache, importJSON, analyzeImport, exportProjectDocs,
   addAttachment, getTasksForProject, getCustomFieldDefs, addCustomFieldDef,
+  getFocusRecord, putFocusRecord, getSyncHostRecord, putSyncHostRecord, archiveProject, unarchiveProject, createTask,
 } from '../src/lib/db';
 import type { ProjectDoc, SpaceDoc, TaskDoc } from '../src/lib/types';
 
@@ -169,6 +170,71 @@ describe('backup and restore — the full cycle', () => {
     const preview = analyzeImport(docs);
     expect(preview.toSkip).toBe(0);
     expect(preview.toCreate).toBe(Object.values(preview.byType).reduce((a, b) => a + b, 0));
+  });
+});
+
+describe('backup and restore — what happened since the backup', () => {
+  it('keeps today\'s Focus picks and sync host; the preview does not count the old ones', async () => {
+    await seedRealistic();
+    await putFocusRecord({ date: '2026-01-01', taskIds: ['task:plain'] });
+    await putSyncHostRecord('OLDPC', 'Old PC');
+    const json = await backupEverything();
+    await putFocusRecord({ date: '2026-12-17', taskIds: ['task:tagged'] });
+    await putSyncHostRecord('NEWPC', 'New PC');
+
+    const { preview, ok } = await restoreFromFile(json);
+
+    expect(await getFocusRecord()).toEqual({ date: '2026-12-17', taskIds: ['task:tagged'] });
+    expect((await getSyncHostRecord())?.device_id).toBe('NEWPC');
+    expect(preview.toCreate).toBe(ok);
+    expect(preview.toSkip).toBe(0);
+  });
+
+  it('a task made after the backup follows its project back to the backup\'s space', async () => {
+    await seedRealistic();
+    await db.put({ _id: 'space:work', type: 'space', name: 'Work', color: '#000000', position: 1, updated_at: '2026-01-01T00:00:00.000Z', source: 'pc' });
+    const json = await backupEverything();
+    const p = await db.get<ProjectDoc>('project:p1');
+    await db.put({ ...p, space_id: 'space:work' });
+    for (const t of await getTasksForProject('project:p1')) await db.put({ ...t, space_id: 'space:work' });
+    invalidateTaskCache();
+    const later = await createTask('project:p1', 'space:work', 'col:todo', 'made after backup');
+
+    await restoreFromFile(json);
+
+    expect((await db.get<TaskDoc>(later._id!)).space_id).toBe('space:unsorted');
+  });
+
+  it('a task made after the backup is archived with a project restored as archived, and back again', async () => {
+    await seedRealistic();
+    const p = await db.get<ProjectDoc>('project:p1');
+    await db.put({ ...p, archived: true });
+    const archivedJson = await backupEverything();
+    await unarchiveProject('project:p1');
+    const activeJson = await backupEverything();
+    const later = await createTask('project:p1', 'space:unsorted', 'col:todo', 'made after backup');
+    const doneLater = await createTask('project:p1', 'space:unsorted', 'col:done', 'finished after backup');
+
+    await restoreFromFile(archivedJson);
+    expect(await db.get<TaskDoc>(later._id!)).toMatchObject({ archived: true, archivedWithProject: true });
+    expect((await db.get<TaskDoc>(doneLater._id!)).archived).toBeFalsy();
+
+    await restoreFromFile(activeJson);
+    expect(await db.get<TaskDoc>(later._id!)).toMatchObject({ archived: false, archivedWithProject: false });
+  });
+
+  it('a task archived on its own stays archived when its project is restored active', async () => {
+    await seedRealistic();
+    const json = await backupEverything();
+    await archiveProject('project:p1');
+    const own = await createTask('project:p1', 'space:unsorted', 'col:todo', 'archived by hand');
+    await db.put({ ...(await db.get<TaskDoc>(own._id!)), archived: true, archivedWithProject: false });
+    invalidateTaskCache();
+
+    await restoreFromFile(json);
+
+    expect((await db.get<TaskDoc>(own._id!)).archived).toBe(true);
+    expect((await db.get<TaskDoc>('task:plain')).archived).toBeFalsy();
   });
 });
 

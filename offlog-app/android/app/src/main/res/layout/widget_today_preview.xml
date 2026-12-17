@@ -17,11 +17,14 @@
             android:layout_height="match_parent"
             android:orientation="vertical">
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
                 android:text="3"
                 android:textColor="@color/colorWidgetText"
-                android:textSize="48sp"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="22sp"
+                android:autoSizeMaxTextSize="48sp"
+                android:autoSizeStepGranularity="2sp"
                 android:textStyle="bold"
                 android:includeFontPadding="false"
                 android:maxLines="1" />

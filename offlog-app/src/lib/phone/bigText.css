@@ -8,6 +8,8 @@ body.big-text .phone-shell .p-row { flex-wrap: wrap; row-gap: 2px; }
 body.big-text .phone-shell .p-row .p-k { flex: 1 1 40%; }
 body.big-text .phone-shell .p-row .p-k > span:first-child,
 body.big-text .phone-shell .p-row > .lbl { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+/* A name kept to two lines at the normal size shows whole: cut text would spill over the next row. */
+body.big-text .phone-shell .p-row > .lbl { display: block; -webkit-line-clamp: none; line-clamp: none; }
 body.big-text .phone-shell .p-v { white-space: normal; text-align: right; overflow-wrap: anywhere; min-width: 0; }
 
 body.huge-text .phone-shell .p-row > .p-k { flex-basis: 60%; }
@@ -22,12 +24,14 @@ body.big-text .phone-shell .bar h1 { display: block; -webkit-line-clamp: none; l
 body.big-text .phone-shell .bar:not(.split) { flex-wrap: wrap; }
 body.big-text .phone-shell .bar:not(.split) .ttl { flex: 1 1 55%; padding-block: 6px; }
 body.big-text .phone-shell .bar .acts { margin-left: auto; }
+/* The task screen's bar title shows only once the title field has scrolled away: one line, or the bar stands tall and empty above it. */
+body.big-text .phone-shell .tbar .bar h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Task cards: the date under the title, not squeezing it to a word a line. */
 body.big-text .phone-shell .card:has(> .g) { flex-wrap: wrap; row-gap: 4px; }
 body.big-text .phone-shell .card > .g { flex: 1 1 60%; }
 body.big-text .phone-shell .card > .pill { flex-basis: 100%; margin-left: 34px; }
-body.big-text .phone-shell .rows .t { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+body.big-text .phone-shell .rows .t, body.big-text .phone-shell .rows .tt { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 body.huge-text .phone-shell .rows .open { flex-wrap: wrap; padding-block: 4px; row-gap: 0; }
 body.huge-text .phone-shell .rows .main { flex-basis: 100%; }
 
@@ -50,9 +54,22 @@ body.big-text .phone-shell .pset .setting-row > .setting-label { flex: 1 1 55%; 
 /* A title already is the largest text; past this a long word breaks apart. */
 body.huge-text .phone-shell .bar h1 { font-size: calc(var(--p-fs-t) * 1.4 / var(--text-zoom)); }
 
+/* Focus's picked tasks show their whole title. */
+body.big-text .phone-shell .meter .chip span { white-space: normal; overflow-wrap: anywhere; }
+/* Home's line under its name, as tall as its text; at the largest sizes the
+   name fills the bar, and the line goes, as it does sideways. */
+body.big-text .phone-shell .appbar .bt small { height: calc(var(--t) * 1.25em); }
+body.huge-text .phone-shell .appbar .bt small { display: none; }
+
+/* A message keeps more lines before it is cut. */
+body.big-text .phone-shell .snack .msg { -webkit-line-clamp: 4; line-clamp: 4; }
+
 /* No room to grow: the tab bar, a calendar's day and its count. */
 body.big-text .phone-shell .tabbar .tb { font-size: calc(var(--p-fs-xs) * 1.15 / var(--text-zoom)); }
 body.big-text .phone-shell .month .n { font-size: calc(var(--p-fs-m) * 1.2 / var(--text-zoom)); }
 body.big-text .phone-shell .month .wd { font-size: calc(var(--p-fs-xs) * 1.2 / var(--text-zoom)); }
+/* A time wheel's rows are a fixed height its scrolling counts on. */
+body.big-text .phone-shell .wheel .it { font-size: calc(22px * 1.2 / var(--text-zoom)); }
+body.big-text .phone-shell .wheels .colon { font-size: calc(28px * 1.2 / var(--text-zoom)); }
 
 body.huge-text .phone-shell .head .split .sub { flex-wrap: wrap; }

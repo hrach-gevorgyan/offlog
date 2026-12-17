@@ -402,3 +402,46 @@ describe('GlobalSearch highlighting', () => {
     expect(title.querySelector('mark')?.textContent).toBe('&D <');
   });
 });
+
+describe('GlobalSearch quick Enter', () => {
+  it('an Enter before the rows for the current text arrive opens the right task once they do', async () => {
+    searchAllTasks.mockImplementation(async (q: string) => [mkResult({ _id: `task:${q}`, title: `Task ${q}` } as Partial<TaskDoc>)]);
+    const onOpen = vi.fn();
+    const { container } = render(GlobalSearch, { props: { commands: [], onopen: onOpen } } as any);
+
+    await typeQuery(container, 'old');
+    await waitFor(() => expect(rows(container)).toHaveLength(1));
+    await typeQuery(container, 'new');
+    await fireEvent.keyDown(input(container), { key: 'Enter' });
+    expect(onOpen).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1));
+    expect(onOpen.mock.calls[0][0].task._id).toBe('task:new');
+  });
+
+  it('drops an older search that answers after a newer one', async () => {
+    let releaseOld!: () => void;
+    searchAllTasks.mockImplementation((q: string) => q === 'old'
+      ? new Promise(r => { releaseOld = () => r([mkResult({ _id: 'task:old', title: 'Old' } as Partial<TaskDoc>)]); })
+      : Promise.resolve([mkResult({ _id: 'task:new', title: 'New' } as Partial<TaskDoc>)]));
+    const { container } = render(GlobalSearch, { props: { commands: [] } } as any);
+
+    await typeQuery(container, 'old');
+    await waitFor(() => expect(searchAllTasks).toHaveBeenCalledWith('old'));
+    await typeQuery(container, 'new');
+    await waitFor(() => expect(rows(container).map(r => r.textContent)).toEqual([expect.stringContaining('New')]));
+    releaseOld();
+    await new Promise(r => setTimeout(r, 20));
+    expect(rows(container).map(r => r.textContent)).toEqual([expect.stringContaining('New')]);
+  });
+});
+
+describe('GlobalSearch for a screen reader', () => {
+  it('keeps the spoken result count out of the list, which holds only rows', async () => {
+    searchAllTasks.mockResolvedValue([mkResult()]);
+    const { container, getByRole } = render(GlobalSearch, { props: { commands: [] } } as any);
+    await typeQuery(container, 'rep');
+    await waitFor(() => expect(getByRole('status').textContent).toBe('1 result'));
+    expect(getByRole('listbox').querySelector('[role="status"]')).toBeNull();
+  });
+});

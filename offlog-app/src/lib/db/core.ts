@@ -216,13 +216,30 @@ export function computeDropPosition(colTasks: { position: number }[], dragOverIn
 // A column shows pinned cards first, so the cards beside a drop point can
 // belong to the other group, whose positions say nothing about this one's
 // order. Neighbours come only from the dragged card's own group (itself
-// excluded); the index is the drop point in the column as shown.
-export function computeGroupDropPosition<T extends { _id?: string; position: number; pinned?: boolean }>(colTasks: T[], dragOverIndex: number | null, dragged: T): number {
+// excluded). `shown` is the
+// status as the filters leave it and the index a drop point in it; `whole` is
+// everything the status holds, so the card goes just before the shown card
+// it was dropped above, whatever hidden cards sit around it.
+export interface Slot<T> { group: T[]; index: number | null }
+export function groupDropSlot<T extends { _id?: string; position: number; pinned?: boolean }>(shown: T[], dragOverIndex: number | null, dragged: T, whole: T[] = shown): Slot<T> {
   const same = (t: T) => !!t.pinned === !!dragged.pinned && t._id !== dragged._id;
-  const group = colTasks.filter(same);
-  if (dragOverIndex === null) return computeDropPosition(group, null);
-  const gi = colTasks.slice(0, dragOverIndex).filter(same).length;
-  return computeDropPosition(group, gi >= group.length ? null : gi);
+  const group = whole.filter(same), seen = shown.filter(same);
+  if (dragOverIndex === null) return { group, index: null };
+  const gi = shown.slice(0, dragOverIndex).filter(same).length;
+  if (gi < seen.length) { const k = group.findIndex(t => t._id === seen[gi]._id); return { group, index: k < 0 ? null : k }; }
+  if (!seen.length) return { group, index: null };
+  const k = group.findIndex(t => t._id === seen.at(-1)!._id);
+  return { group, index: k < 0 || k + 1 >= group.length ? null : k + 1 };
+}
+
+// True when the plain midpoint would not land strictly between the two
+// neighbours: they share a position (pin and unpin, two devices adding while
+// apart) or the gap has been halved past what a number can hold.
+export function slotIsTied(group: { position: number }[], index: number | null): boolean {
+  const before = index === null ? group.at(-1)?.position ?? null : index > 0 ? group[index - 1]?.position ?? null : null;
+  const after = index === null ? null : group[index]?.position ?? null;
+  const p = computeDropPosition(group, index);
+  return (before !== null && !(p > before)) || (after !== null && !(p < after));
 }
 
 

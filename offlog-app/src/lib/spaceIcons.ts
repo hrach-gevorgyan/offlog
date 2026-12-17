@@ -55,3 +55,10 @@ export function getSpaceIconSvg(space: { _id: string; icon?: string }): string {
   if (legacy) return wrap(legacy);
   return wrap(SPACE_ICONS.find(i => i.key === DEFAULT_SPACE_ICON_KEY)!.svg);
 }
+
+/** The choice whose glyph the space really shows; none for an old space whose
+    seeded glyph is not one of the choices. */
+export function shownSpaceIconKey(space: { _id: string; icon?: string }): string | undefined {
+  const shown = getSpaceIconSvg(space);
+  return SPACE_ICONS.find(o => wrap(o.svg) === shown)?.key;
+}

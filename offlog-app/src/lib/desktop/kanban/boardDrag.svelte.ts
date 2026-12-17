@@ -1,5 +1,5 @@
 import type { Column, ProjectDoc, TaskDoc } from '../../types';
-import { updateTask, computeGroupDropPosition, reorderColumns } from '../../db';
+import { updateTask, groupDropSlot, positionFor, reorderColumns, getTaskById } from '../../db';
 import { reloadTasks, showError } from '../../store';
 import { confirmAction } from '../../confirm';
 import { hapticDragStart, hapticDragDrop } from '../../haptics';
@@ -11,6 +11,8 @@ interface BoardDragHost {
   project: () => ProjectDoc;
   /** The cards a status shows, filters applied. */
   tasksIn: (colId: string) => TaskDoc[];
+  /** Every card of a status in its order, filters aside. */
+  wholeIn: (colId: string) => TaskDoc[];
   /** What a status really holds, filters aside. */
   heldBy: (colId: string) => number;
   /** A reorder was saved. */
@@ -120,17 +122,21 @@ export class BoardDrag {
   // A new place in the same status is put back as easily as it was made; a
   // new status can also advance a repeating task, so that offers Undo.
   private async drop(task: TaskDoc, colId: string) {
-    const position = computeGroupDropPosition(this.host.tasksIn(colId), this.overIndex, task);
+    // Another device may have deleted it while it was carried.
+    const now = await getTaskById(task._id!);
+    if (!now || now.deleted) { showError('Could not move task. It was deleted meanwhile.'); return; }
+    const slot = groupDropSlot(this.host.tasksIn(colId), this.overIndex, task, this.host.wholeIn(colId));
     const before = moveSnapshot(task), columns = this.host.project().columns;
     const note = colId === columns.at(-1)?.id ? await openBlockersNote(task) : '';
     try {
-      await updateTask(task._id!, { column_id: colId, position });
-      await reloadTasks();
-      hapticDragDrop();
+      await updateTask(task._id!, { column_id: colId, position: await positionFor(slot) });
     } catch {
       showError('Could not move task. Please try again.');
       return;
     }
+    hapticDragDrop();
+    // A refresh failing after the write leaves the change saved: no error.
+    await reloadTasks().catch(() => {});
     if (colId !== task.column_id) offerMoveBack(task, before, colId, columns, note);
   }
 
@@ -145,7 +151,15 @@ export class BoardDrag {
     (e.dataTransfer as DataTransfer).effectAllowed = 'move';
   };
 
+  // A card over the rest of a status (its name, the space under a short
+  // list) lands there too: before the first card below the pointer, else last.
   onColDragOver = (e: DragEvent, colId: string) => {
+    if (this.dragTask) {
+      e.preventDefault();
+      this.overColId = colId;
+      this.overIndex = indexAt(e.currentTarget as Element, e.clientY);
+      return;
+    }
     if (!this.dragCol || this.dragCol === colId) return;
     e.preventDefault();
     this.overCol = colId;
@@ -153,7 +167,16 @@ export class BoardDrag {
 
   onColDragEnd = () => { this.dragCol = null; this.overCol = null; };
 
+  /** A card carried off every status shows no place to land. */
+  onBoardDragOver = (e: DragEvent) => {
+    if (this.dragTask && !(e.target as Element | null)?.closest?.('.column')) { this.overColId = null; this.overIndex = null; }
+  };
+  onBoardDragLeave = (e: DragEvent) => {
+    if (this.dragTask && !this.boardEl?.contains(e.relatedTarget as Node | null)) { this.overColId = null; this.overIndex = null; }
+  };
+
   onColDrop = async (e: DragEvent, targetColId: string) => {
+    if (this.dragTask) return this.onCardListDrop(e, targetColId);
     e.preventDefault();
     if (!this.dragCol || this.dragCol === targetColId) return;
     await this.moveStatus(this.dragCol, targetColId);

@@ -7,6 +7,7 @@
   import type { CustomFieldDef } from '../../../types';
   import Sheet from '../../Sheet.svelte';
   import { showToast } from '../../nav';
+  import { shortTitle } from '../../../undoToast';
 
   interface Props {
     field: CustomFieldDef | null;
@@ -75,7 +76,7 @@
     }
     sheet?.close();
     onchanged?.();
-    showToast(`Removed ${f.name}`);
+    showToast(`Deleted "${shortTitle(f.name)}"`);
   }
 </script>
 

@@ -39,7 +39,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-global-shortcut = "2"
-tauri-plugin-autostart = "2"
+# Start on login (autostart.rs), as the user only; the version tauri-plugin-autostart used.
+auto-launch = "0.6"
 tauri-plugin-single-instance = "2"
 rand = "0.10"
 # Loopback http only (sync_host.rs): no TLS, so it stays out of the updater's rustls features.

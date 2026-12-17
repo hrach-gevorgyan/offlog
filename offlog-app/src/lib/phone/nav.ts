@@ -129,13 +129,14 @@ export const picking = writable(false);
 export const toast = writable<Toast | null>(null);
 let toastSeq = 0, toastTimer: ReturnType<typeof setTimeout> | undefined;
 // Undo toasts that arrive while one is still up merge into it, so a quick
-// second change never takes the first one's Undo away: "Done: A" then
-// "Done: B" reads "2 tasks done", mixed kinds "2 changes", and Undo
-// reverts all of them, newest first. Kind is the text before ": ", else all of it;
-// only the task kinds in PLURAL count as tasks.
+// second change never takes the first one's Undo away: 'Finished "A"' then
+// 'Finished "B"' reads "2 tasks finished", mixed kinds "2 changes", and Undo
+// reverts all of them, newest first. Kind is the word before a quoted name,
+// else the text before ": ", else all of it; only the task kinds in PLURAL
+// count as tasks.
 let group: { kind: string | null; n: number; undos: NonNullable<Toast['undo']>[] } | null = null;
-const kindOf = (text: string) => { const i = text.indexOf(': '); return i > 0 ? text.slice(0, i) : text; };
-const PLURAL: Record<string, string> = { 'Done': 'done', 'Not done': 'marked not done', 'Deleted': 'deleted', 'Archived': 'archived', 'Removed from focus': 'removed from focus' };
+const kindOf = (text: string) => { const q = /^([^"]+?) "/.exec(text); if (q) return q[1]; const i = text.indexOf(': '); return i > 0 ? text.slice(0, i) : text; };
+const PLURAL: Record<string, string> = { 'Finished': 'finished', 'Deleted': 'deleted', 'Archived': 'archived', 'Removed from focus': 'removed from focus' };
 // A write that offers no Undo of its own ends the merge and retires a live
 // Undo: every Undo restores a snapshot, so one reaching past such a write
 // would silently revert it too.
@@ -159,8 +160,27 @@ export function showToast(text: string, undo?: Toast['undo'], action?: Toast['ac
   }
   const t = { id: ++toastSeq, text, undo, action };
   toast.set(t);
-  // Longer when it carries a button, so there is time to reach it.
-  toastTimer = setTimeout(() => toast.update(c => (c?.id === t.id ? null : c)), undo || action ? 6000 : 4000);
+  held = false;
+  timeToast(t);
+}
+// Longer when it carries a button, so there is time to reach it.
+function timeToast(t: Toast) {
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.update(c => (c?.id === t.id ? null : c)), t.undo || t.action ? 6000 : 4000);
+}
+// While its button has focus the message stays; let go, it gets its full time again.
+let held = false;
+export function holdToast(on: boolean) {
+  const t = get(toast);
+  if (!t || on === held) return;
+  held = on;
+  if (on) clearTimeout(toastTimer); else timeToast(t);
+}
+
+// What a screen reader hears: that a message can be undone, not only what it says.
+export function toastSpeech(t: Toast | null): string {
+  if (!t) return '';
+  return t.undo ? `${t.text}${/[.!?]$/.test(t.text) ? ' ' : '. '}Undo available.` : t.text;
 }
 
 // Where the + button should add: a project screen sets this to its project

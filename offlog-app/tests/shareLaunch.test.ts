@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/svelte';
+// Clears the minute and hour timers the app's start-up leaves running.
+import './bootTimers';
 
 const h = vi.hoisted(() => ({ locked: false, launch: '', quickAdd: vi.fn(), listener: null as null | ((e: { url: string }) => void) }));
 vi.mock('@capacitor/app', () => ({ App: {

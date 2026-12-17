@@ -47,8 +47,11 @@ import db, {
 //   SCALE_MAX=50000 npm run bench    push it until something breaks
 
 // Vitest 5 runs a benchmark inside a test, through the test context's bench.
+// Every bench takes at least 64 samples, so a whole-database scan at 20,000
+// tasks outlasts the default test timeout; the limit only stops a hang.
+const BENCH_TIMEOUT_MS = 30 * 60_000;
 const bench = (name: string, fn: () => Promise<void>) =>
-  test(name, async ({ bench: b }) => { await b(name, fn).run(); });
+  test(name, async ({ bench: b }) => { await b(name, fn).run(); }, BENCH_TIMEOUT_MS);
 
 const MAX = Number(process.env.SCALE_MAX ?? 20000);
 const SIZES = [1000, 5000, 20000, 50000, 100000].filter(n => n <= MAX);

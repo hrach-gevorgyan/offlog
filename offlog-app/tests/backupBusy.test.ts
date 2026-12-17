@@ -84,7 +84,7 @@ describe('phone backup', () => {
     await fireEvent.click(getByRole('button', { name: 'Restore from a file' }));
     h.picked!.ok(DOCS, 'offlog-backup.json', '');
     await tick();
-    await fireEvent.click(getByRole('button', { name: /^Import 2 items/ }));
+    await fireEvent.click(getByRole('button', { name: /^Restore 2 items/ }));
     await vi.waitFor(() => expect(h.importJSON).toHaveBeenCalled());
     await vi.waitFor(() => expect(getByRole('button', { name: 'Restore from a file' }).textContent).toContain('Restored 2 items'));
     vi.advanceTimersByTime(5000);

@@ -248,6 +248,20 @@ describe('phone Statuses screen', () => {
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not remove this status. Please try again.'));
   });
 
+  it('a second Enter while the first add is saving adds nothing more', async () => {
+    let finish: (v: unknown) => void = () => {};
+    addColumn.mockImplementationOnce(() => new Promise(r => { finish = r; }));
+    const r = setup();
+    const box = r.getByLabelText('New status name');
+    await fireEvent.input(box, { target: { value: 'Waiting' } });
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await fireEvent.click(r.getByText('Add'));
+    expect(addColumn).toHaveBeenCalledTimes(1);
+    finish({ ...project, columns: [...cols.slice(0, -1), { id: 'col:new', name: 'Waiting' }, ...cols.slice(-1)] });
+    await waitFor(() => expect(names(r.container)).toEqual(['To do', 'Doing', 'Waiting', 'Done']));
+  });
+
   it('adds a status', async () => {
     const r = setup();
     await fireEvent.input(r.getByLabelText('New status name'), { target: { value: 'Waiting' } });
