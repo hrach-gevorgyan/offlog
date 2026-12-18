@@ -29,7 +29,7 @@
   import LockPage from './LockPage.svelte';
   import RemindersPage from './RemindersPage.svelte';
   import { push, stack, showToast } from '../nav';
-  import { openLink, REPO_URL, FEEDBACK_URL, FEEDBACK_EMAIL } from '../openLink';
+  import { openLink, REPO_URL, FEEDBACK_URL, FEEDBACK_EMAIL, GUIDE_URL } from '../openLink';
   import { collectDiagnostics } from '../../diagnostics';
   import { get } from 'svelte/store';
   import { closeOnBack } from '../../modalStack';
@@ -250,6 +250,11 @@
       </div>
       <div class="p-sec" role="heading" aria-level="2">Feedback</div>
       <div class="p-group">
+        <button class="p-row" onclick={() => openLink(GUIDE_URL)}>
+          <span class="ri">{@html I.info}</span>
+          <span class="p-k"><span>How-to guide</span><span class="p-sub">Opens offlog.io</span></span>
+          <span class="chev">{@html I.ext}</span>
+        </button>
         <button class="p-row" onclick={() => openLink(FEEDBACK_URL)}>
           <span class="ri">{@html I.pen}</span>
           <span class="p-k"><span>Report a bug or idea</span><span class="p-sub">Opens GitHub</span></span>

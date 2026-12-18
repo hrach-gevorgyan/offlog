@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: How do I…?
+    url: https://offlog.io/guide
+    about: Step-by-step answers for the Windows and Android apps. Look here first.
   - name: Question or idea
     url: https://github.com/hrach-gevorgyan/offlog/discussions
     about: Ask how something works, share an idea, or say how you use Offlog.

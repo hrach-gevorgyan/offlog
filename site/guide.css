@@ -1,0 +1,59 @@
+/* offlog.io/guide: how-tos by topic, PC and phone side by side. Builds on
+   style.css tokens; nothing here is used by the home page. */
+.guide-head { padding-block: clamp(48px, 7vw, 96px) 24px; }
+.guide-head h1 { font-size: clamp(42px, 6.4vw, 92px); line-height: .98; letter-spacing: -.045em; font-weight: 780; margin: 14px 0 18px; }
+.find { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; max-width: 900px; }
+.find input { flex: 1 1 320px; min-width: 0; height: 56px; padding: 0 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 18px; }
+.find input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-color: transparent; }
+.find output { color: var(--faint); font-size: 15px; min-width: 9ch; }
+
+.guide-body { padding-block: 24px clamp(64px, 9vw, 120px); }
+.guide-body .wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; align-items: start; }
+.toc { position: sticky; top: 96px; display: grid; gap: 2px; font-size: 15px; }
+.toc a { color: var(--muted); text-decoration: none; padding: 7px 10px; border-radius: 9px; }
+.toc a:hover { color: var(--ink); background: var(--sunk); }
+
+.topic { scroll-margin-top: 96px; padding-block: 0; }
+.topics { display: grid; gap: 56px; min-width: 0; }
+.topic h2 { font-size: clamp(26px, 2.6vw, 34px); line-height: 1.1; letter-spacing: -.03em; font-weight: 760; margin: 0 0 6px; max-width: none; }
+.topic > p { color: var(--muted); margin: 0; max-width: 64ch; }
+.howtos { margin-top: 18px; border-top: 1px solid var(--line); max-width: 960px; }
+.howtos details { border-bottom: 1px solid var(--line); scroll-margin-top: 96px; }
+.howtos summary { list-style: none; cursor: pointer; padding: 18px 44px 18px 0; font-size: 19px; font-weight: 660; letter-spacing: -.01em; position: relative; }
+.howtos summary::-webkit-details-marker { display: none; }
+.howtos summary::after { content: '+'; content: '+' / ''; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 26px; font-weight: 400; color: var(--accent); transition: transform .25s; }
+.howtos details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
+.ans { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; padding-bottom: 22px; }
+.ans > div { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
+.ans h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
+.ans p, .ans ol, .ans ul { margin: 0; color: var(--muted); font-size: 16px; }
+.ans ol, .ans ul { padding-left: 1.2em; }
+.ans li + li, .ans p + p, .ans p + ol, .ans ol + p { margin-top: 6px; }
+.ans b { color: var(--ink); font-weight: 650; }
+.ans .both { grid-column: 1 / -1; }
+kbd { font: inherit; font-size: .88em; font-weight: 650; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 2px; background: var(--sunk); color: var(--ink); white-space: nowrap; }
+.keys { width: 100%; border-collapse: collapse; font-size: 16px; }
+.keys td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--muted); }
+.keys td:first-child { width: 40%; color: var(--ink); }
+#none { margin: 0; color: var(--muted); }
+.still { margin-top: 8px; padding: 28px; border-radius: var(--radius); background: var(--sunk); max-width: 960px; }
+.still h2 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 8px; max-width: none; }
+.still p { margin: 0; color: var(--muted); max-width: 70ch; }
+.still p + p { margin-top: 8px; }
+
+@media (max-width: 900px) {
+  .guide-body .wrap { grid-template-columns: 1fr; gap: 24px; }
+  .toc { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
+  .toc a { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+}
+@media (max-width: 760px) {
+  .howtos summary { font-size: 17px; }
+  .keys td:first-child { width: 45%; }
+}
+
+/* Pictures from scripts/guide-shots.js; width/height are half the capture, so
+   none is shown larger than it was taken. */
+.shot { margin: 14px 0 0; }
+.shot a { display: block; }
+.shot img { width: auto; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: var(--sunk); }
+.shot.phone img { width: auto; max-width: min(100%, 260px); }

@@ -4,7 +4,7 @@
   import { isNativePlatform } from '../../../config';
   import { openWebLink } from '../openWebLink';
   import { copyText } from '../../shared/settingsHelpers';
-  import { FEEDBACK_URL, FEEDBACK_EMAIL, REPO_URL } from '../../shared/privacyPoints';
+  import { FEEDBACK_URL, FEEDBACK_EMAIL, GUIDE_URL, REPO_URL } from '../../shared/privacyPoints';
   import { showError } from '../../store';
   import { collectDiagnostics } from '../../diagnostics';
 
@@ -140,6 +140,10 @@
 
               <div class="setting-group">
                 <div class="setting-section-title">Feedback</div>
+                <div class="setting-row">
+                  <span class="setting-label">How-to guide on offlog.io</span>
+                  <button class="export-btn" onclick={() => openWebLink(GUIDE_URL)} aria-label="Open the how-to guide">Open</button>
+                </div>
                 <div class="setting-row">
                   <span class="setting-label">Report a bug or idea on GitHub</span>
                   <button class="export-btn" onclick={() => openWebLink(FEEDBACK_URL)}>Open</button>

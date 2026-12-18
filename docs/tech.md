@@ -1179,6 +1179,20 @@ script.
 - Every animation stops under prefers-reduced-motion and the nav's pause
   (`html.paused`).
 - New features: one `<li data-cat>` in `index.html`'s showroom.
+- `guide.html` (offlog.io/guide, own `guide.css`/`guide.js`): how-tos by
+  topic, PC and phone side by side, each a `<details id>` so an issue reply
+  can link `offlog.io/guide#add-status`. A UI change that moves a control or
+  renames a label updates its answer in the same commit; a user question the
+  guide didn't answer gets an answer added. Both apps link it from Settings →
+  Advanced → Feedback, and GitHub's new-issue chooser lists it first.
+- Guide pictures: `site/img/guide/<name>-light.webp` and `-dark.webp`, made
+  by `scripts/guide-shots.js` from the demo build (`scripts/guide-shots.json`
+  lists each: steps, the ringed control, the crop). The page picks one by
+  `prefers-color-scheme`. A UI change a picture shows retakes it:
+  `npm run build:demo -- --outDir <dir>`, then
+  `node scripts/guide-shots.js --dist <dir> --only <name>`. The phone's
+  Connect to my computer screen exists only in the Android app, so it has no
+  picture.
 - Follows brand.md; fonts self-hosted in `site/fonts/`; loads nothing from
   other origins; its CSP meta forbids inline styles and scripts (use
   `style.css`).

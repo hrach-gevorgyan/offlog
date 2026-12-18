@@ -46,7 +46,9 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
   versions, counts, recent errors, log tail, crash dates; names, addresses and
   the Windows account removed; nothing is sent. WebView2 crash reports stay on
   the PC.
-- New installs follow the device's region for dates and the week start.
+- New installs follow the device's region for the week start and 12- or 24-hour time.
+- A how-to guide at offlog.io/guide (`site/guide.html`), linked from Settings →
+  Advanced → Feedback on both shells and first in GitHub's issue chooser.
 
 ### Changed
 - **Bundled NyxDB v0.2.0** (was v0.1.8; tag commit `99db2f23`). Its store moves from sled to

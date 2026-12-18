@@ -49,7 +49,8 @@ Pair your phone by scanning a QR code. Put today's Focus on your lock screen. Re
 - Windows: a Sync page that lists this PC and your phones.
 - Windows: Start with Windows can be chosen in Setup, Settings or the tray menu.
 - Copy diagnostics, to paste into a bug report: versions and recent errors, never your tasks, passwords or addresses.
-- New installs use your region's date format and first day of the week.
+- New installs use your region's first day of the week and 12- or 24-hour clock.
+- A how-to guide at offlog.io/guide, opened from Settings → Advanced.
 
 ### Changed
 - Away from the computer's Wi-Fi the phone shows Offline, calmly, and syncs by itself when you're back.

@@ -1,0 +1,50 @@
+[
+  { "name": "pc-title-bar", "shell": "pc", "steps": [], "ring": [ "History", "css:[aria-label^='Recycle bin']", "Settings" ], "crop": [ "History", "Close" ], "pad": 18, "ringGroup": true
+ },
+  { "name": "pc-project-row", "shell": "pc", "steps": [ { "click": "Work" }, { "hover": "css:[aria-label='Rename or move Q4 Product Sprint']" } ], "ring": [ "css:[aria-label='Rename or move Q4 Product Sprint']", "css:[aria-label='Pin Q4 Product Sprint']", "css:[aria-label='Delete project Q4 Product Sprint']" ], "crop": [ "Dashboard", "Family" ], "pad": 18, "ringGroup": true
+ },
+  { "name": "pc-add-status", "shell": "pc", "steps": [ { "click": "Work" }, { "click": "Q4 Product Sprint", "after": 900 }, { "hover": "Add status before In Progress" } ], "ring": [ "Add status before In Progress" ], "crop": [ "Rename or move Backlog", "Rename or move In Progress" ], "pad": 110
+ },
+  { "name": "pc-status-header", "shell": "pc", "steps": [ { "click": "Work" }, { "click": "Q4 Product Sprint", "after": 900 }, { "hover": "Rename or move In Progress" } ], "ring": [ "Rename or move In Progress", "Archive all tasks in In Progress", "Remove In Progress status" ], "crop": [ "Rename or move Backlog", "Remove Review status" ], "pad": 90, "ringGroup": true
+ },
+  { "name": "pc-card-menu", "shell": "pc", "steps": [ { "click": "Work" }, { "click": "Q4 Product Sprint", "after": 900 }, { "hover": "Task actions" }, { "click": "Task actions" } ], "ring": [], "crop": [ "Task actions", "css:.card-menu-item:last-child" ], "pad": 60
+ },
+  { "name": "pc-task-window", "shell": "pc", "steps": [ { "click": "Work" }, { "click": "Q4 Product Sprint", "after": 900 }, { "click": "css:.board .card", "after": 900 }, { "click": "More details" } ], "ring": [ "More details" ], "crop": "full"
+ },
+  { "name": "pc-quick-add", "shell": "pc", "steps": [ { "press": "Ctrl+N" }, { "type": "Call the movers friday 5pm !high" } ], "ring": [], "crop": "full"
+ },
+  { "name": "pc-list-select", "shell": "pc", "steps": [ { "click": "Work" }, { "click": "Q4 Product Sprint", "after": 900 }, { "click": "List", "after": 800 }, { "click": "View" } ], "ring": [ "Select rows" ], "crop": "full"
+ },
+  { "name": "pc-dashboard", "shell": "pc", "steps": [], "ring": [], "crop": "full"
+ },
+  { "name": "pc-focus", "shell": "pc", "steps": [ { "click": "Focus", "after": 900 } ], "ring": [], "crop": "full"
+ },
+  { "name": "pc-agenda", "shell": "pc", "steps": [ { "click": "Agenda", "after": 900 } ], "ring": [], "crop": "full"
+ },
+  { "name": "pc-search", "shell": "pc", "steps": [ { "press": "Ctrl+K" }, { "type": "move" } ], "ring": [], "crop": "full"
+ },
+  { "name": "pc-settings", "shell": "pc", "steps": [ { "click": "Settings", "after": 800 } ], "ring": [], "crop": [ "css:.settings-panel" ], "pad": 0
+ },
+  { "name": "pc-sync", "shell": "pc", "steps": [ { "click": "Settings", "after": 800 }, { "eval": "[...document.querySelectorAll('.settings-panel button')].find(b => b.textContent.trim().startsWith('Sync')).click()" } ], "ring": [ "Sync this PC" ], "crop": [ "css:.settings-panel" ], "pad": 0
+ },
+  { "name": "pc-backup", "shell": "pc", "steps": [ { "click": "Settings", "after": 800 }, { "eval": "[...document.querySelectorAll('.settings-panel button')].find(b => b.textContent.trim().startsWith('Backup')).click()" } ], "ring": [ "Back up" ], "crop": [ "css:.settings-panel" ], "pad": 0
+ },
+  { "name": "phone-home", "shell": "phone", "steps": [], "ring": [ "New project in Personal", "Settings" ], "crop": "full"
+ },
+  { "name": "phone-project-menu", "shell": "phone", "steps": [ { "tap": "Q4 Product Sprint", "after": 900 }, { "tap": "More", "after": 800 } ], "ring": [ "Edit statuses" ], "crop": "full"
+ },
+  { "name": "phone-statuses", "shell": "phone", "steps": [ { "tap": "Q4 Product Sprint", "after": 900 }, { "tap": "More", "after": 800 }, { "tap": "Edit statuses", "after": 900 } ], "ring": [], "crop": "full", "height": 360
+ },
+  { "name": "phone-hold-menu", "shell": "phone", "steps": [ { "tap": "Q4 Product Sprint", "after": 900 }, { "hold": "Fix login redirect bug", "after": 800 } ], "ring": [], "crop": "full"
+ },
+  { "name": "phone-task", "shell": "phone", "steps": [ { "tap": "Q4 Product Sprint", "after": 900 }, { "tap": "Fix login redirect bug", "after": 900 } ], "ring": [], "crop": "full"
+ },
+  { "name": "phone-quick-add", "shell": "phone", "steps": [ { "tap": "Add task", "after": 800 }, { "type": "Call the movers friday 5pm !high" } ], "ring": [], "crop": "full"
+ },
+  { "name": "phone-settings", "shell": "phone", "steps": [ { "tap": "Settings", "after": 900 } ], "ring": [], "crop": "full"
+ },
+  { "name": "phone-focus", "shell": "phone", "steps": [ { "tap": "0/3 Focus", "after": 900 } ], "ring": [], "crop": "full"
+ },
+  { "name": "phone-list-select", "shell": "phone", "steps": [ { "tap": "Q4 Product Sprint", "after": 900 }, { "tap": "List", "after": 800 }, { "hold": "Fix login redirect bug", "after": 800 } ], "ring": [], "crop": "full"
+ }
+]

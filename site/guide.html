@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guide · Offlog</title>
+<meta name="description" content="How to do things in Offlog, on Windows and Android: projects, statuses, tasks, reminders, sync, backups and more.">
+<link rel="canonical" href="https://offlog.io/guide">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Offlog">
+<meta property="og:url" content="https://offlog.io/guide">
+<meta property="og:title" content="Guide · Offlog">
+<meta property="og:description" content="How to do things in Offlog, on Windows and Android.">
+<meta property="og:image" content="https://offlog.io/og.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/HankenGrotesk-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav scrolled" id="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img decoding="async" src="img/logo.webp" alt="" width="32" height="32">Offlog</a>
+    <nav aria-label="Main">
+      <a href="./">Home</a>
+      <a href="./#features">Features</a>
+      <a href="./#download">Download</a>
+    </nav>
+    <a class="btn btn-ghost btn-sm" href="https://github.com/hrach-gevorgyan/offlog/discussions">Ask a question</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="guide-head">
+    <div class="wrap">
+      <p class="eyebrow">Guide</p>
+      <h1>How do I…?</h1>
+      <p class="lede">Short answers for the Windows app and the Android app, side by side. Type a word below, like "status", "reminder" or "phone", to find yours.</p>
+      <div class="find">
+        <label class="sr-only" for="find">Search the guide</label>
+        <input id="find" type="search" placeholder="What do you want to do?" autocomplete="off" spellcheck="false">
+        <output id="count" for="find" aria-live="polite"></output>
+      </div>
+    </div>
+  </section>
+
+  <section class="guide-body">
+    <div class="wrap">
+      <nav class="toc" aria-label="Topics">
+        <a href="#start">Start here</a>
+        <a href="#projects">Spaces and projects</a>
+        <a href="#statuses">Statuses</a>
+        <a href="#tasks">Tasks</a>
+        <a href="#views">Finding your tasks</a>
+        <a href="#sync">Phone and PC together</a>
+        <a href="#reminders">Reminders</a>
+        <a href="#backup">Backups</a>
+        <a href="#lock">App Lock</a>
+        <a href="#settings">Settings</a>
+        <a href="#keys">Keyboard shortcuts</a>
+        <a href="#trouble">When something's wrong</a>
+      </nav>
+
+      <div class="topics">
+        <!-- Start here -->
+        <section class="topic" id="start" aria-labelledby="h-start">
+          <h2 id="h-start">Start here</h2>
+          <p>New to Offlog? Read these three first.</p>
+          <div class="howtos">
+            <details id="how-organized"><summary>How Offlog is organized</summary><div class="ans">
+              <div class="both"><p>Four things, from big to small:</p><ul>
+                <li><b>Space</b>: a big area of your life, like Work or Home.</li>
+                <li><b>Project</b>: one goal inside a space, like "Move house".</li>
+                <li><b>Status</b>: a stage a task goes through, like Idea → In Progress → Completed. On the Board each status is a column.</li>
+                <li><b>Task</b>: one thing to do, like "Call the movers".</li>
+              </ul><p>A task is <b>done</b> when it's in the project's last status.</p></div>
+            </div></details>
+
+            <details id="first-steps"><summary>Your first five minutes</summary><div class="ans">
+              <div class="both"><ol>
+                <li>Make a project (<a href="#new-project">how</a>).</li>
+                <li>Add a few tasks (<a href="#add-task">how</a>).</li>
+                <li>Give the important ones a due date or a reminder (<a href="#due-date">how</a>).</li>
+                <li>Using both a PC and a phone? Connect them (<a href="#pair-phone">how</a>).</li>
+              </ol><p>Everything saves by itself. There's no account and no Save button.</p></div>
+            </div></details>
+
+            <details id="words"><summary>Words this guide uses</summary><div class="ans">
+              <div class="both"><ul>
+                <li><b>⋯</b> is the three-dots button. It opens more choices.</li>
+                <li><b>Point at</b> means put the mouse over something without clicking. Some PC buttons only show up then.</li>
+                <li><b>Hold</b> means keep your finger on something for a second.</li>
+                <li><b>Sidebar</b> is the list on the left of the PC window.</li><li><b>Top bar</b> is the strip along the top of the PC window, with Search and small buttons at the right.</li>
+              </ul></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- Spaces and projects -->
+        <section class="topic" id="projects" aria-labelledby="h-projects">
+          <h2 id="h-projects">Spaces and projects</h2>
+          <div class="howtos">
+            <details id="new-project"><summary>Make a new project</summary><div class="ans">
+              <div><h3>PC</h3><ol><li>In the sidebar, click a space to open it.</li><li>Click <b>+ New project</b> under its projects.</li><li>Type a name and press <kbd>Enter</kbd>.</li></ol></div>
+              <div><h3>Phone</h3><ol><li>On <b>Home</b>, tap the <b>+</b> next to a space's name.</li><li>Type a name.</li><li>Tap <b>Create</b>.</li></ol><figure class="shot phone"><a href="img/guide/phone-home-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/phone-home-dark.webp"><img src="img/guide/phone-home-light.webp" alt="The phone Home screen, with the + next to a space and the Settings gear ringed" width="390" height="844" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div class="both"><p>Each new project starts with four statuses: Idea, Task, In Progress, Completed. Want the same statuses as another project? Choose <b>Copy from a project…</b> (PC) or <b>Same as …</b> (phone) while making it.</p></div>
+            </div></details>
+
+            <details id="spaces"><summary>Add, rename or remove a space</summary><div class="ans">
+              <div><h3>PC</h3><p>Open <b>Settings → Organize → Spaces</b>.</p><ul><li><b>+ New space</b> adds one.</li><li>Click a name to rename it.</li><li>The colored dot changes its color; the icon changes its icon.</li><li>↑ and ↓ change the order.</li></ul></div>
+              <div><h3>Phone</h3><p>Open <b>Settings → Spaces, tags &amp; fields → Spaces</b>.</p><ul><li><b>New space</b> adds one.</li><li>Tap a space to rename it, change its color or icon, move it up or down, or delete it.</li></ul></div>
+              <div class="both"><p>Removing a space doesn't remove its projects. They move to <b>Unsorted</b>.</p></div>
+            </div></details>
+
+            <details id="rename-project"><summary>Rename a project, or move it to another space</summary><div class="ans">
+              <div><h3>PC</h3><ol><li>Point at the project in the sidebar.</li><li>Click the pencil that shows up.</li><li>Change the name, or pick another space, then click <b>Save</b>.</li></ol><figure class="shot"><a href="img/guide/pc-project-row-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-project-row-dark.webp"><img src="img/guide/pc-project-row-light.webp" alt="The PC sidebar with the mouse on a project: its pencil, pin and × buttons ringed" width="259.5" height="530.5" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><ol><li>Open the project.</li><li>Tap <b>⋯</b> at the top.</li><li>Tap <b>Rename</b>, or <b>Move</b> to put it in another space.</li></ol><figure class="shot phone"><a href="img/guide/phone-project-menu-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/phone-project-menu-dark.webp"><img src="img/guide/phone-project-menu-light.webp" alt="A project's ⋯ menu on the phone: Notes, Pin, Rename, Statuses, Move, Archived, Archive, Delete" width="390" height="844" loading="lazy" decoding="async"></picture></a></figure></div>
+            </div></details>
+
+            <details id="pin-project"><summary>Keep a project at the top of the list</summary><div class="ans">
+              <div><h3>PC</h3><p>Point at the project in the sidebar and click the pin.</p></div>
+              <div><h3>Phone</h3><p>Open the project, tap <b>⋯</b>, then <b>Pin</b>.</p></div>
+              <div class="both"><p>Pinned projects stay at the top of their space. Other projects can't be put in your own order.</p></div>
+            </div></details>
+
+            <details id="archive-project"><summary>Put a finished project away (archive), or bring it back</summary><div class="ans">
+              <div><h3>PC</h3><p>Open <b>Settings → Organize → Archived projects</b>.</p><ul><li>To put one away: pick it under "Archive a project" and click <b>Archive</b>.</li><li>To bring one back: click <b>Restore</b> next to it.</li></ul></div>
+              <div><h3>Phone</h3><ul><li>To put one away: open it, tap <b>⋯ → Archive</b>.</li><li>To bring one back: <b>Settings → Archived projects → Restore</b>.</li></ul></div>
+              <div class="both"><p>An archived project keeps all its tasks. It's just out of sight.</p></div>
+            </div></details>
+
+            <details id="delete-project"><summary>Delete a project</summary><div class="ans">
+              <div><h3>PC</h3><p>Point at the project in the sidebar, click <b>×</b>, and confirm.</p></div>
+              <div><h3>Phone</h3><p>Open the project, tap <b>⋯ → Delete</b>, then <b>Delete project</b>.</p></div>
+              <div class="both"><p><b>Careful:</b> this deletes every task in it, and you can't undo it. If you might need it again, <a href="#archive-project">archive it</a> instead.</p></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- Statuses -->
+        <section class="topic" id="statuses" aria-labelledby="h-statuses">
+          <h2 id="h-statuses">Statuses</h2>
+          <p>Statuses are the stages of a project, shown as columns on the Board. Each project has its own.</p>
+          <div class="howtos">
+            <details id="add-status"><summary>Add a status (a new column)</summary><div class="ans">
+              <div><h3>PC</h3><ol><li>Open the project and click <b>Board</b> at the top.</li><li>Move the mouse slowly over the thin space <b>between two columns</b>. A small round <b>+</b> shows up near the top.</li><li>Click the <b>+</b>, type a name, and press <kbd>Enter</kbd>.</li></ol><p>The new status lands right where you clicked. Don't see the <b>+</b>? Move the mouse exactly between two columns; it hides until then.</p><figure class="shot"><a href="img/guide/pc-add-status-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-add-status-dark.webp"><img src="img/guide/pc-add-status-light.webp" alt="The PC Board with the mouse between two columns: the + that adds a status is ringed" width="520.5" height="244" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><ol><li>Open the project.</li><li>Tap <b>⋯</b> at the top, then <b>Statuses</b>.</li><li>Type a name in <b>Add a status</b> and tap <b>Add</b>.</li></ol><p>It's added just before the last status. To move it, tap its <b>⋯ → Move up</b> or <b>Move down</b>.</p><figure class="shot phone"><a href="img/guide/phone-statuses-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/phone-statuses-dark.webp"><img src="img/guide/phone-statuses-light.webp" alt="The phone Statuses screen, with the Add a status field at the bottom" width="390" height="360" loading="lazy" decoding="async"></picture></a></figure></div>
+            </div></details>
+
+            <details id="rename-status"><summary>Rename a status, or change the order</summary><div class="ans">
+              <div><h3>PC</h3><ol><li>Point at the status name at the top of its column.</li><li>Click the pencil.</li><li>Type a new name, or use ← → to move it. Press <kbd>Enter</kbd>.</li></ol><p>You can also drag a column by its name.</p><figure class="shot"><a href="img/guide/pc-status-header-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-status-header-dark.webp"><img src="img/guide/pc-status-header-light.webp" alt="The mouse on a status name: its pencil, archive and × buttons ringed" width="769.5" height="204" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><p>Tap <b>⋯ → Statuses</b>. Tap a name to change it. Use its <b>⋯ → Move up / Move down</b> to change the order.</p></div>
+            </div></details>
+
+            <details id="remove-status"><summary>Remove a status</summary><div class="ans">
+              <div><h3>PC</h3><p>Point at the status name and click <b>×</b>. Confirm.</p></div>
+              <div><h3>Phone</h3><p>Tap <b>⋯ → Statuses</b>, then the status's <b>⋯ → Remove status</b>.</p></div>
+              <div class="both"><p>No tasks are lost: they move to the first status. Every project keeps at least one status.</p></div>
+            </div></details>
+
+            <details id="done-status"><summary>How does Offlog know a task is done?</summary><div class="ans">
+              <div class="both"><p>A task is done when it's in the project's <b>last</b> status (the column furthest right). Done tasks leave Today, Agenda and your reminders.</p><p>Want a different status to mean done? Move that status to the end.</p></div>
+            </div></details>
+
+            <details id="archive-status"><summary>Clear away all tasks in a status at once</summary><div class="ans">
+              <div><h3>PC</h3><p>Point at the status name and click the archive (box) icon. It only shows when the status has tasks.</p></div>
+              <div><h3>Phone</h3><p>Tap <b>⋯ → Statuses</b>, then the status's <b>⋯ → Archive all its tasks</b>.</p></div>
+              <div class="both"><p>The tasks are put away, not deleted. See <a href="#archive-task">how to bring them back</a>.</p></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- Tasks -->
+        <section class="topic" id="tasks" aria-labelledby="h-tasks">
+          <h2 id="h-tasks">Tasks</h2>
+          <div class="howtos">
+            <details id="add-task"><summary>Add a task</summary><div class="ans">
+              <div><h3>PC</h3><ul><li>On the Board, click <b>+ Add task</b> at the bottom of a column.</li><li>Or press <kbd>Ctrl</kbd>+<kbd>N</kbd> (or click the round button at the bottom right) and type.</li><li>Busy in another app? <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> opens a small box to add a task without switching.</li></ul></div>
+              <div><h3>Phone</h3><ul><li>Tap the round <b>+</b> near the bottom of the screen and type.</li><li>Or use the <b>Quick Add</b> button on the Offlog widget.</li><li>Or share text from another app (<a href="#share-into">how</a>).</li></ul><figure class="shot phone"><a href="img/guide/phone-quick-add-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/phone-quick-add-dark.webp"><img src="img/guide/phone-quick-add-light.webp" alt="Adding a task on the phone" width="390" height="844" loading="lazy" decoding="async"></picture></a></figure></div>
+            </div></details>
+
+            <details id="quick-add-words"><summary>Add the date, time and priority just by typing</summary><div class="ans">
+              <div class="both"><p>When you add a task, Offlog understands a few words and sets things for you:</p><ul>
+                <li><b>When:</b> today, tomorrow, friday, next week, in 3 days, 25 dec</li>
+                <li><b>Reminder time:</b> 5pm, at 9:30, 17:30</li>
+                <li><b>Priority:</b> !high, !medium, !low</li>
+                <li><b>Tag:</b> #home</li>
+                <li><b>Project:</b> @shopping</li>
+              </ul><p>Try: <b>call mom friday 5pm !high</b>. Offlog shows what it understood before you add it.</p><p>Want a word kept as plain text? Put <b>\</b> in front of it, like <b>\friday</b>.</p><figure class="shot"><a href="img/guide/pc-quick-add-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-quick-add-dark.webp"><img src="img/guide/pc-quick-add-light.webp" alt="Quick Add on the PC picking out the date, time and priority from typed words" width="1280" height="800" loading="lazy" decoding="async"></picture></a></figure></div>
+            </div></details>
+
+            <details id="share-into"><summary>Save text or a link from another app (Android)</summary><div class="ans">
+              <div><h3>PC</h3><p>Not on PC. Copy the text, press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> and paste.</p></div>
+              <div><h3>Phone</h3><ol><li>In the other app, tap <b>Share</b>.</li><li>Pick <b>Offlog</b>.</li><li>Check the text and tap Add.</li></ol></div>
+            </div></details>
+
+            <details id="edit-task"><summary>Open a task to change it</summary><div class="ans">
+              <div><h3>PC</h3><p>Click the task. A window opens with its name, notes, status, due date, priority and tags. Click <b>More details</b> for reminders, repeating, steps, files and more. Close it with ✕ or <kbd>Esc</kbd>.</p><figure class="shot"><a href="img/guide/pc-task-window-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-task-window-dark.webp"><img src="img/guide/pc-task-window-light.webp" alt="An open task on the PC, with More details ringed" width="1280" height="800" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><p>Tap the task. Tap any line (Due, Reminder, Tags…) to change it. Tap <b>Add reminder, repeat, …</b> for the rest.</p><figure class="shot phone"><a href="img/guide/phone-task-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/phone-task-dark.webp"><img src="img/guide/phone-task-light.webp" alt="An open task on the phone" width="390" height="844" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div class="both"><p>Changes save as you type.</p></div>
+            </div></details>
+
+            <details id="due-date"><summary>Set a due date</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the task. Click a quick choice (Today, Tomorrow, 1 week, 1 month) or pick a day in the date box.</p></div>
+              <div><h3>Phone</h3><p>Open the task and tap <b>Add due date</b>. Pick Today, Tomorrow, Next Monday, In a week, In a month, or a day on the calendar.</p></div>
+            </div></details>
+
+            <details id="reminder"><summary>Get a reminder</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the task → <b>More details → Repeat &amp; reminder</b>. Pick a day and time, or tick "Remind me on the due date".</p></div>
+              <div><h3>Phone</h3><p>Open the task and tap <b>Reminder</b>. Pick Later today, This evening, Tomorrow, On the due date, or your own time.</p></div>
+              <div class="both"><p>Faster: type a time when you add the task, like "dentist tomorrow 9am". When it rings you can tap <b>Done</b>, <b>Snooze 1h</b> or <b>Tomorrow</b>.</p></div>
+            </div></details>
+
+            <details id="repeat"><summary>Make a task repeat (every day, week, month)</summary><div class="ans">
+              <div><h3>PC</h3><p>Give the task a due date first. Then <b>More details → Repeat &amp; reminder → Repeat</b> and pick Day, Week or Month. <b>Customize</b> lets you say "every 2 weeks".</p></div>
+              <div><h3>Phone</h3><p>Open the task and tap <b>Repeat</b>. Pick Daily, Weekdays, Weekly or Monthly. <b>Every</b> lets you say "every 2 weeks".</p></div>
+              <div class="both"><p>When you finish it, the next one appears by itself on the next date. <b>Skip</b> moves to the next date without finishing this one.</p></div>
+            </div></details>
+
+            <details id="priority-tags"><summary>Mark how important a task is, or tag it</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the task. Pick Low, Medium or High. Type a tag in <b>Add a tag</b>.</p></div>
+              <div><h3>Phone</h3><p>Open the task. Tap the priority line, or <b>Add tags</b>.</p></div>
+              <div class="both"><p>Tags group tasks across projects, like #calls or #errands. To rename, recolor or remove a tag: <b>Settings → Organize → Tags</b> (PC) or <b>Settings → Spaces, tags &amp; fields → Tags</b> (phone).</p></div>
+            </div></details>
+
+            <details id="fields"><summary>Add your own info to tasks (cost, client, …)</summary><div class="ans">
+              <div><h3>PC</h3><p><b>Settings → Organize → Fields → + Add field</b>. Choose text, number, date or a list of choices. Then fill it in on any task under <b>Fields</b>.</p></div>
+              <div><h3>Phone</h3><p><b>Settings → Spaces, tags &amp; fields → Fields → Add a field</b>. Then fill it in on any task.</p></div>
+            </div></details>
+
+            <details id="steps"><summary>Split a task into small steps (checklist)</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the task → <b>More details → Steps → Add a step</b>. Tick steps as you go. Drag a step to move it.</p></div>
+              <div><h3>Phone</h3><p>Open the task and tap <b>Add a step</b> at the bottom. Tick steps as you go. Hold a step to move it.</p></div>
+            </div></details>
+
+            <details id="attachments"><summary>Add a file or photo to a task</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the task and drag the file onto it. Or <b>More details → Attachments</b>. Click a file's name to open it.</p></div>
+              <div><h3>Phone</h3><p>Open the task, tap <b>Attachments → Add a file or photo</b>.</p></div>
+              <div class="both"><p>Up to 10 files per task, 10 MB each. They go to your other devices too.</p></div>
+            </div></details>
+
+            <details id="linked"><summary>Connect tasks ("do this one first")</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the task → <b>More details → Linked tasks</b>. Find the other task, then choose <b>+ Blocked by</b> (it must be done first) or <b>+ Related</b>.</p></div>
+              <div><h3>Phone</h3><p>Open the task, tap <b>Add …</b>, then <b>Blocked by</b> or <b>Related</b>.</p></div>
+            </div></details>
+
+            <details id="finish-task"><summary>Mark a task as done</summary><div class="ans">
+              <div><h3>PC</h3><p>Drag it into the last column. Or click its circle in a list, in Agenda or in Focus.</p></div>
+              <div><h3>Phone</h3><p>Tap the circle next to the task.</p></div>
+              <div class="both"><p>Pressed it by mistake? Tap <b>Undo</b> at the bottom.</p></div>
+            </div></details>
+
+            <details id="move-status"><summary>Move a task to another column</summary><div class="ans">
+              <div><h3>PC</h3><p>Drag it. Or point at it, click the <b>⋯</b> in its corner, then <b>Move to</b>.</p></div>
+              <div><h3>Phone</h3><p>Hold the task and pick a status. Or open it and tap a status at the top.</p></div>
+            </div></details>
+
+            <details id="move-project"><summary>Move a task to another project</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the task, click <b>⋯</b> at the top, then <b>Move to project</b>.</p></div>
+              <div><h3>Phone</h3><p>Open the task, tap <b>⋯</b>, then <b>Move to project</b>.</p></div>
+            </div></details>
+
+            <details id="reorder-task"><summary>Move a task up or down without dragging</summary><div class="ans">
+              <div><h3>PC</h3><p>Point at the task, click the <b>⋯</b> in its corner, then <b>Move up</b> or <b>Move down</b>.</p><figure class="shot"><a href="img/guide/pc-card-menu-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-card-menu-dark.webp"><img src="img/guide/pc-card-menu-light.webp" alt="A task's ⋯ menu on the PC: Pin, Archive, Duplicate, Move down, Move to a status, Delete" width="304" height="443.5" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><p>Hold the task, then tap <b>Move up</b> or <b>Move down</b>.</p><figure class="shot phone"><a href="img/guide/phone-hold-menu-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/phone-hold-menu-dark.webp"><img src="img/guide/phone-hold-menu-light.webp" alt="The menu that opens when you hold a task on the phone" width="390" height="844" loading="lazy" decoding="async"></picture></a></figure></div>
+            </div></details>
+
+            <details id="select-several"><summary>Change many tasks at once</summary><div class="ans">
+              <div><h3>PC</h3><ol><li>Open the project and click <b>List</b> at the top.</li><li>Click <b>View → Select rows</b>.</li><li>Tick the tasks, then pick what to change: status, priority, tag, archive, delete or done.</li></ol><figure class="shot"><a href="img/guide/pc-list-select-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-list-select-dark.webp"><img src="img/guide/pc-list-select-light.webp" alt="The PC List's View menu, with Select rows ringed" width="1280" height="800" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><ol><li>Open the project and switch to the list.</li><li>Hold one task, then tap the others.</li><li>Use the bar at the bottom.</li></ol><figure class="shot phone"><a href="img/guide/phone-list-select-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/phone-list-select-dark.webp"><img src="img/guide/phone-list-select-light.webp" alt="The phone list with one task ticked and the bar at the bottom" width="390" height="844" loading="lazy" decoding="async"></picture></a></figure></div>
+            </div></details>
+
+            <details id="archive-task"><summary>Put a task away (archive), or bring it back</summary><div class="ans">
+              <div><h3>PC</h3><ul><li>Put away: point at the task, click its <b>⋯ → Archive</b>.</li><li>Bring back: click <b>List</b>, then <b>View → Show archived tasks</b>. Open the task and choose <b>⋯ → Restore from archive</b>.</li></ul></div>
+              <div><h3>Phone</h3><ul><li>Put away: hold the task, tap <b>Archive</b>.</li><li>Bring back: in the project, tap <b>⋯ → Archived</b>.</li></ul></div>
+              <div class="both"><p>Archive is for tasks you want out of sight but kept. Delete is for tasks you don't need.</p></div>
+            </div></details>
+
+            <details id="recycle-bin"><summary>Delete a task, or get a deleted one back</summary><div class="ans">
+              <div><h3>PC</h3><ul><li>Delete: point at the task, click its <b>⋯ → Delete</b>.</li><li>Get it back: click the bin icon in the top bar (<b>Recycle bin</b>), then <b>Restore</b>.</li></ul><figure class="shot"><a href="img/guide/pc-title-bar-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-title-bar-dark.webp"><img src="img/guide/pc-title-bar-light.webp" alt="The right end of the PC top bar, with the History, Recycle bin and Settings buttons ringed" width="302" height="58" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><ul><li>Delete: hold the task, tap <b>Delete</b>.</li><li>Get it back: <b>Settings → Recycle bin → Restore</b>.</li></ul></div>
+              <div class="both"><p>Deleted tasks wait in the Recycle bin for 3 months, then go for good.</p></div>
+            </div></details>
+
+            <details id="undo"><summary>Undo a mistake</summary><div class="ans">
+              <div class="both"><p>Right after most changes, a bar with <b>Undo</b> shows at the bottom for a few seconds. Click or tap it. Missed it? Deleted tasks are still in the <a href="#recycle-bin">Recycle bin</a>, and <a href="#history">History</a> shows what changed.</p></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- Views -->
+        <section class="topic" id="views" aria-labelledby="h-views">
+          <h2 id="h-views">Finding your tasks</h2>
+          <div class="howtos">
+            <details id="board-list"><summary>See a project as columns or as a list</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the project and click <b>Board</b> (columns) or <b>List</b> (rows) at the top. In List, click a column title to sort by it.</p></div>
+              <div><h3>Phone</h3><p>Open the project and tap the Board or List icon at the top. On the Board, swipe left or right to see the next status.</p></div>
+            </div></details>
+
+            <details id="today"><summary>See what's due today, and what's late</summary><div class="ans">
+              <div><h3>PC</h3><p>Click <b>Dashboard</b> in the sidebar: today's tasks, late ones, and your Focus. <b>Agenda</b> shows the days ahead.</p><figure class="shot"><a href="img/guide/pc-dashboard-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-dashboard-dark.webp"><img src="img/guide/pc-dashboard-light.webp" alt="The PC Dashboard" width="1280" height="800" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><p>Tap the <b>Today</b> tab. For late tasks, tap <b>Overdue</b> on Home. Its <b>⋯</b> can move them all to today, or mark them all done.</p></div>
+            </div></details>
+
+            <details id="agenda"><summary>See tasks by date, or on a calendar</summary><div class="ans">
+              <div><h3>PC</h3><p>Click <b>Agenda</b> in the sidebar. Choose a list by day, or a month calendar.</p><figure class="shot"><a href="img/guide/pc-agenda-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-agenda-dark.webp"><img src="img/guide/pc-agenda-light.webp" alt="The PC Agenda" width="1280" height="800" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><p>Tap the <b>Agenda</b> tab. Choose List or Month.</p></div>
+            </div></details>
+
+            <details id="search"><summary>Search for a task or a note</summary><div class="ans">
+              <div><h3>PC</h3><p>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type. You can also type a command there, like "settings" or "sync".</p><figure class="shot"><a href="img/guide/pc-search-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-search-dark.webp"><img src="img/guide/pc-search-light.webp" alt="PC search showing results for a typed word" width="1280" height="800" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><p>Tap the <b>Search</b> tab and type. It looks in task names, notes, steps and tags.</p></div>
+            </div></details>
+
+            <details id="filters"><summary>Show only some tasks (filter), and save it</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the project, click <b>List</b>, then <b>Filters</b>. Choose status, tag, priority or a word. Click <b>Save this filter</b> to use it again later.</p></div>
+              <div><h3>Phone</h3><p>Open the project, tap <b>⋯ → Filter</b>. Choose what to show, then <b>Save this filter</b>.</p></div>
+            </div></details>
+
+            <details id="focus"><summary>Pick up to three tasks for today (Focus)</summary><div class="ans">
+              <div><h3>PC</h3><p>Click <b>Focus</b> in the sidebar. Pick up to three tasks and click <b>Let's focus</b>. They show on the Dashboard.</p><figure class="shot"><a href="img/guide/pc-focus-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-focus-dark.webp"><img src="img/guide/pc-focus-light.webp" alt="The PC Focus screen" width="1280" height="800" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><p>Tap <b>Focus</b> on Home. Pick up to three. Offlog suggests some to start with.</p><figure class="shot phone"><a href="img/guide/phone-focus-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/phone-focus-dark.webp"><img src="img/guide/phone-focus-light.webp" alt="The phone Focus screen" width="390" height="844" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div class="both"><p>Your picks show on both your phone and PC.</p></div>
+            </div></details>
+
+            <details id="lock-screen-focus"><summary>Show my Focus on the phone's lock screen</summary><div class="ans">
+              <div><h3>PC</h3><p>Not on PC.</p></div>
+              <div><h3>Phone</h3><p>On the Focus screen, tap <b>Show on lock screen</b>. Or turn on <b>Settings → Notifications → Focus on the lock screen</b>. You can tick tasks off right from there.</p></div>
+            </div></details>
+
+            <details id="widgets"><summary>Put Offlog on the phone's home screen (widget)</summary><div class="ans">
+              <div><h3>PC</h3><p>Not on PC.</p></div>
+              <div><h3>Phone</h3><ol><li>Hold an empty spot on the home screen.</li><li>Tap <b>Widgets</b>, find <b>Offlog</b>.</li><li>Drag one to the screen.</li></ol><p><b>Today</b> shows how many tasks are left today. <b>Quick actions</b> has buttons for Focus, Quick Add and Home.</p></div>
+            </div></details>
+
+            <details id="notes"><summary>Write notes for a project</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the project and click <b>Notes</b> at the top. A notes panel opens on the side.</p></div>
+              <div><h3>Phone</h3><p>Open the project, tap <b>⋯ → Notes</b>.</p></div>
+              <div class="both"><p>Good for addresses, ideas, or anything that isn't a task. Search finds notes too. Tip: start a line with # for a heading, or - for a list.</p></div>
+            </div></details>
+
+            <details id="history"><summary>See what changed, and when (History)</summary><div class="ans">
+              <div><h3>PC</h3><p>Click the clock icon in the top bar. For one task: open it, <b>⋯ → Show history</b>.</p></div>
+              <div><h3>Phone</h3><p><b>Settings → History</b>. For one task: open it, <b>⋯ → History</b>.</p></div>
+            </div></details>
+
+            <details id="print"><summary>Print a project, or save it as a PDF</summary><div class="ans">
+              <div><h3>PC</h3><p>Open the project and press <kbd>Ctrl</kbd>+<kbd>P</kbd>. To get a PDF, choose "Microsoft Print to PDF" as the printer.</p></div>
+              <div><h3>Phone</h3><p>Not on the phone.</p></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- Sync -->
+        <section class="topic" id="sync" aria-labelledby="h-sync">
+          <h2 id="h-sync">Phone and PC together</h2>
+          <p>Your phone and PC share tasks directly over your home Wi-Fi. Nothing goes through the internet or any company's server, and it's encrypted.</p>
+          <div class="howtos">
+            <details id="pair-phone"><summary>Connect my phone to my PC</summary><div class="ans">
+              <div><h3>On the PC first</h3><ol><li>Open <b>Settings → Sync</b>.</li><li>Make sure <b>Sync this PC</b> is on.</li><li>Click <b>Connect a phone</b>. A QR code appears.</li></ol><figure class="shot"><a href="img/guide/pc-sync-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-sync-dark.webp"><img src="img/guide/pc-sync-light.webp" alt="PC Settings, Sync, with the Sync this PC switch ringed" width="760" height="720" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Then on the phone</h3><ol><li>Open <b>Settings → Sync → Connect to my computer</b>.</li><li>Tap <b>Scan the code</b> and point the camera at the PC screen.</li><li>If Android asks about <b>Nearby devices</b>, tap Allow.</li></ol><p>No camera? Tap <b>Type it instead</b>, pick your PC, and type the code shown under the QR.</p></div>
+              <div class="both"><p>You only do this once. Both must be on the same Wi-Fi, and the code works for 5 minutes. If the PC and phone have different Offlog versions, update the PC first.</p></div>
+            </div></details>
+
+            <details id="offline"><summary>It says "Offline". Is something wrong?</summary><div class="ans">
+              <div class="both"><p>No. It just means your phone can't see your PC right now (you're out, or the PC is off). Keep using Offlog as normal. Everything you do is saved, and the two catch up by themselves when you're home again.</p></div>
+            </div></details>
+
+            <details id="devices"><summary>See which devices are connected, or rename one</summary><div class="ans">
+              <div><h3>PC</h3><p><b>Settings → Sync</b>, under <b>Devices</b>. Click this PC's name to rename it.</p></div>
+              <div><h3>Phone</h3><p><b>Settings → Sync</b>. <b>Name</b> renames this phone; <b>Other devices</b> lists the rest.</p></div>
+            </div></details>
+
+            <details id="stop-sync"><summary>Stop sharing with a device</summary><div class="ans">
+              <div><h3>PC</h3><p>Turn off <b>Settings → Sync → Sync this PC</b>. This stops sharing with all your phones.</p></div>
+              <div><h3>Phone</h3><p>Turn off <b>Settings → Sync → Sync this phone</b>.</p></div>
+              <div class="both"><p>Nothing is deleted. Each device keeps the tasks it has.</p></div>
+            </div></details>
+
+            <details id="conflicts"><summary>"Conflicts to resolve": the same task was changed on both</summary><div class="ans">
+              <div><h3>PC</h3><p><b>Settings → Sync → Resolve conflicts</b>. Look at both versions and click <b>Keep this</b> on the right one.</p></div>
+              <div><h3>Phone</h3><p><b>Settings → Sync → Review conflicts</b>, then <b>Keep this</b>.</p></div>
+              <div class="both"><p>This only happens when one task was edited on both devices while they were apart. Everything else is already shared.</p></div>
+            </div></details>
+
+            <details id="own-server"><summary>Sync through my own server (advanced)</summary><div class="ans">
+              <div><h3>PC</h3><p><b>Settings → Advanced → Your own server</b> (shows while Sync is on).</p></div>
+              <div><h3>Phone</h3><p><b>Settings → Advanced → Own server</b>.</p></div>
+              <div class="both"><p>Only if you run a CouchDB-type server yourself. Most people don't need this. Note: tasks on your own server are not encrypted.</p></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- Reminders -->
+        <section class="topic" id="reminders" aria-labelledby="h-reminders">
+          <h2 id="h-reminders">Reminders</h2>
+          <div class="howtos">
+            <details id="reminder-settings"><summary>Change the usual reminder time, or set quiet hours</summary><div class="ans">
+              <div class="both"><p>Open <b>Settings → Notifications</b>.</p><ul><li><b>Default time</b>: the time used when you don't pick one (10:00 to start).</li><li><b>Quiet hours</b>: no reminders at night. Ones that fall in that time wait until it ends.</li></ul></div>
+            </div></details>
+
+            <details id="reminder-buttons"><summary>What the reminder buttons do</summary><div class="ans">
+              <div class="both"><ul><li><b>Done</b>: marks the task done.</li><li><b>Snooze 1h</b>: reminds you again in an hour.</li><li><b>Tomorrow</b>: reminds you again tomorrow, same time.</li></ul><p>Snooze and Tomorrow don't change the due date.</p></div>
+            </div></details>
+
+            <details id="reminders-late"><summary>My reminders don't show up, or come late</summary><div class="ans">
+              <div><h3>PC</h3><ul><li>Offlog must be running. Closing the window keeps it in the tray (near the clock), which is fine.</li><li>Check that <b>Windows Settings → System → Notifications</b> allows Offlog.</li></ul></div>
+              <div><h3>Phone</h3><ul><li>Allow <b>Notifications</b> for Offlog.</li><li>When Offlog asks about <b>Alarms &amp; reminders</b>, turn it on. Without it, reminders can be a few minutes late.</li></ul></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- Backup -->
+        <section class="topic" id="backup" aria-labelledby="h-backup">
+          <h2 id="h-backup">Backups</h2>
+          <div class="howtos">
+            <details id="daily-backup"><summary>Does Offlog back up by itself?</summary><div class="ans">
+              <div class="both"><p>Yes. Each device saves one copy a day while Offlog is open, and keeps the last 7 days. You'll find them in <b>Settings → Backup &amp; restore</b>.</p><p>These copies stay on the same device. For safety, also <a href="#backup-now">save one somewhere else</a> now and then.</p></div>
+            </div></details>
+
+            <details id="backup-now"><summary>Save a backup somewhere safe</summary><div class="ans">
+              <div><h3>PC</h3><p><b>Settings → Backup &amp; restore → Back up now</b>. Pick everything or one project, then choose a folder (a USB stick or cloud folder is good).</p><figure class="shot"><a href="img/guide/pc-backup-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-backup-dark.webp"><img src="img/guide/pc-backup-light.webp" alt="PC Settings, Backup & restore, with Back up ringed" width="760" height="720" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><p><b>Settings → Backup &amp; restore → Back up now</b>. Choose where to send it: Files, Drive, email…</p></div>
+            </div></details>
+
+            <details id="restore"><summary>Get my tasks back from a backup</summary><div class="ans">
+              <div><h3>PC</h3><p><b>Settings → Backup &amp; restore → Restore</b>. Choose your file, or one of the daily copies.</p></div>
+              <div><h3>Phone</h3><p><b>Settings → Backup &amp; restore → Restore from a file</b>, or tap a daily copy.</p></div>
+              <div class="both"><p>Offlog shows you what's in the backup before it changes anything.</p></div>
+            </div></details>
+
+            <details id="csv"><summary>Open my tasks in Excel or a spreadsheet</summary><div class="ans">
+              <div class="both"><p><b>Settings → Backup &amp; restore → Export CSV</b> (on the phone: Export as spreadsheet). This file is for reading only. To keep a copy you can restore, use <a href="#backup-now">Back up now</a>.</p></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- App Lock -->
+        <section class="topic" id="lock" aria-labelledby="h-lock">
+          <h2 id="h-lock">App Lock</h2>
+          <div class="howtos">
+            <details id="app-lock"><summary>Lock Offlog with a PIN or fingerprint</summary><div class="ans">
+              <div><h3>PC</h3><p><b>Settings → App lock → Set a PIN</b>. Use 4 to 8 numbers. Choose how long Offlog waits before it locks again.</p></div>
+              <div><h3>Phone</h3><p><b>Settings → App lock → Set a PIN</b>. Then you can also turn on <b>Unlock with fingerprint or face</b>.</p></div>
+              <div class="both"><p>After you set a PIN, Offlog shows a <b>recovery code</b>. Write it down: you'll need it if you ever forget the PIN. Each device has its own PIN.</p></div>
+            </div></details>
+
+            <details id="forgot-pin"><summary>I forgot my PIN</summary><div class="ans">
+              <div class="both"><p>On the lock screen, tap <b>Forgot PIN?</b> and type the recovery code you saved.</p></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section class="topic" id="settings" aria-labelledby="h-settings">
+          <h2 id="h-settings">Settings</h2>
+          <div class="howtos">
+            <details id="find-settings"><summary>Where are the Settings?</summary><div class="ans">
+              <div><h3>PC</h3><p>Click the gear in the top bar, at the right. Or right-click the Offlog icon by the clock and choose <b>Settings</b>.</p><figure class="shot"><a href="img/guide/pc-title-bar-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/pc-title-bar-dark.webp"><img src="img/guide/pc-title-bar-light.webp" alt="The right end of the PC top bar, with the History, Recycle bin and Settings buttons ringed" width="302" height="58" loading="lazy" decoding="async"></picture></a></figure></div>
+              <div><h3>Phone</h3><p>On <b>Home</b>, tap the gear at the top right.</p><figure class="shot phone"><a href="img/guide/phone-settings-light.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="img/guide/phone-settings-dark.webp"><img src="img/guide/phone-settings-light.webp" alt="The phone Settings screen" width="390" height="844" loading="lazy" decoding="async"></picture></a></figure></div>
+            </div></details>
+
+            <details id="theme"><summary>Dark mode and easier reading</summary><div class="ans">
+              <div class="both"><p>Open <b>Settings → Appearance</b>. You'll find Theme (light, dark, or follow your device), High contrast, Reduce motion, the first day of the week, and 12- or 24-hour time.</p></div>
+            </div></details>
+
+            <details id="text-size"><summary>Make the text bigger or smaller</summary><div class="ans">
+              <div><h3>PC</h3><p>Press <kbd>Ctrl</kbd> and <kbd>+</kbd> to make it bigger, <kbd>Ctrl</kbd> and <kbd>−</kbd> for smaller. <kbd>Ctrl</kbd>+<kbd>0</kbd> goes back to normal.</p></div>
+              <div><h3>Phone</h3><p>Offlog uses your phone's text size. Change it in Android's own Settings → Display.</p></div>
+            </div></details>
+
+            <details id="start-windows"><summary>Open Offlog when the PC starts</summary><div class="ans">
+              <div><h3>PC</h3><p>Turn on <b>Settings → Advanced → Start Offlog with Windows</b>. You can also tick it in the menu of the Offlog icon by the clock.</p></div>
+              <div><h3>Phone</h3><p>Not needed. Reminders ring even when Offlog is closed.</p></div>
+            </div></details>
+
+            <details id="shortcut-letters"><summary>Ctrl+Alt+O or Ctrl+Alt+N doesn't work, or blocks a letter</summary><div class="ans">
+              <div><h3>PC</h3><p>On some keyboards (Polish, for example) these keys type a letter. So on those, Offlog leaves them off. Turn them on or off in <b>Settings → Advanced → Shortcuts</b>.</p></div>
+              <div><h3>Phone</h3><p>Not on the phone.</p></div>
+            </div></details>
+
+            <details id="updates"><summary>Get the newest version</summary><div class="ans">
+              <div><h3>PC</h3><p>Offlog checks for updates by itself and asks before installing.</p></div>
+              <div><h3>Phone</h3><p>Download the newest version from the <a href="./#download">Download</a> section and install it over the old one. Your tasks stay.</p></div>
+              <div class="both"><p>Update the PC first, then the phone.</p></div>
+            </div></details>
+          </div>
+        </section>
+
+        <!-- Keys -->
+        <section class="topic" id="keys" aria-labelledby="h-keys">
+          <h2 id="h-keys">Keyboard shortcuts (PC)</h2>
+          <p>Press <kbd>?</kbd> in Offlog any time to see this list.</p>
+          <div class="howtos">
+            <details id="shortcuts" open><summary>All shortcuts</summary><div class="ans"><div class="both">
+              <table class="keys">
+                <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>Add a task</td></tr>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search</td></tr>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td><td>Add a task while in another app</td></tr>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd></td><td>Bring Offlog to the front from another app</td></tr>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Print the open project</td></tr>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd></td><td>Bigger, smaller, normal text</td></tr>
+                <tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></td><td>Move a step up or down</td></tr>
+                <tr><td><kbd>Enter</kbd></td><td>Open the selected task</td></tr>
+                <tr><td><kbd>Esc</kbd></td><td>Close what's open</td></tr>
+                <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
+              </table>
+            </div></div></details>
+          </div>
+        </section>
+
+        <!-- Trouble -->
+        <section class="topic" id="trouble" aria-labelledby="h-trouble">
+          <h2 id="h-trouble">When something's wrong</h2>
+          <p>Your tasks are saved on each device, so none of these lose anything.</p>
+          <div class="howtos">
+            <details id="no-computer"><summary>My phone can't find my PC</summary><div class="ans">
+              <div class="both"><p>Check these, in order:</p><ol><li>Offlog is open on the PC.</li><li>On the PC, <b>Settings → Sync → Sync this PC</b> is on.</li><li>Both are on the same Wi-Fi (not a guest Wi-Fi).</li><li>On the phone, Offlog is allowed <b>Nearby devices</b> (Android 17).</li><li>Try <b>Scan the code</b> instead of searching.</li></ol></div>
+            </div></details>
+
+            <details id="update-pc"><summary>"Offlog on your computer is older than on this phone"</summary><div class="ans">
+              <div class="both"><p>Your PC has an older Offlog. Update it from the <a href="./#download">Download</a> section, then connect the phone again.</p></div>
+            </div></details>
+
+            <details id="firewall"><summary>"… isn't letting Offlog in"</summary><div class="ans">
+              <div class="both"><p>Windows is blocking the connection. On the PC:</p><ol><li>Open <b>Windows Security</b>.</li><li>Go to <b>Firewall &amp; network protection → Allow an app through firewall</b>.</li><li>Allow <b>Offlog</b> and <b>nyxdb</b> for <b>Private</b> networks.</li></ol><p>Then tap <b>Try again</b> on the phone.</p></div>
+            </div></details>
+
+            <details id="pair-again"><summary>"Pair this phone again" or "Connect to … again"</summary><div class="ans">
+              <div class="both"><p>The PC was reinstalled, or got a new network address. Just <a href="#pair-phone">connect the phone again</a>. Your tasks stay.</p></div>
+            </div></details>
+
+            <details id="sync-stopped"><summary>"Sync stopped"</summary><div class="ans">
+              <div class="both"><p>Tap <b>Try again</b>. If it keeps happening, <a href="#report">tell us</a>.</p></div>
+            </div></details>
+
+            <details id="repair"><summary>Something looks wrong in my tasks</summary><div class="ans">
+              <div class="both"><p>First <a href="#backup-now">save a backup</a>. Then open <b>Settings → Advanced → Check and repair</b>. It finds problems and fixes what it safely can.</p></div>
+            </div></details>
+
+            <details id="report"><summary>Report a problem or ask for a feature</summary><div class="ans">
+              <div class="both"><ol><li>In Offlog, open <b>Settings → Advanced</b> and copy <b>Diagnostics</b>. It holds version numbers and error messages, never your tasks or passwords.</li><li>Open a new <a href="https://github.com/hrach-gevorgyan/offlog/issues">issue on GitHub</a>, say what happened, and paste it.</li></ol><p>No GitHub account? Email feedback@offlog.io.</p></div>
+            </div></details>
+          </div>
+        </section>
+
+        <p id="none" hidden>Nothing found. Try another word, or <a href="https://github.com/hrach-gevorgyan/offlog/discussions">ask on GitHub</a>.</p>
+
+        <div class="still">
+          <h2>Still stuck?</h2>
+          <p>Ask in <a href="https://github.com/hrach-gevorgyan/offlog/discussions">GitHub Discussions</a> or email feedback@offlog.io. Each new question gets its answer added here.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row1">
+        <a class="brand" href="./"><img decoding="async" src="img/logo.webp" alt="" width="28" height="28">Offlog</a>
+        <span class="tagline">Off the cloud, still logged.</span>
+        <nav aria-label="Footer">
+          <a href="guide">Guide</a>
+          <a href="https://github.com/hrach-gevorgyan/offlog">Source</a>
+          <a href="https://github.com/hrach-gevorgyan/offlog/releases">Releases</a>
+          <a href="https://github.com/hrach-gevorgyan/offlog/blob/main/docs/privacy.md">Privacy</a>
+          <a href="https://github.com/hrach-gevorgyan/offlog/blob/main/docs/security.md">Security</a>
+          <a href="https://github.com/hrach-gevorgyan/offlog/blob/main/LICENSE">MIT license</a>
+        </nav>
+    </div>
+  </div>
+</footer>
+<script src="guide.js" defer></script>
+</body>
+</html>
