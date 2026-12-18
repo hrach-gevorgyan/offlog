@@ -356,7 +356,8 @@ start.
   server you set up and, on Windows, GitHub's release feed to check for
   updates (on by default; Settings → Advanced turns off the automatic
   check). The project's GitHub pages (source, privacy policy, feedback)
-  open in your browser only when you tap those links.
+  and the how-to guide on offlog.io open in your browser only when you
+  tap those links.
 - **The font is bundled**, so no font service sees your IP address.
 - **Quick Add text** ("pay rent friday") is parsed on the device by pattern
   matching, never sent to a language model.

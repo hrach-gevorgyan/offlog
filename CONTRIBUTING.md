@@ -69,8 +69,8 @@ an unhandled rejection. If the change touches UI, check it in light **and**
 dark mode, on the desktop layout and at phone width.
 
 If it touches build tooling (TypeScript, Vite, Capacitor, Tauri), also run
-`npx cap sync android` after the build. `ci.yml` covers only build,
-type-check and tests.
+`npx cap sync android` after the build. `ci.yml` covers only the version
+check, type-check, build and tests.
 
 If it touches `offlog-desktop/`, from `offlog-desktop/src-tauri/`:
 

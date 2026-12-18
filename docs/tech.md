@@ -62,7 +62,7 @@ database: `offlog`, or `offlog-e-…` with a sync key (see How Sync Works).
   100 of N — keep typing to narrow it down" (3,000 rows cost ~0.4 s of main
   thread). Desktop arrow keys move within the shown rows.
 - **Focus** ranks with `shared/focusRank.ts` on both shells.
-- **Agenda month dots** follow Settings → Display → Calendar dots
+- **Agenda month dots** follow Settings → Appearance → Calendar dots
   (`offlog_calendar_dots`, per device, `priority` by default): priority or
   the task's space color, through `shared/calendarDots.ts` on both shells.
   Desktop day-cell title chips get the space dot too.
@@ -267,7 +267,7 @@ src/
       ConfirmPinGate.svelte  Proves the current PIN before changing or removing it
       CardDetail.svelte + carddetail/  one .svelte per block (ActionsMenu, AttachmentsBlock, ChecklistBlock,
           CustomFieldsBlock, ExtrasSection, FieldRows, LinkedBlock, RepeatReminderBlock, StatusPills, TagsField)
-      SettingsPanel.svelte + settings/  SettingsHome, a *Settings.svelte per category (categories.ts),
+      SettingsPanel.svelte + settings/  SettingsHome, a *Settings.svelte per category (categories.ts; Appearance is shared/AppearanceSettings.svelte),
           five *Modal.svelte, the PC-only state classes advancedTools and lazyModal
           (*.svelte.ts; see below the map)
       Sidebar.svelte + sidebar/  ProjectTree (spaces, the rename editor; owns the form rules under
@@ -544,16 +544,16 @@ Test conventions: CLAUDE.md's Testing section. From `offlog-app/`:
 
 ### CI (`.github/workflows/`)
 
-Jobs that set up Node use Node 26. All but `release.yml` cancel superseded
-runs on the same ref.
+Jobs that set up Node use Node 26. All but `release.yml` and `audit.yml` cancel
+superseded runs on the same ref.
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `ci.yml` | `offlog-app/**` | version check, type-check, zero-warning build (`svelte.config.js` makes warnings errors under `CI`), tests |
-| `desktop-ci.yml` | `src-tauri/**`, `setup/**`, NyxDB fetch script, `scripts/phase0-repro/**`, the sync-encryption files, `package-lock.json` (deliberately not all of `offlog-desktop/**`) | edit-replication check and encrypted-sync e2e against real NyxDB, release `cargo build`, then the Setup window's `cargo test` |
+| `ci.yml` | `offlog-app/**`, `offlog-desktop/src-tauri/**` | version check, type-check, zero-warning build (`svelte.config.js` makes warnings errors under `CI`), tests |
+| `desktop-ci.yml` | `src-tauri/**`, `setup/**`, NyxDB fetch script, `scripts/phase0-repro/**`, the sync-encryption files, `package-lock.json` (deliberately not all of `offlog-desktop/**`) | edit-replication check, encrypted-sync and come-home e2e against real NyxDB, the PC app's `cargo test`, release `cargo build`, then the Setup window's `cargo test` |
 | `codeql.yml` | any non-docs change + weekly | JS/TS, Rust, Actions; build-mode `none` |
 | `codeql-android.yml` | `android/**`, `capacitor.config.ts`, `package-lock.json` + weekly | Java/Kotlin via `compileDebugJavaWithJavac --no-build-cache` (a cached compile runs no javac). The JDK must install *before* CodeQL init, or the extractor sees nothing. `node_modules` excluded in `.github/codeql/codeql-config.yml` |
-| `release.yml` | `vX.Y.Z` tag | version/type/tests first; then the APK (refuses without the release keystore; never debug-signed) and, after the encrypted-sync e2e and an updater-key check, the Windows installers; all to a draft Release |
+| `release.yml` | `vX.Y.Z` tag | version/type/tests first; then the APK (refuses without the release keystore; never debug-signed) and, after the encrypted-sync and come-home e2e, `cargo test` and an updater-key check, the Windows installers; all to a draft Release |
 | `audit.yml` | weekly (Monday) + by hand | known vulnerabilities: `npm audit` in `offlog-app`, `cargo audit` on both desktop `Cargo.lock` files (Rust and `cargo-audit` at pinned versions). "Unmaintained" notices don't fail it; SECURITY.md lists the accepted ones |
 | `pages.yml`, `release-published.yml` | see Website | |
 
@@ -1056,7 +1056,7 @@ Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-
   without mDNS; re-finding a PC whose address changed still needs mDNS. The
   phone scans with the WebView's camera (`getUserMedia`, which Capacitor
   turns into Android's permission question) and decodes in JS.
-- Pairing is a separate single-endpoint HTTP server. The PC shows a
+- Pairing is a separate small HTTP server (`POST /pair`; `/prove` below). The PC shows a
   10-character code (Crockford base32; the phone ignores case and dashes,
   reads O/I/L as 0/1), single-use, valid 5 minutes. The phone posts a
   PBKDF2-derived proof (never the code) and gets the credentials and sync
@@ -1103,7 +1103,7 @@ saves open editors and drives App Lock. Only Offlog's own pages may load
 - **Global shortcuts**: `Ctrl+Alt+O` brings the window back on Dashboard,
   `Ctrl+Alt+N` opens Quick Add's small window. Each is skipped if its file
   (`global-shortcut-off`, `quick-add-shortcut-off`) exists in the config
-  folder (Settings › Advanced › Windows, `set_global_shortcut_enabled`),
+  folder (Settings › Advanced › Shortcuts, `set_global_shortcut_enabled`),
   since AltGr arrives as Ctrl+Alt and would swallow e.g. Polish "ó".
 - **Quick Add window** (`quickadd.html`, label `quickadd`): made on first
   use, then kept hidden; Windows' acrylic glass, always its form's height.

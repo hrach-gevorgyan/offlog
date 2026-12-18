@@ -194,9 +194,9 @@ it. It is **not** built for teams: no accounts, no per-user permissions,
 and sync with the PC app happens only on your local network.
 
 Offlog is actively maintained. Every release passes a zero-warning build,
-a clean type check and **<!--DYN:test_count-->2211<!--/DYN--> tests** in
+a clean type check and **<!--DYN:test_count-->2574<!--/DYN--> tests** in
 CI, and the code has been through
-<!--DYN:maintenance_passes-->34<!--/DYN--> structured maintenance audits
+<!--DYN:maintenance_passes-->36<!--/DYN--> structured maintenance audits
 ([what each one found](docs/archive/maintenance.md)). Open work is in
 [docs/roadmap.md](docs/roadmap.md).
 
@@ -204,8 +204,9 @@ CI, and the code has been through
 
 **Is any of my data sent anywhere?**
 No. No account, no telemetry, no server run by this project. The only
-traffic is sync with a server you chose (normally your own PC) and a
-desktop update check you can turn off.
+traffic is sync with a server you chose (normally your own PC), a desktop
+update check you can turn off, and the GitHub or offlog.io pages you open
+yourself from Settings.
 
 **Do I have to use sync?**
 No. One device with sync off needs no setup.

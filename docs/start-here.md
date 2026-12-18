@@ -66,15 +66,15 @@ Why each piece was chosen: [decisions.md](decisions.md). How it works inside:
 |---|---|
 | A color, in light or dark | `offlog-app/src/app.css` (tokens only; components never hold colors) |
 | Something on the Board or List | `src/lib/desktop/KanbanBoard.svelte` with its pieces in `desktop/kanban/` (drag and drop in `boardDrag.svelte.ts`); `ListView.svelte` with `desktop/listview/`. Phone twins in `src/lib/phone/project/` |
-| Agenda, Focus or Dashboard | `src/lib/desktop/` (`AgendaView`, `FocusView`, `DashboardView`) and their phone twins in `src/lib/phone/` |
+| Agenda, Focus or Dashboard | `src/lib/desktop/` (`AgendaView`, `FocusView`, `DashboardView`); phone twins `phone/AgendaScreen.svelte`, `phone/FocusScreen.svelte`, and the phone's Home stands in for the Dashboard |
 | The sidebar on PC | `src/lib/desktop/Sidebar.svelte` with its pieces in `desktop/sidebar/` |
 | Keyboard shortcuts, deep links, startup, the lock gate | `src/lib/app/` (`shortcuts.ts`, `deepLinks.ts`, `startup.ts`, `lockGate.svelte.ts`); `App.svelte` only wires them up |
 | The task window on PC | `src/lib/desktop/CardDetail.svelte`, its sections in `desktop/carddetail/` |
 | The task screen on the phone | `src/lib/phone/TaskScreen.svelte`, its sheets in `phone/task/` |
-| A Settings page | PC: `src/lib/desktop/settings/` (one file per page and popup). Phone: `src/lib/phone/settings/` |
+| A Settings page | PC: `src/lib/desktop/settings/` (one file per page and popup; Appearance is `src/lib/shared/AppearanceSettings.svelte`, shared by both apps). Phone: `src/lib/phone/settings/` |
 | How tasks, projects or spaces are saved | `src/lib/db/entities/` (`tasks.ts`, `projects.ts`, `spaces.ts` …). Always import from `./db` |
 | Sync | `src/lib/db/sync.ts` and `encryptedFetch.ts`; the PC's server in `offlog-desktop/src-tauri/src/sync_host.rs` |
-| Pairing a phone with the PC | `desktop/settings/ConnectDeviceModal.svelte`, `phone/settings/SyncPage.svelte`, and `pairing.rs` in the PC app |
+| Pairing a phone with the PC | `desktop/settings/ConnectDeviceModal.svelte`, `phone/settings/SyncPage.svelte` and its QR scanner `ScanCode.svelte`, what the QR holds in `src/lib/pairingQr.ts`, and `pairing.rs` in the PC app |
 | Reminders | `src/lib/notifications.ts` |
 | Saved preferences | `src/config/` (import from `src/config.ts`) |
 | The Windows app itself | `offlog-desktop/src-tauri/src/`: `lib.rs` starts it; one file per job (`window.rs`, `tray.rs`, `sidecar.rs` for the sync server, `open_external.rs` …). The installer window is `offlog-desktop/setup/` |

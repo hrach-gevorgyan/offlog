@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as C from '../src/config';
@@ -35,7 +35,14 @@ const read = () => ({
 const defaults = () => ({ ...fixture.defaults.read, getSyncUrl: import.meta.env.VITE_SYNC_URL || fixture.defaults.read.getSyncUrl });
 const seed = (storage: Record<string, string>) => { for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v); };
 
-beforeEach(() => { localStorage.clear(); });
+// Focus picks count only on their own day, so the clock stands on the day the fixture was written.
+const fixtureDay: string = fixture.changed.read.loadFocusLock.date;
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${fixtureDay}T12:00:00`));
+});
+afterEach(() => { vi.useRealTimers(); });
 
 describe("7.3.0's settings, read by this version", () => {
   it('every choice a user made reads the same', async () => {

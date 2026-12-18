@@ -354,7 +354,7 @@ fixed seed ids instead of forking them; anything touched is left alone.
 Other docs may be removed outright: a space (its projects move to Unsorted
 first), a tag color (a display override), History (`clearLogs`,
 `pruneOldLogs`; nothing refers to it), and a deleted project's saved
-filters.
+filters and note.
 
 ### Calendar events (items that never need completing): not built
 Every item is a task and "done" is positional, so an item that can't be

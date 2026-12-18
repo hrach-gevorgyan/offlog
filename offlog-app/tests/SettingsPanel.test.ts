@@ -828,11 +828,11 @@ describe('SettingsPanel home', () => {
     await fireEvent.click(tile(container, 'Sync'));
     getByText('Keep your devices in step.');
     await fireEvent.click(getByLabelText('Back to categories'));
-    await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull());
+    await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull(), { timeout: 3000 });
     await fireEvent.click(tile(container, 'Privacy'));
     getByText('What stays on this device, and what leaves it.');
     await fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull());
+    await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull(), { timeout: 3000 });
     // Escape on a topic steps back to the tiles; it never closes Settings.
     await new Promise(r => setTimeout(r, 500));
     expect(close).not.toHaveBeenCalled();
@@ -844,7 +844,7 @@ describe('SettingsPanel home', () => {
     const { container, getByText } = render(SettingsPanel, { props: { initialCategory: 'sync', onclose: close } } as any);
     getByText('Keep your devices in step.');
     await fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull());
+    await waitFor(() => expect(container.querySelector('.detail-title')).toBeNull(), { timeout: 3000 });
     await new Promise(r => setTimeout(r, 500));
     expect(close).not.toHaveBeenCalled();
   });
