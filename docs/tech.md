@@ -34,10 +34,7 @@ obvious.
 
 **TypeScript 7.1, one copy.** svelte-check reads `.svelte` files through
 `@sveltejs/ts-content-mapper` (the `contentMappers` entry in
-`tsconfig.app.json`). While 7.1 is a release candidate, `overrides` in
-`package.json` points svelte-check and svelte2tsx at it, since npm keeps a
-prerelease outside their `^7.1.0` peer range; drop those two overrides once
-a stable 7.1 is installed.
+`tsconfig.app.json`).
 
 ## Architecture
 

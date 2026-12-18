@@ -33,7 +33,7 @@
     "pouchdb-adapter-memory": "^9.0.0",
     "svelte": "^5.61.0",
     "svelte-check": "^4.8.0",
-    "typescript": "^7.1.1-rc",
+    "typescript": "^7.1.2",
     "vite": "^8.4.1",
     "vitest": "^5.0.2"
   },
@@ -67,12 +67,6 @@
     "leveldown@6.1.1": true
   },
   "overrides": {
-    "uuid": "^11.1.1",
-    "svelte-check": {
-      "typescript": "$typescript"
-    },
-    "svelte2tsx": {
-      "typescript": "$typescript"
-    }
+    "uuid": "^11.1.1"
   }
 }
