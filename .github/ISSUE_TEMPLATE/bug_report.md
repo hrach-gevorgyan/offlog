@@ -16,4 +16,6 @@ labels: bug
 
 **Screenshots** (if it's visual)
 
+**Diagnostics** (optional): Settings → Advanced → Copy diagnostics (on the phone: Diagnostics), then paste here. It never includes your tasks.
+
 **Anything else**: sync on or off, light or dark theme, phone or desktop layout

@@ -26,6 +26,8 @@ you build yourself.
 - Statuses reorder without dragging: on Windows, a status's pen button
   shows Move left and Move right; on Android, its menu has Move up and
   Move down.
+- A task's menu has Move up and Move down within its status, on both
+  apps; spaces have the same in their settings.
 - A task's steps move up and down with Alt+↑/↓ on both apps.
 
 **Screen readers**

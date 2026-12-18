@@ -31,7 +31,7 @@ Android. Your tasks stay on your own devices. No account, no cloud, no
 telemetry, no subscription.
 
 Sync is optional. The Windows app has a sync server built in: pair your
-phone with a short code, and the two sync over your own Wi-Fi, end-to-end
+phone by scanning a code on the PC, and the two sync over your own Wi-Fi, end-to-end
 encrypted. Everything works offline.
 
 **Jump to:** [Get it](#get-it) · [Screenshots](#screenshots) ·
@@ -149,9 +149,9 @@ gets its own layout, with Home, Today, Agenda and Search tabs.
   **Ctrl+Alt+N** opens it over any other app.
 
 **Not losing things**
-- Undo everywhere, plus a **Recycle bin**.
-- Backup and restore, with attachments. Automatic local backups (the last
-  7 are kept) and CSV export.
+- Undo for almost any change on both apps, plus a **Recycle bin**.
+- Backup and restore, with attachments. A daily backup on each device
+  (the last 7 are kept) and CSV export.
 - **Check and repair** for damaged data.
 - Optional **App Lock**: a PIN, fingerprint or face on Android, and a
   one-time recovery code. Lose both the PIN and the code and there is no
@@ -162,7 +162,9 @@ gets its own layout, with Home, Today, Agenda and Search tabs.
 The Windows app bundles [NyxDB](https://github.com/hrach-gevorgyan/nyxdb),
 a small CouchDB-protocol server, and sets it up on first launch.
 
-- Pair with a **short code** shown on the PC. No IP address to type. If the
+- Pair by **scanning the QR code** on the PC, or typing its short code. No
+  IP address to type. The phone checks the PC holds your data before it
+  saves anything. If the
   PC's address changes, the phone finds it again.
 - Synced tasks are **end-to-end encrypted** (AES-256-GCM). The key comes
   with the pairing, so there is nothing to remember.
@@ -178,7 +180,8 @@ a small CouchDB-protocol server, and sets it up on first launch.
   [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - **Android**: phone layout in portrait and landscape, a Quick actions
   widget (Focus, Quick Add, Home) and a Today widget, sharing text into
-  Offlog from any app, haptics, and a privacy screen for App Lock.
+  Offlog from any app, the phone's own haptic clicks, today's Focus on the
+  lock screen (if you turn it on), and a privacy screen for App Lock.
 - **Windows**: lives in the tray, opens with `Ctrl+Alt+O` from anywhere,
   can start with Windows, uses native notifications, prints a project, takes
   files dropped on a task, and sizes its text with `Ctrl +` and `Ctrl -`.
@@ -208,7 +211,7 @@ desktop update check you can turn off.
 No. One device with sync off needs no setup.
 
 **Can two phones sync without a PC?**
-No. Only the Windows app can host sync. Android blocks every route to a
+No. Only the PC app can host sync; phones and tablets only connect. Android blocks every route to a
 phone doing it ([why](docs/decisions.md)). Use Backup and Restore to move
 data between phones.
 

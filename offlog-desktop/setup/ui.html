@@ -130,7 +130,7 @@ document.querySelector('.mk').innerHTML = paths('');
 $('logo').innerHTML = paths('t') + paths('f') + paths('o');
 const outline = [...document.querySelectorAll('#logo .o')];
 
-const opts = { desktop: true, startup: false, quick: true };
+const opts = { desktop: true, startup: true, quick: true };
 let removing = S.mode === 'uninstall', choice = 0, timer = 0, page = '';
 
 function btn(text, run, kind = '') { const b = document.createElement('button'); b.className = `btn ${kind}`; b.textContent = text; b.onclick = run; return b; }

@@ -320,8 +320,8 @@ looked different. Quick Add offers the three; picking Low undoes a typed
 `!high`.
 
 ### "Start Offlog with Windows" in three places
-The tray menu, Settings → Advanced, and a box on the installer's last page,
-ticked by default, all set the same per-user login entry. Offlog's reminders
+The tray menu, Settings → Advanced, and the installer's options (on by
+default, in the Setup window and the plain NSIS fallback alike) all set the same per-user login entry. Offlog's reminders
 ring only while it runs, so starting with Windows is the useful default;
 updates skip that page and never change the choice.
 

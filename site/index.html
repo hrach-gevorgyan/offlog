@@ -237,8 +237,8 @@
           </div>
           <ol class="syncsteps">
             <li><h3>Install on Windows</h3><p>The Windows app keeps a full copy and hosts the sync.</p></li>
-            <li><h3>Get a code</h3><p>Settings → Sync → Connect a device → Generate a code. Ten characters, valid for five minutes.</p></li>
-            <li><h3>Enter it on your phone</h3><p>Settings → Sync → Connect to my computer → Find my computer. Paired for good.</p></li>
+            <li><h3>Show the code</h3><p>Settings → Sync → Connect a phone. A QR code and a ten-character code appear, valid for five minutes.</p></li>
+            <li><h3>Scan it with your phone</h3><p>Settings → Sync → Connect to my computer → Scan the code, or type it. Paired for good.</p></li>
           </ol>
           <p class="upgrade">Coming from a version before 7.0? Update the Windows app and each phone, then pair each phone again, once. From 7.0 on, updates keep your phones paired.</p>
           <ul class="honest" aria-label="What sync does and doesn't do">
@@ -333,7 +333,7 @@
             <p class="eyebrow lift">Everything it does</p>
             <h2 class="lift">The whole showroom.</h2>
           </div>
-          <p class="tally lift"><b id="tally">72</b><span>features,<br>all free</span></p>
+          <p class="tally lift"><b id="tally">76</b><span>features,<br>all free</span></p>
         </div>
         <div class="filters" role="group" aria-label="Filter features">
           <button type="button" aria-pressed="true" data-cat="all">All</button>
@@ -373,11 +373,12 @@
           <li data-cat="tasks"><i>Tasks</i><b>Blocked by</b><span>Mark what a task is waiting on. Circular chains are refused.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Related tasks</b><span>Link tasks that belong together, across projects.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Priority</b><span>Low, medium or high, shown on the task's circle.</span></li>
+          <li data-cat="tasks"><i>Tasks</i><b>Reorder without dragging</b><span>Move up, Move down, left and right from a menu, for tasks, statuses and spaces.</span></li>
           <li data-cat="tasks"><i>Tasks</i><b>Duplicate</b><span>Copy a task with its steps, tags, fields, notes and files.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Today's three</b><span>Pick up to three tasks for the day. Finish those first.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Suggestions</b><span>Pinned first, then overdue, then due soon. The likely three, ready to pick.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Overdue, handled</b><span>Move every overdue task to today, or complete them all at once. One Undo puts it back, on phone and Windows.</span></li>
-          <li data-cat="focus"><i>Focus</i><b>Reminders</b><span>Done and Snooze 1h right in the notification.</span></li>
+          <li data-cat="focus"><i>Focus</i><b>Reminders</b><span>Done, Snooze 1h and Tomorrow right in the notification. On Android they ring even when the phone is asleep.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Missed reminders</b><span>A reminder that came due while Offlog wasn't running still shows, up to a day late.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Quiet hours</b><span>No reminders while you sleep.</span></li>
           <li data-cat="focus"><i>Focus</i><b>Default reminder time</b><span>Pick a date and the time is already filled in.</span></li>
@@ -390,27 +391,30 @@
           <li data-cat="phone"><i>Phone</i><b>A real task screen</b><span>Tap any row to change it. No tiny forms.</span></li>
           <li data-cat="phone"><i>Phone</i><b>Scroll-wheel times</b><span>Set times with your thumb, and pick dates from a full month.</span></li>
           <li data-cat="phone"><i>Phone</i><b>Landscape</b><span>Turn the phone sideways: the tabs slim down and lists stay a readable width.</span></li>
-          <li data-cat="phone"><i>Phone</i><b>Home-screen widget</b><span>Focus, Quick Add and Home, one tap from your home screen.</span></li>
+          <li data-cat="phone"><i>Phone</i><b>Home-screen widgets</b><span>Today's count and what's late, plus Focus, Quick Add and Home, one tap from your home screen.</span></li>
           <li data-cat="phone"><i>Phone</i><b>Back button</b><span>Android's back closes the top thing, every time.</span></li>
-          <li data-cat="phone"><i>Phone</i><b>Haptics</b><span>On Android, a light tap when you finish or pin something. You can turn it off.</span></li>
+          <li data-cat="phone"><i>Phone</i><b>Haptics</b><span>On Android, the phone's own short clicks when you finish a task, hold or drag, or turn a time wheel. You can turn them off.</span></li>
+          <li data-cat="phone"><i>Phone</i><b>Focus on the lock screen</b><span>Today's Focus in a quiet notification, if you turn it on.</span></li>
           <li data-cat="windows"><i>Windows</i><b>Lives in the tray</b><span>Always one click away, and Ctrl+Alt+O from anywhere.</span></li>
           <li data-cat="windows"><i>Windows</i><b>Its own title bar</b><span>Search in the middle of the title bar, and Windows snap layouts on the maximize button.</span></li>
-          <li data-cat="windows"><i>Windows</i><b>Starts with Windows</b><span>Waits quietly in the tray after you sign in. One switch in the tray menu turns it off.</span></li>
+          <li data-cat="windows"><i>Windows</i><b>Starts with Windows</b><span>Waits quietly in the tray after you sign in. Choose it when you install, and change it any time in Settings or the tray menu.</span></li>
           <li data-cat="windows"><i>Windows</i><b>Native notifications</b><span>Reminders arrive as normal Windows notifications.</span></li>
           <li data-cat="windows"><i>Windows</i><b>Updates</b><span>Offlog tells you when a new version is out. Each one is signature-checked before it installs.</span></li>
           <li data-cat="sync"><i>Sync</i><b>Your PC is the server</b><span>The Windows app hosts sync for your phone. Nothing in between.</span></li>
-          <li data-cat="sync"><i>Sync</i><b>Pair with one code</b><span>A code on the PC, typed once on the phone. No IP addresses.</span></li>
+          <li data-cat="sync"><i>Sync</i><b>Pair with one scan</b><span>Scan the QR code on the PC with your phone, or type its short code. No IP addresses.</span></li>
           <li data-cat="sync"><i>Sync</i><b>Finds your PC by itself</b><span>And finds it again if its address on your Wi-Fi changes.</span></li>
-          <li data-cat="sync"><i>Sync</i><b>Encrypted pairing</b><span>Nothing secret is sent before the code is proven.</span></li>
+          <li data-cat="sync"><i>Sync</i><b>Encrypted pairing</b><span>Nothing secret is sent before the code is proven, and the phone checks the PC holds your data before it saves anything.</span></li>
           <li data-cat="sync"><i>Sync</i><b>End-to-end encrypted</b><span>Tasks are locked before they leave a device. Only your paired devices hold the key.</span></li>
-          <li data-cat="sync"><i>Sync</i><b>Offline, then caught up</b><span>Work anywhere. Changes meet the next time your devices do.</span></li>
+          <li data-cat="sync"><i>Sync</i><b>Offline, then caught up</b><span>Away from home, the phone just works offline. Back on your Wi-Fi with the PC on, they catch up by themselves.</span></li>
+          <li data-cat="sync"><i>Sync</i><b>Your devices</b><span>The Sync page shows each paired device and when it last changed something.</span></li>
           <li data-cat="sync"><i>Sync</i><b>You settle conflicts</b><span>If two devices change the same task, you choose which version to keep.</span></li>
           <li data-cat="sync"><i>Sync</i><b>Device names</b><span>Each device names itself, so History shows where a change came from.</span></li>
           <li data-cat="safety"><i>Safety</i><b>App lock</b><span>A PIN, with fingerprint or face unlock on Android.</span></li>
           <li data-cat="safety"><i>Safety</i><b>Recovery code</b><span>Shown once, to copy or share somewhere safe. Only you keep it.</span></li>
           <li data-cat="safety"><i>Safety</i><b>Privacy screen</b><span>With App lock on, you can hide Offlog in Android's recent apps. Android then blocks screenshots of it too.</span></li>
           <li data-cat="safety"><i>Safety</i><b>Privacy, in plain words</b><span>Settings → Privacy says what stays private and what the limits are.</span></li>
-          <li data-cat="safety"><i>Safety</i><b>Undo</b><span>Undo a delete, a move or a finished task, right from the message.</span></li>
+          <li data-cat="safety"><i>Safety</i><b>Undo</b><span>Undo a delete, a move, a finished task or almost any change, right from the message, on both apps.</span></li>
+          <li data-cat="safety"><i>Safety</i><b>Copy diagnostics</b><span>Something wrong? One button copies a report you can send: versions, counts and recent errors, never your tasks, passwords or addresses. Nothing is sent by itself.</span></li>
           <li data-cat="safety"><i>Safety</i><b>Recycle bin</b><span>Deleted tasks wait three months before they go.</span></li>
           <li data-cat="safety"><i>Safety</i><b>History</b><span>Six months of changes, which device made each one, and when.</span></li>
           <li data-cat="data"><i>Your data</i><b>Daily backups</b><span>One a day, the last seven kept, without asking.</span></li>
@@ -424,7 +428,7 @@
           <li data-cat="look"><i>Look and feel</i><b>Your calendar, your clock</b><span>Weeks start on Monday or Sunday. Time shows as 12- or 24-hour.</span></li>
           <li class="end"><b>All of it, free.</b><span>On every device you own. No paywall, ever.</span><a class="btn btn-primary" href="#download">Download Offlog</a></li>
         </ul>
-        <button type="button" class="btn btn-ghost more-btn" id="feats-more">Show all 72 features</button>
+        <button type="button" class="btn btn-ghost more-btn" id="feats-more">Show all 76 features</button>
     </div>
   </section>
 
@@ -475,7 +479,7 @@
               <ol>
                 <li>Open the downloaded <code data-rel="exe-name">Offlog_7.0.3_x64-setup.exe</code>.</li>
                 <li>If Windows says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>. It warns because the installer isn't code-signed.</li>
-                <li>Click <b>Install</b>. Offlog opens, and stays in the tray when you close its window.</li>
+                <li>Pick your options (desktop shortcut, Start with Windows, Quick Add shortcut) and click <b>Install</b>. Offlog opens, and stays in the tray when you close its window.</li>
                 <li>If Windows Firewall asks about <code>nyxdb.exe</code> and <code>Offlog.exe</code>, allow both on private networks: that's how your phone reaches the PC. Clicked Cancel? Allow them under Windows Security › Firewall &amp; network protection › Allow an app through firewall.</li>
               </ol>
             </details>
@@ -483,7 +487,7 @@
           <article class="plat">
             <div class="big-ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M17.6 9.48 19.4 6.3a.4.4 0 0 0-.7-.4l-1.84 3.2a11 11 0 0 0-9.72 0L5.3 5.9a.4.4 0 0 0-.7.4l1.8 3.18A10.3 10.3 0 0 0 1 18h22a10.3 10.3 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg></div>
             <div><h3>Android</h3><p class="req">Android 8.0 or newer</p></div>
-            <ul><li>Made for one hand: tabs, a full task screen, scroll wheels for time</li><li>Reminders with Done and Snooze 1h, and a home-screen widget</li><li>Works in landscape, and fully offline</li></ul>
+            <ul><li>Made for one hand: tabs, a full task screen, scroll wheels for time</li><li>Reminders with Done, Snooze 1h and Tomorrow, and home-screen widgets</li><li>Works in landscape, and fully offline</li></ul>
             <a class="btn btn-primary" href="https://github.com/hrach-gevorgyan/offlog/releases/latest/download/app-release.apk">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" focusable="false"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
               Download the APK <small data-rel="apk-size">4.9 MB</small>

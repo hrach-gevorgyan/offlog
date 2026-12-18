@@ -29,7 +29,7 @@ programs as you on your PC. Section 13 lists every limit with its reason.
 
 | Area | What protects you | Section |
 |---|---|---|
-| Pairing a phone with your PC | The 10-character code never crosses the network; the reply is encrypted; the code expires in 5 minutes, works once and dies after 8 wrong guesses; failures look the same; requests are small and capped; an app too old for encrypted sync is turned away | 1 |
+| Pairing a phone with your PC | The 10-character code never crosses the network; the reply is encrypted; the code expires in 5 minutes, works once and dies after 8 wrong guesses; failures look the same; requests are small and capped; an app too old for encrypted sync is turned away; the phone checks the PC's proof before saving anything | 1 |
 | The stored sync password | Windows DPAPI and the Android Keystore; random per install; no built-in fallback. The PC's own sync server keeps a plain-text copy in your Windows user folder | 2 |
 | What the sync server holds | Tasks, files and checkpoints are end-to-end encrypted (AES-256-GCM) under a key only your devices hold; the server can't read, forge or alter them; the encryption layer refuses anything it can't seal | 3 |
 | Someone picking up your device | App Lock guards the screen, not the files: only a hash of the PIN is stored, no way around the lock screen, slowed guessing, optional fingerprint or face, a one-time recovery code, an optional privacy screen | 4 |
@@ -363,7 +363,7 @@ start.
 - **Android's cloud backup is off**, so app data isn't uploaded to your
   Google account. (A phone-to-phone transfer you start yourself may still
   copy it.)
-- **The Android app holds 14 permissions** (11 declared by Offlog, 3 added
+- **The Android app holds 13 permissions** (11 declared by Offlog, 2 added
   by plugins), and none for location, contacts, storage or accounts:
 
 | Permission | Why |

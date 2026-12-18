@@ -135,7 +135,7 @@ Today, a task). Retake them, and the site's, after any visible change
 
 1. **Ownership** — your data stays on your devices. No account, no cloud.
 2. **Free, always** — no paywalled feature, no subscription, no nag screen.
-3. **It just works** — pairs with a short code and syncs over Wi-Fi; no
+3. **It just works** — pairs by scanning a code and syncs over Wi-Fi; no
    server to configure, no IP address to type.
 4. **Built for one person** — the §5 scope, stated as focus, not apology.
 

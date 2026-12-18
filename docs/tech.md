@@ -1087,8 +1087,9 @@ saves open editors and drives App Lock. Only Offlog's own pages may load
 (`is_own_page`). `bring_to_front()` toggles `always_on_top` because a bare
 `set_focus()` from a background thread hits Windows' foreground lock.
 
-- **Start with Windows** (tray menu, Settings → Advanced, and a ticked-by-default
-  box on the installer's last page, `installer-hooks.nsh`): HKCU `Run` = `Offlog.exe --minimized` (stays in
+- **Start with Windows** (tray menu, Settings → Advanced, and a switch on the
+  Setup window's options step, on by default; the plain NSIS pages used
+  without WebView2 show a ticked finish-page box, `installer-hooks.nsh`): HKCU `Run` = `Offlog.exe --minimized` (stays in
   tray). `autostart.rs` writes only this user's entry, never HKLM, even when
   Offlog runs as administrator (the tray switch could not remove that one).
   Release starts rewrite an enabled entry, except when Windows' Startup apps
