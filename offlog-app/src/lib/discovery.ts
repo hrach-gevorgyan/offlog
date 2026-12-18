@@ -244,7 +244,12 @@ export async function pairWithHost(host: DiscoveredHost, code: string, timeoutMs
   // it just sent. Something on the Wi-Fi relaying the pairing to the real PC
   // can't pass this, since the PC signs for the address it was reached at,
   // and would otherwise receive this phone's sync password from now on.
-  if (data.key && !(await isPairedHost(host.address, host.pairingPort, data.port, data.key))) {
+  const answer = data.key ? await askHostProof(host.address, host.pairingPort, data.port, data.key) : 'ours';
+  // Offlog 7.3 and older on the PC has no /prove: its pairing server refuses
+  // everything once the code is spent. Never paired anyway (a relay could
+  // answer the same), only told why.
+  if (answer === 'old') throw new Error('Could not pair: Offlog on your computer is older than on this phone. Update Offlog there, then pair again.');
+  if (answer !== 'ours') {
     throw new Error('Could not confirm this is your computer. Check that this phone is on the same Wi-Fi as it, then try again.');
   }
   // A freshly-installed device's own default seed (space:unsorted/personal/
@@ -301,7 +306,12 @@ interface HostResolveResult {
 // anyone can announce the paired PC's uuid. A phone paired before the key
 // existed, or a PC too old to answer, stays where it is; pairing again fixes both.
 async function isPairedHost(address: string, pairingPort: number, port: number, key = getSyncKey()): Promise<boolean> {
-  if (!key || !pairingPort) return false;
+  return (await askHostProof(address, pairingPort, port, key)) === 'ours';
+}
+
+// 'old': a pairing server with no /prove (7.3 and older answer 403 or 404).
+async function askHostProof(address: string, pairingPort: number, port: number, key: string): Promise<'ours' | 'not' | 'old'> {
+  if (!key || !pairingPort) return 'not';
   const nonce = toBase64(crypto.getRandomValues(new Uint8Array(16)));
   try {
     const res = await fetch(`http://${address}:${pairingPort}/prove`, {
@@ -310,11 +320,12 @@ async function isPairedHost(address: string, pairingPort: number, port: number, 
       body: JSON.stringify({ nonce }),
       signal: AbortSignal.timeout(4000),
     });
-    if (!res.ok) return false;
+    if (res.status === 403 || res.status === 404) return 'old';
+    if (!res.ok) return 'not';
     const { proof } = (await res.json()) as { proof?: string };
-    return proof === await hostProof(key, nonce, `${address}:${port}`);
+    return proof === await hostProof(key, nonce, `${address}:${port}`) ? 'ours' : 'not';
   } catch {
-    return false;
+    return 'not';
   }
 }
 

@@ -168,6 +168,17 @@ describe('pairWithHost', () => {
     await expect(pairWithHost(host, FIXTURE.code)).rejects.toThrow(/Could not confirm this is your computer/);
     expect(setSyncCredentials).not.toHaveBeenCalled();
     expect(setSyncUrl).not.toHaveBeenCalled();
+
+    // A 7.3 PC has no /prove and refuses everything once the code is spent
+    // (403): a phone updated first is told to update the PC, still unpaired.
+    for (const status of [403, 404]) {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/prove')
+        ? { ok: false, status }
+        : { ok: true, status: 200, json: async () => ({ iv: b64(iv), ciphertext: b64(ct) }) }));
+      await expect(pairWithHost(host, FIXTURE.code)).rejects.toThrow(/older than on this phone\. Update Offlog there/);
+      expect(setSyncCredentials).not.toHaveBeenCalled();
+      expect(setSyncUrl).not.toHaveBeenCalled();
+    }
   });
 
   it('an address outside the home network is not paired with', async () => {

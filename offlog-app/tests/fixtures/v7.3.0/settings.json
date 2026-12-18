@@ -1,0 +1,130 @@
+{
+ "defaults": {
+  "storage": {},
+  "read": {
+   "getSyncKey": "",
+   "getSyncUrl": "http://127.0.0.1:5984/offlog",
+   "hasSavedSyncUrl": false,
+   "getDeviceName": "PC",
+   "hasShownNamePrompt": false,
+   "isSyncEnabled": true,
+   "getDefaultReminderTime": "10:00",
+   "getNotificationsEnabled": true,
+   "getQuietHours": {
+    "enabled": false,
+    "start": "22:00",
+    "end": "07:00"
+   },
+   "getAutoUpdateCheckEnabled": true,
+   "getWeekStartsMonday": true,
+   "getCalendarDots": "priority",
+   "getTimeFormat24h": true,
+   "isHapticsEnabled": true,
+   "isAppLockEnabled": false,
+   "getAppLockHint": null,
+   "hasAppLockRecoveryCode": false,
+   "isAppLockBiometricEnabled": false,
+   "getAppLockTimeoutMinutes": 5,
+   "isPrivacyScreenEnabled": false,
+   "getPairedHostUuid": null,
+   "getPairedHostName": null,
+   "getThemeMode": "system",
+   "getHighContrast": false,
+   "getReduceMotion": false,
+   "getReduceTransparency": false,
+   "isAutoBackupEnabled": true,
+   "getLastAutoBackupAt": null,
+   "loadFocusLock": null
+  },
+  "storageAfterRead": {
+   "offlog_device_name": "PC",
+   "offlog_date_defaults_settled": "1",
+   "theme_mode": "system"
+  }
+ },
+ "changed": {
+  "storage": {
+   "offlog_sync_key": "a2V5LWE=",
+   "offlog_sync_url": "http://192.168.1.20:5984/offlog-e-0123456789abcdef",
+   "offlog_sync_user": "offlog",
+   "offlog_sync_pass": "secret-pass",
+   "offlog_device_name": "Old Phone",
+   "offlog_name_prompted": "1",
+   "offlog_sync_name_asked": "1",
+   "offlog_sync_enabled": "false",
+   "offlog_default_reminder_time": "07:30",
+   "offlog_notifications_enabled": "false",
+   "offlog_quiet_hours": "{\"enabled\":true,\"start\":\"23:00\",\"end\":\"06:30\"}",
+   "offlog_auto_update_check": "false",
+   "offlog_week_starts_monday": "false",
+   "offlog_calendar_dots": "space",
+   "offlog_time_format_24h": "false",
+   "offlog_haptics_enabled": "false",
+   "offlog_app_lock_salt": "545b8491-66c9-41c5-8859-e74d19a637d3",
+   "offlog_app_lock_hash": "71675eb97e5ac34ffd2367bea5e356d965c9919773573109a89bf55cfa5e16a7",
+   "offlog_app_lock_hint": "my hint",
+   "offlog_app_lock_recovery_salt": "cbf108d8-b39f-41c3-b4ba-09671f4d33b8",
+   "offlog_app_lock_recovery_hash": "50ded41a52c04352428497cfbda5b9a482f78bf813c45d7ca69178aa782419c9",
+   "offlog_app_lock_biometric_enabled": "true",
+   "offlog_app_lock_timeout_minutes": "15",
+   "offlog_privacy_screen_enabled": "true",
+   "offlog_paired_host_uuid": "uuid-old-pc",
+   "offlog_paired_host_name": "Old PC",
+   "theme_mode": "dark",
+   "high_contrast": "1",
+   "reduce_motion": "1",
+   "reduce_transparency": "1",
+   "offlog_auto_backup_enabled": "false",
+   "offlog_focus_lock": "{\"date\":\"2026-12-18\",\"taskIds\":[\"task:a\",\"task:b\"]}"
+  },
+  "read": {
+   "getSyncKey": "a2V5LWE=",
+   "getSyncUrl": "http://192.168.1.20:5984/offlog-e-0123456789abcdef",
+   "hasSavedSyncUrl": true,
+   "getDeviceName": "Old Phone",
+   "hasShownNamePrompt": true,
+   "isSyncEnabled": false,
+   "getDefaultReminderTime": "07:30",
+   "getNotificationsEnabled": false,
+   "getQuietHours": {
+    "enabled": true,
+    "start": "23:00",
+    "end": "06:30"
+   },
+   "getAutoUpdateCheckEnabled": false,
+   "getWeekStartsMonday": false,
+   "getCalendarDots": "space",
+   "getTimeFormat24h": false,
+   "isHapticsEnabled": false,
+   "isAppLockEnabled": true,
+   "getAppLockHint": "my hint",
+   "hasAppLockRecoveryCode": true,
+   "isAppLockBiometricEnabled": true,
+   "getAppLockTimeoutMinutes": 15,
+   "isPrivacyScreenEnabled": true,
+   "getPairedHostUuid": "uuid-old-pc",
+   "getPairedHostName": "Old PC",
+   "getThemeMode": "dark",
+   "getHighContrast": true,
+   "getReduceMotion": true,
+   "getReduceTransparency": true,
+   "isAutoBackupEnabled": false,
+   "getLastAutoBackupAt": null,
+   "loadFocusLock": {
+    "date": "2026-12-18",
+    "taskIds": [
+     "task:a",
+     "task:b"
+    ]
+   }
+  },
+  "credentials": {
+   "user": "offlog",
+   "pass": "secret-pass"
+  },
+  "pin": "4821",
+  "recoveryCode": "4PW5C-A2KS8",
+  "pinOk": true,
+  "recoveryOk": true
+ }
+}

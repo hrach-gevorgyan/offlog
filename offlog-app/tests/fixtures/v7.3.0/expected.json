@@ -1,0 +1,133 @@
+{
+ "board": {
+  "project:draft": {
+   "col:idea": [
+    "task:lzdaq6ze"
+   ],
+   "col:task": [],
+   "col:inprocess": [],
+   "col:completed": []
+  },
+  "project:q1dmtpz3": {
+   "col:b1xfspnf": [
+    "task:sdvrqk6t",
+    "task:lw4mhaih",
+    "task:zyrpjgaf",
+    "task:p5bkoey3"
+   ],
+   "col:ta328ooa": [
+    "task:krvcyjkw",
+    "task:legacy-noprio",
+    "task:legacy-prio0",
+    "task:legacy-priotext"
+   ],
+   "col:it3sxwhs": [],
+   "col:iei2symh": [
+    "task:m2wtjzfr",
+    "task:legacy-tie-a",
+    "task:legacy-tie-b",
+    "task:legacy-tie-c"
+   ],
+   "col:xtt2g7g6": [
+    "task:z8ym73p1",
+    "task:0m8589hd"
+   ]
+  },
+  "project:pfdpqclt": {
+   "col:npr7g59l": [],
+   "col:3ysrrjow": [],
+   "col:t43wrt22": [],
+   "col:0mnirvql": [
+    "task:8mbnhj81"
+   ]
+  }
+ },
+ "doneColumn": {
+  "project:draft": "col:completed",
+  "project:q1dmtpz3": "col:xtt2g7g6",
+  "project:pfdpqclt": "col:0mnirvql"
+ },
+ "deleted": [
+  "task:vbyq64j8"
+ ],
+ "archivedTasks": [
+  "task:4l393md5",
+  "task:w4ri1liv"
+ ],
+ "conflicts": [
+  "task:zyrpjgaf"
+ ],
+ "winners": {
+  "log:2026-12-18T06:16:28.971Z-g4cp3xs4": "1-8c149d493fe26e0fe29573e8a72d78ec",
+  "log:2026-12-18T06:16:28.972Z-7jndi5ir": "1-84d8a580bb92f7de6dd837c4ff13a6b4",
+  "log:2026-12-18T06:16:28.972Z-hcoebljf": "1-058cf52978d623ace9a466c0dc82b95d",
+  "log:2026-12-18T06:16:28.973Z-geiwwg0a": "1-4e1c2e33a09893ed700aaeba0b213d8e",
+  "log:2026-12-18T06:16:28.974Z-9jsqh2z0": "1-19b396113686075619a83feb7ee6189f",
+  "log:2026-12-18T06:16:28.974Z-dkomnlj0": "1-822312d89c3e6d4f8484054ff2462fe0",
+  "log:2026-12-18T06:16:28.974Z-kx86q346": "1-4e623a24502e5e6b124b2ec0bace2ed7",
+  "log:2026-12-18T06:16:28.975Z-8khdhpyi": "1-19c74d4a63c71c817074b0dcadba4dab",
+  "log:2026-12-18T06:16:28.975Z-y1dh0okp": "1-b59ed82f435635bdd7f0849e4206b5e9",
+  "log:2026-12-18T06:16:28.976Z-ltfpz2i5": "1-620bb7fc295d30c44406bce789c96500",
+  "log:2026-12-18T06:16:28.976Z-z0atfjxa": "1-9e320234276ef5c5d332ad6849e5c8b2",
+  "log:2026-12-18T06:16:28.977Z-8pcxufvv": "1-8e6689d46933bcd236e4ef37e9ca7e77",
+  "log:2026-12-18T06:16:28.977Z-b3yymo93": "1-1053b1d653962772cbafdc3eb69fceef",
+  "log:2026-12-18T06:16:28.978Z-8cf17vy3": "1-f18f1ef1bf8fc764a65719bc2450d5d9",
+  "log:2026-12-18T06:16:28.978Z-9cb8ki0f": "1-d8de07fe95d33941a9e84a8ebce9286f",
+  "log:2026-12-18T06:16:28.978Z-x4xqi57c": "1-9ac2dd6cb695071a64aaa1d9d90356af",
+  "log:2026-12-18T06:16:28.979Z-3o1oo3t5": "1-15ccc71fceb5fc92ebe372994a3a851d",
+  "log:2026-12-18T06:16:28.979Z-ry07eh0q": "1-600626852c31f294b5b95fee85c98736",
+  "log:2026-12-18T06:16:28.980Z-pd5771e4": "1-a77d247f7803032d21b7d609c88e40f4",
+  "log:2026-12-18T06:16:28.981Z-i9t0dyiz": "1-2552f4fd2e446d4522c2ade27296b785",
+  "log:2026-12-18T06:16:28.981Z-qqracoqu": "1-7122dea52f30a8ec684833f76de6f76c",
+  "log:2026-12-18T06:16:28.982Z-595xnbxg": "1-67d14ac2987770bce61780de0846d1d7",
+  "log:2026-12-18T06:16:28.982Z-eknkrngn": "1-11e8079ccacb33b7124ff74ea20102ed",
+  "log:2026-12-18T06:16:28.983Z-9g5t48ym": "1-c8697c4dd8bbec0a8d657e81020fe785",
+  "log:2026-12-18T06:16:28.983Z-f08216bm": "1-0f8448174e68b7206bfbe2f1e5673c4d",
+  "log:2026-12-18T06:16:28.984Z-307y7xnh": "1-7849cc3c2233e166609486bf504935b4",
+  "log:2026-12-18T06:16:28.984Z-lr7jmz3i": "1-7eb1aed7f8631ad2128b51ae9d692e3d",
+  "log:2026-12-18T06:16:28.984Z-qfnjnqvm": "1-a89db14168d3bc769dda80f3a1ab56a1",
+  "log:2026-12-18T06:16:28.984Z-w1d7ls2n": "1-ee9f5a8641e44b5d537215555b1d6a70",
+  "log:2026-12-18T06:16:28.985Z-27sap2gv": "1-deea77de284c77663c54ac3148fc190a",
+  "log:2026-12-18T06:16:28.985Z-9a4iyo3l": "1-d7153d6980a4c21652c54e9a38d7b1c9",
+  "log:2026-12-18T06:16:28.986Z-hhj5t0hr": "1-d4557d0296e17ec4347c72ec36036d85",
+  "log:2026-12-18T06:16:28.986Z-r9o68weh": "1-73b98cdc1ef202dd48a5bda85aed5ab5",
+  "log:2026-12-18T06:16:28.987Z-3ywp9imd": "1-6ff190b5a4ef7cf3fac567c4be563d29",
+  "log:2026-12-18T06:16:28.987Z-9pdwf99y": "1-eea234ab91723ad3bb5ae82a83799568",
+  "log:2026-12-18T06:16:28.987Z-jeii9mmk": "1-f191c4cad04be3d87a3da125bcf08cfb",
+  "log:2026-12-18T06:16:28.988Z-g1eeyjcx": "1-e30fd06e9863f7630c9b543cfacf35d5",
+  "meta:custom_fields": "4-6e938300cd53803f6f50ed08f00cbb71",
+  "meta:filter:project:q1dmtpz3:Urgent": "1-fe9a94769b4cb457472a8c8adb9b4d67",
+  "meta:focus": "1-cc870f4cdceff618a76f258721859bca",
+  "meta:note:project:q1dmtpz3": "1-8890c123f2ea4f98f9dfa7710483588b",
+  "meta:sync-host": "1-04c7a6d3835ef9b2080d5c4d16da907b",
+  "project:draft": "1-51fccf7a8fd23ded8b74513372dd2500",
+  "project:pfdpqclt": "2-8cba42517e12460ba1635e18c10c0301",
+  "project:q1dmtpz3": "2-6d43538a1f0642848d7f436b33ce0c9d",
+  "space:i2jpnevj": "1-bebc0da0b8550c4f07daaa0fe46df466",
+  "space:personal": "1-98518d0f3dae9d5b2a350aa6968a562b",
+  "space:szb2pcye": "1-a6903c3e5a0dbeb56092af72ddb0d0fc",
+  "space:unsorted": "1-919e2b626d6f431b54582940ecd8a856",
+  "space:work": "1-872c64413f774cca2bd7c061d17f6651",
+  "tag:urgent": "1-70a49308c15d76a28424228ecdcb68c6",
+  "task:0m8589hd": "1-3eac443ca5f9f35432d3e46acb1cf54d",
+  "task:4l393md5": "2-4592534ef1a1232ea200be95355d1116",
+  "task:8mbnhj81": "1-358a42b1f970652358c4afbe0cd75ca2",
+  "task:krvcyjkw": "1-0c13c2eaa60e4cdea865f7c6b924cfda",
+  "task:legacy-noprio": "1-f5039c5a830a020e601e3320e927e8c3",
+  "task:legacy-prio0": "1-fd4d1a43c7adf8f6212462499491be1b",
+  "task:legacy-priotext": "1-7dcf1513fd08c9a18e2d2debbad2ca9b",
+  "task:legacy-tie-a": "1-3c14bb466e264de994e1c0ef05a0c4e0",
+  "task:legacy-tie-b": "1-032da42c5acf84aaec184d81cefc6a9f",
+  "task:legacy-tie-c": "1-9077d20243435dc04135fccd95b01316",
+  "task:lw4mhaih": "4-d719f8e5edd770df7240292a0e446c77",
+  "task:lzdaq6ze": "1-3070aba6e6418f7c7f5d2fcc1b385dab",
+  "task:m2wtjzfr": "2-3d0ebc1116e26d7302af6904422198ee",
+  "task:p5bkoey3": "2-8ef9ed6555635061851bedfaa8ff3e09",
+  "task:sdvrqk6t": "2-fc68ff37eda3e1e18032d2f910d8d0dc",
+  "task:vbyq64j8": "2-14324bbfffd2fa0c20160c17f5b67008",
+  "task:w4ri1liv": "2-accf86918788216fa7af1a45c9ff566f",
+  "task:z8ym73p1": "1-85ed7e805cf6a2db79a6e82b19257e36",
+  "task:zyrpjgaf": "2-ffffffffffffffffffffffffffffffff"
+ },
+ "purged": "task:wdslmcsw"
+}

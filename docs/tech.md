@@ -1066,7 +1066,10 @@ Full protocol and limits: [security.md §1](security.md#1-connecting-a-phone-to-
   key back AES-256-GCM-encrypted under a key derived the same way. No fixed
   username/password constants.
 - The same port answers `/prove` (`host_proof`): `discovery.ts` follows the
-  PC to a new address only after this shows it holds the sync key.
+  PC to a new address only after this shows it holds the sync key, and
+  pairing saves nothing until it does. A PC on 7.3 or older has no `/prove`
+  (403 or 404): the phone says to update Offlog there; it never pairs
+  without the proof, since a relay could answer the same.
 - Logs only outcomes ("succeeded", a count of rejections), never code,
   proof, nonce or response. `lan_server.rs` allows 16 connections, 4 per
   device, 10 s each; over that they are closed unanswered.
@@ -1089,7 +1092,8 @@ saves open editors and drives App Lock. Only Offlog's own pages may load
 
 - **Start with Windows** (tray menu, Settings → Advanced, and a switch on the
   Setup window's options step, on by default; the plain NSIS pages used
-  without WebView2 show a ticked finish-page box, `installer-hooks.nsh`): HKCU `Run` = `Offlog.exe --minimized` (stays in
+  without WebView2 show a finish-page box, ticked on a first install and
+  showing the current choice where Offlog ran before, `installer-hooks.nsh`): HKCU `Run` = `Offlog.exe --minimized` (stays in
   tray). `autostart.rs` writes only this user's entry, never HKLM, even when
   Offlog runs as administrator (the tray switch could not remove that one).
   Release starts rewrite an enabled entry, except when Windows' Startup apps

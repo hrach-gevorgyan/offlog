@@ -1,0 +1,1756 @@
+[
+ {
+  "language": "query",
+  "views": {
+   "idx-52705452ee2c73b4226a656424a7306d": {
+    "map": {
+     "fields": {
+      "type": "asc",
+      "ref": "asc"
+     }
+    },
+    "reduce": "_count",
+    "options": {
+     "def": {
+      "fields": [
+       "type",
+       "ref"
+      ]
+     }
+    }
+   }
+  },
+  "_id": "_design/idx-type-ref",
+  "_rev": "1-76c0db01eec94a2d4cb398696d2fc05f",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "76c0db01eec94a2d4cb398696d2fc05f"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.971Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "space:i2jpnevj",
+  "action": "create",
+  "space_name": "Home",
+  "_id": "log:2026-12-18T06:16:28.971Z-g4cp3xs4",
+  "_rev": "1-8c149d493fe26e0fe29573e8a72d78ec",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "8c149d493fe26e0fe29573e8a72d78ec"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.972Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "space:szb2pcye",
+  "action": "create",
+  "space_name": "Work",
+  "_id": "log:2026-12-18T06:16:28.972Z-7jndi5ir",
+  "_rev": "1-84d8a580bb92f7de6dd837c4ff13a6b4",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "84d8a580bb92f7de6dd837c4ff13a6b4"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.972Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "project:q1dmtpz3",
+  "action": "create",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.972Z-hcoebljf",
+  "_rev": "1-058cf52978d623ace9a466c0dc82b95d",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "058cf52978d623ace9a466c0dc82b95d"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.973Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "project:q1dmtpz3",
+  "action": "update",
+  "field": "columns",
+  "from": [
+   {
+    "id": "col:b1xfspnf",
+    "name": "Idea"
+   },
+   {
+    "id": "col:ta328ooa",
+    "name": "Task"
+   },
+   {
+    "id": "col:it3sxwhs",
+    "name": "In Process"
+   },
+   {
+    "id": "col:xtt2g7g6",
+    "name": "Completed"
+   }
+  ],
+  "to": [
+   {
+    "id": "col:b1xfspnf",
+    "name": "Idea"
+   },
+   {
+    "id": "col:ta328ooa",
+    "name": "Task"
+   },
+   {
+    "id": "col:it3sxwhs",
+    "name": "In Process"
+   },
+   {
+    "id": "col:iei2symh",
+    "name": "Waiting"
+   },
+   {
+    "id": "col:xtt2g7g6",
+    "name": "Completed"
+   }
+  ],
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.973Z-geiwwg0a",
+  "_rev": "1-4e1c2e33a09893ed700aaeba0b213d8e",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "4e1c2e33a09893ed700aaeba0b213d8e"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.974Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "field:32404xlr",
+  "action": "create",
+  "field_name": "Cost",
+  "_id": "log:2026-12-18T06:16:28.974Z-9jsqh2z0",
+  "_rev": "1-19b396113686075619a83feb7ee6189f",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "19b396113686075619a83feb7ee6189f"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.974Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "field:x438nwkr",
+  "action": "create",
+  "field_name": "Room",
+  "_id": "log:2026-12-18T06:16:28.974Z-dkomnlj0",
+  "_rev": "1-822312d89c3e6d4f8484054ff2462fe0",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "822312d89c3e6d4f8484054ff2462fe0"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.974Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "field:ixs5ysuq",
+  "action": "create",
+  "field_name": "Contractor",
+  "_id": "log:2026-12-18T06:16:28.974Z-kx86q346",
+  "_rev": "1-4e623a24502e5e6b124b2ec0bace2ed7",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "4e623a24502e5e6b124b2ec0bace2ed7"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.975Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "field:vx6metch",
+  "action": "create",
+  "field_name": "Ordered on",
+  "_id": "log:2026-12-18T06:16:28.975Z-8khdhpyi",
+  "_rev": "1-19c74d4a63c71c817074b0dcadba4dab",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "19c74d4a63c71c817074b0dcadba4dab"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.975Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:lw4mhaih",
+  "action": "create",
+  "task_title": "Measure kitchen",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.975Z-y1dh0okp",
+  "_rev": "1-b59ed82f435635bdd7f0849e4206b5e9",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "b59ed82f435635bdd7f0849e4206b5e9"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.976Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:p5bkoey3",
+  "action": "create",
+  "task_title": "Call plumber",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.976Z-ltfpz2i5",
+  "_rev": "1-620bb7fc295d30c44406bce789c96500",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "620bb7fc295d30c44406bce789c96500"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.976Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:zyrpjgaf",
+  "action": "create",
+  "task_title": "Pick tiles",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.976Z-z0atfjxa",
+  "_rev": "1-9e320234276ef5c5d332ad6849e5c8b2",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "9e320234276ef5c5d332ad6849e5c8b2"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.977Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:krvcyjkw",
+  "action": "create",
+  "task_title": "Water plants",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.977Z-8pcxufvv",
+  "_rev": "1-8e6689d46933bcd236e4ef37e9ca7e77",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "8e6689d46933bcd236e4ef37e9ca7e77"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.977Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:p5bkoey3",
+  "action": "update",
+  "task_title": "Call plumber",
+  "project_name": "Renovation",
+  "diffs": {
+   "remindOnDue": {
+    "to": true
+   }
+  },
+  "_id": "log:2026-12-18T06:16:28.977Z-b3yymo93",
+  "_rev": "1-1053b1d653962772cbafdc3eb69fceef",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "1053b1d653962772cbafdc3eb69fceef"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.978Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:z8ym73p1",
+  "action": "create",
+  "task_title": "Buy paint",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.978Z-8cf17vy3",
+  "_rev": "1-f18f1ef1bf8fc764a65719bc2450d5d9",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "f18f1ef1bf8fc764a65719bc2450d5d9"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.978Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:m2wtjzfr",
+  "action": "create",
+  "task_title": "Wait for delivery",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.978Z-9cb8ki0f",
+  "_rev": "1-d8de07fe95d33941a9e84a8ebce9286f",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "d8de07fe95d33941a9e84a8ebce9286f"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.978Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:0m8589hd",
+  "action": "create",
+  "task_title": "Remove old cabinets",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.978Z-x4xqi57c",
+  "_rev": "1-9ac2dd6cb695071a64aaa1d9d90356af",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "9ac2dd6cb695071a64aaa1d9d90356af"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.979Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:sdvrqk6t",
+  "action": "create",
+  "task_title": "Pinned one",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.979Z-3o1oo3t5",
+  "_rev": "1-15ccc71fceb5fc92ebe372994a3a851d",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "15ccc71fceb5fc92ebe372994a3a851d"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.979Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:sdvrqk6t",
+  "action": "update",
+  "task_title": "Pinned one",
+  "project_name": "Renovation",
+  "diffs": {
+   "pinned": {
+    "to": true
+   }
+  },
+  "_id": "log:2026-12-18T06:16:28.979Z-ry07eh0q",
+  "_rev": "1-600626852c31f294b5b95fee85c98736",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "600626852c31f294b5b95fee85c98736"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.980Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:lw4mhaih",
+  "action": "update",
+  "field": "attachments",
+  "from": [],
+  "to": [
+   {
+    "key": "att:cz6yu5ya",
+    "filename": "plan.txt",
+    "content_type": "text/plain",
+    "size": 15,
+    "added_at": "2026-12-18T06:16:28.979Z"
+   }
+  ],
+  "task_title": "Measure kitchen",
+  "_id": "log:2026-12-18T06:16:28.980Z-pd5771e4",
+  "_rev": "1-a77d247f7803032d21b7d609c88e40f4",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "a77d247f7803032d21b7d609c88e40f4"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.981Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:lw4mhaih",
+  "action": "update",
+  "field": "attachments",
+  "from": [
+   {
+    "key": "att:cz6yu5ya",
+    "filename": "plan.txt",
+    "content_type": "text/plain",
+    "size": 15,
+    "added_at": "2026-12-18T06:16:28.979Z"
+   }
+  ],
+  "to": [
+   {
+    "key": "att:cz6yu5ya",
+    "filename": "plan.txt",
+    "content_type": "text/plain",
+    "size": 15,
+    "added_at": "2026-12-18T06:16:28.979Z"
+   },
+   {
+    "key": "att:fvd59nb8",
+    "filename": "photo.png",
+    "content_type": "image/png",
+    "size": 8,
+    "added_at": "2026-12-18T06:16:28.980Z"
+   }
+  ],
+  "task_title": "Measure kitchen",
+  "_id": "log:2026-12-18T06:16:28.981Z-i9t0dyiz",
+  "_rev": "1-2552f4fd2e446d4522c2ade27296b785",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "2552f4fd2e446d4522c2ade27296b785"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.981Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:lw4mhaih",
+  "action": "update",
+  "task_title": "Measure kitchen",
+  "project_name": "Renovation",
+  "diffs": {
+   "related": {
+    "to": [
+     "task:zyrpjgaf"
+    ]
+   }
+  },
+  "_id": "log:2026-12-18T06:16:28.981Z-qqracoqu",
+  "_rev": "1-7122dea52f30a8ec684833f76de6f76c",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "7122dea52f30a8ec684833f76de6f76c"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.982Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:m2wtjzfr",
+  "action": "update",
+  "task_title": "Wait for delivery",
+  "project_name": "Renovation",
+  "diffs": {
+   "blocked_by": {
+    "to": [
+     "task:z8ym73p1"
+    ]
+   }
+  },
+  "_id": "log:2026-12-18T06:16:28.982Z-595xnbxg",
+  "_rev": "1-67d14ac2987770bce61780de0846d1d7",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "67d14ac2987770bce61780de0846d1d7"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.982Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:zyrpjgaf",
+  "action": "update",
+  "task_title": "Pick tiles",
+  "project_name": "Renovation",
+  "diffs": {
+   "blocked_by": {
+    "to": [
+     "task:lw4mhaih"
+    ]
+   }
+  },
+  "_id": "log:2026-12-18T06:16:28.982Z-eknkrngn",
+  "_rev": "1-11e8079ccacb33b7124ff74ea20102ed",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "11e8079ccacb33b7124ff74ea20102ed"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.983Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:w4ri1liv",
+  "action": "update",
+  "task_title": "Archived on its own",
+  "project_name": "Renovation",
+  "diffs": {
+   "archived": {
+    "to": true
+   },
+   "archivedWithProject": {
+    "to": false
+   }
+  },
+  "_id": "log:2026-12-18T06:16:28.983Z-9g5t48ym",
+  "_rev": "1-c8697c4dd8bbec0a8d657e81020fe785",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "c8697c4dd8bbec0a8d657e81020fe785"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.983Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:w4ri1liv",
+  "action": "create",
+  "task_title": "Archived on its own",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.983Z-f08216bm",
+  "_rev": "1-0f8448174e68b7206bfbe2f1e5673c4d",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "0f8448174e68b7206bfbe2f1e5673c4d"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.984Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:wdslmcsw",
+  "action": "delete",
+  "task_title": "Deleted forever",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.984Z-307y7xnh",
+  "_rev": "1-7849cc3c2233e166609486bf504935b4",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "7849cc3c2233e166609486bf504935b4"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.984Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:vbyq64j8",
+  "action": "create",
+  "task_title": "In the recycle bin",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.984Z-lr7jmz3i",
+  "_rev": "1-7eb1aed7f8631ad2128b51ae9d692e3d",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "7eb1aed7f8631ad2128b51ae9d692e3d"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.984Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:vbyq64j8",
+  "action": "delete",
+  "task_title": "In the recycle bin",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.984Z-qfnjnqvm",
+  "_rev": "1-a89db14168d3bc769dda80f3a1ab56a1",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "a89db14168d3bc769dda80f3a1ab56a1"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.984Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:wdslmcsw",
+  "action": "create",
+  "task_title": "Deleted forever",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.984Z-w1d7ls2n",
+  "_rev": "1-ee9f5a8641e44b5d537215555b1d6a70",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "ee9f5a8641e44b5d537215555b1d6a70"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.985Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "project:pfdpqclt",
+  "action": "create",
+  "project_name": "Old client",
+  "_id": "log:2026-12-18T06:16:28.985Z-27sap2gv",
+  "_rev": "1-deea77de284c77663c54ac3148fc190a",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "deea77de284c77663c54ac3148fc190a"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.985Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:wdslmcsw",
+  "action": "delete",
+  "field": "purged",
+  "from": null,
+  "to": null,
+  "task_title": "Deleted forever",
+  "project_name": "Renovation",
+  "_id": "log:2026-12-18T06:16:28.985Z-9a4iyo3l",
+  "_rev": "1-d7153d6980a4c21652c54e9a38d7b1c9",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "d7153d6980a4c21652c54e9a38d7b1c9"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.986Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:8mbnhj81",
+  "action": "create",
+  "task_title": "Kickoff",
+  "project_name": "Old client",
+  "_id": "log:2026-12-18T06:16:28.986Z-hhj5t0hr",
+  "_rev": "1-d4557d0296e17ec4347c72ec36036d85",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "d4557d0296e17ec4347c72ec36036d85"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.986Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:4l393md5",
+  "action": "create",
+  "task_title": "Send invoice",
+  "project_name": "Old client",
+  "_id": "log:2026-12-18T06:16:28.986Z-r9o68weh",
+  "_rev": "1-73b98cdc1ef202dd48a5bda85aed5ab5",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "73b98cdc1ef202dd48a5bda85aed5ab5"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.987Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "project:pfdpqclt",
+  "action": "update",
+  "field": "archived",
+  "from": false,
+  "to": true,
+  "project_name": "Old client",
+  "_id": "log:2026-12-18T06:16:28.987Z-3ywp9imd",
+  "_rev": "1-6ff190b5a4ef7cf3fac567c4be563d29",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "6ff190b5a4ef7cf3fac567c4be563d29"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.987Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:lzdaq6ze",
+  "action": "create",
+  "task_title": "Seeded project task",
+  "project_name": "Draft",
+  "_id": "log:2026-12-18T06:16:28.987Z-9pdwf99y",
+  "_rev": "1-eea234ab91723ad3bb5ae82a83799568",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "eea234ab91723ad3bb5ae82a83799568"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.987Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "task:4l393md5",
+  "action": "update",
+  "task_title": "Send invoice",
+  "project_name": "Old client",
+  "diffs": {
+   "archived": {
+    "to": true
+   },
+   "archivedWithProject": {
+    "to": true
+   }
+  },
+  "_id": "log:2026-12-18T06:16:28.987Z-jeii9mmk",
+  "_rev": "1-f191c4cad04be3d87a3da125bcf08cfb",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "f191c4cad04be3d87a3da125bcf08cfb"
+   ]
+  }
+ },
+ {
+  "type": "log",
+  "ts": "2026-12-18T06:16:28.988Z",
+  "source": "Old PC",
+  "source_id": "1df9b983-4e6d-40fc-85cd-e15257aafe13",
+  "ref": "project:q1dmtpz3",
+  "action": "update",
+  "project_name": "Renovation",
+  "diffs": {
+   "body": {
+    "from": "",
+    "to": "# Budget\n\n5000 total"
+   }
+  },
+  "_id": "log:2026-12-18T06:16:28.988Z-g1eeyjcx",
+  "_rev": "1-e30fd06e9863f7630c9b543cfacf35d5",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "e30fd06e9863f7630c9b543cfacf35d5"
+   ]
+  }
+ },
+ {
+  "type": "meta",
+  "fields": [
+   {
+    "id": "field:32404xlr",
+    "name": "Cost",
+    "type": "number"
+   },
+   {
+    "id": "field:x438nwkr",
+    "name": "Room",
+    "type": "select",
+    "options": [
+     "Kitchen",
+     "Bath"
+    ]
+   },
+   {
+    "id": "field:ixs5ysuq",
+    "name": "Contractor",
+    "type": "text"
+   },
+   {
+    "id": "field:vx6metch",
+    "name": "Ordered on",
+    "type": "date"
+   }
+  ],
+  "updated_at": "2026-12-18T06:16:28.974Z",
+  "source": "Old PC",
+  "_id": "meta:custom_fields",
+  "_rev": "4-6e938300cd53803f6f50ed08f00cbb71",
+  "_revisions": {
+   "start": 4,
+   "ids": [
+    "6e938300cd53803f6f50ed08f00cbb71",
+    "84271d0b3bec6b197ffecbc0b28cad1a",
+    "8be88785e8767e2f95fefa9437bf57b0",
+    "3e1db3558c44e00aa9caee7b56654a13"
+   ]
+  }
+ },
+ {
+  "name": "Urgent",
+  "search": "",
+  "filterCol": "",
+  "filterPrio": 3,
+  "filterTag": "urgent",
+  "type": "meta",
+  "project_id": "project:q1dmtpz3",
+  "deleted": false,
+  "updated_at": "2026-12-18T06:16:28.988Z",
+  "source": "Old PC",
+  "_id": "meta:filter:project:q1dmtpz3:Urgent",
+  "_rev": "1-fe9a94769b4cb457472a8c8adb9b4d67",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "fe9a94769b4cb457472a8c8adb9b4d67"
+   ]
+  }
+ },
+ {
+  "type": "meta",
+  "date": "2026-12-18",
+  "taskIds": [
+   "task:lw4mhaih",
+   "task:lzdaq6ze"
+  ],
+  "updated_at": "2026-12-18T06:16:28.988Z",
+  "source": "Old PC",
+  "_id": "meta:focus",
+  "_rev": "1-cc870f4cdceff618a76f258721859bca",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "cc870f4cdceff618a76f258721859bca"
+   ]
+  }
+ },
+ {
+  "type": "meta",
+  "project_id": "project:q1dmtpz3",
+  "body": "# Budget\n\n5000 total",
+  "updated_at": "2026-12-18T06:16:28.988Z",
+  "source": "Old PC",
+  "_id": "meta:note:project:q1dmtpz3",
+  "_rev": "1-8890c123f2ea4f98f9dfa7710483588b",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "8890c123f2ea4f98f9dfa7710483588b"
+   ]
+  }
+ },
+ {
+  "type": "meta",
+  "device_id": "dev-old-pc",
+  "name": "Old PC",
+  "updated_at": "2026-12-18T06:16:28.988Z",
+  "source": "Old PC",
+  "_id": "meta:sync-host",
+  "_rev": "1-04c7a6d3835ef9b2080d5c4d16da907b",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "04c7a6d3835ef9b2080d5c4d16da907b"
+   ]
+  }
+ },
+ {
+  "type": "project",
+  "space_id": "space:unsorted",
+  "name": "Draft",
+  "position": 0,
+  "columns": [
+   {
+    "id": "col:idea",
+    "name": "Idea"
+   },
+   {
+    "id": "col:task",
+    "name": "Task"
+   },
+   {
+    "id": "col:inprocess",
+    "name": "In Process"
+   },
+   {
+    "id": "col:completed",
+    "name": "Completed"
+   }
+  ],
+  "default_view": "kanban",
+  "updated_at": "2026-12-18T06:16:28.965Z",
+  "source": "Old PC",
+  "_id": "project:draft",
+  "_rev": "1-51fccf7a8fd23ded8b74513372dd2500",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "51fccf7a8fd23ded8b74513372dd2500"
+   ]
+  }
+ },
+ {
+  "type": "project",
+  "space_id": "space:szb2pcye",
+  "name": "Old client",
+  "position": 0,
+  "columns": [
+   {
+    "id": "col:npr7g59l",
+    "name": "Idea"
+   },
+   {
+    "id": "col:3ysrrjow",
+    "name": "Task"
+   },
+   {
+    "id": "col:t43wrt22",
+    "name": "In Process"
+   },
+   {
+    "id": "col:0mnirvql",
+    "name": "Completed"
+   }
+  ],
+  "default_view": "kanban",
+  "updated_at": "2026-12-18T06:16:28.986Z",
+  "source": "Old PC",
+  "archived": true,
+  "_id": "project:pfdpqclt",
+  "_rev": "2-8cba42517e12460ba1635e18c10c0301",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "8cba42517e12460ba1635e18c10c0301",
+    "3bbe0be74f503e1143cc63541a1d8f4a"
+   ]
+  }
+ },
+ {
+  "type": "project",
+  "space_id": "space:i2jpnevj",
+  "name": "Renovation",
+  "position": 0,
+  "columns": [
+   {
+    "id": "col:b1xfspnf",
+    "name": "Idea"
+   },
+   {
+    "id": "col:ta328ooa",
+    "name": "Task"
+   },
+   {
+    "id": "col:it3sxwhs",
+    "name": "In Process"
+   },
+   {
+    "id": "col:iei2symh",
+    "name": "Waiting"
+   },
+   {
+    "id": "col:xtt2g7g6",
+    "name": "Completed"
+   }
+  ],
+  "default_view": "kanban",
+  "updated_at": "2026-12-18T06:16:28.973Z",
+  "source": "Old PC",
+  "_id": "project:q1dmtpz3",
+  "_rev": "2-6d43538a1f0642848d7f436b33ce0c9d",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "6d43538a1f0642848d7f436b33ce0c9d",
+    "529681fec74916967054deede143eb65"
+   ]
+  }
+ },
+ {
+  "type": "space",
+  "name": "Home",
+  "color": "#3B82F6",
+  "icon": "house",
+  "position": 3,
+  "updated_at": "2026-12-18T06:16:28.971Z",
+  "source": "Old PC",
+  "_id": "space:i2jpnevj",
+  "_rev": "1-bebc0da0b8550c4f07daaa0fe46df466",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "bebc0da0b8550c4f07daaa0fe46df466"
+   ]
+  }
+ },
+ {
+  "type": "space",
+  "name": "Personal",
+  "color": "#10B981",
+  "position": 1,
+  "updated_at": "2026-12-18T06:16:28.965Z",
+  "source": "Old PC",
+  "_id": "space:personal",
+  "_rev": "1-98518d0f3dae9d5b2a350aa6968a562b",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "98518d0f3dae9d5b2a350aa6968a562b"
+   ]
+  }
+ },
+ {
+  "type": "space",
+  "name": "Work",
+  "color": "#10B981",
+  "position": 4,
+  "updated_at": "2026-12-18T06:16:28.972Z",
+  "source": "Old PC",
+  "_id": "space:szb2pcye",
+  "_rev": "1-a6903c3e5a0dbeb56092af72ddb0d0fc",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "a6903c3e5a0dbeb56092af72ddb0d0fc"
+   ]
+  }
+ },
+ {
+  "type": "space",
+  "name": "Unsorted",
+  "color": "#6B7280",
+  "position": 0,
+  "updated_at": "2026-12-18T06:16:28.963Z",
+  "source": "Old PC",
+  "_id": "space:unsorted",
+  "_rev": "1-919e2b626d6f431b54582940ecd8a856",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "919e2b626d6f431b54582940ecd8a856"
+   ]
+  }
+ },
+ {
+  "type": "space",
+  "name": "Work",
+  "color": "#3B82F6",
+  "position": 2,
+  "updated_at": "2026-12-18T06:16:28.965Z",
+  "source": "Old PC",
+  "_id": "space:work",
+  "_rev": "1-872c64413f774cca2bd7c061d17f6651",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "872c64413f774cca2bd7c061d17f6651"
+   ]
+  }
+ },
+ {
+  "type": "tag_color",
+  "tag": "urgent",
+  "color": "#e35868",
+  "updated_at": "2026-12-18T06:16:28.983Z",
+  "source": "Old PC",
+  "_id": "tag:urgent",
+  "_rev": "1-70a49308c15d76a28424228ecdcb68c6",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "70a49308c15d76a28424228ecdcb68c6"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:xtt2g7g6",
+  "title": "Remove old cabinets",
+  "body": "",
+  "priority": 2,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": null,
+  "position": 2048,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.978Z",
+  "updated_at": "2026-12-18T06:16:28.978Z",
+  "source": "Old PC",
+  "_id": "task:0m8589hd",
+  "_rev": "1-3eac443ca5f9f35432d3e46acb1cf54d",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "3eac443ca5f9f35432d3e46acb1cf54d"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:pfdpqclt",
+  "space_id": "space:szb2pcye",
+  "column_id": "col:npr7g59l",
+  "title": "Send invoice",
+  "body": "",
+  "priority": 3,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": null,
+  "position": 1024,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.986Z",
+  "updated_at": "2026-12-18T06:16:28.987Z",
+  "source": "Old PC",
+  "archived": true,
+  "archivedWithProject": true,
+  "_id": "task:4l393md5",
+  "_rev": "2-4592534ef1a1232ea200be95355d1116",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "4592534ef1a1232ea200be95355d1116",
+    "f99a89ba69e38165631dbcd19be4bd76"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:pfdpqclt",
+  "space_id": "space:szb2pcye",
+  "column_id": "col:0mnirvql",
+  "title": "Kickoff",
+  "body": "",
+  "priority": 1,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": null,
+  "position": 1024,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.986Z",
+  "updated_at": "2026-12-18T06:16:28.986Z",
+  "source": "Old PC",
+  "_id": "task:8mbnhj81",
+  "_rev": "1-358a42b1f970652358c4afbe0cd75ca2",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "358a42b1f970652358c4afbe0cd75ca2"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:ta328ooa",
+  "title": "Water plants",
+  "body": "",
+  "priority": 1,
+  "due_date": "2026-12-22",
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": "weekly",
+  "recurrenceInterval": 2,
+  "position": 1024,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.977Z",
+  "updated_at": "2026-12-18T06:16:28.977Z",
+  "source": "Old PC",
+  "_id": "task:krvcyjkw",
+  "_rev": "1-0c13c2eaa60e4cdea865f7c6b924cfda",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "0c13c2eaa60e4cdea865f7c6b924cfda"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:ta328ooa",
+  "body": "",
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "deleted": false,
+  "created_at": "2026-11-01T10:00:00.000Z",
+  "updated_at": "2026-11-01T10:00:00.000Z",
+  "source": "pc",
+  "title": "No priority field",
+  "position": 5000,
+  "_id": "task:legacy-noprio",
+  "_rev": "1-f5039c5a830a020e601e3320e927e8c3",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "f5039c5a830a020e601e3320e927e8c3"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:ta328ooa",
+  "body": "",
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "deleted": false,
+  "created_at": "2026-11-01T10:00:00.000Z",
+  "updated_at": "2026-11-01T10:00:00.000Z",
+  "source": "pc",
+  "title": "Priority zero",
+  "priority": 0,
+  "position": 5000,
+  "_id": "task:legacy-prio0",
+  "_rev": "1-fd4d1a43c7adf8f6212462499491be1b",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "fd4d1a43c7adf8f6212462499491be1b"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:ta328ooa",
+  "body": "",
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "deleted": false,
+  "created_at": "2026-11-01T10:00:00.000Z",
+  "updated_at": "2026-11-01T10:00:00.000Z",
+  "source": "pc",
+  "title": "Priority as text",
+  "priority": "2",
+  "position": 6000,
+  "_id": "task:legacy-priotext",
+  "_rev": "1-7dcf1513fd08c9a18e2d2debbad2ca9b",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "7dcf1513fd08c9a18e2d2debbad2ca9b"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:iei2symh",
+  "body": "",
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "deleted": false,
+  "created_at": "2026-11-01T10:00:00.000Z",
+  "updated_at": "2026-11-01T10:00:00.000Z",
+  "source": "pc",
+  "title": "Tie A",
+  "priority": 1,
+  "position": 7000,
+  "_id": "task:legacy-tie-a",
+  "_rev": "1-3c14bb466e264de994e1c0ef05a0c4e0",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "3c14bb466e264de994e1c0ef05a0c4e0"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:iei2symh",
+  "body": "",
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "deleted": false,
+  "created_at": "2026-11-01T10:00:00.000Z",
+  "updated_at": "2026-11-01T10:00:00.000Z",
+  "source": "pc",
+  "title": "Tie B",
+  "priority": 1,
+  "position": 7000,
+  "_id": "task:legacy-tie-b",
+  "_rev": "1-032da42c5acf84aaec184d81cefc6a9f",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "032da42c5acf84aaec184d81cefc6a9f"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:iei2symh",
+  "body": "",
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "deleted": false,
+  "created_at": "2026-11-01T10:00:00.000Z",
+  "updated_at": "2026-11-01T10:00:00.000Z",
+  "source": "pc",
+  "title": "Tie C",
+  "priority": 1,
+  "position": 7000,
+  "_id": "task:legacy-tie-c",
+  "_rev": "1-9077d20243435dc04135fccd95b01316",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "9077d20243435dc04135fccd95b01316"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:b1xfspnf",
+  "title": "Measure kitchen",
+  "body": "Wall **to** wall\n\n- [ ] tape",
+  "priority": 3,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [
+   "kitchen",
+   "urgent"
+  ],
+  "recurrence": null,
+  "position": 1024,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.975Z",
+  "updated_at": "2026-12-18T06:16:28.981Z",
+  "source": "Old PC",
+  "attachments": [
+   {
+    "key": "att:cz6yu5ya",
+    "filename": "plan.txt",
+    "content_type": "text/plain",
+    "size": 15,
+    "added_at": "2026-12-18T06:16:28.979Z"
+   },
+   {
+    "key": "att:fvd59nb8",
+    "filename": "photo.png",
+    "content_type": "image/png",
+    "size": 8,
+    "added_at": "2026-12-18T06:16:28.980Z"
+   }
+  ],
+  "_attachments": {
+   "att:cz6yu5ya": {
+    "digest": "md5-DkoNTBE5yjPJLnBmpJ2WDg==",
+    "content_type": "text/plain",
+    "revpos": 2,
+    "data": "a2l0Y2hlbiBwbGFuIHYx"
+   },
+   "att:fvd59nb8": {
+    "digest": "md5-MmGXXbZLSzJCPHJel86fnw==",
+    "content_type": "image/png",
+    "revpos": 3,
+    "data": "iVBORwECAwQ="
+   }
+  },
+  "related": [
+   "task:zyrpjgaf"
+  ],
+  "_id": "task:lw4mhaih",
+  "_rev": "4-d719f8e5edd770df7240292a0e446c77",
+  "_revisions": {
+   "start": 4,
+   "ids": [
+    "d719f8e5edd770df7240292a0e446c77",
+    "847732d7bbafa98cbe2204f8acb855f0",
+    "035c9913f5e2833d8ce4438af4cac48b",
+    "a071008be3ed575ddc12f82f0f133c9f"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:draft",
+  "space_id": "space:unsorted",
+  "column_id": "col:idea",
+  "title": "Seeded project task",
+  "body": "",
+  "priority": 1,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": null,
+  "position": 1024,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.987Z",
+  "updated_at": "2026-12-18T06:16:28.987Z",
+  "source": "Old PC",
+  "_id": "task:lzdaq6ze",
+  "_rev": "1-3070aba6e6418f7c7f5d2fcc1b385dab",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "3070aba6e6418f7c7f5d2fcc1b385dab"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:iei2symh",
+  "title": "Wait for delivery",
+  "body": "",
+  "priority": 1,
+  "due_date": "2026-12-19",
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": "daily",
+  "recurrenceWeekdaysOnly": true,
+  "position": 1024,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.978Z",
+  "updated_at": "2026-12-18T06:16:28.982Z",
+  "source": "Old PC",
+  "blocked_by": [
+   "task:z8ym73p1"
+  ],
+  "_id": "task:m2wtjzfr",
+  "_rev": "2-3d0ebc1116e26d7302af6904422198ee",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "3d0ebc1116e26d7302af6904422198ee",
+    "c76a383a5604aacf8f25032f05e0394c"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:b1xfspnf",
+  "title": "Call plumber",
+  "body": "",
+  "priority": 1,
+  "due_date": "2026-12-20",
+  "reminder_at": "2026-12-20T08:00:00.000Z",
+  "tags": [],
+  "custom_values": {
+   "field:32404xlr": 120,
+   "field:x438nwkr": "Bath",
+   "field:ixs5ysuq": "Bob",
+   "field:vx6metch": "2026-12-01"
+  },
+  "recurrence": null,
+  "position": 3072,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.976Z",
+  "updated_at": "2026-12-18T06:16:28.976Z",
+  "source": "Old PC",
+  "remindOnDue": true,
+  "_id": "task:p5bkoey3",
+  "_rev": "2-8ef9ed6555635061851bedfaa8ff3e09",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "8ef9ed6555635061851bedfaa8ff3e09",
+    "50b62873209d072df3c2459e73438a5a"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:b1xfspnf",
+  "title": "Pinned one",
+  "body": "",
+  "priority": 1,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": null,
+  "position": 4096,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.979Z",
+  "updated_at": "2026-12-18T06:16:28.979Z",
+  "source": "Old PC",
+  "pinned": true,
+  "_id": "task:sdvrqk6t",
+  "_rev": "2-fc68ff37eda3e1e18032d2f910d8d0dc",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "fc68ff37eda3e1e18032d2f910d8d0dc",
+    "999442e08b4494cd1d5bdcb764972b49"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:ta328ooa",
+  "title": "In the recycle bin",
+  "body": "",
+  "priority": 1,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": null,
+  "position": 2048,
+  "deleted": true,
+  "created_at": "2026-12-18T06:16:28.983Z",
+  "updated_at": "2026-12-18T06:16:28.984Z",
+  "source": "Old PC",
+  "_id": "task:vbyq64j8",
+  "_rev": "2-14324bbfffd2fa0c20160c17f5b67008",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "14324bbfffd2fa0c20160c17f5b67008",
+    "eeae732a36218d4d65008f773b55b6cc"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:ta328ooa",
+  "title": "Archived on its own",
+  "body": "",
+  "priority": 1,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": null,
+  "position": 2048,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.983Z",
+  "updated_at": "2026-12-18T06:16:28.983Z",
+  "source": "Old PC",
+  "archived": true,
+  "archivedWithProject": false,
+  "_id": "task:w4ri1liv",
+  "_rev": "2-accf86918788216fa7af1a45c9ff566f",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "accf86918788216fa7af1a45c9ff566f",
+    "94af6a58fca5a43a3fdf65f9c8d5b294"
+   ]
+  }
+ },
+ {
+  "_id": "task:wdslmcsw",
+  "_rev": "3-ff9a5dc8f9c9dd130057872978fed031",
+  "_deleted": true,
+  "_revisions": {
+   "start": 3,
+   "ids": [
+    "ff9a5dc8f9c9dd130057872978fed031",
+    "235a7ae617b6f70ef8ece6a27cabf21a",
+    "ab131c182be43d384e0be5e38393c0da"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:xtt2g7g6",
+  "title": "Buy paint",
+  "body": "",
+  "priority": 1,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "recurrence": null,
+  "position": 1024,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.978Z",
+  "updated_at": "2026-12-18T06:16:28.978Z",
+  "source": "Old PC",
+  "_id": "task:z8ym73p1",
+  "_rev": "1-85ed7e805cf6a2db79a6e82b19257e36",
+  "_revisions": {
+   "start": 1,
+   "ids": [
+    "85ed7e805cf6a2db79a6e82b19257e36"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:b1xfspnf",
+  "title": "Pick tiles",
+  "body": "",
+  "priority": 2,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "checklist": [
+   {
+    "text": "Visit shop",
+    "done": true
+   },
+   {
+    "text": "Order samples",
+    "done": false
+   }
+  ],
+  "recurrence": null,
+  "position": 2048,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.975Z",
+  "updated_at": "2026-12-18T06:16:28.982Z",
+  "source": "Old PC",
+  "blocked_by": [
+   "task:lw4mhaih"
+  ],
+  "_id": "task:zyrpjgaf",
+  "_rev": "2-97a4e972af143789c0ae0df8e6c2e7e7",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "97a4e972af143789c0ae0df8e6c2e7e7",
+    "9ada214c547c68999641cab854c08da4"
+   ]
+  }
+ },
+ {
+  "type": "task",
+  "project_id": "project:q1dmtpz3",
+  "space_id": "space:i2jpnevj",
+  "column_id": "col:b1xfspnf",
+  "title": "Pick tiles (phone)",
+  "body": "",
+  "priority": 2,
+  "due_date": null,
+  "reminder_at": null,
+  "tags": [],
+  "checklist": [
+   {
+    "text": "Visit shop",
+    "done": true
+   },
+   {
+    "text": "Order samples",
+    "done": false
+   }
+  ],
+  "recurrence": null,
+  "position": 2048,
+  "deleted": false,
+  "created_at": "2026-12-18T06:16:28.975Z",
+  "updated_at": "2026-12-18T06:16:28.982Z",
+  "source": "Old PC",
+  "blocked_by": [
+   "task:lw4mhaih"
+  ],
+  "_id": "task:zyrpjgaf",
+  "_rev": "2-ffffffffffffffffffffffffffffffff",
+  "_revisions": {
+   "start": 2,
+   "ids": [
+    "ffffffffffffffffffffffffffffffff",
+    "9ada214c547c68999641cab854c08da4"
+   ]
+  }
+ }
+]

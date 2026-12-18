@@ -50,11 +50,13 @@
   ${EndIf}
 !macroend
 
-; A third box on the finish page, "Start Offlog with Windows", ticked by
-; default. It writes the same per-user Run entry as the tray's switch
-; (autostart.rs: the app's name, its path and --minimized). Updates run
-; passive, skip this page, and so leave the choice as it is. The functions
-; live in the macro because this file is read before PRODUCTNAME exists.
+; A third box on the finish page, "Start Offlog with Windows". It writes the
+; same per-user Run entry as the tray's switch (autostart.rs: the app's name,
+; its path and --minimized). Ticked on a first install; on a PC where Offlog
+; has run before (its data folder exists) it shows the current choice, and an
+; entry already there is only repointed, so one turned off in Task Manager
+; stays off. Updates run passive and skip this page. The functions live in
+; the macro because this file is read before PRODUCTNAME exists.
 !macro NSIS_HOOK_PREFINISHPAGE
   !define MUI_PAGE_CUSTOMFUNCTION_SHOW OfflogFinishShow
   !define MUI_PAGE_CUSTOMFUNCTION_LEAVE OfflogFinishLeave
@@ -63,13 +65,23 @@
     ${NSD_CreateCheckbox} 120u 150u 195u 10u "Start Offlog with Windows"
     Pop $OfflogLoginBox
     SetCtlColors $OfflogLoginBox "" "ffffff"
-    ${NSD_Check} $OfflogLoginBox
+    ${IfNot} ${FileExists} "$LOCALAPPDATA\${BUNDLEID}\*.*"
+      ${NSD_Check} $OfflogLoginBox
+    ${Else}
+      ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
+      ${If} $0 != ""
+        ${NSD_Check} $OfflogLoginBox
+      ${EndIf}
+    ${EndIf}
   FunctionEnd
   Function OfflogFinishLeave
     ${NSD_GetState} $OfflogLoginBox $0
     ${If} $0 == ${BST_CHECKED}
+      ReadRegStr $1 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
       WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" "$INSTDIR\${MAINBINARYNAME}.exe --minimized"
-      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCTNAME}"
+      ${If} $1 == ""
+        DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCTNAME}"
+      ${EndIf}
     ${Else}
       DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
     ${EndIf}
