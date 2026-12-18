@@ -229,6 +229,9 @@ without approval.
 ## Phase 5 — Documentation and handoff
 
 1. Update tech.md / CLAUDE.md if structure or a convention changed; shrink stale content.
+   Check the user guide (`site/guide.html`) against the app: every answer's button names and
+   places, on both shells, and its pictures; retake any picture whose screen changed
+   (`scripts/guide-shots.js`, steps in tech.md's Website section).
 2. Anything fixed: PATCH release via `npm run release:prepare X.Y.Z`, then CLAUDE.md's Release
    steps 2–4. Nothing fixed: no version bump.
 3. Update the **Current pointer** (the owner sets the next due date); append the narrative,

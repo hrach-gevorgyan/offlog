@@ -242,6 +242,9 @@ Android and Windows builds are in [CONTRIBUTING.md](CONTRIBUTING.md#setup).
 
 ## Support
 
+- **How do I…?** Step-by-step answers for both apps, with pictures:
+  [offlog.io/guide](https://offlog.io/guide) (also in the app: Settings →
+  Advanced → Feedback → How-to guide).
 - **Bug or question**: open an
   [issue](https://github.com/hrach-gevorgyan/offlog/issues), or email
   feedback@offlog.io (also in the app: Settings → Advanced → Feedback).
