@@ -31,6 +31,47 @@ for (const m of s.matchAll(/## (v[\d.]+)\n+### In short\n([\s\S]*?)\n\n/g))
 
 ---
 
+## Unreleased (7.5.0 draft)
+
+On release day `release:prepare` adds the `## v7.5.0` entry; this text moves
+into it and this heading goes.
+
+### In short
+
+Pair your phone by scanning a QR code. Put today's Focus on your lock screen. Reminders now ring even when the phone is asleep, and the phone answers with its own short clicks. On Windows, Undo works for almost any change. Away from home the phone stays calmly offline and catches up when you're back. Big lists open fast, and many fixes from two full checks of the app. Needs Android 8 or newer.
+
+### New
+- Pair your phone with the computer by scanning a QR code, or type the code.
+- Android: today's Focus on the lock screen, with Done and Stop (turn it on in Settings → Notifications).
+- Android: the phone's own short clicks when you finish, drag or swipe.
+- Windows: Undo for almost any change.
+- Windows: move tasks and spaces up or down without dragging.
+- Windows: a Sync page that lists this PC and your phones.
+- Windows: Start with Windows can be chosen in Setup, Settings or the tray menu.
+- Copy diagnostics, to paste into a bug report: versions and recent errors, never your tasks, passwords or addresses.
+- New installs use your region's date format and first day of the week.
+
+### Changed
+- Away from the computer's Wi-Fi the phone shows Offline, calmly, and syncs by itself when you're back.
+- Long lists, big projects and search open much faster; notes load lighter.
+- Calmer settings pages on Windows; conflicts and History read in plain words.
+- Android 17: Offlog explains the "Nearby devices" permission before asking for it.
+
+### Fixed
+- What you type in an open task is kept when you leave, quit or update, even if the other device changed it.
+- Notes edited on two devices keep both texts.
+- Repeating tasks no longer skip a turn, and keep their hour across clock changes.
+- Android: reminders wake a sleeping phone, and missed ones ring after a restart.
+- App Lock covers everything while locked.
+- A dragged card no longer stays faded; touch screens show the card and status buttons.
+- Phone screens hold up with large text.
+
+### Good to know
+- Android 7 phones stay on 7.3.0; 7.5.0 needs Android 8 or newer.
+- Update Offlog on your computer first: a 7.5.0 phone cannot pair with a 7.3.0 computer and will tell you so.
+- A 7.3.0 phone can't scan the QR code; type the code instead.
+- On keyboards where AltGr+O or AltGr+N types a letter, the Ctrl+Alt+O and Quick Add shortcuts start off; turn them on in Settings → Advanced.
+
 ## v7.3.0
 
 ### In short

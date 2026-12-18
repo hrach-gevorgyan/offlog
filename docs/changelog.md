@@ -19,8 +19,36 @@ exceeds 10 releases, move the oldest into the archive.
 
 ## [Unreleased]
 
-### Changed
+QR pairing, Focus on the Android lock screen, Undo across the PC app, calm
+offline mode, Capacitor 9 / Android 17 / NyxDB on SQLite, every component on
+Svelte 5 runes, and two deep audits (154 and 260 findings, all closed). No
+document format changed: 7.3 backups restore and 7.3 data opens untouched
+(`upgrade73*.test.ts` run 7.3.0's real code against this one). A 7.5 phone
+does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 
+### Added
+- Pair by QR code: the PC shows a QR beside the ten-character code; the phone
+  scans it (camera asked once) or the code is typed.
+- Pairing proof: the phone checks the PC's `/prove` answer before saving the
+  sync password, pairs only to home-network addresses, and runs on its own
+  limited server. A 403/404 means a 7.3 PC: "Update Offlog there, then pair
+  again." instead of a network error.
+- Android: today's Focus on the lock screen (Live Update with Done and Stop),
+  behind Settings → Notifications, off by default; restored after a reboot.
+- Android: haptics through `performHapticFeedback` (wheel, drag, swipe ticks,
+  CONFIRM on done); the VIBRATE permission is gone.
+- Windows: Undo for almost every change; Move up/Move down for tasks and
+  spaces; calendar keyboard keys; screen-reader names on drop-downs and toggles.
+- Windows: a Sync page listing this PC and its phones; calmer settings pages.
+- Windows: Start with Windows in Settings, the tray menu and Setup (on by
+  default in Setup; a reinstall keeps the current choice).
+- Copy diagnostics on both apps (Settings → Advanced; phone: Diagnostics):
+  versions, counts, recent errors, log tail, crash dates; names, addresses and
+  the Windows account removed; nothing is sent. WebView2 crash reports stay on
+  the PC.
+- New installs follow the device's region for dates and the week start.
+
+### Changed
 - **Bundled NyxDB v0.2.0** (was v0.1.8; tag commit `99db2f23`). Its store moves from sled to
   SQLite (`<data>/nyxdb.sqlite`). The first start on an existing PC store copies it to SQLite,
   checks every entry and keeps the old files as `<data>/sled-backup`; an interrupted upgrade
@@ -28,6 +56,54 @@ exceeds 10 releases, move the oldest into the archive.
   unchanged and devices keep their checkpoints, so nothing syncs again from scratch.
   `fetch-nyxdb-win.ps1` pins the new tag and commit; both workflows' cache keys move to
   `nyxdb-win-v0.2.0-crtstatic`.
+- Android: Capacitor 9.2, minSdk 26 (Android 8+; Android 7 stays on 7.3.0),
+  target/compile SDK 37, R8 (APK 5.3 → 3.0 MB), AGP 9.5.3, Gradle 9.9.4.
+  Android 17's local-network permission ("Nearby devices") is explained first
+  and offered again on the Sync page.
+- Fingerprint plugin: `@capgo/capacitor-native-biometric` replaces the
+  unmaintained `capacitor-native-biometric`; same SharedPreferences file, keys
+  and keystore alias. The sync password is stored alone under a fresh random
+  IV; old fixed-IV entries still read and are repacked.
+- Notes: a small home-made live Markdown editor replaces CodeMirror (editor
+  chunk 169 → 6 KB gzip; desktop first start 366 → 203 KB).
+- Unreachable PC reads as Offline, not an error: retry within 30 s, look for a
+  moved PC, name a blocked one, quick sync on return; cut off mid-sync is not
+  an error; Syncing until the PC first answers.
+- Long lists draw as they scroll (3,000 tasks in 0.07 s, was 0.8); phone lists
+  draw 60 rows at a time; search shows the first 100 results; the find index
+  builds on idle and pouchdb-find loads lazily.
+- Global shortcuts Ctrl+Alt+O and Ctrl+Alt+N start off on keyboards where
+  AltGr+O/N types a letter.
+- All components on Svelte 5 runes; SettingsPanel, CardDetail, App, Sidebar,
+  KanbanBoard, ListView, `db/entities` and `lib.rs` split into focused files.
+- Toolchain: TypeScript 7.1.2, Rust 1.100 / edition 2024, Tauri 2.13.1, wry
+  0.58, Node 26 in CI, Vitest 5.
+- Conflicts and History name files, priority and yes/no in plain words.
+
+### Fixed
+- Open tasks save on leaving, Quit and update, merged with synced changes;
+  status, space, field, step and note edits survive a change from the other
+  device; notes edited on two devices keep both texts.
+- Repeating tasks: an old reminder or a double click no longer skips a turn;
+  DST keeps the hour.
+- Android: reminders wake a sleeping phone (`allowWhileIdle`); missed
+  reminders ring after a restart; reminders reschedule only when the plan
+  changed; no update loop behind the first-launch page.
+- App Lock: locking answers an open question with No; overlays are inert while
+  locked.
+- Permanent deletes remove every version; a closed database says so with
+  Restart; restore aligns newer tasks and keeps Focus and the PC pairing;
+  card-order ties renumber.
+- Board: a dragged card no longer stays faded; touch screens show card and
+  status buttons.
+- Windows: tray, update, page-crash and sync-server retries; Save works without
+  a Documents folder; the Dashboard's column uses the app's scrollbar.
+- Phone screens hold up at large text sizes; Back keeps the phone's place;
+  Android brings back open screens after a restart.
+
+### Security
+- Sync refuses planted checkpoints; a relayed pairing can no longer receive the
+  sync password; copying the recovery code warns about the clipboard.
 
 ## [7.3.0] — 2026-12-07
 
