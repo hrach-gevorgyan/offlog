@@ -380,11 +380,10 @@
   .grid-scroll {
     overflow-x: auto;
     /* Scroll-shadow affordance (CSS-only) — see KanbanBoard.svelte's .board
-       for the same technique; --surface here since .grid-card (the only
-       child) is surface-colored, not page background. */
+       for the same technique; --glass-solid, the fill of the panel or card it sits on. */
     background:
-      linear-gradient(to right, var(--surface) 30%, transparent) 0 0,
-      linear-gradient(to left, var(--surface) 30%, transparent) 100% 0,
+      linear-gradient(to right, var(--glass-solid) 30%, transparent) 0 0,
+      linear-gradient(to left, var(--glass-solid) 30%, transparent) 100% 0,
       linear-gradient(to right, rgba(0,0,0,.1), transparent) 0 0,
       linear-gradient(to left, rgba(0,0,0,.1), transparent) 100% 0;
     background-repeat: no-repeat;
@@ -393,8 +392,8 @@
   }
 
   .grid-card {
-    background: var(--surface); border: 1px solid transparent; border-radius: var(--r-l);
-    overflow: hidden; width: max-content; min-width: 100%; box-shadow: var(--elev-1);
+    background: var(--glass-solid); border: 1px solid var(--glass-edge); border-radius: var(--r-l);
+    overflow: hidden; width: max-content; min-width: 100%; box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
   }
   /* Nested inside .list-panel (the main grid) — panel already provides
      the border/radius/background, so the grid itself stays flush. */
@@ -443,7 +442,7 @@
     color: var(--muted); font-size: var(--fs-xs); padding: 3px 8px; cursor: pointer;
     white-space: nowrap; flex-shrink: 0; transition: color var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
-  .unarchive-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .unarchive-btn:hover { color: var(--text); border-color: var(--glass-edge-hover); }
 
   @media (max-width: 768px) {
     .list-wrap { padding: 14px 14px; }
