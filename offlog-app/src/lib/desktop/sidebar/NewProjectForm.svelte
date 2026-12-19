@@ -122,7 +122,7 @@
     color: var(--faint); font-size: var(--fs-s); text-align: left; padding: 0 .1rem;
     transition: color var(--dur-hover) var(--ease-hover);
   }
-  .template-toggle:hover { color: var(--accent); }
+  .template-toggle:hover { color: var(--text); }
   .template-checkbox {
     display: flex; align-items: center; gap: 6px;
     font-size: var(--fs-s); color: var(--muted); cursor: pointer; padding: 0 .1rem;

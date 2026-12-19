@@ -131,9 +131,9 @@
     background: none; border: none; cursor: pointer;
     padding: .4rem .5rem; border-radius: var(--radius-sm);
     color: var(--muted); text-align: left; width: 100%;
-    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
+    transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
-  .space-header:hover { background: var(--hover); color: var(--text); box-shadow: var(--elev-1); }
+  .space-header:hover { background: var(--hover); color: var(--text); }
   /* Active space is marked by color plus weight, with no fill, border or
      new color: the same color bump :hover gets, made permanent. Color
      alone is too subtle to spot at a glance, hence .space-name's 700
@@ -158,16 +158,16 @@
   .edit-project-form { padding: 4px 0 6px; }
   .tree-section :global(.new-project-input) {
     padding: .35rem .55rem; font-size: var(--fs-m);
-    border: 1.5px solid var(--accent); border-radius: var(--radius-sm);
+    border: 1px solid var(--glass-edge); border-radius: var(--radius-sm);
     background: var(--surface); color: var(--text); width: 100%;
   }
-  .tree-section :global(.new-project-input:focus) { outline: none; }
+  .tree-section :global(.new-project-input:focus) { outline: none; border-color: var(--glass-edge-hover); box-shadow: var(--sel-ring); }
   .tree-section :global(.dup-name-hint) { font-size: var(--fs-xs); color: var(--due-soon-ink); margin: 0; line-height: 1.3; }
 
   .tree-section :global(.template-actions) { display: flex; gap: 6px; justify-content: flex-end; }
   .tree-section :global(.template-actions button) {
     padding: .3rem .6rem; font-size: var(--fs-s); border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer;
+    border: 1px solid var(--glass-edge); background: var(--sel-fill); color: var(--text); cursor: pointer;
   }
   .tree-section :global(.template-create-btn) {
     background: var(--text); color: var(--bg); border-color: var(--text);

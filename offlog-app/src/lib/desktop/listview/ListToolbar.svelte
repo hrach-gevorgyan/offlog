@@ -185,7 +185,7 @@
     transition: color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
   }
   .action-btn:hover { color: var(--text); background: var(--rail-hover); }
-  .action-btn.active { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .action-btn.active { color: var(--text); background: var(--sel-fill); box-shadow: var(--sel-ring); }
 
   .menu-divider { height: 1px; background: var(--line); margin: .3rem .35rem; }
   .col-menu {

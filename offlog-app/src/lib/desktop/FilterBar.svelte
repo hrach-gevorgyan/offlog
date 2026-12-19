@@ -251,7 +251,7 @@
   }
   .action-btn.compact { padding: 0 8px; }
   .action-btn:hover { color: var(--text); background: var(--rail-hover); }
-  .action-btn.active { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .action-btn.active { color: var(--text); background: var(--sel-fill); box-shadow: var(--sel-ring); }
   .filter-count {
     position: absolute; top: -3px; right: -3px;
     min-width: 14px; height: 14px; padding: 0 3px;

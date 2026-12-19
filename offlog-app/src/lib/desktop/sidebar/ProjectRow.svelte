@@ -73,7 +73,7 @@
     flex-shrink: 0;
   }
   .project-row:hover .proj-pin-btn { opacity: .8; }
-  .proj-pin-btn:hover { opacity: 1; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .proj-pin-btn:hover { opacity: 1; color: var(--text); background: var(--hover); }
   .proj-pin-btn.pinned { opacity: 1; color: var(--accent); }
   .proj-pin-btn:focus-visible, .proj-delete-btn:focus-visible { opacity: 1; }
 
@@ -81,9 +81,9 @@
     display: flex; align-items: center; position: relative;
     border-radius: var(--radius-sm);
     padding-right: .3rem;
-    transition: background var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
+    transition: background var(--dur-hover) var(--ease-hover);
   }
-  .project-row:hover, .project-row:focus-within { background: var(--hover); box-shadow: var(--elev-1); }
+  .project-row:hover, .project-row:focus-within { background: var(--hover); }
   .proj-actions {
     position: absolute; top: 0; bottom: 0; right: 0;
     display: flex; align-items: center; padding: 0 .3rem;

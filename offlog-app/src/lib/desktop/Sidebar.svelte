@@ -498,7 +498,7 @@
      always-boxed space icons below; transparent-until-hover leaves the
      rail reading as several competing visual languages. This background
      stays a low layer so each control's own active/status color (accent
-     tint, sync-error red) layers on top rather than competing on
+     fill, sync-error red) layers on top rather than competing on
      specificity. Only .nav-btn needs a collapsed-only override, since it
      shows full text when expanded and is icon-only only here. */
   .sidebar.collapsed .nav-btn {
@@ -506,15 +506,9 @@
     border-radius: 8px; justify-content: center;
     background: var(--hover); border: 1px solid transparent;
   }
-  .sidebar.collapsed .nav-btn:hover {
-    background: var(--surface); border-color: var(--border-strong);
-  }
-  /* .nav-btn.active's background (var(--hover)) is identical to every
-     collapsed icon's resting background above, and labels are hidden when
-     collapsed, so icon color is the only signal left in a 32px icon-only
-     box -- hence the accent tint here specifically. Expanded mode still
-     relies on background + bold text. */
-  .sidebar.collapsed .nav-btn.active { color: var(--text); }
+  .sidebar.collapsed .nav-btn:hover { border-color: var(--glass-edge-hover); }
+  /* Labels are hidden when collapsed, so the active icon takes the selection ring. */
+  .sidebar.collapsed .nav-btn.active { color: var(--text); box-shadow: var(--sel-ring); }
 
   /* flex:1 + justify-content:center puts the spaces column in the
      vertical middle of the rail, with the footer landing at the true
@@ -555,7 +549,8 @@
     opacity: .8; transition: opacity var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
   }
   .space-icon-only :global(svg) { width: 15px; height: 15px; }
-  .space-icon-only:hover, .space-icon-only.active { opacity: 1; box-shadow: var(--elev-1); }
+  .space-icon-only:hover { opacity: 1; }
+  .space-icon-only.active { opacity: 1; box-shadow: var(--sel-ring); }
 
   /* Drag strip along the sidebar's own right edge -- absolutely positioned
      so it takes no layout space of its own. Inside the edge: the sidebar's
@@ -604,7 +599,7 @@
   .nav-btn svg { flex-shrink: 0; opacity: .85; }
   /* Subtle hover shadow, not just a flat background swap -- same
      treatment on .space-header and .project-row below. */
-  .nav-btn:hover { background: var(--hover); color: var(--text); box-shadow: var(--elev-1); }
+  .nav-btn:hover { background: var(--hover); color: var(--text); }
   /* .is-selected (app.css) draws the glow; the pill is restated because
      the scoped :hover rule above would otherwise outrank it. */
   .nav-btn.active, .nav-btn.active:hover { background: var(--sel-fill); color: var(--text); font-weight: 600; box-shadow: none; }
