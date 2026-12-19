@@ -538,10 +538,10 @@
        .month-nav-center's flex-centered content actually falls. */
     position: absolute; top: calc(50% + 4px); right: 38px; transform: translateY(-50%);
     background: var(--field-bg); border: 1px solid transparent; border-radius: var(--r-s);
-    color: var(--accent); font-size: var(--fs-s); font-weight: 600;
+    color: var(--text); font-size: var(--fs-s); font-weight: 600;
     padding: 4px 12px; cursor: pointer; transition: background var(--dur-hover) var(--ease-hover);
   }
-  .month-today-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .month-today-btn:hover { background: var(--hover); }
 
   /* flex:1 + overflow-y:auto belong on this scroll container, not the grid
      itself — the grid sizes to its own content (6 rows max), and
@@ -588,10 +588,8 @@
   .month-cell.out-month { background: color-mix(in srgb, var(--text) 2.5%, transparent); color: var(--faint); }
   .month-cell.out-month .month-daynum { color: var(--faint); }
   /* Same markers as the phone's Month: today is a ring on the number, the
-     selected day a solid dot, its cell the Fluid selected fill. */
+     selected day's cell the selection fill. */
   .month-cell.selected { background: var(--sel-fill); }
-  /* Today's whole cell carries the faint accent glow, so it is found at a glance. */
-  .month-cell.today:not(.selected) { background: var(--glow); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
   /* min-height:20px (and the flex centering) must apply to EVERY day, not
      just "today": the fixed-size circle badge below only changes today's
      cell, so without it every other day's plain-text number is shorter and
@@ -641,11 +639,11 @@
   .month-add-card-btn {
     display: flex; align-items: center; gap: 6px;
     width: 100%; margin-top: 6px; padding: 9px 10px;
-    border: 1px solid var(--border-strong); border-radius: var(--r-m);
+    border: 1px solid transparent; border-radius: var(--r-m);
     background: none; color: var(--muted); font-size: var(--fs-m); font-weight: 500;
     cursor: pointer; transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
-  .month-add-card-btn:hover { background: var(--hover); color: var(--accent); border-color: var(--accent); }
+  .month-add-card-btn:hover { background: var(--sel-fill); color: var(--text); }
 
   @media (max-width: 700px) {
     .month-titles { display: none; }

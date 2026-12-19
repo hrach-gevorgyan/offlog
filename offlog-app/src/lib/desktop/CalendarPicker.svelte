@@ -293,12 +293,13 @@
     padding: .38rem .5rem; border: 1px solid transparent;
     border-radius: var(--radius-sm); background: var(--field-bg); color: var(--muted);
     font-size: var(--fs-m); font-family: 'Hanken Grotesk', sans-serif; cursor: pointer;
-    transition: border-color var(--dur-hover) var(--ease-hover);
+    transition: border-color var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
   }
   .cal-trigger svg { flex-shrink: 0; opacity: .8; }
   .cal-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   .cal-trigger.has-value { color: var(--text); }
-  .cal-trigger.open, .cal-trigger:hover { border-color: var(--accent); }
+  .cal-trigger:hover { border-color: var(--glass-edge-hover); }
+  .cal-trigger.open { border-color: var(--glass-edge-hover); box-shadow: var(--sel-ring); }
   .cal-trigger:disabled { opacity: .55; cursor: default; }
 
   /* position:fixed with JS-measured top/left (see positionPopover());
@@ -346,7 +347,7 @@
   .cal-day.selected span { background: var(--sel-fill); color: var(--text); font-weight: 700; box-shadow: var(--sel-ring); }
   .cal-day-empty { height: 36px; }
 
-  .cal-time-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .cal-time-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--glass-edge); }
   .cal-time-label { font-size: var(--fs-s); color: var(--muted); }
   .cal-times { display: flex; flex-wrap: wrap; gap: 5px; }
   .cal-time { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
