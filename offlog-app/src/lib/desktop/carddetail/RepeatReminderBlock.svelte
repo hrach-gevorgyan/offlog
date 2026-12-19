@@ -141,8 +141,8 @@
      original never did. */
   button {
     padding: .38rem .8rem; border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong); cursor: pointer;
-    background: var(--surface); color: var(--text); font-size: var(--fs-m); font-weight: 500;
+    border: 1px solid var(--glass-edge); cursor: pointer;
+    background: var(--sel-fill); color: var(--text); font-size: var(--fs-m); font-weight: 500;
   }
   label {
     display: flex; flex-direction: column; gap: .22rem;

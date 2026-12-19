@@ -157,8 +157,8 @@
      selector would also reach nested components' buttons. */
   button {
     padding: .38rem .8rem; border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong); cursor: pointer;
-    background: var(--surface); color: var(--text); font-size: var(--fs-m); font-weight: 500;
+    border: 1px solid var(--glass-edge); cursor: pointer;
+    background: var(--sel-fill); color: var(--text); font-size: var(--fs-m); font-weight: 500;
   }
   .extras-panel :global(.reminder-field) { display: flex; flex-direction: column; gap: .35rem; }
   /* flex-wrap:wrap, not nowrap + horizontal scroll: a scrollbar on a
@@ -222,23 +222,21 @@
     padding: 0 .15rem; font-size: var(--fs-s); color: var(--text);
     background: var(--field-bg); font-family: inherit;
   }
-  .extras-panel :global(.repeat-interval-input:focus) { border-color: var(--accent); outline: none; }
+  .extras-panel :global(.repeat-interval-input:focus) { border-color: var(--glass-edge-hover); box-shadow: var(--sel-ring); outline: none; }
   .extras-panel :global(.repeat-pill) {
     flex-shrink: 0; height: var(--repeat-ctrl-h); box-sizing: border-box;
     display: flex; align-items: center; justify-content: center;
-    background: var(--surface); color: var(--muted);
-    border: 1px solid var(--border-strong); border-radius: 999px;
+    background: none; color: var(--muted);
+    border: 1px solid var(--glass-edge); border-radius: 999px;
     font-size: var(--fs-xs); font-weight: 600; padding: 0 8px; cursor: pointer;
     white-space: nowrap;
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
-  .extras-panel :global(.repeat-pill:hover) { border-color: var(--accent); color: var(--text); }
+  .extras-panel :global(.repeat-pill:hover) { border-color: var(--glass-edge-hover); color: var(--text); }
   .extras-panel :global(.repeat-pill.active) { background: var(--sel-fill); color: var(--text); border-color: transparent; box-shadow: var(--sel-ring); }
-  /* Skip is an action, not a state toggle like Weekdays-only -- accent
-     outline, not accent fill, so it doesn't read as "currently on" the
-     way .active does. */
-  .extras-panel :global(.repeat-pill-accent) { border-color: var(--accent); color: var(--accent); }
-  .extras-panel :global(.repeat-pill-accent:hover) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  /* Customize and Skip are actions, not toggles: a firmer edge and full text, no fill, so they never read as "on". */
+  .extras-panel :global(.repeat-pill-accent) { border-color: var(--glass-edge-hover); color: var(--text); }
+  .extras-panel :global(.repeat-pill-accent:hover) { background: var(--hover); }
   /* A few extra px between the plain-text sentence and the first pill
      that follows it -- reads as "pill group starts here," instead of the
      row's uniform .25rem making the last word and the first pill blur
@@ -247,10 +245,7 @@
   .extras-panel :global(.repeat-unit-text + .repeat-pill) {
     margin-left: 6px;
   }
-  /* Plain information, not an action -- var(--accent) here (matching
-     Customize/Skip right next to it) would promise a click that does
-     nothing. var(--muted) still reads as emphasized (the 600 weight)
-     without the link color. */
+  /* Plain information, not an action: muted, never a link color. */
   .extras-panel :global(.repeat-next-preview) {
     font-size: var(--fs-xs); color: var(--muted); font-weight: 600;
     text-transform: none; letter-spacing: normal; font-family: 'Hanken Grotesk', sans-serif;
@@ -272,7 +267,7 @@
     padding: .3rem .55rem; border-radius: var(--radius-sm);
     background: var(--col-bg); cursor: pointer; transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
-  .extras-panel :global(.remind-on-due-row:has(input:checked)) { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, var(--col-bg)); }
+  .extras-panel :global(.remind-on-due-row:has(input:checked)) { color: var(--text); background: var(--sel-fill); }
   .extras-panel :global(.remind-on-due-row:has(input:disabled)) { opacity: .55; cursor: default; }
   /* Drawn like the List view's column boxes, never the browser's own. */
   .extras-panel :global(.remind-on-due-row input[type=checkbox]) {
@@ -333,9 +328,9 @@
     display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 2px;
   }
   .extras-panel :global(.tag-suggestion) {
-    background: var(--col-bg); color: var(--accent); border-radius: 5px;
+    background: var(--sel-fill); color: var(--text); border-radius: 5px;
     font-size: var(--fs-s); font-weight: 500; padding: 2px 9px; cursor: pointer;
-    border: 1px solid var(--border); transition: background var(--dur-hover) var(--ease-hover);
+    border: 1px solid transparent; transition: background var(--dur-hover) var(--ease-hover);
   }
   .extras-panel :global(.tag-suggestion:hover) { background: var(--hover); }
 
@@ -446,7 +441,7 @@
     background: var(--field-bg); outline: none;
     font-size: var(--fs-m); color: var(--text); padding: .35rem .5rem;
   }
-  .extras-panel :global(.checklist-input:focus) { border-color: var(--accent); }
+  .extras-panel :global(.checklist-input:focus) { border-color: var(--glass-edge-hover); box-shadow: var(--sel-ring); }
   .extras-panel :global(.checklist-input::placeholder) { color: var(--faint); }
 
   /* File attachments */
@@ -473,7 +468,7 @@
   .extras-panel :global(.attachment-file-icon) {
     width: 36px; height: 36px; border-radius: 7px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
-    background: var(--surface); border: 1px solid var(--border); color: var(--faint);
+    background: var(--sel-fill); border: 1px solid transparent; color: var(--muted);
   }
   .extras-panel :global(.attachment-name) { flex: 1; font-size: var(--fs-m); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .extras-panel :global(.attachment-size) {

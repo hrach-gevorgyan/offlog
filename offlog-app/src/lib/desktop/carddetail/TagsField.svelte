@@ -105,8 +105,8 @@
      selector would also reach nested components' buttons. */
   button {
     padding: .38rem .8rem; border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong); cursor: pointer;
-    background: var(--surface); color: var(--text); font-size: var(--fs-m); font-weight: 500;
+    border: 1px solid var(--glass-edge); cursor: pointer;
+    background: var(--sel-fill); color: var(--text); font-size: var(--fs-m); font-weight: 500;
   }
 
   .tags-field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .22rem; }
@@ -116,7 +116,7 @@
     border-radius: var(--radius-sm); background: var(--field-bg); min-height: 34px;
     cursor: text;
   }
-  .tags-input-row:focus-within { border-color: var(--accent); }
+  .tags-input-row:focus-within { border-color: var(--glass-edge-hover); box-shadow: var(--sel-ring); }
   /* The same pill as the choices above; its background is the tag's own
      colour (resolveTagColor), set inline. */
   .tag-chip {
@@ -154,9 +154,9 @@
     display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 2px;
   }
   .tag-suggestion {
-    background: var(--col-bg); color: var(--accent); border-radius: 5px;
+    background: var(--sel-fill); color: var(--text); border-radius: 5px;
     font-size: var(--fs-s); font-weight: 500; padding: 2px 9px; cursor: pointer;
-    border: 1px solid var(--border); transition: background var(--dur-hover) var(--ease-hover);
+    border: 1px solid transparent; transition: background var(--dur-hover) var(--ease-hover);
   }
   .tag-suggestion:hover { background: var(--hover); }
   .tag-suggestion-other { color: var(--muted); }

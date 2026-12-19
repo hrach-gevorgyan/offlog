@@ -190,11 +190,11 @@
      original never did. */
   button {
     padding: .38rem .8rem; border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong); cursor: pointer;
-    background: var(--surface); color: var(--text); font-size: var(--fs-m); font-weight: 500;
+    border: 1px solid var(--glass-edge); cursor: pointer;
+    background: var(--sel-fill); color: var(--text); font-size: var(--fs-m); font-weight: 500;
   }
   .checklist-text { min-width: 0; background: none; border: 0; padding: 3px 0; font-family: inherit; font-weight: 400; text-align: left; overflow-wrap: anywhere; user-select: none; }
-  .checklist-edit { flex: 1; min-width: 0; padding: 3px 0; border: 0; border-radius: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: var(--fs-m); box-shadow: inset 0 -2px 0 var(--accent); }
+  .checklist-edit { flex: 1; min-width: 0; padding: 3px 0; border: 0; border-radius: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: var(--fs-m); box-shadow: inset 0 -1.5px 0 var(--glass-edge-hover); }
   /* The step being moved lifts; a line marks where it will land. */
   .lifted { background: var(--surface); box-shadow: var(--elev-2); border-radius: var(--r-s); position: relative; z-index: 1; }
   .lifted .checklist-text { cursor: grabbing; }

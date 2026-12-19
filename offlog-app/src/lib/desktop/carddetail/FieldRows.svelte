@@ -74,8 +74,8 @@
      selector would also reach nested components' buttons. */
   button {
     padding: .38rem .8rem; border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong); cursor: pointer;
-    background: var(--surface); color: var(--text); font-size: var(--fs-m); font-weight: 500;
+    border: 1px solid var(--glass-edge); cursor: pointer;
+    background: var(--sel-fill); color: var(--text); font-size: var(--fs-m); font-weight: 500;
   }
   /* Same gap as fields-row's Status/Priority pair (.5rem). The field is
      wider than before -- 150px only left the shortcuts a narrower share

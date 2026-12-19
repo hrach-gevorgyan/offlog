@@ -735,7 +735,7 @@
     box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
     overflow-y: auto;
   }
-  .panel.dropping { outline: 2px dashed var(--accent); outline-offset: 4px; }
+  .panel.dropping { outline: 1.5px dashed var(--glass-edge-hover); outline-offset: 4px; box-shadow: var(--sel-ring); }
   .drop-hint {
     position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%); pointer-events: none;
     padding: 8px 16px; border-radius: 999px; font-size: var(--fs-m); font-weight: 600;
@@ -753,7 +753,7 @@
     resize: none; overflow: hidden; min-height: 1.7rem;
     font-family: inherit;
   }
-  .title-input:focus { outline: none; border-bottom-color: var(--accent); }
+  .title-input:focus { outline: none; border-bottom-color: var(--glass-edge-hover); }
 
   .close-btn {
     background: none; border: none; cursor: pointer;
@@ -774,15 +774,15 @@
 
   textarea {
     flex: 1; resize: vertical; min-height: 90px;
-    padding: .55rem .65rem; border: 1px solid var(--border);
-    border-radius: var(--radius-sm); background: var(--bg); color: var(--text);
+    padding: .55rem .65rem; border: 1px solid var(--glass-edge);
+    border-radius: var(--radius-sm); background: var(--field-bg); color: var(--text);
     font-family: 'Hanken Grotesk', sans-serif; font-size: var(--fs-m); line-height: 1.5;
   }
-  textarea:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+  textarea:focus { outline: none; border-color: var(--glass-edge-hover); background: var(--surface); box-shadow: var(--sel-ring); }
   button {
     padding: .38rem .8rem; border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong); cursor: pointer;
-    background: var(--surface); color: var(--text); font-size: var(--fs-m); font-weight: 500;
+    border: 1px solid var(--glass-edge); cursor: pointer;
+    background: var(--sel-fill); color: var(--text); font-size: var(--fs-m); font-weight: 500;
   }
 
 </style>
