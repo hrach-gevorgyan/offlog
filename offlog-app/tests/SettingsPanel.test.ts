@@ -134,7 +134,7 @@ vi.mock('../src/lib/today', async (orig) => {
 import dbDefault, { importJSON, syncState } from '../src/lib/db';
 import { today } from '../src/lib/today';
 import { spaces as spacesStore, projects as projectsStore } from '../src/lib/store';
-import { closeOnBack } from '../src/lib/modalStack';
+import { closeOnBack, closeAll } from '../src/lib/modalStack';
 import SettingsPanel from '../src/lib/desktop/SettingsPanel.svelte';
 import { LIMITS, PRIVACY_URL } from '../src/lib/shared/privacyPoints';
 
@@ -167,7 +167,13 @@ beforeEach(() => {
   getStorageBreakdown.mockResolvedValue(null);
   getAutoBackupUsage.mockResolvedValue(null);
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); tauri = false; invokeTauri.mockReset(); invokeTauri.mockResolvedValue(undefined); });
+// Unmounting leaves each panel's Back layer on the shared stack. Left there,
+// a slow machine delivers an old test's Back during a later one and closes the
+// wrong layer, so drop them and wait for their one Back to land.
+async function dropLeftoverLayers() {
+  if (closeAll()) await new Promise(r => { window.addEventListener('popstate', r, { once: true }); setTimeout(r, 1000); });
+}
+afterEach(async () => { cleanup(); vi.unstubAllGlobals(); tauri = false; invokeTauri.mockReset(); invokeTauri.mockResolvedValue(undefined); await dropLeftoverLayers(); });
 
 describe('SettingsPanel sync save', () => {
   it('is announced as a dialog, with a named list of sections', () => {
