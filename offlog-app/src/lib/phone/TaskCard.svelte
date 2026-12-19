@@ -105,7 +105,7 @@
   watch(() => task, () => settle(task));
 </script>
 
-<div class="card" class:slim class:flat class:done>
+<div class="card {flat ? 'bare' : 'p-card'}" class:slim class:done>
   {#if project && canFinish(project)}<button class="chk" class:prio={task.priority >= 2 && !!PRIORITY_COLOR[task.priority]} style:--prio={task.priority >= 2 ? PRIORITY_COLOR[task.priority] ?? null : null} class:on={shown} onclick={finish} aria-label="{done ? 'Mark not done' : 'Finish'}: {task.title}" disabled={busy}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
   <button class="g" onclick={click} onpointerdown={down} onpointermove={move} onpointerup={cancel} onpointercancel={cancel} onpointerleave={cancel} oncontextmenu={context}>
     <span class="t">{#if hit}{hit[0]}<mark>{hit[1]}</mark>{hit[2]}{:else}{task.title}{/if}{#if task.priority >= 2 && PRIORITY_LABEL[task.priority]}<span class="p-sr">, {PRIORITY_LABEL[task.priority].toLowerCase()} priority</span>{/if}</span>
@@ -122,14 +122,13 @@
 <style>
   .card {
     position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px;
-    background: var(--surface); border-radius: 12px; padding: var(--p-in); margin-bottom: var(--p-gap-s);
-    box-shadow: var(--p-shadow);
+    border-radius: var(--r-m); padding: var(--p-in); margin-bottom: var(--p-gap-s);
     transition: transform var(--dur-hover) var(--ease-hover);
     -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
   }
   .card.slim { padding-block: 11px; }
   @media (orientation: landscape) and (max-height: 500px) { .card, .card.slim { padding-block: 9px; } }
-  .card.flat { background: none; box-shadow: none; border-radius: 0; margin: 0; padding: 10px 0; }
+  .card.bare { background: none; box-shadow: none; border-radius: 0; margin: 0; padding: 10px 0; }
   .card:active { transform: scale(.98); }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
   .g { flex: 1; min-width: 0; display: flex; flex-direction: column; }

@@ -179,7 +179,7 @@
 
 {#if loaded && (active || suggested.length || rest.length)}
   <!-- The day's three places in one card: committed, then this pick, then free. -->
-  <div class="meter">
+  <div class="meter p-card">
     <div class="mt"><b>Today's three</b><span>{allDone ? 'All done for today' : `${lockedN + picks.length} of ${MAX} picked`}</span></div>
     <div class="bars" aria-hidden="true">
       {#each Array(MAX) as _, i}<i class:on={i < doneN && active} class:full={i < lockedN} class:pend={i >= lockedN && i < lockedN + picks.length}></i>{/each}
@@ -216,7 +216,7 @@
 {#if loaded && room > 0}
   {#if suggested.length || rest.length}
     <div class="p-sec" role="heading" aria-level="2">Suggested</div>
-    <div class="rows">
+    <div class="rows p-card">
       {#each suggested as s (s.task._id)}
         {@const on = selected.includes(s.task._id ?? '')}
         <button class="lrow" class:picked={on} aria-pressed={on} onclick={() => toggle(s.task._id ?? '')}>
@@ -228,7 +228,7 @@
     {#if rest.length}
       {#if showAll}
         <div class="p-sec" role="heading" aria-level="2">Other open tasks <span class="p-n">{rest.length}</span></div>
-        <div class="rows">
+        <div class="rows p-card">
           {#each long.of(rest) as t (t._id)}
             {@const on = selected.includes(t._id ?? '')}
             <button class="lrow" class:picked={on} aria-pressed={on} onclick={() => toggle(t._id ?? '')}>
@@ -254,7 +254,7 @@
   .lk .p-ib { color: var(--faint); }
   .lk .p-ib :global(svg.i) { width: 18px; height: 18px; }
   /* One card of rows, as in every other list. */
-  .rows { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); overflow: hidden; }
+  .rows { border-radius: var(--r-l); overflow: hidden; }
   .lrow {
     width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px var(--p-in); min-height: 56px;
     font: inherit; font-size: var(--p-fs-m); color: var(--text); background: none; border: 0; text-align: left; cursor: pointer;
@@ -273,7 +273,7 @@
   .add :global(svg.i) { width: 16px; height: 16px; stroke-width: 2.2; }
   .picked .add { color: var(--faint); }
   @media (orientation: landscape) and (max-height: 500px) { .meter.meter { padding-block: 10px; margin-bottom: var(--p-gap-m); } .mt.mt { margin-bottom: 8px; } .lrow.lrow { min-height: 48px; } }
-  .meter { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); padding: 14px var(--p-in); margin: 0 0 var(--p-gap-l); }
+  .meter { border-radius: var(--r-l); padding: 14px var(--p-in); margin: 0 0 var(--p-gap-l); }
   .mt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: var(--p-fs-m); }
   .mt span { color: var(--muted); font-size: var(--p-fs-s); }
   .bars { display: flex; gap: 6px; }

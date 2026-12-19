@@ -202,7 +202,7 @@
 
 <TopBar title="Sync" />
 
-<section class="card {card.tone}" aria-labelledby="sync-title">
+<section class="card p-card {card.tone}" aria-labelledby="sync-title">
   <div class="pair" aria-hidden="true">
     <span class="end me"><span class="circ">{@html isAndroid ? I.phone : I.monitor}</span><b>{deviceName}</b><small>This {here}</small></span>
     <span class="link"><i>{@html card.tone === 'ok' ? I.check : card.tone === 'bad' || card.tone === 'attn' ? '!' : ''}</i></span>
@@ -409,7 +409,7 @@
 
 <style>
   .cswatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
-  .card { background: var(--surface); border-radius: 20px; box-shadow: var(--p-shadow); padding: 22px 18px 18px; margin-bottom: 14px; text-align: center; }
+  .card { border-radius: var(--r-xl); padding: 22px 18px 18px; margin-bottom: 14px; text-align: center; }
   .pair { display: flex; align-items: flex-start; justify-content: center; gap: 4px; margin-bottom: 16px; }
   .end { display: flex; flex-direction: column; align-items: center; flex: 1 1 0; max-width: 150px; min-width: 0; font-size: var(--p-fs-s); color: var(--faint); text-align: center; }
   /* Device names run long ("Galaxy S24 Ultra"): two balanced lines before

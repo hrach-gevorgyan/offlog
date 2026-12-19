@@ -149,7 +149,7 @@
 </TopBar>
 
 {#if mode === 'month'}
-  <div class="month">
+  <div class="month p-card">
     <div class="mh">
       <button class="nav" onclick={() => shiftMonth(-1)} aria-label="Previous month">{@html I.back}</button>
       <span class="mc"><span class="ml">{monthLabel}</span>{#if offset !== 0}<button class="p-tbtn" onclick={thisMonth}>Today</button>{/if}</span>
@@ -186,7 +186,7 @@
   <Empty title="Nothing scheduled" text="Tasks with a date show up here." />
 {:else}
   {#if todayCount || lateCount}
-    <button class="today-row" onclick={() => switchTab('today')}>
+    <button class="today-row p-card" onclick={() => switchTab('today')}>
       {#if todayCount}<span class="n" aria-hidden="true">{todayCount}</span>{/if}
       <span class="lbl">Today{#if lateCount}<span class="late">{' · '}{lateCount} overdue</span>{/if}</span>{@html I.chev}
     </button>
@@ -216,7 +216,7 @@
   .p-seg.mode button::before { content: ''; position: absolute; inset: -5px 0; }
   .today-row {
     display: flex; align-items: center; width: 100%; gap: 8px; margin: 0 0 var(--p-gap-s); padding: 0 var(--p-in); min-height: 46px;
-    background: var(--surface); color: var(--text); border: 0; border-radius: 14px; box-shadow: var(--p-shadow);
+    color: var(--text); border-radius: var(--r-l);
     font: inherit; font-size: var(--p-fs-l); font-weight: 600; text-align: left; cursor: pointer;
     transition: transform var(--dur-hover) var(--ease-hover);
   }
@@ -227,7 +227,7 @@
   .today-row :global(svg) { width: 16px; height: 16px; color: var(--faint); }
   .month {
     padding: 8px 8px 6px; margin-bottom: 6px; overflow: hidden;
-    background: var(--surface); border-radius: 16px; box-shadow: var(--p-shadow);
+    border-radius: var(--r-l);
   }
   .mh { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px; }
   .mc { display: flex; align-items: center; gap: 4px; }

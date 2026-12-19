@@ -76,7 +76,7 @@
   watch(() => task, () => settle(task));
 </script>
 
-<div class="card" class:done>
+<div class="card p-card" class:done>
   {#if canFinish(project)}<button class="chk" class:prio={task.priority >= 2 && !!PRIORITY_COLOR[task.priority]} style:--prio={task.priority >= 2 ? PRIORITY_COLOR[task.priority] ?? null : null} class:on={shown} onclick={finish} aria-label="{done ? 'Mark not done' : 'Finish'}: {task.title}" disabled={busy}><svg class="p-loop" viewBox="0 0 26 26" aria-hidden="true"><path pathLength="1" d="M13 1 A12 12 0 1 1 12.9 1 A12 12 0 0 1 19 2.6" /></svg></button>{/if}
   <button class="g" onclick={click} onpointerdown={down} onpointermove={move} onpointerup={cancel} onpointercancel={cancel} onpointerleave={cancel} oncontextmenu={context}>
     <span class="t">{task.title}{#if task.priority >= 2 && PRIORITY_LABEL[task.priority]}<span class="p-sr">, {PRIORITY_LABEL[task.priority].toLowerCase()} priority</span>{/if}</span>
@@ -103,8 +103,7 @@
 <style>
   .card {
     position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 12px;
-    background: var(--surface); border-radius: 12px; padding: 13px var(--p-in); margin-bottom: var(--p-gap-s);
-    box-shadow: var(--p-shadow);
+    border-radius: var(--r-m); padding: 13px var(--p-in); margin-bottom: var(--p-gap-s);
     transition: transform var(--dur-hover) var(--ease-hover);
     -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
   }

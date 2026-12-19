@@ -206,13 +206,13 @@
     </div>
 
     <div class="tiles" class:pending={!data}>
-      <button class="tile" onclick={() => push({ k: 'late' })}>
+      <button class="tile p-card" onclick={() => push({ k: 'late' })}>
         <span class="top"><span class="ic">{@html I.late}</span><b class:late={late > 0} class:quiet={!late}>{late}</b></span><span class="lbl">Overdue</span>
       </button>
-      <button class="tile" onclick={() => push({ k: 'focus' })}>
+      <button class="tile p-card" onclick={() => push({ k: 'focus' })}>
         <span class="top"><span class="ic">{@html I.focus}</span><b class:quiet={!focus.total}>{focus.done}/{focus.total || 3}</b></span><span class="lbl">Focus</span>
       </button>
-      <button class="tile" onclick={() => push({ k: 'pinned' })}>
+      <button class="tile p-card" onclick={() => push({ k: 'pinned' })}>
         <span class="top"><span class="ic">{@html I.pin}</span><b class:quiet={!pinned}>{pinned}</b></span><span class="lbl">Pinned</span>
       </button>
     </div>
@@ -285,7 +285,7 @@
     position: relative; overflow-x: clip;
     margin: 0 -16px; padding: var(--p-bar) 16px 10px;
   }
-  .hpanel { position: relative; border-radius: 22px; padding: var(--p-in); }
+  .hpanel { position: relative; border-radius: var(--r-xl); padding: var(--p-in); }
   /* stretch is spelled out: older WebViews give buttons align-items:
      flex-start, which collapses the tile rows and the progress track. */
   .hbody { position: relative; display: flex; flex-direction: column; align-items: stretch; width: 100%; color: inherit; }
@@ -306,7 +306,7 @@
   /* Before the first load the numbers would read as a real "nothing due /
      0 late" for a frame; the usual layout holds the space instead. */
   .hbody.pending > :not(.hi), .tiles.pending b { visibility: hidden; }
-  .tile { background: var(--surface); border-radius: 12px; box-shadow: var(--p-shadow); padding: 12px var(--p-in); display: flex; flex-direction: column; align-items: stretch; gap: 6px; transition: transform var(--dur-hover) var(--ease-hover); }
+  .tile { border-radius: var(--r-m); padding: 12px var(--p-in); display: flex; flex-direction: column; align-items: stretch; gap: 6px; transition: transform var(--dur-hover) var(--ease-hover); }
   .tile:active { transform: scale(.98); }
   .top { display: flex; justify-content: space-between; align-items: center; }
   .ic { display: flex; color: var(--faint); }
@@ -346,7 +346,7 @@
     .bt small, .markwrap { display: none; }
     .lead { display: grid; grid-template-columns: 1.25fr 1.75fr; gap: 8px; padding-top: calc(var(--p-bar) + 4px); }
     .hero { display: grid; margin: 0; padding: 0; overflow: visible; }
-    .hpanel { display: flex; align-items: center; padding: 8px 14px; border-radius: 14px; }
+    .hpanel { display: flex; align-items: center; padding: 8px 14px; border-radius: var(--r-l); }
     .hbody { gap: 6px; }
     .hi { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
     .count b { font-size: 28px; }

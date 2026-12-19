@@ -392,8 +392,8 @@
   .pset { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
   .pset :global(.setting-group) {
     display: flex; flex-direction: column; gap: 10px;
-    background: var(--surface); border-radius: 14px; padding: 14px 16px;
-    box-shadow: var(--p-shadow);
+    background: var(--glass-solid); border: 1px solid var(--glass-edge); border-radius: var(--r-l); padding: 14px 16px;
+    box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
   }
   .pset :global(.reveal-wrap) { display: flex; flex-direction: column; gap: 14px; }
   .pset :global(.setting-section-title) { font-size: 13px; font-weight: 600; color: var(--faint); }

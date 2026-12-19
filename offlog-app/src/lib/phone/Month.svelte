@@ -43,7 +43,7 @@
   }
 </script>
 
-<div class="month">
+<div class="month p-card">
   <div class="mh">
     <button class="nav" aria-label="Previous month" onclick={() => step(-1)}>{@html I.back}</button>
     <span aria-live="polite">{title}</span>
@@ -60,7 +60,7 @@
 </div>
 
 <style>
-  .month { background: var(--surface); border-radius: 16px; box-shadow: var(--p-shadow); padding: 8px 8px 6px; }
+  .month { border-radius: var(--r-l); padding: 8px 8px 6px; }
   .mh { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px; font-weight: 700; font-size: var(--p-fs-l); }
   .nav { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
   .nav:active { background: var(--col-bg); }

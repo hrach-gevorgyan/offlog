@@ -93,7 +93,7 @@
 
 <TopBar title="Own server" />
 
-<div class="state {card.tone}" role="status">
+<div class="state p-card {card.tone}" role="status">
   <span class="ri">{@html I.server}</span>
   <span class="k"><b><span class="p-dot"></span>{card.title}</b><small>{card.text}</small></span>
 </div>
@@ -113,7 +113,7 @@
 {#if inUse}<button class="stop" onclick={stop}>Stop using it</button>{/if}
 
 <style>
-  .state { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); padding: 14px 16px; margin-bottom: 8px; }
+  .state { display: flex; gap: 12px; align-items: center; border-radius: var(--r-l); padding: 14px 16px; margin-bottom: 8px; }
   .ri { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--col-bg); }
   .k { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .k b { display: flex; align-items: center; gap: 6px; font-size: var(--p-fs-l); }

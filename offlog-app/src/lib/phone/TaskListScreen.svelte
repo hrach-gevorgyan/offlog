@@ -114,7 +114,7 @@
   {#if kind === 'late' && (movable.length || finishable.length)}<button class="ib" onclick={openAll} disabled={busyAll} aria-label="Overdue actions">{@html I.more}</button>{/if}
 </TopBar>
 {#if kind === 'today' && lateCount}
-  <button class="late-row" onclick={() => push({ k: 'late' })} aria-label="{lateCount} Overdue tasks">
+  <button class="late-row p-card" onclick={() => push({ k: 'late' })} aria-label="{lateCount} Overdue tasks">
     <span class="n" aria-hidden="true">{lateCount}</span><span class="lbl">Overdue tasks</span>{@html I.chev}
   </button>
 {/if}
@@ -155,7 +155,7 @@
   /* A card like the tasks below it; only the count carries the late colour. */
   .late-row {
     display: flex; align-items: center; width: 100%; gap: 12px; margin: 0 0 10px; padding: 12px 12px 12px 14px;
-    background: var(--surface); color: var(--text); border: 0; border-radius: 14px; box-shadow: var(--p-shadow);
+    color: var(--text); border-radius: var(--r-l);
     font: inherit; font-size: var(--p-fs-l); font-weight: 600; text-align: left; cursor: pointer;
     transition: transform var(--dur-hover) var(--ease-hover);
   }

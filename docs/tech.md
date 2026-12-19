@@ -780,6 +780,9 @@ low has no hue (`--border-strong`), so green keeps meaning done.
   `.glass.pop.p-float` (`phone.css`); scrollers pad their end from
   `--menu-end`. The select bar takes the menu's place. A chosen pill's fill
   is `--p-on`.
+- **Phone cards** (`.p-card`) and groups (`.p-group`) are solid glass:
+  `--glass-solid` with the edge and highlight, never see-through. Nothing
+  moves behind them, so see-through only lowered text contrast.
 
 ### Other theme facts
 

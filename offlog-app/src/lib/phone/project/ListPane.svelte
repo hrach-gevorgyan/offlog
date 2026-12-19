@@ -198,7 +198,7 @@
 
 {#each drawn as g (g.id)}
   {#if g.name}<div class="p-lab gh">{g.name}<span>{g.count}</span></div>{/if}
-  <div class="rows">
+  <div class="rows p-card">
     {#each g.rows as t (t._id)}
       {@const done = t.column_id === lastCol}
       {@const pill = duePill(t.due_date, done, $today)}
@@ -273,7 +273,7 @@
   .sx :global(svg.i) { width: 17px; height: 17px; }
   .p-lab.gh { display: flex; gap: 6px; margin: var(--p-gap-l) var(--p-in) var(--p-gap-s); }
   .gh span { font-weight: 600; }
-  .rows { background: var(--surface); border-radius: 14px; box-shadow: var(--p-shadow); overflow: hidden; }
+  .rows { border-radius: var(--r-l); overflow: hidden; }
   .rows + .rows { margin-top: 10px; }
   .row { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 var(--p-in); min-height: 48px; font: inherit; font-size: var(--p-fs-m); color: var(--text); background: none; border: 0; text-align: left; transition: background var(--dur-hover) var(--ease-hover); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   button.row { cursor: pointer; }

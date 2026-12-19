@@ -46,8 +46,11 @@
 .phone-shell .p-n, .psheet .p-n { color: var(--faint); font-size: var(--p-fs-s); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* A grouped panel of rows: the desktop's glass edge and top highlight. */
-.phone-shell .p-group, .psheet .p-group { background: var(--glass-solid); border: 1px solid var(--glass-edge); border-radius: 14px; box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow); overflow: hidden; margin-bottom: 14px; }
+.phone-shell .p-group, .psheet .p-group { background: var(--glass-solid); border: 1px solid var(--glass-edge); border-radius: var(--r-l); box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow); overflow: hidden; margin-bottom: 14px; }
 .phone-shell .p-group:not(:where(.psheet .p-group)) { margin-bottom: var(--p-gap-l); }
+/* A single card (task, tile, calendar): the same solid glass as a group, so text keeps full contrast. */
+.phone-shell .p-card, .psheet .p-card { background: var(--glass-solid); border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow); }
+body.high-contrast :is(.phone-shell, .psheet) :is(.p-group, .p-card) { background: var(--surface); border: 2px solid var(--border-strong); }
 .phone-shell .p-row, .psheet .p-row {
   width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px var(--p-in); min-height: 52px;
   font: inherit; font-size: var(--p-fs-l); color: var(--text); background: none; border: 0; text-align: left; cursor: pointer;
