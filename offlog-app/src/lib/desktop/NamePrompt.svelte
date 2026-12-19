@@ -232,8 +232,8 @@
   .pref-toggle button.active { background: var(--surface); color: var(--text); }
   .notif-btn {
     padding: .35rem .75rem; border-radius: var(--radius-sm); font-size: var(--fs-s); font-weight: 600; cursor: pointer;
-    border: 1px solid var(--accent); background: transparent; color: var(--accent);
+    border: 1px solid var(--glass-edge-hover); background: transparent; color: var(--text);
     flex-shrink: 0;
   }
-  .notif-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .notif-btn:hover { background: var(--hover); }
 </style>

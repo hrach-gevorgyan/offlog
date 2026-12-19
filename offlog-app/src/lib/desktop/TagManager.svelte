@@ -225,7 +225,7 @@
 
   .name-input {
     flex: 1; font-size: var(--fs-m); height: 32px; padding: 0 12px; border-radius: 999px;
-    border: 1px solid var(--accent); background: none; color: var(--text);
+    border: 1px solid var(--glass-edge-hover); background: none; color: var(--text); box-shadow: var(--sel-ring);
   }
 
   .count {

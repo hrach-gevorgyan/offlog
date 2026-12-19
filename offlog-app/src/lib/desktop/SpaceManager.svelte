@@ -214,7 +214,7 @@
               {@html getSpaceIconSvg(s)}
             </button>
             {#if iconPickerFor === s._id}
-              <div class="icon-picker" in:fly={popIn} out:fly={popOut}>
+              <div class="icon-picker glass pop" in:fly={popIn} out:fly={popOut}>
                 {#each SPACE_ICONS as opt (opt.key)}
                   <button type="button" class="icon-opt" class:selected={shownSpaceIconKey(s) === opt.key} aria-pressed={shownSpaceIconKey(s) === opt.key} title={opt.key} onclick={() => setIcon(s, opt.key)}>
                     {@html `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${opt.svg}</svg>`}
@@ -260,7 +260,7 @@
               {@html `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${SPACE_ICONS.find(i => i.key === newIcon)!.svg}</svg>`}
             </button>
             {#if iconPickerFor === 'new'}
-              <div class="icon-picker" in:fly={popIn} out:fly={popOut}>
+              <div class="icon-picker glass pop" in:fly={popIn} out:fly={popOut}>
                 {#each SPACE_ICONS as opt (opt.key)}
                   <button type="button" class="icon-opt" class:selected={newIcon === opt.key} aria-pressed={newIcon === opt.key} title={opt.key} onclick={() => { newIcon = opt.key; iconPickerFor = null; }}>
                     {@html `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${opt.svg}</svg>`}
@@ -330,17 +330,16 @@
   .icon-picker-wrap { position: relative; flex-shrink: 0; }
   .icon-btn {
     width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
-    background: none; border: 1px solid var(--border); border-radius: var(--r-s); cursor: pointer;
+    background: none; border: 1px solid var(--glass-edge); border-radius: var(--r-s); cursor: pointer;
     color: var(--faint); transition: border-color var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
-  .icon-btn:hover { border-color: var(--accent); color: var(--text); }
+  .icon-btn:hover { border-color: var(--glass-edge-hover); color: var(--text); }
   .icon-btn :global(svg) { width: 13px; height: 13px; }
 
   .icon-picker {
     position: absolute; top: calc(100% + 6px); left: 0; z-index: 220;
     display: grid; grid-template-columns: repeat(5, 32px); gap: 4px;
-    background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-    box-shadow: var(--elev-3); padding: 8px;
+    border-radius: var(--r-l); padding: 8px;
   }
   .icon-opt {
     width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
@@ -360,7 +359,7 @@
 
   .name-input {
     flex: 1; font-size: var(--fs-m); height: 32px; padding: 0 12px; border-radius: 999px;
-    border: 1px solid var(--accent); background: none; color: var(--text);
+    border: 1px solid var(--glass-edge-hover); background: none; color: var(--text); box-shadow: var(--sel-ring);
   }
   .dup-name-hint { font-size: var(--fs-xs); color: var(--due-soon-ink); margin: -4px 0 8px; line-height: 1.3; }
 
