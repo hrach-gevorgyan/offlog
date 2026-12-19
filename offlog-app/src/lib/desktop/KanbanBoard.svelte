@@ -474,10 +474,10 @@
   /* Shared by the inline forms here and in kanban/ (status name, Add/Cancel). */
   .board :global(.col-name-input) {
     flex: 1; font-weight: 600; font-size: var(--fs-l);
-    border: none; border-bottom: 1.5px solid var(--accent);
+    border: none; border-bottom: 1.5px solid var(--border-strong);
     background: transparent; color: var(--text); padding: 0;
   }
-  .board :global(.col-name-input:focus) { outline: none; }
+  .board :global(.col-name-input:focus) { outline: none; border-bottom-color: var(--text); }
   .board :global(.quick-add-actions) { display: flex; gap: .4rem; }
   .board :global(.add-btn) { background: var(--text) !important; color: var(--bg) !important; border-color: var(--text) !important; }
   /* Copied into each kanban/ form, not shared through :global: a :global()
@@ -491,10 +491,10 @@
   .add-col-area { flex-shrink: 0; flex-grow: 0; display: flex; flex-direction: column; }
   .add-col-form { display: flex; flex-direction: column; gap: .45rem; width: 220px; }
   .add-col-btn {
-    background: none; border: 1px solid color-mix(in srgb, var(--border-strong) 65%, transparent);
-    border-radius: var(--radius); color: var(--faint); cursor: pointer;
+    background: var(--glass-solid); border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-hi);
+    border-radius: var(--radius); color: var(--muted); cursor: pointer;
     padding: .5rem 1.1rem; font-size: var(--fs-m); font-weight: 500; white-space: nowrap;
     transition: border-color var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
-  .add-col-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .add-col-btn:hover { border-color: var(--glass-edge-hover); color: var(--text); }
 </style>

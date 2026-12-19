@@ -87,15 +87,12 @@
   }
   .col-move:hover { background: var(--hover); color: var(--text); }
   .col-move:disabled { opacity: .35; cursor: default; background: none; }
-  /* min-width so 1- vs. 2-digit counts don't shift the column name's
-     position. Opaque --surface rather than the translucent --hover layer:
-     this pill has a rest fill of its own, and a state layer is for a
-     transparent rest state. */
+  /* min-width so 1- vs. 2-digit counts don't shift the column name's position. */
   .col-count {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 20px; height: 20px;
     font-family: var(--mono); font-size: var(--fs-xs); font-weight: 600;
-    color: var(--muted); background: var(--surface);
+    color: var(--muted); background: var(--sel-fill);
     border-radius: var(--r-xl); padding: 0 .4rem;
   }
   /* All three action buttons share one fixed 24x24 flex box — mixing
@@ -110,8 +107,7 @@
     border-radius: 5px; opacity: 0;
     transition: opacity var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover);
   }
-  .col-rename:hover { color: var(--accent); background: var(--hover); }
-  .col-archive:hover { color: var(--accent); background: var(--hover); }
+  .col-rename:hover, .col-archive:hover { color: var(--text); background: var(--hover); }
   .col-remove:hover { color: var(--danger); background: var(--hover); }
   .col-rename:focus-visible, .col-archive:focus-visible, .col-remove:focus-visible { opacity: 1; }
   /* Hover-revealed controls need another way in. By input, not width: a

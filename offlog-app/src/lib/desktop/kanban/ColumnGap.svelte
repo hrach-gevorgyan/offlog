@@ -53,7 +53,7 @@
   .col-gap::before {
     content: ''; position: absolute; top: 46px; bottom: 16px; left: 50%; width: 1.5px;
     transform: translateX(-50%); border-radius: 2px;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 40%, transparent), transparent);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--text) 22%, transparent), transparent);
     opacity: 0; transition: opacity var(--dur-hover) var(--ease-hover);
   }
   .gap-add {
@@ -69,9 +69,8 @@
   .col-gap:hover::before, .col-gap:focus-within::before { opacity: 1; }
   .col-gap:hover .gap-add, .gap-add:focus-visible { opacity: 1; transform: none; }
   .gap-add:hover {
-    color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-    background: color-mix(in srgb, var(--accent) 12%, var(--glass-solid));
-    box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 22%, transparent);
+    color: var(--text); border-color: var(--glass-edge-hover);
+    box-shadow: inset 0 1px 0 var(--glass-hi), var(--sel-ring);
   }
   @media (hover: none) { .gap-add { opacity: .7; transform: none; } }
   .gap-form {

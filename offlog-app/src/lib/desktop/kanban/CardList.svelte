@@ -135,20 +135,20 @@
   .col-empty-hint { margin: 0; padding: .5rem 0 .2rem; text-align: center; font-size: var(--fs-s); color: var(--faint); }
 
   .add-card-btn {
-    border: 1px solid color-mix(in srgb, var(--border-strong) 65%, transparent); background: none; cursor: pointer;
+    border: 1px solid transparent; background: none; cursor: pointer;
     color: var(--faint); font-size: var(--fs-m); font-weight: 500;
     text-align: center; padding: .36rem;
     border-radius: var(--radius-sm); width: 100%;
     transition: color var(--dur-hover) var(--ease-hover), background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
-  .add-card-btn:hover { color: var(--text); background: var(--hover); border-color: var(--accent); }
+  .add-card-btn:hover { color: var(--text); background: var(--sel-fill); }
 
   .quick-add-form { display: flex; flex-direction: column; gap: .45rem; }
   .quick-input {
-    padding: .5rem .6rem; border: 1.5px solid var(--accent);
+    padding: .5rem .6rem; border: 1px solid var(--glass-edge);
     border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: var(--fs-m);
   }
-  .quick-input:focus { outline: none; }
+  .quick-input:focus { outline: none; border-color: var(--glass-edge-hover); box-shadow: var(--sel-ring); }
   .quick-note { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
   /* Copied from KanbanBoard, not shared through :global: a :global() element
      selector would also reach nested components' buttons. */
