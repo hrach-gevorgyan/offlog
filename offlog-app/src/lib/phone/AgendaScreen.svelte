@@ -220,7 +220,7 @@
     font: inherit; font-size: var(--p-fs-l); font-weight: 600; text-align: left; cursor: pointer;
     transition: transform var(--dur-hover) var(--ease-hover);
   }
-  .today-row .n { min-width: 26px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 13px; background: var(--accent); color: var(--on-accent); font-size: var(--p-fs-s); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .today-row .n { min-width: 26px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 13px; background: var(--sel-fill); color: var(--text); box-shadow: var(--sel-ring); font-size: var(--p-fs-s); font-weight: 700; display: flex; align-items: center; justify-content: center; }
   .today-row:active { transform: scale(.98); }
   .today-row .lbl { flex: 1; }
   .today-row .late { color: var(--overdue-ink); font-weight: 600; }

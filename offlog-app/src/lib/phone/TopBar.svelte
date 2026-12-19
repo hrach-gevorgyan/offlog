@@ -59,7 +59,7 @@
   /* 48px touch target around the 44px visual. */
   .ib, .acts :global(.ib) { position: relative; }
   .ib::before, .acts :global(.ib::before) { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
-  .acts :global(.ib.on) { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+  .acts :global(.ib.on) { color: var(--text); background: var(--sel-fill); box-shadow: var(--sel-ring); }
   /* Under the title, where it starts: past the back arrow (44px, less its 10px
      pull, plus the bar's 4px gap). */
   .sub { font-size: var(--p-fs-s); color: var(--faint); margin: -6px 2px 12px 38px; }

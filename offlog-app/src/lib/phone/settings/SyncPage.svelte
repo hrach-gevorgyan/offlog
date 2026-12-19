@@ -435,7 +435,7 @@
   .card p { margin: 4px 0 16px; font-size: var(--p-fs-m); color: var(--muted); line-height: 1.45; }
   .card p.refused { margin-top: -8px; color: var(--due-soon-ink); }
   .cbtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 16px; text-align: center; border: 0; border-radius: 12px; cursor: pointer;
-    font: inherit; font-size: var(--p-fs-l); font-weight: 700; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+    font: inherit; font-size: var(--p-fs-l); font-weight: 700; color: var(--text); background: var(--sel-fill); }
   .cbtn.solid { color: var(--bg); background: var(--text); }
   .cbtn:disabled { opacity: .5; cursor: default; }
   .ri, .ava { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--col-bg); }

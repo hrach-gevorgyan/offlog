@@ -139,7 +139,7 @@ body.dark .phone-shell .p-float {
 /* Icon button and text button. */
 .phone-shell .p-ib, .psheet .p-ib { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; cursor: pointer; color: var(--muted); flex-shrink: 0; transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover); }
 .phone-shell .p-ib:active, .psheet .p-ib:active { background: var(--col-bg); }
-.phone-shell .p-ib.on, .psheet .p-ib.on { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.phone-shell .p-ib.on, .psheet .p-ib.on { color: var(--text); background: var(--sel-fill); box-shadow: var(--sel-ring); }
 .phone-shell .p-tbtn, .psheet .p-tbtn { font: inherit; color: var(--accent); font-weight: 600; font-size: var(--p-fs-m); padding: 8px 10px; border-radius: 10px; background: none; border: 0; cursor: pointer; transition: background var(--dur-hover) var(--ease-hover); }
 .phone-shell .p-tbtn:active, .psheet .p-tbtn:active { background: var(--col-bg); }
 .phone-shell .p-tbtn.danger, .psheet .p-tbtn.danger { color: var(--danger); }

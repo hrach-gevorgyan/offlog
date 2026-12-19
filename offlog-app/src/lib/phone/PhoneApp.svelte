@@ -293,9 +293,9 @@
   .tb.on { color: var(--text); }
   .pill { transition: scale var(--dur-hover) var(--ease-hover), color var(--dur-medium) var(--ease-standard); display: flex; align-items: center; justify-content: center; height: 25px; }
   .pill :global(svg.i) { width: 24px; height: 24px; }
-  .tb.on .pill { color: var(--accent); }
+  .tb.on .pill { color: var(--text); }
   /* The selected tab's capsule: one, sliding between them. */
-  .sel { position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 4); border-radius: calc(var(--menu-h) / 2 - 4px); background: var(--sel-fill); transform: translateX(calc(var(--i) * 100%)); transition: transform var(--dur-large) var(--ease-standard); }
+  .sel { position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 4); border-radius: calc(var(--menu-h) / 2 - 4px); background: var(--sel-fill); box-shadow: var(--sel-ring); transform: translateX(calc(var(--i) * 100%)); transition: transform var(--dur-large) var(--ease-standard); }
   :global(body.high-contrast) .sel { box-shadow: inset 0 0 0 2px var(--text); }
   @media (prefers-contrast: more) { .sel { box-shadow: inset 0 0 0 2px var(--text); } }
 
