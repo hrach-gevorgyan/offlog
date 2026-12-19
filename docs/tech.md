@@ -774,8 +774,10 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 - **Selected.** Neutral pill plus weight, accent glow on `::after`; hover
   never glows.
 - **Color policy.** Primary buttons neutral (`--text` fill, `--bg` ink),
-  destructive `--danger`. Only the + buttons and toast Undo are filled
-  accent; otherwise accent marks state and wayfinding. No dashed lines.
+  destructive `--danger`. The + buttons are neutral glass; only toast Undo
+  is filled accent. On-states, chosen days, counts and field focus are the
+  neutral pill (`--sel-fill`) with `--sel-ring`; accent is left for today's
+  ring, checks and drop lines. No dashed lines.
 - **Phone floating glass** (tab menu, +, toast, select bar) is
   `.glass.pop.p-float` (`phone.css`); scrollers pad their end from
   `--menu-end`. The select bar takes the menu's place. A chosen pill's fill
