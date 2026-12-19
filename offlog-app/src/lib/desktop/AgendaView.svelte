@@ -603,7 +603,7 @@
   }
   .month-cell.today .month-daynum, .month-cell.selected .month-daynum { border-radius: 50%; width: 20px; height: 20px; font-size: var(--fs-xs); }
   .month-cell.today .month-daynum { color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
-  .month-cell.selected .month-daynum { color: var(--on-accent); background: var(--accent); box-shadow: none; }
+  .month-cell.selected .month-daynum { color: var(--text); font-weight: 700; box-shadow: none; }
   /* Desktop: day number top-left, dots pinned to the cell's top-right
      corner. Mobile stacks them — overridden back to column in the 700px
      media query below.

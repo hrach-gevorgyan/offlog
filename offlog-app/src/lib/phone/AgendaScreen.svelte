@@ -248,7 +248,7 @@
   .days button:not(.sel):active .n { background: var(--col-bg); }
   .days button.out { color: var(--faint); }
   .days button.today .n { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-ink); }
-  .days button.sel .n { background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: none; }
+  .days button.sel .n { background: var(--sel-fill); color: var(--text); font-weight: 700; box-shadow: var(--sel-ring); }
   .dots { display: flex; align-items: center; gap: 2px; height: 9px; color: var(--accent); }
   .dots.late { color: var(--overdue-ink); }
   .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }

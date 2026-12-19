@@ -343,7 +343,7 @@
   }
   .cal-day:hover span { background: var(--hover); }
   .cal-day.today span { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-weight: 700; }
-  .cal-day.selected span { background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: none; }
+  .cal-day.selected span { background: var(--sel-fill); color: var(--text); font-weight: 700; box-shadow: var(--sel-ring); }
   .cal-day-empty { height: 36px; }
 
   .cal-time-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
