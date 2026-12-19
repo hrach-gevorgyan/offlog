@@ -128,7 +128,7 @@
   .chev { display: flex; color: var(--faint); margin-left: 2px; }
   .p-v + .chev { margin-left: 0; }
   .p-row > .p-k + .chev { margin-left: auto; }
-  .glance { background: var(--glass-solid); border: 1px solid var(--glass-edge); border-radius: 16px; box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow); padding: var(--p-in); margin: 0 0 var(--p-gap-l); }
+  .glance { background: var(--glass-solid); border: 1px solid var(--glass-edge); border-radius: var(--r-l); box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow); padding: var(--p-in); margin: 0 0 var(--p-gap-l); }
   .head { display: flex; align-items: center; gap: 12px; }
   .head svg { width: 36px; height: 36px; flex-shrink: 0; fill: var(--accent); }
   .who { flex: 1; min-width: 0; }

@@ -169,7 +169,7 @@
   .psheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 651; outline: none;
     max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-    color: var(--text); border-radius: 22px 22px 0 0;
+    color: var(--text); border-radius: var(--r-xl) var(--r-xl) 0 0;
     border-width: 1px 0 0; box-shadow: var(--elev-3-up);
     /* Solid over the dimming scrim: any see-through fill reads as dirty grey
        there, and the sticky handle and title would show as a lighter band. */
@@ -181,7 +181,7 @@
   .psheet-scrim.soft { background: rgba(0,0,0,.16); }
   .psheet.float {
     left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding: 0 12px 12px; overflow: hidden;
-    border-width: 1px; border-color: var(--pop-edge); border-radius: 26px; box-shadow: inset 0 1px 0 var(--pop-hi), var(--elev-3);
+    border-width: 1px; border-color: var(--pop-edge); border-radius: var(--r-xl); box-shadow: inset 0 1px 0 var(--pop-hi), var(--elev-3);
   }
   .psheet.float .grab-zone { background: none; padding: 8px 0 4px; }
   .psheet.float .grab { width: 32px; height: 4px; }
@@ -192,7 +192,7 @@
       :global(body:not(.reduce-transparency):not(.high-contrast)) .psheet.float { --glass-fill: transparent; }
       :global(body:not(.reduce-transparency):not(.high-contrast)) .psheet.float::before {
         content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-        background: color-mix(in srgb, var(--surface) 72%, transparent); backdrop-filter: blur(22px) saturate(1.3);
+        background: var(--pop-fill); backdrop-filter: var(--pop-blur);
       }
     }
   }

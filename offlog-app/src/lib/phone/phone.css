@@ -104,8 +104,7 @@ body.dark .phone-shell, body.dark .psheet { --p-on: color-mix(in srgb, var(--sur
 /* Glass that floats over the page: the tab menu, +, messages, the select bar.
    Opaque enough that its text reads over a filled button passing under it. */
 .phone-shell .p-float {
-  --pop-fill: color-mix(in srgb, var(--surface) 76%, transparent); --pop-blur: blur(20px) saturate(1.6);
-  --pop-edge: color-mix(in srgb, var(--text) 7%, transparent); --pop-shadow: 0 1px 3px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.12);
+  --pop-edge: color-mix(in srgb, var(--text) 7%, transparent);
 }
 /* A shade above the cards, which in the dark have almost its own color. */
 body.dark .phone-shell .p-float {
