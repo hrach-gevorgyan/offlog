@@ -16,12 +16,10 @@
     panel?: boolean;
     /** The task screen sticks its bar itself. */
     bare?: boolean;
-    /** Ends the line under the title. */
-    subEnd?: Snippet;
     /** Buttons at the right end. */
     children?: Snippet;
   }
-  let { title, sub = '', root = false, wrap = false, panel = false, bare = false, subEnd, children }: Props = $props();
+  let { title, sub = '', root = false, wrap = false, panel = false, bare = false, children }: Props = $props();
   // Every screen has one TopBar: it carries the background on under the clock.
   const strip = claimStatusBar({ lightIcons: false, glow: true });
   onDestroy(() => strip.release());
@@ -29,9 +27,9 @@
 
 <div class="wrap-stage" class:stick={!bare} class:stage={panel}>
 <div class:head={panel} class:glass={panel} class:fluid-panel={panel}>
-<header class="bar" class:split={panel && !!subEnd}>
+<header class="bar">
   {#if !root}<button class="ib back" onclick={back} aria-label="Back">{@html I.back}</button>{/if}
-  <div class="ttl"><h1 class:root class:wrap>{title}</h1>{#if sub && panel}<p class="sub"><span class="tx">{sub}</span>{@render subEnd?.()}</p>{/if}</div>
+  <div class="ttl"><h1 class:root class:wrap>{title}</h1>{#if sub && panel}<p class="sub">{sub}</p>{/if}</div>
   <span class="acts">
     {@render children?.()}
     {#if root}<button class="ib" onclick={() => actions.openSettings()} aria-label="Settings">{@html I.gear}</button>{/if}
@@ -82,15 +80,6 @@
   .head .ttl { padding: 7px 0; }
   .head h1 { line-height: 1.2; }
   .head .sub { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* With a control on the second line: the actions sit beside the title and
-     the second line runs the full width under both. */
-  .split { display: grid; grid-template: "back title acts" auto "back sub sub" auto / auto minmax(0, 1fr) auto; row-gap: 0; padding: 6px 0 7px; }
-  .split .ttl { display: contents; }
-  .split .back { grid-area: back; }
-  .split h1 { grid-area: title; align-self: center; }
-  .split .acts { grid-area: acts; align-self: start; margin: -7px 0 -9px; }
-  .head .split .sub { grid-area: sub; display: flex; align-items: center; gap: 8px; margin-right: 12px; overflow: visible; }
-  .split .tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .head h1.root { margin-left: 0; }
   /* Sideways: one thin line, title then subtitle, and no panel around it. A
      page keeps a centred column (PhoneApp), so the bar stays inside it. */
@@ -111,8 +100,5 @@
     .stage .ttl { display: flex; align-items: baseline; min-width: 0; flex: 1 1 auto; }
     .stage h1 { flex: 0 1 auto; min-width: 0; }
     .stage .sub { flex: 0 10000 auto; min-width: 0; }
-    .head > .bar.split .ttl { display: contents; }
-    .head > .bar.split h1 { order: 1; align-self: center; }
-    .head > .bar.split .sub { order: 2; flex: 1 1 auto; margin: 0 4px 0 8px; display: flex; overflow: visible; }
   }
 </style>

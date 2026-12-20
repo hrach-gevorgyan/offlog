@@ -251,6 +251,13 @@ describe('phone Project screen — board', () => {
     expect(stage.querySelector('.glass h1')?.textContent).toBe('House');
   });
 
+  it('the Board/List switch sits beside More on the title row, not under it, so one is not tapped for the other', () => {
+    const { container } = setup();
+    const acts = container.querySelector('.stage .acts') as HTMLElement;
+    expect([...acts.children].map(e => e.getAttribute('aria-label'))).toEqual(['View', 'More']);
+    expect(container.querySelector('.stage .sub .vs')).toBeNull();
+  });
+
   it('sideways, every status shows at once with its own tasks, and + adds to the first', async () => {
     turned = true;
     try {

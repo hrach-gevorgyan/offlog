@@ -98,6 +98,9 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Conflicts and History name files, priority and yes/no in plain words.
 
 ### Fixed
+- Android: the project header's Board/List switch sits beside ⋯ on the title row;
+  under it, its tap area reached ⋯ and a third of taps meant for one hit the other.
+  `TopBar`'s second-line slot (`subEnd`) is gone with its only user.
 - Android: a new install's first day of the week and clock come from the
   phone's own settings (`RegionPlugin.java`, read before mount); the
   WebView's `Intl` missed Regional preferences and gave a Monday-first phone Sunday.

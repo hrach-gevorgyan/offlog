@@ -107,12 +107,10 @@
 {#if project}
   <div class="scr" class:list>
     <TopBar panel wrap title={project.name} sub="{space?.name ?? ''} · {open} open{project.pinned ? ' · pinned' : ''}">
-      {#snippet subEnd()}
       <span class="vs" role="group" aria-label="View">
         <button class:on={!list} aria-pressed={!list} aria-label="Board" onclick={() => pickView(false)}>{@html I.board}</button>
         <button class:on={list} aria-pressed={list} aria-label="List" onclick={() => pickView(true)}>{@html I.list}</button>
       </span>
-      {/snippet}
       <button class="ib" class:on={nFilters > 0} onclick={() => openSheet('more')} aria-label="More">{@html I.more}</button>
     </TopBar>
 
@@ -155,11 +153,12 @@
   }
   .fbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
   .fbar .p-pill { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); }
-  /* Small to look at; the tap areas reach outward and into the header's edge. */
-  .vs { display: flex; flex-shrink: 0; padding: 2px; border-radius: 999px; background: var(--rail-bg); }
-  .vs button { position: relative; width: 28px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--faint); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background var(--dur-small) var(--ease-standard), color var(--dur-small) var(--ease-standard); }
-  .vs button::before { content: ''; position: absolute; top: -8px; bottom: -16px; left: -16px; right: 0; }
-  .vs button + button::before { left: 0; right: -16px; }
+  /* Beside More, not under it: each half's tap area is the bar's full height
+     and stops short of More, so a tap can't land on the wrong one. */
+  .vs { display: flex; flex-shrink: 0; align-self: center; margin-right: 6px; padding: 2px; border-radius: 999px; background: var(--rail-bg); }
+  .vs button { position: relative; width: 34px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--faint); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background var(--dur-small) var(--ease-standard), color var(--dur-small) var(--ease-standard); }
+  .vs button::before { content: ''; position: absolute; top: -10px; bottom: -10px; left: -8px; right: 0; }
+  .vs button + button::before { left: 0; right: -4px; }
   .vs button.on { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   .vs :global(svg.i) { width: 14px; height: 14px; }
 </style>

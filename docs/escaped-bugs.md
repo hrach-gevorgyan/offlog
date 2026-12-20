@@ -38,6 +38,7 @@ Newest first. "Missed because" is honest: which check should have seen it and wh
 
 | date | what was seen | class | missed because | now caught by |
 |---|---|---|---|---|
+| 2026-12-20 | On the phone's project header, tapping ⋯ often hit the Board/List switch under it | Layout edge | The switch's enlarged tap area reached up toward ⋯; tap areas were never measured, only looked at | Switch moved beside ⋯ on the title row; `PhoneProject.test.ts` |
 | 2026-12-20 | Tapping a phone settings row flashed Android's blue, and a two-line switch shaded only its first line | Layout edge | The tap color was turned off only for buttons; rows checked with a mouse, never a finger | `html` rule in `app.css`; `rowTaps.test.ts` |
 | 2026-12-20 | A phone set to Monday first showed weeks from Sunday on a fresh install | Setting ignored | The default came from the WebView's language, which never sees Android's Regional preferences; tests ran only in Node's locale | `RegionPlugin.java` reads the phone's setting; `deviceRegion.test.ts` |
 | 2026-12-17 | The phone stayed Offline beside the PC after its address changed; "Look again" never found it | Never retried | The plugin stand-in in tests answered every search; the real plugin ignores a second one until closed | Stand-in follows the plugin's rule; `discoveryWatch.test.ts` searches twice; `pluginPatches.test.ts` |
