@@ -20,9 +20,7 @@ mod tray;
 mod webview_env;
 mod window;
 
-use tauri::Emitter;
-#[cfg(debug_assertions)]
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
 
 use window::bring_to_front;
