@@ -109,7 +109,7 @@
     }
     sheet?.close();
     onchanged?.();
-    showToast(`#${tag} removed everywhere`);
+    showToast(`Tag ${tag} removed everywhere`);
   }
 </script>
 
@@ -133,7 +133,7 @@
     <div class="p-lab">Merge into</div>
     <div class="p-cpick">
       {#each others as o (o)}
-        <button class="p-chip" onclick={() => merge(o)}>#{o}</button>
+        <button class="p-chip" onclick={() => merge(o)}>{o}</button>
       {/each}
     </div>
   {/if}

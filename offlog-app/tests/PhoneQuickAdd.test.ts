@@ -31,7 +31,7 @@ import { localDateStr } from '../src/lib/utils';
 import { dateFromToday } from '../src/lib/shared/taskHelpers';
 import { shortDate } from '../src/lib/phone/format';
 import { get, type Writable } from 'svelte/store';
-import { toast } from '../src/lib/phone/nav';
+import { toast, actions } from '../src/lib/phone/nav';
 
 const proj = (id: string, name: string, space: string, cols: string[]) => ({
   _id: id, type: 'project', space_id: space, name, position: 0, default_view: 'kanban',
@@ -85,6 +85,22 @@ describe('phone Quick add', () => {
     await waitFor(() => expect(created).toHaveBeenCalled());
     expect(created.mock.calls[0][0]).toEqual({ _id: 'task:new', title: 'x' });
     expect(reloadTasks).toHaveBeenCalled();
+  });
+
+  it('More details adds the task and then opens it, with no toast', async () => {
+    const open = vi.spyOn(actions, 'openTask');
+    const { getByLabelText, getByRole } = render(QuickAddSheet, { props: {} } as any);
+    expect((getByRole('button', { name: 'More details' }) as HTMLButtonElement).disabled).toBe(true);
+    await type(getByLabelText, 'Plan the trip');
+    await fireEvent.click(getByRole('button', { name: 'More details' }));
+    await waitFor(() => expect(createTask).toHaveBeenCalledWith('project:q', 'space:w', 'col:q1', 'Plan the trip', expect.anything()));
+    await waitFor(() => expect(sheetClosing()).toBe(true));
+    // Opened only once the sheet has gone, so the task screen is not closed with it.
+    expect(open).not.toHaveBeenCalled();
+    document.querySelector('.psheet')!.dispatchEvent(new CustomEvent('outroend'));
+    await waitFor(() => expect(open).toHaveBeenCalledWith({ _id: 'task:new', title: 'x' }));
+    expect(get(toast)).toBeNull();
+    open.mockRestore();
   });
 
   it('a created task is not reported as failed when only the reload fails', async () => {
@@ -266,19 +282,19 @@ describe('phone Quick add', () => {
   it('tags toggle in their panel alongside typed ones; a new tag is normalised', async () => {
     const { getByLabelText, getByRole, findByRole, findByLabelText } = render(QuickAddSheet);
     await type(getByLabelText, 'Buy milk #gym');
-    await fireEvent.click(getByLabelText('#gym. Tags: gym'));
-    expect(getByRole('button', { name: '#gym' }).getAttribute('aria-pressed')).toBe('true');
-    await fireEvent.click(getByRole('button', { name: '#gym' }));
-    await fireEvent.click(await findByRole('button', { name: '#errand' }));
+    await fireEvent.click(getByLabelText('gym. Tags: gym'));
+    expect(getByRole('button', { name: 'gym' }).getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(getByRole('button', { name: 'gym' }));
+    await fireEvent.click(await findByRole('button', { name: 'errand' }));
     const nt = getByLabelText('New tag') as HTMLInputElement;
     await fireEvent.input(nt, { target: { value: ' Big Shop ' } });
     await fireEvent.keyDown(nt, { key: 'Enter' });
     expect(nt.value).toBe('');
-    expect(getByRole('button', { name: '#big-shop' }).getAttribute('aria-pressed')).toBe('true');
-    expect(getByRole('button', { name: '#gym' }).getAttribute('aria-pressed')).toBe('false');
+    expect(getByRole('button', { name: 'big-shop' }).getAttribute('aria-pressed')).toBe('true');
+    expect(getByRole('button', { name: 'gym' }).getAttribute('aria-pressed')).toBe('false');
     expect(createTask).not.toHaveBeenCalled();
     await fireEvent.click(getByRole('button', { name: 'Done' }));
-    await findByLabelText('#errand +1. Tags: errand, big-shop');
+    await findByLabelText('errand +1. Tags: errand, big-shop');
     await fireEvent.click(getByLabelText('Add'));
     await waitFor(() => expect(createTask).toHaveBeenCalledWith('project:q', 'space:w', 'col:q1', 'Buy milk', {
       priority: undefined, due_date: null, reminder_at: null, tags: ['errand', 'big-shop'],
@@ -468,7 +484,7 @@ describe('phone Quick add', () => {
       const { getByLabelText, getByRole, findByRole } = render(QuickAddSheet);
       const input = getByLabelText('Task title');
       await fireEvent.click(getByLabelText('Tag, none set'));
-      await fireEvent.click(await findByRole('button', { name: '#gym' }));
+      await fireEvent.click(await findByRole('button', { name: 'gym' }));
       await new Promise(r => setTimeout(r, 30));
       expect(panelOpen('Tags')).toBe(true);
       expect(document.activeElement).not.toBe(input);
@@ -543,9 +559,9 @@ describe('phone Quick add', () => {
       const { getByLabelText } = render(QuickAddSheet);
       expect(chipLabels()).toEqual(['Due', 'Reminder', 'Priority', 'Tag, none set']);
       await type(getByLabelText, 'Stretch #gym !low');
-      expect(chipLabels()).toEqual(['Priority', '#gym. Tags', 'Due', 'Reminder']);
+      expect(chipLabels()).toEqual(['Priority', 'gym. Tags', 'Due', 'Reminder']);
       await type(getByLabelText, 'Stretch #gym tomorrow 11:59pm');
-      expect(chipLabels()).toEqual(['Due', 'Reminder', '#gym. Tags', 'Priority']);
+      expect(chipLabels()).toEqual(['Due', 'Reminder', 'gym. Tags', 'Priority']);
     });
 
     it('tapping a recognised word offers to keep it as text, which escapes it in place', async () => {

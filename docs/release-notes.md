@@ -69,6 +69,9 @@ Update Offlog on your computer first, then your phone. Pair your phone by scanni
 - A dragged card no longer stays faded; touch screens show the card and status buttons.
 - Phone screens hold up with large text.
 - Android: a new install starts the week on the day your phone uses, and follows its 24-hour setting.
+- Android: Quick Add has **More details**, which adds the task and opens it for steps, files and notes.
+- Android: tags show just their name everywhere, without a #.
+- Android: the outline around the step you're typing is no longer cut off.
 - Android: the ⋯ button on a project is easy to tap; Board/List now sits beside it.
 - Android: no blue flash when tapping a settings row; a switch's explanation is part of its row.
 

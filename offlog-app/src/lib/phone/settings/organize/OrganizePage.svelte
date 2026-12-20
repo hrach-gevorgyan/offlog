@@ -76,7 +76,7 @@
     <div class="p-group">
       {#each tags as { tag, count } (tag)}
         <button class="p-row" onclick={() => show({ k: 'tag', tag })}>
-          <span class="p-k"><span><span class="p-tag" style="--tag:{soften(resolveTagColor(tag, overrides))}">#{tag}</span></span></span>
+          <span class="p-k"><span><span class="p-tag" style="--tag:{soften(resolveTagColor(tag, overrides))}">{tag}</span></span></span>
           <span class="p-v">{count}</span>
         </button>
       {/each}

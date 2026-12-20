@@ -43,7 +43,7 @@
     {#each all as t (t)}
       {@const on = selected.includes(t)}
       <button class="tg" class:on aria-pressed={on} onclick={() => ontoggle?.(t)}>
-        <span class="p-tag" style="--tag:{color(t)}">#{t}{#if on}<span class="ck">{@html I.check}</span>{/if}</span>
+        <span class="p-tag" style="--tag:{color(t)}">{t}{#if on}<span class="ck">{@html I.check}</span>{/if}</span>
       </button>
     {/each}
   </div>

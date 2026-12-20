@@ -99,7 +99,7 @@
     ...(filter.search && !list ? [`“${filter.search}”`] : []),
     ...(filter.col && colName(filter.col) ? [colName(filter.col)] : []),
     ...(filter.prio ? [PRIORITY_LABEL[filter.prio]] : []),
-    ...(filter.tag ? [`#${filter.tag}`] : []),
+    ...(filter.tag ? [filter.tag] : []),
     ...filter.fields.filter(f => f.fieldId && f.value).map(f => `${fieldOf(f.fieldId)?.name ?? ''}: ${fieldOf(f.fieldId)?.type === 'date' ? shortDate(f.value) : f.value}`),
   ]);
 </script>

@@ -30,6 +30,8 @@ document format changed: 7.3 backups restore and 7.3 data opens untouched
 does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 
 ### Added
+- Android Quick Add: **More details** adds the task and opens it, for steps,
+  files, notes and the rest (opened once the sheet leaves history).
 - Pair by QR code: the PC shows a QR beside the ten-character code; the phone
   scans it (camera asked once) or the code is typed.
 - Pairing proof: the phone checks the PC's `/prove` answer before saving the
@@ -98,6 +100,11 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Conflicts and History name files, priority and yes/no in plain words.
 
 ### Fixed
+- Android: tags read as their names, as on desktop and on cards; the pickers,
+  filters, Quick Add chip and Organize showed `#name`. Typing `#tag` in Quick Add
+  still makes a tag.
+- Android: the Add a step field's focus ring follows its card's rounded corners
+  instead of being cut off at them.
 - Android: the project header's Board/List switch sits beside ⋯ on the title row;
   under it, its tap area reached ⋯ and a third of taps meant for one hit the other.
   `TopBar`'s second-line slot (`subEnd`) is gone with its only user.

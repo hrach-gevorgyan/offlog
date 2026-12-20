@@ -625,7 +625,7 @@ describe('phone Project screen — filter', () => {
     expect([k('To do'), k('Doing'), k('Done'), k('High'), k('Medium'), k('Low')]).toEqual(['3', '1', '0', '1', '3', '0']);
     expect(chip(r, 'Done').classList.contains('none')).toBe(true);
     await fireEvent.click(chip(r, 'High'));
-    expect([k('To do'), k('Doing'), k('#tiles')]).toEqual(['1', '0', '0']);
+    expect([k('To do'), k('Doing'), k('tiles')]).toEqual(['1', '0', '0']);
     expect(chip(r, 'Doing').classList.contains('none')).toBe(true);
     expect(chip(r, 'High').classList.contains('none')).toBe(false);
   });
@@ -635,7 +635,7 @@ describe('phone Project screen — filter', () => {
     const r = setup();
     await menu(r, 'Filter');
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
-    await fireEvent.click(chip(r, '#tiles'));
+    await fireEvent.click(chip(r, 'tiles'));
     await fireEvent.input(r.getByLabelText('Filter name'), { target: { value: 'Tiles' } });
     await fireEvent.click(r.getByText('Save'));
     await waitFor(() => expect(showError).toHaveBeenCalledWith('Could not save the filter. Please try again.'));
@@ -650,7 +650,7 @@ describe('phone Project screen — filter', () => {
     await waitFor(() => r.getByRole('dialog', { name: 'Filter' }));
     // Nothing to save until a chip is chosen.
     expect(r.queryByLabelText('Filter name')).toBeNull();
-    await fireEvent.click(chip(r, '#tiles'));
+    await fireEvent.click(chip(r, 'tiles'));
     await fireEvent.input(r.getByLabelText('Filter name'), { target: { value: 'Tiles' } });
     await fireEvent.click(r.getByText('Save'));
     await waitFor(() => expect([...recs.values()].map(x => x.filter)).toEqual([

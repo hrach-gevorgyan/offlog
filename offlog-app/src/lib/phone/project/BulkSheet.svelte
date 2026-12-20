@@ -146,7 +146,7 @@
   {:else}
     <input class="p-fld" bind:value={newTag} placeholder="New tag, then Enter" aria-label="New tag" enterkeyhint="done" onkeydown={e => e.key === 'Enter' && addTag(newTag)} />
     {#if tags.length}
-      <div class="p-group">{#each tags as g}<button class="p-row" onclick={() => addTag(g)}>#{g}</button>{/each}</div>
+      <div class="p-group">{#each tags as g}<button class="p-row" onclick={() => addTag(g)}>{g}</button>{/each}</div>
     {/if}
   {/if}
 </Sheet>

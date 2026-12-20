@@ -65,7 +65,7 @@
   <div class="p-cpick">
     {#each [...new Set(tags)] as t (t)}
       <button class="rm" onclick={() => remove(t)} aria-label="Remove tag {t}">
-        <span class="p-tag" style="--tag:{color(t)}"><span class="nm">#{t}</span><span class="x">{@html I.x}</span></span>
+        <span class="p-tag" style="--tag:{color(t)}"><span class="nm">{t}</span><span class="x">{@html I.x}</span></span>
       </button>
     {/each}
   </div>
@@ -78,7 +78,7 @@
     {#if others.length}<div class="p-lab">In this project</div>{/if}
     <div class="p-group">
       {#each ours as t (t)}
-        <button class="p-row" onclick={() => add(t)}><span class="p-dot" style:background={color(t)}></span><span class="p-k"><span>#{t}</span></span></button>
+        <button class="p-row" onclick={() => add(t)}><span class="p-dot" style:background={color(t)}></span><span class="p-k"><span>{t}</span></span></button>
       {/each}
     </div>
   {/if}
@@ -86,7 +86,7 @@
     {#if ours.length}<div class="p-lab">Other tags</div>{/if}
     <div class="p-group">
       {#each others as t (t)}
-        <button class="p-row" onclick={() => add(t)}><span class="p-dot" style:background={color(t)}></span><span class="p-k"><span>#{t}</span></span></button>
+        <button class="p-row" onclick={() => add(t)}><span class="p-dot" style:background={color(t)}></span><span class="p-k"><span>{t}</span></span></button>
       {/each}
     </div>
   {/if}

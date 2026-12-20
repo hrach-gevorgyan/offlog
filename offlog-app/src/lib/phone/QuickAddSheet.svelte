@@ -16,7 +16,7 @@
   import { duePill, shortDate, reminderWhen } from './format';
   import { literalTitle, type SharedDraft } from '../share';
   import { I } from './icons';
-  import { showToast, isPhone } from './nav';
+  import { showToast, isPhone, actions } from './nav';
   import { soften } from '../tagColors';
   import Sheet from './Sheet.svelte';
   import { fade, slide } from 'svelte/transition';
@@ -80,7 +80,10 @@
   // Removed without a close while the phone layout went away.
   let closed = false;
   const openedAsPhone = get(isPhone);
-  function onSheetClosed() { closed = true; onclose?.(); }
+  // "More details" opens the new task only once the sheet has left history,
+  // so the task screen is not popped with it.
+  let openAfter: TaskDoc | null = null;
+  function onSheetClosed() { closed = true; onclose?.(); if (openAfter) actions.openTask(openAfter); }
   onDestroy(() => { if (!closed && openedAsPhone && !get(isPhone) && (text || body)) keepForPhoneLayout(draft()); });
 
   const exists = (id: string | null | undefined) => !!id && $projects.some(p => p._id === id);
@@ -262,7 +265,7 @@
     if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); add(); }
   }
 
-  async function add() {
+  async function add(open = false) {
     const t = parsed.title, p = project, tagList = tags;
     if (!t || !p || saving) return;
     // A status only applies inside the project it was opened from.
@@ -294,7 +297,9 @@
       try { await reloadTasks(); } catch { /* lists catch up on the next change */ }
       text = ''; body = '';
       oncreated?.(doc);
+      if (open) openAfter = doc;
       closeSheet();
+      if (open) return;
       // No Undo here: deleteTask would raise its own undo toast and leave
       // the task in the Recycle bin.
       // Inside its own project the status is the useful part: it may not be
@@ -339,7 +344,7 @@
   let tags = $derived([...parsed.tags.filter(t => !removedTags.includes(t)), ...addedTags.filter(t => !parsed.tags.includes(t))]);
   // Highlighted only once the project was chosen, by hand or by @mention.
   let projectSet = $derived(exists(pickedProject) || !!parsed.projectId);
-  let tagText = $derived(tags.length ? `#${tags[0]}${tags.length > 1 ? ` +${tags.length - 1}` : ''}` : 'Tag');
+  let tagText = $derived(tags.length ? `${tags[0]}${tags.length > 1 ? ` +${tags.length - 1}` : ''}` : 'Tag');
   watch(() => [due, reminder, projectSet, priority, tags], () => { chipOn = { due: !!due, reminder: !!reminder, project: projectSet, priority: !!priority, tags: tags.length > 0 }; });
   let chipList = $derived([...CHIP_ORDER.filter(k => chipOn[k]), ...CHIP_ORDER.filter(k => !chipOn[k])]);
   watch(() => chipOn, () => revealSet(CHIP_ORDER.filter(k => chipOn[k]).length));
@@ -356,6 +361,7 @@
       <button class="proj" class:on={projectSet} aria-expanded={panel === 'project'} onclick={() => onChip('project')} aria-label="Project: {project?.name ?? 'none'}">
         {#if space}<span class="p-dot" style="background:{soften(space.color)}"></span>{/if}<span class="pname">{project?.name ?? 'No project'}</span>{@html I.chev}
       </button>
+      <button class="more" onmousedown={holdFocus} onclick={() => add(true)} disabled={!parsed.title || !project || saving}>More details</button>
       <button class="help" class:on={showHelp} onmousedown={holdFocus} onclick={() => (showHelp = !showHelp)} aria-label="Quick Add syntax help" aria-expanded={showHelp}>?</button>
     </div>
 
@@ -387,7 +393,7 @@
           {/if}
         {/each}
       </div>
-      <button class="send" onmousedown={holdFocus} onclick={add} disabled={!parsed.title || !project || saving} aria-label="Add">{@html I.up}</button>
+      <button class="send" onmousedown={holdFocus} onclick={() => add()} disabled={!parsed.title || !project || saving} aria-label="Add">{@html I.up}</button>
     </div>
 
     {#if body}
@@ -456,6 +462,11 @@
   .proj[aria-expanded="true"], .help.on, .proj:active, .help:active { background: var(--rail-bg); color: var(--text); }
   .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .help { width: 44px; height: 32px; padding: 0; font-weight: 600; color: var(--faint); flex-shrink: 0; }
+  /* Adds the task and opens it, for steps, files, notes and the rest. */
+  .more { position: relative; flex-shrink: 0; margin-left: auto; border: 0; background: none; font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: var(--accent-ink); padding: 0 10px; height: 32px; border-radius: 999px; cursor: pointer; }
+  .more::before { content: ''; position: absolute; inset: -6px 0; }
+  .more:active { background: var(--rail-bg); }
+  .more:disabled { color: var(--faint); cursor: default; }
   /* Five lines, then it scrolls: text and mirror together. */
   .field { flex: 0 1 auto; min-height: 44px; max-height: calc(5 * 1.45 * 19px + 12px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin: 0 0 6px; }
   .field::-webkit-scrollbar { display: none; }

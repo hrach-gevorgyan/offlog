@@ -210,6 +210,10 @@
   .plus :global(svg.i) { width: 18px; height: 18px; }
   .add { width: 100%; box-sizing: border-box; border: 0; background: none; color: var(--text); outline: none; font: inherit; font-size: var(--p-fs-l); padding: 13px 14px 13px 48px; }
   .add::placeholder { color: var(--faint); }
+  /* The ring follows the group's rounded corners (its radius less the 1px edge);
+     a square ring there is cut off where the group clips it. */
+  .add { border-radius: 0 0 calc(var(--r-l) - 1px) calc(var(--r-l) - 1px); }
+  .addrow.first .add { border-radius: calc(var(--r-l) - 1px); }
   .add:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
   .warn { color: var(--overdue-ink); margin-top: -6px; }
 </style>

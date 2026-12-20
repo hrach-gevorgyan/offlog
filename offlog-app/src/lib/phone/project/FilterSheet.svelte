@@ -120,7 +120,7 @@
     <div class="p-cpick">
       {#each tags as g}
         {@const k = count({ tag: g })}
-        <button class="p-chip" class:on={draft.tag === g} class:none={!k} aria-pressed={draft.tag === g} onclick={() => pick('tag', g)}>#{g}<i>{k}</i></button>
+        <button class="p-chip" class:on={draft.tag === g} class:none={!k} aria-pressed={draft.tag === g} onclick={() => pick('tag', g)}>{g}<i>{k}</i></button>
       {/each}
     </div>
   {/if}

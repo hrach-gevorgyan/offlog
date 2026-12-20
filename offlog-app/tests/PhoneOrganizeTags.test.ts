@@ -51,11 +51,11 @@ afterEach(cleanup);
 async function setup() {
   const r = render(OrganizePage);
   await fireEvent.click(r.getByRole('button', { name: 'Tags' }));
-  await waitFor(() => r.getByText('#urgent'));
+  await waitFor(() => r.getByText('urgent'));
   return r;
 }
 async function openTag(r: Awaited<ReturnType<typeof setup>>, tag: string) {
-  await fireEvent.click(r.getByText(`#${tag}`));
+  await fireEvent.click(r.getByText(tag));
   await waitFor(() => r.getByRole('dialog'));
   return r.getByLabelText('Tag name') as HTMLInputElement;
 }
@@ -68,7 +68,7 @@ describe('phone Organize → Tags', () => {
   it('lists tags with their counts', async () => {
     const r = await setup();
     const rows = [...r.container.querySelectorAll('.p-group .p-row')].map(b => b.textContent!.replace(/\s+/g, ' ').trim());
-    expect(rows).toEqual(['#urgent 2', '#home 5', '#errand 1']);
+    expect(rows).toEqual(['urgent 2', 'home 5', 'errand 1']);
   });
 
   it('shows an empty state with no tags', async () => {
@@ -125,7 +125,7 @@ describe('phone Organize → Tags', () => {
     await openTag(r, 'errand');
     confirmAction.mockResolvedValueOnce(true);
     const dialog = r.getByRole('dialog');
-    await fireEvent.click([...dialog.querySelectorAll('.p-chip')].find(b => b.textContent === '#home')!);
+    await fireEvent.click([...dialog.querySelectorAll('.p-chip')].find(b => b.textContent === 'home')!);
     await waitFor(() => expect(confirmAction).toHaveBeenCalledWith('Merge #errand into #home? Its 1 task will be tagged #home instead.', { danger: true, confirmLabel: 'Merge' }));
     await waitFor(() => expect(renameTag).toHaveBeenCalledWith('errand', 'home'));
     await waitFor(() => expect(get(toast)?.text).toBe('Merged into #home'));
