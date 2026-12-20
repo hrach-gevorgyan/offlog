@@ -56,6 +56,8 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
   Advanced → Feedback on both shells and first in GitHub's issue chooser.
 
 ### Changed
+- The release APK is `Offlog_X_Android.apk`, named like the Setup; the site's
+  Android button is stamped per release and its QR opens offlog.io/#download.
 - **Bundled NyxDB v0.2.0** (was v0.1.8; tag commit `99db2f23`). Its store moves from sled to
   SQLite (`<data>/nyxdb.sqlite`). The first start on an existing PC store copies it to SQLite,
   checks every entry and keeps the old files as `<data>/sled-backup`; an interrupted upgrade

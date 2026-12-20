@@ -178,11 +178,13 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease
+          # Named like the Windows Setup, so a download says what it is and which version.
+          mv app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/Offlog_${GITHUB_REF_NAME#v}_Android.apk"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: android-apk
-          path: offlog-app/android/app/build/outputs/apk/release/app-release.apk
+          path: offlog-app/android/app/build/outputs/apk/release/Offlog_*_Android.apk
 
   build-desktop-windows:
     needs: verify

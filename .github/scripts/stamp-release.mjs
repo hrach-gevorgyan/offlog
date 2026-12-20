@@ -18,7 +18,8 @@ try {
   const rel = await res.json();
   // Releases before 7.3 have only the plain installer.
   const exe = rel.assets.find(a => /_Setup\.exe$/.test(a.name)) ?? rel.assets.find(a => /_x64-setup\.exe$/.test(a.name));
-  const apk = rel.assets.find(a => a.name === 'app-release.apk');
+  // Releases before 7.5 named the APK app-release.apk.
+  const apk = rel.assets.find(a => /_Android\.apk$/.test(a.name)) ?? rel.assets.find(a => a.name === 'app-release.apk');
   if (!exe || !apk) throw new Error('release is missing the installer or the APK');
   const version = rel.tag_name.replace(/^v/, '');
   const day = rel.published_at.slice(0, 10);
@@ -34,6 +35,7 @@ try {
   attr('exe', 'href', exe.browser_download_url);
   text('exe-name', exe.name);
   text('exe-size', mb(exe.size));
+  attr('apk', 'href', apk.browser_download_url);
   text('apk-size', mb(apk.size));
   fs.writeFileSync(file, html);
   console.log(`Stamped ${rel.tag_name} (${day}): ${exe.name} ${mb(exe.size)}, APK ${mb(apk.size)}`);

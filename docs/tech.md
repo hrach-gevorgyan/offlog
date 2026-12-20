@@ -1216,7 +1216,8 @@ script.
   `.github/scripts/stamp-release.mjs` stamps the latest release into
   `data-rel` elements and `site/downloads.json`; committed values are the
   fallback.
-- The Android button links `releases/latest/download/app-release.apk`, so
-  the APK keeps that name; `site/img/qr-apk.svg` encodes the same URL.
+- The APK is `Offlog_X_Android.apk` (renamed in `release.yml`), so the
+  Android button's link is stamped per release like the installer's;
+  `site/img/qr-apk.svg` encodes `https://offlog.io/#download`, which never changes.
 - Preview: `offlog-site` in `.claude/launch.json` (port 4200). offlog.co is
   a registrar redirect, not a second site.
