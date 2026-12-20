@@ -6,6 +6,11 @@ import { isResizeNotice } from './lib/utils'
 import { isTauri } from './config'
 import { connectionLost } from './lib/app/connectionLost'
 import { noteError } from './lib/diagnostics'
+import { readDeviceRegion } from './lib/deviceRegion'
+
+const isNative = window.Capacitor?.isNativePlatform?.();
+
+if (isNative) await readDeviceRegion();
 
 const app = mount(App, {
   target: document.getElementById('app')!,
@@ -42,8 +47,6 @@ window.addEventListener('error', (e) => {
   noteError(`Uncaught: ${e.error instanceof Error ? e.error.message : String(e.error ?? e.message)}`);
   showError('Something went wrong. Please try again.');
 });
-
-const isNative = window.Capacitor?.isNativePlatform?.();
 
 if (isNative) {
   // Android 15+ (targetSdk 35+) enforces edge-to-edge and ignores

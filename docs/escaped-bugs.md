@@ -38,6 +38,7 @@ Newest first. "Missed because" is honest: which check should have seen it and wh
 
 | date | what was seen | class | missed because | now caught by |
 |---|---|---|---|---|
+| 2026-12-20 | A phone set to Monday first showed weeks from Sunday on a fresh install | Setting ignored | The default came from the WebView's language, which never sees Android's Regional preferences; tests ran only in Node's locale | `RegionPlugin.java` reads the phone's setting; `deviceRegion.test.ts` |
 | 2026-12-17 | The phone stayed Offline beside the PC after its address changed; "Look again" never found it | Never retried | The plugin stand-in in tests answered every search; the real plugin ignores a second one until closed | Stand-in follows the plugin's rule; `discoveryWatch.test.ts` searches twice; `pluginPatches.test.ts` |
 | 2026-12-17 | Enter typed for something else (the PIN, Quick Add) answered Yes to an open delete question | Wrong key target | Each dialog's window-level Enter was tested alone, never with another layer over it | `keyIsFor()` in `focusTrap.ts`; `ConfirmDialog.test.ts`, `App.test.ts` |
 | 2026-12-14 | Bottom sheets could throw an error on swipe start | Platform glue | Older jsdom never threw for an inactive pointer | Guard like its peers; jsdom 31.3 now throws in tests |

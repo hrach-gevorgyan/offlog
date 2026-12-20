@@ -218,6 +218,7 @@ src/
     logFormat.ts      log: docs → plain English for History; isRealDiff()
     nlpParse.ts       parseQuickAdd(): local regex parsing, no network
     haptics.ts        Single gate for every haptic call; the kinds and where each is used
+    deviceRegion.ts   Android: the phone's own first day and clock as defaults, read before mount
     demoSeed.ts       Demo workspace for `npm run build:demo`; compiled out otherwise
     phone/bigText.ts, bigText.css   Android's larger text sizes: classes on body, and every rule for them
     Android-only: localNetwork, focusCard, todayWidget, share, launch .ts
@@ -924,6 +925,11 @@ script fails the install if upstream code moved.
   The widget sorts them by day itself, so it turns over at midnight with the
   app closed. A change made on another device shows once the phone's app has
   synced it.
+- **First day and clock** (`RegionPlugin.java`, `deviceRegion.ts`): the
+  WebView's `Intl` sees only the language, not Android 14's Regional
+  preferences or the 24-hour switch, so `main.ts` asks the phone before
+  mounting (300 ms at most) and its answer replaces the locale default. A
+  choice saved in Settings still wins.
 - **Haptics** (`HapticsPlugin.java`, `haptics.ts`): Android's own clicks
   through `View.performHapticFeedback`, each kind falling back to the nearest
   constant on older Android. Wheel and drag ticks are spaced at least 35 ms

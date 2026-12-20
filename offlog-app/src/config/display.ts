@@ -60,6 +60,12 @@ function settleDateDefaults() {
 }
 let localeMonday: boolean | undefined, locale24h: boolean | undefined;
 
+// On Android the phone's own settings stand in for the locale (deviceRegion.ts).
+export function setDeviceDateDefaults(d: { monday: boolean; h24: boolean }) {
+  localeMonday = d.monday;
+  locale24h = d.h24;
+}
+
 export function getWeekStartsMonday(): boolean {
   settleDateDefaults();
   const stored = localStorage.getItem(WEEK_STARTS_MONDAY_KEY);
