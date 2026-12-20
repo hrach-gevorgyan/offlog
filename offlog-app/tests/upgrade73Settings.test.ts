@@ -32,7 +32,12 @@ const read = () => ({
   loadFocusLock: loadFocusLock(),
 });
 // A developer's own .env can name a sync server; 7.3.0's default is the one without it.
-const defaults = () => ({ ...fixture.defaults.read, getSyncUrl: import.meta.env.VITE_SYNC_URL || fixture.defaults.read.getSyncUrl });
+// An untouched install's week start and clock follow the machine's region in
+// both versions, so they are this machine's, not the one that wrote the fixture.
+const defaults = () => ({
+  ...fixture.defaults.read, getSyncUrl: import.meta.env.VITE_SYNC_URL || fixture.defaults.read.getSyncUrl,
+  getWeekStartsMonday: C.localeWeekStartsMonday(), getTimeFormat24h: C.localeTimeFormat24h(),
+});
 const seed = (storage: Record<string, string>) => { for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v); };
 
 // Focus picks count only on their own day, so the clock stands on the day the fixture was written.
