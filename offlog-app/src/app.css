@@ -500,9 +500,11 @@ body.native-feel img { -webkit-user-drag: none; }
   ::-webkit-scrollbar { width: 4px; height: 4px; }
 }
 
-button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
-input, textarea, select { font-family: inherit; -webkit-tap-highlight-color: transparent; }
-a { -webkit-tap-highlight-color: transparent; }
+/* Android paints a tapped clickable area in its own blue; every pressable thing
+   here has its own :active look instead. Inherited, so one rule covers rows
+   made clickable by a parent's listener too. */
+html { -webkit-tap-highlight-color: transparent; }
+button, input, textarea, select { font-family: inherit; }
 
 /* Many components set outline:none on individual :focus rules for a
    cleaner mouse-click look, which also silently removes any focus

@@ -68,6 +68,7 @@ Update Offlog on your computer first, then your phone. Pair your phone by scanni
 - A dragged card no longer stays faded; touch screens show the card and status buttons.
 - Phone screens hold up with large text.
 - Android: a new install starts the week on the day your phone uses, and follows its 24-hour setting.
+- Android: no blue flash when tapping a settings row; a switch's explanation is part of its row.
 
 ### Good to know
 - Android 7 phones stay on 7.3.0; 7.5.0 needs Android 8 or newer.

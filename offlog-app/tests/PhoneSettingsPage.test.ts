@@ -179,9 +179,10 @@ describe('phone settings pages', () => {
     await fireEvent.click(getByLabelText('Toggle high contrast'));
     expect(setHighContrast).toHaveBeenCalledTimes(2);
     expect(setHighContrast).toHaveBeenLastCalledWith(false);
-    // A hint below the row is not part of it.
+    // The explanation below is part of the row: the press shade covers both lines.
     await fireEvent.click(getByText(/Stronger text and borders/));
-    expect(setHighContrast).toHaveBeenCalledTimes(2);
+    expect(setHighContrast).toHaveBeenCalledTimes(3);
+    expect(setHighContrast).toHaveBeenLastCalledWith(true);
   });
 
   it('App lock: Enter on the first PIN moves on; Enter on a finished form saves it', async () => {

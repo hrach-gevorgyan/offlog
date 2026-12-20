@@ -427,6 +427,13 @@
      once, and its explanation moves up to its label. */
   .pset :global(.setting-row:has(> .toggle-btn) + .setting-row:has(> .toggle-btn)) { margin-top: -10px; }
   .pset :global(.setting-row:has(> .toggle-btn) + .setting-hint) { margin-top: -18px; }
+  /* A switch's explanation is part of its row: a tap there flips it (rowTaps.ts)
+     and the press shade covers both lines. */
+  .pset :global(.setting-row:has(> .toggle-btn) + .setting-hint) { margin-inline: -16px; margin-bottom: -8px; padding: 0 16px 8px; cursor: pointer; -webkit-user-select: none; user-select: none; transition: background var(--dur-hover) var(--ease-hover); }
+  .pset :global(.setting-row:has(> .toggle-btn):active + .setting-hint),
+  .pset :global(.setting-row:has(> .toggle-btn) + .setting-hint:active),
+  .pset :global(.setting-row:has(> .toggle-btn):has(+ .setting-hint:active)) { background: var(--col-bg); }
+  .pset :global(.setting-row:has(> .toggle-btn)) { -webkit-user-select: none; user-select: none; }
   .pset :global(.reveal-wrap > .time-row:first-child) { margin-top: -10px; }
   .pset :global(.reveal-wrap > .time-row + .time-row) { margin-top: -14px; }
   .pset :global(.p-group:has(+ .setting-group)) { margin-bottom: 0; }

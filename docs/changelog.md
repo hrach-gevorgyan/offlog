@@ -95,6 +95,8 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Android: a new install's first day of the week and clock come from the
   phone's own settings (`RegionPlugin.java`, read before mount); the
   WebView's `Intl` missed Regional preferences and gave a Monday-first phone Sunday.
+- Android's default blue tap highlight is off app-wide (`html`); a phone switch's
+  explanation flips it and shares its press shade (`rowTaps.ts`).
 - Open tasks save on leaving, Quit and update, merged with synced changes;
   status, space, field, step and note edits survive a change from the other
   device; notes edited on two devices keep both texts.
