@@ -107,6 +107,10 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Conflicts and History name files, priority and yes/no in plain words.
 
 ### Fixed
+- Buttons that wait for a field (Add, More details, Create, Save, Add space,
+  Add field, Add status, Save filter, recovery code) no longer sit dead with the
+  field empty: they stay tappable, dimmed, and a tap puts the cursor in the field
+  with the reason as its placeholder (`shared/needsInput.ts`), on both shells.
 - Android: tags read as their names, as on desktop and on cards; the pickers,
   filters, Quick Add chip and Organize showed `#name`. Typing `#tag` in Quick Add
   still makes a tag.

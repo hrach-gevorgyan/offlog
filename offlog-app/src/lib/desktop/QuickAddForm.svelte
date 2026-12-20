@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { needsInput } from '../shared/needsInput';
   import { watch } from '../watch.svelte';
   // Quick Add's form, for the panel (QuickAdd) and the small window
   // (QuickAddWindow). No store or db in here: the window has neither.
@@ -117,6 +118,9 @@
   // The box's own text is transparent; a mirror under it draws the same text
   // with the understood words lit, and makes the box as tall as it wraps to.
   let segments = $derived(toSegments(title, parsed.spans));
+  // Add waits for a title (and a project); clicked early, it says so.
+  let needs = $derived(!parsed.title ? { why: 'Type a title first', field: () => inputEl }
+    : { why: !projectId && 'Pick a project first', onblocked: () => { panel = 'project'; } });
 </script>
 
 <div class="top">
@@ -156,7 +160,7 @@
     {#if priority}<i style:background={PRIORITY_COLOR[priority]}></i>{PRIORITY_LABEL[priority]}
     {:else}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html ICON.flag}</svg>Priority{/if}
   </button>
-  <button type="button" class="go" onclick={submit} disabled={!parsed.title || !projectId || saving} title="Add task (Enter)" aria-label="Add task">
+  <button type="button" class="go" use:needsInput={needs} onclick={submit} disabled={saving} title="Add task (Enter)" aria-label="Add task">
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
   </button>
 </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../shared/needsInput';
+  let newEl = $state<HTMLInputElement>();
   import { watch } from '../watch.svelte';
   // Edit a project's statuses: rename in place, reorder, archive a status's
   // tasks, remove one, add one. Done is positional, so any change to which
@@ -162,8 +164,8 @@
       </div>
     {/each}
     <div class="p-row st">
-      <input class="name" bind:value={newName} placeholder="Add a status" aria-label="New status name" enterkeyhint="done" onkeydown={e => e.key === 'Enter' && add()} />
-      <button class="p-tbtn" disabled={!newName.trim() || adding} onclick={add}>Add</button>
+      <input class="name" bind:this={newEl} bind:value={newName} placeholder="Add a status" aria-label="New status name" enterkeyhint="done" onkeydown={e => e.key === 'Enter' && add()} />
+      <button class="p-tbtn" use:needsInput={{ why: !newName.trim() && 'Name the status first', field: () => newEl }} disabled={adding} onclick={add}>Add</button>
     </div>
   </div>
 

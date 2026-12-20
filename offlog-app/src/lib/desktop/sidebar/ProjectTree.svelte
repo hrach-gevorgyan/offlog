@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../../shared/needsInput';
+  let editEl = $state<HTMLInputElement>();
   import { watch } from '../../watch.svelte';
   import { soften } from '../../tagColors';
   import { spaces, projects, activeSpaceId, activeProjectId, showError } from '../../store';
@@ -88,7 +90,7 @@
             {#if editingProjectId === project._id}
             <div class="new-project-form edit-project-form">
               <!-- svelte-ignore a11y_autofocus -->
-              <input autofocus class="new-project-input" bind:value={editName} aria-label="Project name" enterkeyhint="done"
+              <input autofocus class="new-project-input" bind:this={editEl} bind:value={editName} aria-label="Project name" enterkeyhint="done"
                 onkeydown={(e) => { if (e.key === 'Enter') saveEditProject(project); if (e.key === 'Escape') { e.stopPropagation(); editingProjectId = null; } }} />
               {#if editDupHint}<p class="dup-name-hint">{editDupHint}</p>{/if}
               {#if $spaces.length > 1}
@@ -96,7 +98,7 @@
               {/if}
               <div class="template-actions">
                 <button type="button" onclick={() => (editingProjectId = null)}>Cancel</button>
-                <button type="button" class="template-create-btn" disabled={!editName.trim()} onclick={() => saveEditProject(project)}>Save</button>
+                <button type="button" class="template-create-btn" use:needsInput={{ why: !editName.trim() && 'Name the project first', field: () => editEl }} onclick={() => saveEditProject(project)}>Save</button>
               </div>
             </div>
             {:else}

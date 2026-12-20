@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { needsInput } from '../../../shared/needsInput';
   // One space: name, colour, icon, order, delete — or a new one (id null).
   import { onDestroy, onMount, untrack } from 'svelte';
   import { createSpace, updateSpace, reorderSpaces, deleteSpace, findSpacesByName } from '../../../db';
@@ -192,7 +193,7 @@
         <div class="p-group"><button class="p-row danger" onclick={remove}>Delete space</button></div>
       {/if}
     {:else}
-      <button class="p-go" disabled={!name.trim() || creating} onclick={create}>Add space</button>
+      <button class="p-go" use:needsInput={{ why: !name.trim() && 'Name the space first', field: () => input }} disabled={creating} onclick={create}>Add space</button>
     {/if}
   {/if}
 </Sheet>

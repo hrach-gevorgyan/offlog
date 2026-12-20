@@ -90,7 +90,7 @@ describe('phone Quick add', () => {
   it('More details adds the task and then opens it, with no toast', async () => {
     const open = vi.spyOn(actions, 'openTask');
     const { getByLabelText, getByRole } = render(QuickAddSheet, { props: {} } as any);
-    expect((getByRole('button', { name: 'More details' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((getByRole('button', { name: 'More details' }) as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
     await type(getByLabelText, 'Plan the trip');
     await fireEvent.click(getByRole('button', { name: 'More details' }));
     await waitFor(() => expect(createTask).toHaveBeenCalledWith('project:q', 'space:w', 'col:q1', 'Plan the trip', expect.anything()));
@@ -333,7 +333,7 @@ describe('phone Quick add', () => {
   it('only recognised words: Add stays off and says a title is missing', async () => {
     const { getByLabelText, findByText } = render(QuickAddSheet);
     await type(getByLabelText, '#onlytag !high tomorrow');
-    expect((getByLabelText('Add') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Add') as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
     expect(await findByText('Add a title: everything typed so far was read as details')).toBeTruthy();
   });
 
@@ -408,12 +408,12 @@ describe('phone Quick add', () => {
     await waitFor(() => expect(findTasksByTitleInProject).toHaveBeenCalled());
     expect(await findByText('Q4 Sprint already has a task with this name.')).toBeTruthy();
     expect(findTasksByTitleInProject).toHaveBeenLastCalledWith('project:q', 'Standup notes');
-    expect((getByLabelText('Add') as HTMLButtonElement).disabled).toBe(false);
+    expect((getByLabelText('Add') as HTMLButtonElement).getAttribute('aria-disabled')).toBeNull();
   });
 
   it('an empty title cannot be added; the ? shows the syntax help', async () => {
     const { getByLabelText, getByText } = render(QuickAddSheet);
-    expect((getByLabelText('Add') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Add') as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
     await fireEvent.click(getByLabelText('Quick Add syntax help'));
     expect(getByText(/turn parsing off/)).toBeTruthy();
   });

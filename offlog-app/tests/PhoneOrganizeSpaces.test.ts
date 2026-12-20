@@ -84,7 +84,7 @@ describe('phone Organize → Spaces', () => {
     await fireEvent.click(r.getByText('New space'));
     await waitFor(() => r.getByRole('dialog'));
     const add = r.getByText('Add space') as HTMLButtonElement;
-    expect(add.disabled).toBe(true);
+    expect(add.getAttribute('aria-disabled')).toBe('true');
     await fireEvent.input(r.getByLabelText('Space name'), { target: { value: '  Garden ' } });
     await fireEvent.click(r.getByLabelText(colourName(TAG_PALETTE[0])));
     await fireEvent.click(r.getByLabelText('Icon briefcase'));
@@ -110,7 +110,7 @@ describe('phone Organize → Spaces', () => {
     await fireEvent.input(r.getByLabelText('Space name'), { target: { value: 'home' } });
     await waitFor(() => r.getByText('“home” already exists.'));
     expect(findSpacesByName).toHaveBeenCalledWith('home', undefined);
-    expect((r.getByText('Add space') as HTMLButtonElement).disabled).toBe(false);
+    expect((r.getByText('Add space') as HTMLButtonElement).getAttribute('aria-disabled')).toBeNull();
   });
 
   it('a failed create surfaces showError', async () => {

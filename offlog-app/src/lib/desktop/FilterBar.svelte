@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../shared/needsInput';
+  let filterNameEl = $state<HTMLInputElement>();
   import { watch } from '../watch.svelte';
   // Shared by List and Board. Saved filters belong to the project, not the
   // view, so a filter saved from List also appears in the Board's popover.
@@ -230,8 +232,8 @@
       {#if activeFilters > 0}
         <div class="menu-label">Save this filter</div>
         <div class="filter-save-row">
-          <input class="filter-name-input" bind:value={newFilterName} placeholder="Name this filter…" onkeydown={(e) => { if (e.key === 'Enter') saveCurrentFilter(); }} />
-          <button class="filter-save-btn" onclick={saveCurrentFilter} disabled={!newFilterName.trim()}>Save</button>
+          <input class="filter-name-input" bind:this={filterNameEl} bind:value={newFilterName} placeholder="Name this filter…" onkeydown={(e) => { if (e.key === 'Enter') saveCurrentFilter(); }} />
+          <button class="filter-save-btn" use:needsInput={{ why: !newFilterName.trim() && 'Name the filter first', field: () => filterNameEl }} onclick={saveCurrentFilter}>Save</button>
         </div>
       {/if}
     </div>

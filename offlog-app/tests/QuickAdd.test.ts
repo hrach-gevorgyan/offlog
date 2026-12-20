@@ -212,7 +212,7 @@ describe('QuickAdd create pipeline', () => {
 
   it('an empty title cannot create: button disabled, Enter is a no-op', async () => {
     const q = renderQuickAdd();
-    expect((q.getByRole('button', { name: 'Add task' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((q.getByRole('button', { name: 'Add task' }) as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
     await fireEvent.keyDown(titleInput(q), { key: 'Enter' });
     expect(createTask).not.toHaveBeenCalled();
   });
@@ -238,7 +238,7 @@ describe('QuickAdd create pipeline', () => {
 
     expect(createTask).not.toHaveBeenCalled();
     expect(showError).toHaveBeenCalledWith(expect.stringMatching(/no statuses/));
-    expect((q.getByRole('button', { name: 'Add task' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((q.getByRole('button', { name: 'Add task' }) as HTMLButtonElement).getAttribute('aria-disabled')).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { needsInput } from '../shared/needsInput';
   import { takeRestoredDraft, watchTyped, keepForPhoneLayout, type QuickDraft } from './reopen';
   import { watch } from '../watch.svelte';
   import { onMount, onDestroy, tick, untrack } from 'svelte';
@@ -351,6 +352,9 @@
   let segments = $derived(toSegments(text, parsed.spans));
   let pickHeight = $derived(Math.max(PICK_MIN, kbHeight ?? PICK_FALLBACK) - 10);
   watch(() => [parsed, targetId], () => { clearTimeout(dupTimer); dupTimer = setTimeout(() => checkDup(parsed.title, targetId), 350); });
+  // Add and More details wait for a title (and a project); tapped early, they say so.
+  let needs = $derived(!parsed.title ? { why: 'Type a title first', field: () => input }
+    : { why: !project && 'Pick a project first', onblocked: () => onChip('project') });
 </script>
 
 <Sheet bind:this={sheet} label="Add task" float onclose={onSheetClosed}>
@@ -361,7 +365,7 @@
       <button class="proj" class:on={projectSet} aria-expanded={panel === 'project'} onclick={() => onChip('project')} aria-label="Project: {project?.name ?? 'none'}">
         {#if space}<span class="p-dot" style="background:{soften(space.color)}"></span>{/if}<span class="pname">{project?.name ?? 'No project'}</span>{@html I.chev}
       </button>
-      <button class="more" onmousedown={holdFocus} onclick={() => add(true)} disabled={!parsed.title || !project || saving}>More details</button>
+      <button class="more" onmousedown={holdFocus} use:needsInput={needs} onclick={() => add(true)} disabled={saving}>More details</button>
       <button class="help" class:on={showHelp} onmousedown={holdFocus} onclick={() => (showHelp = !showHelp)} aria-label="Quick Add syntax help" aria-expanded={showHelp}>?</button>
     </div>
 
@@ -393,7 +397,7 @@
           {/if}
         {/each}
       </div>
-      <button class="send" onmousedown={holdFocus} onclick={() => add()} disabled={!parsed.title || !project || saving} aria-label="Add">{@html I.up}</button>
+      <button class="send" onmousedown={holdFocus} use:needsInput={needs} onclick={() => add()} disabled={saving} aria-label="Add">{@html I.up}</button>
     </div>
 
     {#if body}

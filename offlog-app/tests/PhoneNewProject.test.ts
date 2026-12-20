@@ -54,7 +54,7 @@ function setup() {
 describe('phone NewProjectSheet', () => {
   it('creates with the default statuses in the chosen space, then reports it after closing', async () => {
     const r = setup();
-    expect((r.getByText('Create') as HTMLButtonElement).disabled).toBe(true);
+    expect((r.getByText('Create') as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
     await fireEvent.input(r.getByLabelText('Project name'), { target: { value: '  Garden ' } });
     await fireEvent.click(r.getByText('Home'));
     await fireEvent.click(r.getByText('Create'));
@@ -82,7 +82,7 @@ describe('phone NewProjectSheet', () => {
     const r = setup();
     await fireEvent.input(r.getByLabelText('Project name'), { target: { value: 'house' } });
     await waitFor(() => expect(r.getByText('“house” already exists in Home.')).toBeTruthy());
-    expect((r.getByText('Create') as HTMLButtonElement).disabled).toBe(false);
+    expect((r.getByText('Create') as HTMLButtonElement).getAttribute('aria-disabled')).toBeNull();
   });
 
   it('a failed create surfaces an error and keeps the sheet open', async () => {

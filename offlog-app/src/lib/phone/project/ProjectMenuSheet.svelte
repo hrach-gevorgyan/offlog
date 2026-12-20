@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../../shared/needsInput';
+  let renameEl = $state<HTMLInputElement>();
   import { watch } from '../../watch.svelte';
   // The project's ⋯ menu. Mount behind a {#key} bumped per open (Sheet rule).
   // Navigation waits until the sheet has closed: the sheet's own history
@@ -197,10 +199,10 @@
     <button class="p-row cancel" onclick={() => view = 'main'}>Back</button>
   {:else if view === 'rename'}
     <!-- svelte-ignore a11y_autofocus -->
-    <input class="p-fld" bind:value={newName} aria-label="Project name" autofocus enterkeyhint="done"
+    <input class="p-fld" bind:this={renameEl} bind:value={newName} aria-label="Project name" autofocus enterkeyhint="done"
       onkeydown={(e) => { if (e.key === 'Enter') rename(); }} />
     {#if dupHint}<p class="p-say">{dupHint}</p>{/if}
-    <button class="p-go" disabled={!newName.trim()} onclick={rename}>Save</button>
+    <button class="p-go" use:needsInput={{ why: !newName.trim() && 'Name the project first', field: () => renameEl }} onclick={rename}>Save</button>
     <button class="p-row cancel" onclick={() => view = 'main'}>Cancel</button>
   {:else if view === 'move'}
     <div class="p-group">

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../shared/needsInput';
+  let codeEl = $state<HTMLInputElement>();
   import { fade } from 'svelte/transition';
   // No exit: a screen still fading out could be brought back by the next lock
   // with the right PIN already in its box.
@@ -161,6 +163,7 @@
           autocomplete="off"
           class="lock-input lock-input-code"
           placeholder="XXXXX-XXXXX"
+          bind:this={codeEl}
           bind:value={recoveryCode}
           oninput={() => (recoveryError = '')}
           onkeydown={onRecoveryKey}
@@ -169,7 +172,7 @@
         {#if recoveryError}<div class="lock-hint lock-hint-error" role="alert">{recoveryError}</div>{/if}
         <div class="lock-confirm-row">
           <button class="lock-cancel" onclick={() => goRecovery(false)}>Cancel</button>
-          <button class="lock-submit" onclick={submitRecovery} disabled={!recoveryCode.trim() || recoverySaving}>Continue</button>
+          <button class="lock-submit" use:needsInput={{ why: !recoveryCode.trim() && 'Type your recovery code first', field: () => codeEl }} onclick={submitRecovery} disabled={recoverySaving}>Continue</button>
         </div>
       {:else}
         <div class="lock-sub lock-sub-wide">

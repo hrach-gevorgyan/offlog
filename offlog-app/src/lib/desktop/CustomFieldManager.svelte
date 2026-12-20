@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { needsInput } from '../shared/needsInput';
+  let editNameEl = $state<HTMLInputElement>();
+  let editOptsEl = $state<HTMLInputElement>();
+  let newNameEl = $state<HTMLInputElement>();
+  let newOptsEl = $state<HTMLInputElement>();
   import { ICON } from '../shared/iconPaths';
   import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
@@ -149,16 +154,16 @@
         {#each fields as field (field.id)}
           {#if editingId === field.id}
             <div class="row row-editing">
-              <input class="name-input" bind:value={editName} placeholder="Field name" enterkeyhint="done" onkeydown={(e) => e.key === 'Enter' && saveEdit(field)} />
+              <input class="name-input" bind:this={editNameEl} bind:value={editName} placeholder="Field name" enterkeyhint="done" onkeydown={(e) => e.key === 'Enter' && saveEdit(field)} />
               <div class="type-select">
                 <CustomSelect options={typeOptions} value={editType} placement="up" onchange={(v) => editType = v as CustomFieldDef['type']} />
               </div>
               {#if editType === 'select'}
-                <input class="name-input options-input" bind:value={editOptions} placeholder="Options, comma-separated" />
+                <input class="name-input options-input" bind:this={editOptsEl} bind:value={editOptions} placeholder="Options, comma-separated" />
               {/if}
               <div class="row-edit-actions">
                 <button class="edit-cancel-btn" onclick={cancelEdit}>Cancel</button>
-                <button class="edit-save-btn" onclick={() => saveEdit(field)} disabled={!editName.trim() || (editType === 'select' && !hasOptions(editOptions))}>Save</button>
+                <button class="edit-save-btn" use:needsInput={!editName.trim() ? { why: 'Name the field first', field: () => editNameEl } : { why: editType === 'select' && !hasOptions(editOptions) && 'Add at least one option', field: () => editOptsEl }} onclick={() => saveEdit(field)}>Save</button>
               </div>
             </div>
           {:else}
@@ -176,14 +181,14 @@
   </div>
 
   <div class="add-form">
-    <input class="name-input" bind:value={newName} placeholder="Field name" enterkeyhint="done" onkeydown={(e) => e.key === 'Enter' && add()} />
+    <input class="name-input" bind:this={newNameEl} bind:value={newName} placeholder="Field name" enterkeyhint="done" onkeydown={(e) => e.key === 'Enter' && add()} />
     <div class="type-select">
       <CustomSelect options={typeOptions} value={newType} placement="up" onchange={(v) => newType = v as CustomFieldDef['type']} />
     </div>
     {#if newType === 'select'}
-      <input class="name-input options-input" bind:value={newOptions} placeholder="Options, comma-separated" />
+      <input class="name-input options-input" bind:this={newOptsEl} bind:value={newOptions} placeholder="Options, comma-separated" />
     {/if}
-    <button class="add-btn" onclick={add} disabled={!newName.trim() || (newType === 'select' && !hasOptions(newOptions))}>+ Add field</button>
+    <button class="add-btn" use:needsInput={!newName.trim() ? { why: 'Name the field first', field: () => newNameEl } : { why: newType === 'select' && !hasOptions(newOptions) && 'Add at least one option', field: () => newOptsEl }} onclick={add}>+ Add field</button>
   </div>
 </div>
 {/if}

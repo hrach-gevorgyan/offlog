@@ -79,7 +79,7 @@ describe('phone Organize → Fields', () => {
     const r = await setup();
     await openNew(r);
     const add = r.getByText('Add field') as HTMLButtonElement;
-    expect(add.disabled).toBe(true);
+    expect(add.getAttribute('aria-disabled')).toBe('true');
     await fireEvent.input(r.getByLabelText('Field name'), { target: { value: ' Owner ' } });
     await fireEvent.click(add);
     await waitFor(() => expect(addCustomFieldDef).toHaveBeenCalledWith('Owner', 'text', undefined));
@@ -101,7 +101,7 @@ describe('phone Organize → Fields', () => {
     await fireEvent.input(r.getByLabelText('Field name'), { target: { value: 'Mood' } });
     await fireEvent.click(r.getByRole('radio', { name: 'Select' }));
     await fireEvent.input(r.getByLabelText('Options'), { target: { value: ' , ' } });
-    expect((r.getByText('Add field') as HTMLButtonElement).disabled).toBe(true);
+    expect((r.getByText('Add field') as HTMLButtonElement).getAttribute('aria-disabled')).toBe('true');
     await fireEvent.keyDown(r.getByLabelText('Options'), { key: 'Enter' });
     await new Promise(res => setTimeout(res, 20));
     expect(addCustomFieldDef).not.toHaveBeenCalled();

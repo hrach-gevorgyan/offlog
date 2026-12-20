@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../../shared/needsInput';
+  let nameEl = $state<HTMLInputElement>();
   // Filter a project's board and list. Choices are a draft until "Show N
   // tasks"; a saved filter applies at once. Mount behind a {#key} bumped per open.
   import { onMount, untrack } from 'svelte';
@@ -140,8 +142,8 @@
   {#if chosen}
     <div class="p-lab save-lab">Save this filter</div>
     <div class="save">
-      <input class="p-fld" bind:value={name} placeholder="Name this filter" aria-label="Filter name" onkeydown={e => e.key === 'Enter' && save()} />
-      <button class="p-tbtn" disabled={!name.trim()} onclick={save}>Save</button>
+      <input class="p-fld" bind:this={nameEl} bind:value={name} placeholder="Name this filter" aria-label="Filter name" onkeydown={e => e.key === 'Enter' && save()} />
+      <button class="p-tbtn" use:needsInput={{ why: !name.trim() && 'Name the filter first', field: () => nameEl }} onclick={save}>Save</button>
     </div>
   {/if}
 

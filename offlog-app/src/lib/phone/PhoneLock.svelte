@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../shared/needsInput';
+  let codeEl = $state<HTMLInputElement>();
   // The phone's lock screen: Offlog's own keypad, so no system keyboard rises
   // over it. Same rules as the desktop AppLock: no Back, Escape or scrim way
   // out, only the right PIN, biometrics, or the one-time recovery code.
@@ -167,9 +169,9 @@
         <p class="say">It's the code you saved when you set your PIN. It removes the PIN lock; your tasks stay as they are, and you can set a new PIN in Settings.</p>
         <!-- svelte-ignore a11y_autofocus -->
         <input class="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" aria-label="Recovery code" autofocus
-          bind:value={recoveryCode} oninput={() => (recoveryError = '')} onkeydown={(e) => { if (e.key === 'Enter') submitRecovery(); }} />
+          bind:this={codeEl} bind:value={recoveryCode} oninput={() => (recoveryError = '')} onkeydown={(e) => { if (e.key === 'Enter') submitRecovery(); }} />
         {#if recoveryError}<p class="err" role="alert">{recoveryError}</p>{/if}
-        <button class="go" onclick={submitRecovery} disabled={!recoveryCode.trim() || recoveryBusy}>Unlock with code</button>
+        <button class="go" use:needsInput={{ why: !recoveryCode.trim() && 'Type your recovery code first', field: () => codeEl }} onclick={submitRecovery} disabled={recoveryBusy}>Unlock with code</button>
       {:else}
         <p class="say">No recovery code was saved on this phone, so the PIN lock can't be removed without the PIN. Try the hint, if you set one.</p>
       {/if}

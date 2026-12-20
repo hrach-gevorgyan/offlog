@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../../../shared/needsInput';
+  let optionsEl = $state<HTMLInputElement>();
   // One custom field: name, type, options, remove — or a new one (field null).
   import { onMount, untrack } from 'svelte';
   import { addCustomFieldDef, updateCustomFieldDef, removeCustomFieldDef, getCustomFieldUsageCount } from '../../../db';
@@ -93,11 +95,11 @@
 
   {#if type === 'select'}
     <div class="p-lab">Options</div>
-    <input class="p-fld" bind:value={options} placeholder="Comma-separated" aria-label="Options" enterkeyhint="done"
+    <input class="p-fld" bind:this={optionsEl} bind:value={options} placeholder="Comma-separated" aria-label="Options" enterkeyhint="done"
       onkeydown={e => e.key === 'Enter' && save()} />
   {/if}
 
-  <button class="p-go" disabled={!name.trim() || busy || (type === 'select' && !parse(options).length)} onclick={save}>{editing ? 'Save' : 'Add field'}</button>
+  <button class="p-go" use:needsInput={!name.trim() ? { why: 'Name the field first', field: () => input } : { why: type === 'select' && !parse(options).length && 'Add at least one option', field: () => optionsEl }} disabled={busy} onclick={save}>{editing ? 'Save' : 'Add field'}</button>
 
   {#if editing}
     <div class="p-group rm"><button class="p-row danger" disabled={busy} onclick={remove}>Remove field</button></div>

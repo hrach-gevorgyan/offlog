@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../../shared/needsInput';
+  let nameEl = $state<HTMLInputElement>();
   import { projects, showError } from '../../store';
   import { createProject, createProjectFromTemplate } from '../../db';
   import { projectNameHint } from '../../shared/projectNameHint';
@@ -72,7 +74,7 @@
 
 <div class="new-project-form" bind:this={form} onfocusout={onFocusOut}>
   <!-- svelte-ignore a11y_autofocus -->
-  <input autofocus class="new-project-input" bind:value={newProjectName}
+  <input autofocus class="new-project-input" bind:this={nameEl} bind:value={newProjectName}
     placeholder="Project name…"
     enterkeyhint="done"
     oninput={() => checkProjectNameDuplicate(newProjectName)}
@@ -111,7 +113,7 @@
     </label>
     <div class="template-actions">
       <button type="button" onmousedown={(e) => e.preventDefault()} onclick={closeAddProject}>Cancel</button>
-      <button type="button" class="template-create-btn" disabled={!templateProjectId || !newProjectName.trim()} onmousedown={(e) => e.preventDefault()} onclick={doAddProject}>Create</button>
+      <button type="button" class="template-create-btn" use:needsInput={!newProjectName.trim() ? { why: 'Name the project first', field: () => nameEl } : { why: !templateProjectId && 'Choose a project to copy', onblocked: () => form?.querySelector<HTMLButtonElement>('.cs-trigger')?.click() }} onmousedown={(e) => e.preventDefault()} onclick={doAddProject}>Create</button>
     </div>
   {/if}
 </div>

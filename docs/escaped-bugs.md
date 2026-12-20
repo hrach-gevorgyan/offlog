@@ -38,6 +38,7 @@ Newest first. "Missed because" is honest: which check should have seen it and wh
 
 | date | what was seen | class | missed because | now caught by |
 |---|---|---|---|---|
+| 2026-12-20 | Quick Add's More details did nothing with no title typed, and said nothing | Silent control | Disabled buttons were judged by the rule, never tapped empty | `shared/needsInput.ts` on every field-gated button; `needsInput.test.ts` |
 | 2026-12-20 | The Add a step field's focus ring was cut off at the card's corners | Layout edge | A square ring inside a rounded, clipping card; focus states never rendered | Ring takes the card's radius in `Steps.svelte` |
 | 2026-12-20 | On the phone's project header, tapping ⋯ often hit the Board/List switch under it | Layout edge | The switch's enlarged tap area reached up toward ⋯; tap areas were never measured, only looked at | Switch moved beside ⋯ on the title row; `PhoneProject.test.ts` |
 | 2026-12-20 | Tapping a phone settings row flashed Android's blue, and a two-line switch shaded only its first line | Layout edge | The tap color was turned off only for buttons; rows checked with a mouse, never a finger | `html` rule in `app.css`; `rowTaps.test.ts` |

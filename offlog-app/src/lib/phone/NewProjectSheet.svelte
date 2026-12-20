@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { needsInput } from '../shared/needsInput';
+  let nameEl = $state<HTMLInputElement>();
   import { untrack } from 'svelte';
   import { watch } from '../watch.svelte';
   // New project: name, space, and either the default statuses or a copy of
@@ -68,7 +70,7 @@
 </script>
 
 <Sheet bind:this={sheet} title="New project" onclose={closed}>
-  <input class="p-fld" bind:value={name} placeholder="Project name" aria-label="Project name" autocomplete="off" enterkeyhint="done" onkeydown={e => e.key === 'Enter' && create()} />
+  <input class="p-fld" bind:this={nameEl} bind:value={name} placeholder="Project name" aria-label="Project name" autocomplete="off" enterkeyhint="done" onkeydown={e => e.key === 'Enter' && create()} />
   {#if dupHint}<p class="hint">{dupHint}</p>{/if}
 
   <div class="p-lab">Space</div>
@@ -111,7 +113,7 @@
     {/if}
   </div>
 
-  <button class="p-go" disabled={!name.trim() || busy} onclick={create}>Create</button>
+  <button class="p-go" use:needsInput={{ why: !name.trim() && 'Name the project first', field: () => nameEl }} disabled={busy} onclick={create}>Create</button>
 </Sheet>
 
 <style>

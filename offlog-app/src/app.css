@@ -528,6 +528,11 @@ button, input, textarea, select { font-family: inherit; }
 [role="listbox"]:focus-visible, [role="tabpanel"]:focus-visible,
 [tabindex="-1"]:focus-visible { outline: none; }
 
+/* A button waiting for a field to be filled (shared/needsInput.ts): dimmed but
+   still tappable; the field it points at shows the reason as its placeholder. */
+button[aria-disabled="true"] { opacity: .5; }
+:is(input, textarea).needs-nudge.needs-nudge::placeholder { color: var(--danger); opacity: 1; }
+
 /* Shared modal scrim. Its fade is each consumer's own `transition:fade`
    on an {#if}: a shared CSS `animation:` plays only on mount, never on close. */
 .scrim {

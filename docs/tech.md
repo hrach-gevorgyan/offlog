@@ -243,6 +243,7 @@ src/
       iconPaths.ts        The one icon set: one shape per meaning, never redrawn per shell
       privacyPoints.ts    The short privacy page + policy URLs; change with privacy.md
       savedFilters.ts     The only access path to saved filters (meta:filter:)
+      needsInput.ts       A button waiting for a field: dimmed, tappable; a tap points at the field and says why
       MarkdownEditor.svelte  The note editor: a plain-text model shown in a contenteditable
       markdownLive.ts     Lines to escaped HTML (the Markdown subset), Enter's list continuation
       editorCaret.ts      Text offset <-> DOM position; reads back what the browser typed
