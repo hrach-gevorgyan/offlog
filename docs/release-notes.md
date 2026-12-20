@@ -33,9 +33,11 @@ for (const m of s.matchAll(/## (v[\d.]+)\n+### In short\n([\s\S]*?)\n\n/g))
 
 ## v7.5.0
 
+> **Update Offlog on your computer first, then your phone.** A 7.5.0 phone cannot connect to a computer still on 7.3.0 (it tells you so). Phones and computers already connected keep syncing while you update.
+
 ### In short
 
-Pair your phone by scanning a QR code. Put today's Focus on your lock screen. Reminders now ring even when the phone is asleep, and the phone answers with its own short clicks. On Windows, Undo works for almost any change. Away from home the phone stays calmly offline and catches up when you're back. Big lists open fast, and many fixes from two full checks of the app. Needs Android 8 or newer.
+Update Offlog on your computer first, then your phone. Pair your phone by scanning a QR code. Put today's Focus on your lock screen. Reminders now ring even when the phone is asleep, and the phone answers with its own short clicks. On Windows, Undo works for almost any change. Away from home the phone stays calmly offline and catches up when you're back. Big lists open fast, and many fixes from two full checks of the app. Needs Android 8 or newer.
 
 ### New
 - Pair your phone with the computer by scanning a QR code, or type the code.

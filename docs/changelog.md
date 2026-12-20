@@ -19,6 +19,9 @@ exceeds 10 releases, move the oldest into the archive.
 
 ## [7.5.0] — 2026-12-20
 
+**Upgrade order: the PC first, then phones.** A 7.5 phone cannot pair with a
+7.3 PC; devices already paired keep syncing across the two versions.
+
 QR pairing, Focus on the Android lock screen, Undo across the PC app, calm
 offline mode, Capacitor 9 / Android 17 / NyxDB on SQLite, every component on
 Svelte 5 runes, and two deep audits (154 and 260 findings, all closed). No
