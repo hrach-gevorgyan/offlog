@@ -54,6 +54,8 @@ export default defineConfig({
   customLogger: logger,
   plugins: [svelte(), launchCoverPlugin(), cspPlugin()],
   base: './',
-  // quickadd.html is Quick Add's small window in the Windows app.
-  build: { rollupOptions: { input: ['index.html', 'quickadd.html'] } },
+  // quickadd.html is Quick Add's small window in the Windows app. Rolldown's
+  // timing check warns when a slow CI machine builds slowly; with warnings
+  // failing CI that is a random failure, not a code problem.
+  build: { rollupOptions: { input: ['index.html', 'quickadd.html'], checks: { bundlerTimings: false } } },
 })
