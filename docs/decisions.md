@@ -448,7 +448,11 @@ one re-pair per phone.
 ### CodeQL findings inside bundled Capacitor plugin source: dismiss manually
 Under `build-mode: manual`, CodeQL indexes every plugin module javac
 compiles, and `paths-ignore` can't stop it. Dismiss those findings as
-**Won't fix**, and `pairing.rs`'s fixed test nonces as **Used in tests**.
+**Won't fix**. Code that never ships is left out of the scan instead
+(`codeql-config.yml`): `offlog-app/tests/`, `scripts/guide-shots.js`, and
+`pairing_tests.rs`, where `pairing.rs`'s fixed test nonces live so they stop
+reading as hard-coded keys. `credentials.ts`'s plain `localStorage` branch
+is the browser-only fallback (security.md section 13): **Won't fix**.
 The "overlay-base database" warning comes from the same build mode and is
 harmless.
 

@@ -6,7 +6,14 @@ name: "Offlog CodeQL config"
 # npm/gradle would overwrite any local patch on the next install anyway.
 # Real Android app code (offlog-app/android/app/src) is unaffected and
 # still fully scanned.
+# Also left out: code that never ships. The app's tests and the guide's
+# screenshot script only run on a developer's machine or in CI, and
+# pairing_tests.rs holds pairing.rs's fixed sample nonces and keys, which
+# would otherwise be reported as hard-coded secrets on every run.
 paths-ignore:
   - '**/node_modules/**'
   - '**/target/**'
   - '**/dist/**'
+  - 'offlog-app/tests/**'
+  - 'offlog-app/scripts/guide-shots.js'
+  - 'offlog-desktop/src-tauri/src/pairing_tests.rs'

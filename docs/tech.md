@@ -319,7 +319,7 @@ only), `shortcuts.rs` (global hotkeys),
 `open_external.rs` (links and attachments), `sidecar.rs` (NyxDB start with
 retries, supervision, teardown), `page_recovery.rs` (reload after a page crash), `sync_commands.rs` (device name, sync info and
 password, pairing offer), `sync_host.rs`, `lan_server.rs` (the small HTTP
-server behind pairing), `pairing.rs`, `discovery.rs`,
+server behind pairing), `pairing.rs` (its tests in `pairing_tests.rs`), `discovery.rs`,
 `snap_layout.rs`, `debug_capture.rs`, `secure_storage.rs` (DPAPI-encrypted
 sync password), `webview_env.rs` (the one WebView2 environment every window
 uses: same profile and arguments as wry's, crash dumps kept on the PC; the
