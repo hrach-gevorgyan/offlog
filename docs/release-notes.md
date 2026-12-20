@@ -31,10 +31,7 @@ for (const m of s.matchAll(/## (v[\d.]+)\n+### In short\n([\s\S]*?)\n\n/g))
 
 ---
 
-## Unreleased (7.5.0 draft)
-
-On release day `release:prepare` adds the `## v7.5.0` entry; this text moves
-into it and this heading goes.
+## v7.5.0
 
 ### In short
 

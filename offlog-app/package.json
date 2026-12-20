@@ -2,7 +2,7 @@
   "name": "offlog-app",
   "private": true,
   "license": "MIT",
-  "version": "7.3.0",
+  "version": "7.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

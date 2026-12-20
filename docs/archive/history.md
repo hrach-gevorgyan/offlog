@@ -25,6 +25,7 @@ decisions.md.
 
 | Release | Summary |
 |---|---|
+| v6.12.0 | The Fluid redesign on both shells, a short Privacy page, and the fixes from two maintenance passes (28th–30th) and a final audit. Glass chrome, almost no colour, and selection shown by a soft glow; one shared icon set (`shared/iconPaths.ts`) where every meaning has one shape. No storage, sync or backup format changed — older installs read, sync and restore as before. |
 | v6.11.0 | The phone app is rebuilt as its own shell (`src/lib/phone/`), replacing the squeezed desktop layout on phone-sized screens; the Tauri window never sees it. Alongside it: a readiness audit across both apps (accessibility, one vocabulary, error voice, data-layer races), the source split into `desktop/` and `shared/`, and the offlog.io website. No storage, sync or backup format changed — older installs read, sync and restore as before. |
 | v6.10.5 | A dependency release: every npm package, Rust crate and GitHub Action moved to its latest stable version, which also closed a security advisory in code the desktop app actually ships. |
 | v6.10.4 | Maintenance pass 26, pulled forward by the just-shipped v6.10.3 crash: its root cause (`each_key_duplicate`) survived two earlier fix releases, so this pass's recurring-blind-spots sweep specifically hunted for the same bug shape elsewhere — an unguarded async call in `onMount`/a timer — and for the "flag set after an await" race that caused the mobile device-scan UI flash reported separately this session. |

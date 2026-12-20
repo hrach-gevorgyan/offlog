@@ -17,7 +17,7 @@ exceeds 10 releases, move the oldest into the archive.
 
 ---
 
-## [Unreleased]
+## [7.5.0] — 2026-12-20
 
 QR pairing, Focus on the Android lock screen, Undo across the PC app, calm
 offline mode, Capacitor 9 / Android 17 / NyxDB on SQLite, every component on
@@ -491,68 +491,9 @@ No storage, sync or backup format changed.
 - CodeQL `js/incomplete-sanitization` in `scripts/release-docs.js`:
   history rows now escape backslashes before pipes.
 
-## [6.12.0] — 2026-10-11
-
-The Fluid redesign on both shells, a short Privacy page, and the fixes from
-two maintenance passes (28th–30th) and a final audit. Glass chrome, almost no
-colour, and selection shown by a soft glow; one shared icon set
-(`shared/iconPaths.ts`) where every meaning has one shape. No storage, sync
-or backup format changed — older installs read, sync and restore as before.
-
-### Added
-- **Privacy page** on both shells (phone Settings → Advanced → Privacy, a new
-  desktop Settings tab): what stays private and the everyday limits, from
-  `shared/privacyPoints.ts`; `tests/privacyPoints.test.ts` pins every limit.
-- Desktop: Ctrl+K opens a project by name; Undo after archiving a task or a
-  whole status; add to or remove from today's Focus without resetting; a
-  duplicate-name hint when renaming a project or space; Dashboard project
-  tiles show progress and the next due date.
-- `Reduce transparency` switch in Appearance.
-- Phone: a one-time tip that holding a task card opens its menu
-  (`phone/holdTip.ts`); a second Undo while one is showing merges into it.
-
-### Changed
-- **Fluid style**: `.glass` chrome (headers, menus, sheets, toasts, tab bar)
-  that turns solid over a scrim, inside other glass, under Reduce
-  transparency and High contrast; `--sel-*` glow for selection; one
-  three-level shadow scale (`--elev-1/2/3`); radius and desktop type scales
-  (`--r-*`, `--fs-*`); fewer divider lines (`--line`, inset where related).
-- Board card redesigned (title, tags, then a footer with pin, date and
-  priority word); List, Agenda and Focus rows follow it; List's column header
-  stays pinned while rows scroll.
-- Desktop task editor in the phone task screen's language: icon rows, a
-  compact Low/Medium/High switch, More details as one soft group; it saves on
-  close.
-- Settings regrouped into cards, one unit per setting, short copy, Done
-  instead of Save; Organize panels, the command palette, Add task and
-  Filters in the same style.
-- Every filled primary button is neutral (`--text` fill); the accent is kept
-  for the + buttons, Undo in a toast, state and wayfinding.
-- Phone Settings says "Notifications", as the desktop does.
-- Windows installer and uninstaller in Offlog's own words, with the brand banner.
-
-### Fixed
-- Tag colours did not repaint on List, Board and the phone's tag pickers (a
-  colour function the template could not track; List ignored overrides).
-- A merged Undo could revert a later edit that had no Undo of its own;
-  `nav.sealUndo()` now ends the group and retires a live Undo.
-- A leaving snackbar's Undo could run twice on a fast double tap.
-- Selected Status/Priority pills had no visible cue under High contrast or
-  Windows contrast themes; Add task's focus edge was nearly invisible; small
-  `--faint` text on fills missed 4.5:1 in dark mode.
-- Sync: overlapping starts ran two replications; the desktop sync host
-  stayed down after a crash burst; a stalled pairing request held its slot.
-- Reminders stalled through sleep and could fire twice on desktop.
-- Data: Delete forever could remove a task another device had restored;
-  conflicting field definitions led repair to delete values; a new status
-  was added after "done".
-
-### Security
-- npm audit clean (source-map-js 1.2.2, GHSA-68fv-2mgg-jv7q); yoke-derive
-  0.8.4 (0.8.3 yanked); NyxDB built from the tag's pinned commit, `--locked`.
-
 ---
 
+[7.5.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.3.0...v7.5.0
 [7.3.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.2.0...v7.3.0
 [7.2.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.1.0...v7.2.0
 [7.1.0]: https://github.com/hrach-gevorgyan/offlog/compare/v7.0.3...v7.1.0
@@ -562,4 +503,3 @@ or backup format changed — older installs read, sync and restore as before.
 [7.0.0]: https://github.com/hrach-gevorgyan/offlog/compare/v6.12.2...v7.0.0
 [6.12.2]: https://github.com/hrach-gevorgyan/offlog/compare/v6.12.1...v6.12.2
 [6.12.1]: https://github.com/hrach-gevorgyan/offlog/compare/v6.12.0...v6.12.1
-[6.12.0]: https://github.com/hrach-gevorgyan/offlog/compare/v6.11.0...v6.12.0
