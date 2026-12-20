@@ -56,6 +56,7 @@ Update Offlog on your computer first, then your phone. Pair your phone by scanni
 - Away from the computer's Wi-Fi the phone shows Offline, calmly, and syncs by itself when you're back.
 - Long lists, big projects and search open much faster; notes load lighter.
 - Calmer settings pages on Windows; conflicts and History read in plain words.
+- Open-source licenses are an A–Z list you can search; tap one to read it.
 - Android 17: Offlog explains the "Nearby devices" permission before asking for it.
 
 ### Fixed
