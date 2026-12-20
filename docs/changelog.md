@@ -42,6 +42,8 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Windows: a Sync page listing this PC and its phones; calmer settings pages.
 - Windows: Start with Windows in Settings, the tray menu and Setup (on by
   default in Setup; a reinstall keeps the current choice).
+- Windows: `Offlog_X_Setup.exe /S [/D=folder]` installs with no window, using the
+  recommended options; exit code 2 when a newer Offlog is already installed.
 - Copy diagnostics on both apps (Settings → Advanced; phone: Diagnostics):
   versions, counts, recent errors, log tail, crash dates; names, addresses and
   the Windows account removed; nothing is sent. WebView2 crash reports stay on

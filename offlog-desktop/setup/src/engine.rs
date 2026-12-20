@@ -75,6 +75,15 @@ pub fn own_folder(picked: &Path) -> PathBuf {
     if picked.file_name().is_some_and(|n| n.eq_ignore_ascii_case(PRODUCT)) { picked.into() } else { picked.join(PRODUCT) }
 }
 
+// `/S` from a script or a deployment tool: the window's recommended options,
+// no window. `/D=` names the folder as NSIS takes it, last and unquoted, so
+// a path with spaces arrives split over several arguments.
+pub fn silent(args: &[String]) -> Option<Option<PathBuf>> {
+    if !args.iter().any(|a| a.eq_ignore_ascii_case("/S")) { return None; }
+    let at = args.iter().position(|a| a.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("/D=")));
+    Some(at.map(|i| args[i..].join(" ")[3..].trim().to_string()).filter(|d| !d.is_empty()).map(|d| own_folder(Path::new(&d))))
+}
+
 pub fn unpack() -> io::Result<PathBuf> {
     let f = temp_dir()?.join("installer.exe");
     fs::write(&f, payload().ok_or(io::ErrorKind::NotFound)?)?;
@@ -163,6 +172,17 @@ mod tests {
     use super::*;
 
     fn packed(body: &[u8], len: u64) -> Vec<u8> { [b"EXE".as_slice(), body, &len.to_le_bytes(), MAGIC].concat() }
+
+    #[test]
+    fn reads_a_quiet_install_and_its_folder() {
+        let a = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(silent(&a("")), None);
+        assert_eq!(silent(&a("--uninstall C:\\x")), None);
+        assert_eq!(silent(&a("/S")), Some(None));
+        assert_eq!(silent(&a("/s /D=")), Some(None));
+        assert_eq!(silent(&a("/S /D=D:\\My Apps")), Some(Some(PathBuf::from("D:\\My Apps").join(PRODUCT))));
+        assert_eq!(silent(&a(&format!("/S /d=D:\\Tools\\{PRODUCT}"))), Some(Some(PathBuf::from(format!("D:\\Tools\\{PRODUCT}")))));
+    }
 
     #[test]
     fn finds_only_a_whole_packed_installer() {

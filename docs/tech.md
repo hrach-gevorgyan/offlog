@@ -1145,6 +1145,10 @@ Two files per release: `Offlog_X_Setup.exe`, the download, and Tauri's NSIS
   `engine.rs`, which runs the NSIS installer packed behind it
   (`scripts/pack-setup.cjs`) with `/S`. No links leave it; release notes and
   license are built in.
+- `Offlog_X_Setup.exe /S [/D=folder]` installs with no window: the
+  recommended options, an update keeping its folder, no downgrade, Offlog
+  not opened. Exit 0 installed, 1 failed, 2 newer already installed. A
+  `/D` folder gets `Offlog` inside it unless it is one, as Change does.
 - A bare copy is bundled into the app (`tauri.setup.conf.json`, release
   only) and is what Windows' Uninstall opens (`NSIS_HOOK_POSTINSTALL`).
   Without WebView2 both fall back to NSIS's own pages.

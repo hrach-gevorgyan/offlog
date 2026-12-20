@@ -13,9 +13,12 @@ const UI: &str = include_str!(concat!(env!("OUT_DIR"), "/ui.html"));
 
 enum Msg { Ipc(Value), Js(String), Show }
 
+fn newer(v: &str) -> std::cmp::Ordering {
+    match (semver::Version::parse(v), semver::Version::parse(engine::VERSION)) { (Ok(a), Ok(b)) => a.cmp(&b), _ => std::cmp::Ordering::Less }
+}
+
 fn state(uninstall_dir: Option<&Path>) -> Value {
     let found = engine::installed();
-    let newer = |v: &str| match (semver::Version::parse(v), semver::Version::parse(engine::VERSION)) { (Ok(a), Ok(b)) => a.cmp(&b), _ => std::cmp::Ordering::Less };
     let mode = match (&uninstall_dir, &found) {
         (Some(_), _) => "uninstall",
         (_, None) => "install",
@@ -41,6 +44,16 @@ fn relocate() -> ! {
     exit(if started.is_ok() { 0 } else { 1 })
 }
 
+// A quiet install: the window's recommended options, an update keeping its
+// folder and choices, never a downgrade, and Offlog not opened afterwards.
+// Exit code 0 installed, 1 failed, 2 a newer Offlog is already there.
+fn quiet(dir: Option<PathBuf>) -> ! {
+    let found = engine::installed();
+    if found.as_ref().is_some_and(|f| newer(&f.version) == std::cmp::Ordering::Greater) { exit(2); }
+    let o = engine::Options { fresh: found.is_none(), dir: found.map(|f| f.dir).or(dir).unwrap_or_else(engine::default_dir), desktop: true, startup: true, quick: true };
+    exit(if engine::unpack().ok().is_some_and(|s| engine::install(&o, &s).is_ok()) { 0 } else { 1 })
+}
+
 // No WebView2 (an old or stripped Windows): the plain installer's own window
 // brings it along.
 fn plain(uninstall_dir: Option<&Path>) -> ! {
@@ -54,6 +67,7 @@ fn main() {
     let uninstall_dir = (args.get(1).map(String::as_str) == Some("--uninstall")).then(|| args.get(2).map(PathBuf::from)).flatten();
     let packed = engine::payload().is_some();
     if uninstall_dir.is_none() && !packed { relocate(); }
+    if uninstall_dir.is_none() && let Some(dir) = engine::silent(&args[1..]) { quiet(dir); }
     // Only a folder that really is Offlog's.
     if uninstall_dir.as_ref().is_some_and(|d| !d.join("uninstall.exe").exists()) { exit(1); }
     if wry::webview_version().is_err() { plain(uninstall_dir.as_deref()); }
