@@ -11,7 +11,9 @@ fn ask(state: &PairingState, code: &str, v: u32) -> (Reply, Arc<Mutex<Vec<&'stat
     let body = format!(r#"{{"nonce":"{}","proof":"{}","v":{v}}}"#, BASE64.encode(nonce), BASE64.encode(derive_key(code, &nonce, b"auth")));
     (pair(&body, state, "pc-uuid", Arc::new(move |e| h.lock().unwrap().push(e))), heard)
 }
-fn info() -> SyncHostInfo { SyncHostInfo { port: 25984, user: "offlog".into(), password: "pw".into(), key: "sync-key".into() } }
+// Both secrets hold a "-", which base64 never writes, so a sealed reply can't
+// contain them by chance and the "not in the clear" check is exact.
+fn info() -> SyncHostInfo { SyncHostInfo { port: 25984, user: "offlog".into(), password: "sync-pw".into(), key: "sync-key".into() } }
 
 #[test]
 fn the_right_code_gets_the_secrets_sealed_to_it_once() {
@@ -19,13 +21,13 @@ fn the_right_code_gets_the_secrets_sealed_to_it_once() {
     let code = state.generate_code();
     let (reply, heard) = ask(&state, &code, PAIRING_VERSION);
     assert_eq!(reply.status, 200);
-    assert!(!reply.json.contains("pw") && !reply.json.contains("sync-key"));
+    assert!(!reply.json.contains("sync-pw") && !reply.json.contains("sync-key"));
     let env: serde_json::Value = serde_json::from_str(&reply.json).unwrap();
     let cipher = Aes256Gcm::new(&Key::<Aes256Gcm>::from(derive_key(&code, &[7u8; 16], b"enc")));
     let iv: [u8; 12] = BASE64.decode(env["iv"].as_str().unwrap()).unwrap().try_into().unwrap();
     let plain = cipher.decrypt(&Nonce::from(iv), BASE64.decode(env["ciphertext"].as_str().unwrap()).unwrap().as_ref()).unwrap();
     let got: serde_json::Value = serde_json::from_slice(&plain).unwrap();
-    assert_eq!((got["password"].as_str(), got["key"].as_str(), got["uuid"].as_str()), (Some("pw"), Some("sync-key"), Some("pc-uuid")));
+    assert_eq!((got["password"].as_str(), got["key"].as_str(), got["uuid"].as_str()), (Some("sync-pw"), Some("sync-key"), Some("pc-uuid")));
     assert!(heard.lock().unwrap().is_empty(), "told only after the phone has the answer");
     (reply.sent.unwrap())();
     assert_eq!(*heard.lock().unwrap(), vec!["pairing-succeeded"]);
