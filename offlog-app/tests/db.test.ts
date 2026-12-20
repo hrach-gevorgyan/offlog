@@ -2811,6 +2811,24 @@ describe('scanConflicts() auto-resolving pristine default conflicts', () => {
     expect(doc.name).toBe('Errands');
   });
 
+  it('an untouched Inbox meeting an untouched Draft from an older install settles quietly, never as a conflict to ask about', async () => {
+    await seedIfEmpty();
+    const inbox = await db.get<any>('project:draft');
+    const nextGen = parseInt(inbox._rev.split('-')[0], 10) + 1;
+    await db.bulkDocs(
+      [
+        { ...inbox, _rev: `${nextGen}-11111111111111111111111111111111` },
+        { ...inbox, name: 'Draft', _rev: `${nextGen}-22222222222222222222222222222222` },
+      ],
+      { new_edits: false } as any,
+    );
+
+    await scanConflicts();
+
+    const doc = await db.get<any>('project:draft', { conflicts: true } as any);
+    expect(doc._conflicts ?? []).toHaveLength(0);
+  });
+
   it('leaves two genuinely different real edits as a real, unresolved conflict', async () => {
     await seedIfEmpty();
     const pristine = await db.get<any>('space:unsorted');

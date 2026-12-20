@@ -157,7 +157,7 @@
   // ── Empty the default "Unsorted" space ───────────────────────────────────
   // It cannot be removed: deleteSpace() rejects it by design, because it is
   // the permanent fallback repairDatabase() reassigns orphaned projects to.
-  // Dropping its starter "Draft" project is as close as the data model gets
+  // Dropping its starter project (project:draft) is as close as the data model gets
   // -- the space stays, holding nothing.
   progress('emptying Unsorted');
   await safe(() => dbmod.deleteProject('project:draft'), 'deleteProject draft');

@@ -105,8 +105,8 @@
 
   // Pre-existing projects count too, both for task assignment (a rerun on
   // top of existing data should use them) and for the duplicate-"Draft"
-  // accounting below — a genuinely fresh database's own seedIfEmpty()
-  // already created one "Draft" (project:draft) before this script runs.
+  // accounting below (a database from before 7.5 may already have one: its
+  // starter project, project:draft, was named Draft then; it is Inbox now).
   const projects = await getProjects();
   for (const name of shuffledNames) {
     const spaceId = pick(spaces)._id;
@@ -123,12 +123,9 @@
     projects.push(proj);
   }
   // Deliberate duplicate: "Draft" in two different spaces, if there are
-  // at least 2 spaces — exactly the real scenario B60 was built for. A
-  // genuinely-fresh database's own seedIfEmpty() already creates one
-  // "Draft" (project:draft, fixed id, in the first space) before this
-  // script ever runs, so only top up to 2 total rather than blindly
-  // adding 2 more on top of that one: an
-  // unchecked +2 produced 3 "Draft" projects, not the intended 2.
+  // at least 2 spaces — exactly the real scenario B60 was built for. Only
+  // top up to 2 in all, counting any "Draft" already here (an older
+  // install's starter project had that name).
   const existingDraftCount = projects.filter(p => p.name.trim().toLowerCase() === 'draft').length;
   if (spaces.length >= 2 && existingDraftCount < 2) {
     const [s1, s2] = spaces;

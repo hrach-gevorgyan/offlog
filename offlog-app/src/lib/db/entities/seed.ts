@@ -34,7 +34,7 @@ export async function clearLocalSeedBeforeFirstPair(): Promise<void> {
   // Only this device's own seed, matched by the exact revision seedIfEmpty
   // wrote. A copy pulled from the host looks just as pristine, and removing
   // it would build the tombstone on the host's revision and delete the host's
-  // spaces and Draft on the next sync (a second pairing, before any task).
+  // spaces and starter project on the next sync (a second pairing, before any task).
   const own = await getSeedMarker();
   if (!own) {
     // Seeded before the marker existed: only safe if this device has never
