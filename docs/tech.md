@@ -937,8 +937,12 @@ script fails the install if upstream code moved.
 - **First day and clock** (`RegionPlugin.java`, `deviceRegion.ts`): the
   WebView's `Intl` sees only the language, not Android 14's Regional
   preferences or the 24-hour switch, so `main.ts` asks the phone before
-  mounting (300 ms at most) and its answer replaces the locale default. A
-  choice saved in Settings still wins.
+  mounting (300 ms at most) and its answer replaces the locale default. The
+  first day is the Regional preferences one if set (the locale's `fw`
+  extension), else the custom of the time zone's country (ICU
+  `TimeZone.getRegion`): English (US) is used everywhere, so the language's
+  region is a poor guess. A calendar app's own first-day setting is private to
+  it. A choice saved in Settings still wins.
 - **Haptics** (`HapticsPlugin.java`, `haptics.ts`): Android's own clicks
   through `View.performHapticFeedback`, each kind falling back to the nearest
   constant on older Android. Wheel and drag ticks are spaced at least 35 ms

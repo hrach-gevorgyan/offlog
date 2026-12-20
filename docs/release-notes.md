@@ -68,7 +68,7 @@ Update Offlog on your computer first, then your phone. Pair your phone by scanni
 - App Lock covers everything while locked.
 - A dragged card no longer stays faded; touch screens show the card and status buttons.
 - Phone screens hold up with large text.
-- Android: a new install starts the week on the day your phone uses, and follows its 24-hour setting.
+- Android: a new install starts the week the way your phone or your country does (Monday in most of the world), and follows its 24-hour setting.
 - A new install's first project is called Inbox instead of Draft.
 - Android: calmer, even spacing everywhere; every screen has the same header, and rows and text sizes match across the app.
 - Buttons like Add, Create and Save no longer do nothing when a field is empty: they show what to fill in.

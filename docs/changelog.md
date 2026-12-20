@@ -122,6 +122,8 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Android: a new install's first day of the week and clock come from the
   phone's own settings (`RegionPlugin.java`, read before mount); the
   WebView's `Intl` missed Regional preferences and gave a Monday-first phone Sunday.
+  Without a Regional preference the first day follows the time zone's country,
+  not the language (English (US) in Armenia gave Sunday).
 - Android's default blue tap highlight is off app-wide (`html`); a phone switch's
   explanation flips it and shares its press shade (`rowTaps.ts`).
 - Open tasks save on leaving, Quit and update, merged with synced changes;
