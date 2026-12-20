@@ -158,9 +158,10 @@ stack of screens.
 
 ## Licenses
 
-`node scripts/notices.js` writes `public/licenses.txt` (npm packages that
-ship, Windows crates, Android libraries, the font); Settings → Privacy shows
-it. `tests/notices.test.ts` fails when a dependency is missing from it.
+`node scripts/notices.js` writes `public/licenses.json` (npm packages that
+ship, Windows crates, NyxDB, Android libraries, the font): an A–Z list of
+name, version and license, each pointing into a list of texts stored once.
+Settings → Privacy lists it with a search box; a row opens its text. `tests/notices.test.ts` fails when a dependency is missing from it.
 
 ## Source File Map
 
@@ -245,7 +246,7 @@ src/
       grows.svelte.ts     Grows: a long list drawn only as far as it has been scrolled
       importSummary.ts    What a backup would restore, in words that add up to the button's number
       projectNameHint.ts  The "already exists" nudge while naming a project; never blocks
-      Licenses.svelte     The licenses of everything shipped, fetched only when opened
+      Licenses.svelte     Everything shipped A–Z with search, fetched only when opened
       settings/           Settings logic both shells run (classes, *.svelte.ts): displayPrefs,
                           appLockSettings, backupSettings, syncStatus, maintenanceRun; each
                           shell passes its own feedback (toast, dialog or sheet) as options

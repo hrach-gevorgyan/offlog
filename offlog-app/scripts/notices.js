@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Writes public/licenses.txt: the license text of everything that ships in the
-// apps. Settings → Privacy shows it on both shells. Run after any dependency
+// Writes public/licenses.json: every package that ships in the apps, A–Z, with
+// its version, license and license text (each text stored once). Settings →
+// Privacy lists it on both shells. Run after any dependency
 // change (tests/notices.test.ts says when a package is missing):
 //   node scripts/notices.js        needs cargo, for the Windows app's crates
 import { execFileSync } from 'node:child_process';
@@ -12,9 +13,9 @@ const app = resolve(import.meta.dirname, '..');
 // Bundled into the page, though package.json lists them for development.
 const BUNDLED = ['svelte', 'esm-env', 'clsx', 'pouchdb'];
 // In the Android app through Gradle (the release build's dependency list).
-const ANDROID = ['AndroidX libraries — The Android Open Source Project',
-  'Material Components for Android — The Android Open Source Project',
-  'JmDNS — The JmDNS authors', 'Kotlin standard library and kotlinx.coroutines — JetBrains s.r.o. and contributors'];
+const ANDROID = [['AndroidX libraries', 'The Android Open Source Project'],
+  ['Material Components for Android', 'The Android Open Source Project'],
+  ['JmDNS', 'The JmDNS authors'], ['Kotlin standard library and kotlinx.coroutines', 'JetBrains s.r.o. and contributors']];
 // Gradle's packages are not read here, so these MIT notices are written out.
 const ANDROID_MIT = [['SLF4J API (used by JmDNS)', 'Copyright (c) 2004-2023 QOS.ch'], ['ionfilesystem-android (used by @capacitor/filesystem)', 'Copyright (c) 2025 Ionic']];
 const MIT_BODY = `Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -46,15 +47,12 @@ function texts(dir) {
   return (mit.length ? mit : files).map(f => tidy(readFileSync(join(dir, f), 'utf8')));
 }
 
-const groups = new Map();
-const unnamed = [];
-function add(name, license, list, author) {
-  if (!list.length) { unnamed.push(`${name} (${license})${author ? ` — ${author}` : ''}`); return; }
-  for (const t of list) {
-    const g = groups.get(same(t)) ?? { text: t, names: new Set() };
-    g.names.add(name);
-    groups.set(same(t), g);
-  }
+// Entries point into one list of texts, since hundreds share the same few.
+const licenseTexts = [], textAt = new Map(), entries = new Map();
+function add(name, version, license, list, author) {
+  const t = list.join('\n\n' + '-'.repeat(60) + '\n\n');
+  if (t && !textAt.has(same(t))) { textAt.set(same(t), licenseTexts.length); licenseTexts.push(t); }
+  entries.set(`${name} ${version}`, { name, version, license: license || '', ...(t ? { text: textAt.get(same(t)) } : { author: author || '' }) });
 }
 
 const lock = JSON.parse(readFileSync(join(app, 'package-lock.json'), 'utf8')).packages;
@@ -62,7 +60,7 @@ for (const [path, p] of Object.entries(lock)) {
   const name = path.split('node_modules/').at(-1);
   if (!path || (p.dev && !BUNDLED.includes(name))) continue;
   const author = JSON.parse(readFileSync(join(app, path, 'package.json'), 'utf8')).author;
-  add(`${name} ${p.version}`, p.license, texts(join(app, path)), typeof author === 'string' ? author : author?.name);
+  add(name, p.version, p.license, texts(join(app, path)), typeof author === 'string' ? author : author?.name);
 }
 
 function addCrates(dir) {
@@ -76,7 +74,7 @@ function addCrates(dir) {
   };
   for (const id of meta.resolve.root ? [meta.resolve.root] : meta.workspace_members) walk(id);
   for (const p of [...seen].map(id => packages.get(id)).filter(p => p.source))
-    add(`${p.name} ${p.version}`, p.license, texts(dirname(p.manifest_path)), p.authors.join(', '));
+    add(p.name, p.version, p.license, texts(dirname(p.manifest_path)), p.authors.join(', '));
 }
 addCrates(resolve(app, '../offlog-desktop/src-tauri'));
 // The Setup program every Windows download is wrapped in.
@@ -91,21 +89,16 @@ try {
   execFileSync('git', ['clone', '--quiet', '--depth', '1', '--branch', pin('Ref'), pin('RepoUrl'), src], { stdio: 'ignore' });
   const at = execFileSync('git', ['-C', src, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   if (at !== pin('Commit')) throw new Error(`NyxDB ${pin('Ref')} is at ${at}, not the pinned commit`);
-  add(`NyxDB ${pin('Ref')}`, 'MIT', texts(src));
+  add('NyxDB', pin('Ref'), 'MIT', texts(src));
   addCrates(src);
 } finally { rmSync(src, { recursive: true, force: true }); }
 
 const apache = texts(join(app, 'node_modules/pouchdb-find'))[0];
-for (const name of ANDROID) add(name, 'Apache-2.0', [apache]);
-for (const [name, copyright] of ANDROID_MIT) add(name, 'MIT', [`MIT License\n\n${copyright}\n\n${MIT_BODY}`]);
-const ofl = tidy(readFileSync(join(app, 'public/fonts/OFL.txt'), 'utf8'));
+for (const [name, author] of ANDROID) add(name, '', 'Apache-2.0', [`${author}\n\n${apache}`]);
+for (const [name, copyright] of ANDROID_MIT) add(name, '', 'MIT', [`MIT License\n\n${copyright}\n\n${MIT_BODY}`]);
+add('Hanken Grotesk', '', 'OFL-1.1', [`The app's font.\n\n${tidy(readFileSync(join(app, 'public/fonts/OFL.txt'), 'utf8'))}`]);
 
-const line = '-'.repeat(60);
-const out = [
-  'Offlog is built with the open-source work below. Thank you to everyone who made it.',
-  `${line}\nHanken Grotesk, the app's font\n\n${ofl}`,
-  ...[...groups.values()].sort((a, b) => b.names.size - a.names.size).map(g => `${line}\n${[...g.names].sort().join(', ')}\n\n${g.text}`),
-  ...(unnamed.length ? [`${line}\nThese name their license without including its text:\n\n${unnamed.sort().join('\n')}`] : []),
-].join('\n\n') + '\n';
-writeFileSync(join(app, 'public/licenses.txt'), out);
-console.log(`public/licenses.txt: ${groups.size} texts, ${Math.round(out.length / 1024)} KB, ${unnamed.length} without a text`);
+const list = [...entries.values()].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.version.localeCompare(b.version, 'en', { numeric: true }));
+const out = JSON.stringify({ entries: list, texts: licenseTexts });
+writeFileSync(join(app, 'public/licenses.json'), out);
+console.log(`public/licenses.json: ${list.length} packages, ${licenseTexts.length} texts, ${Math.round(out.length / 1024)} KB, ${list.filter(e => e.text === undefined).length} without a text`);
