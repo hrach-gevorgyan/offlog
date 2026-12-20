@@ -106,7 +106,7 @@
 
 {#if project}
   <div class="scr" class:list>
-    <TopBar panel wrap title={project.name} sub="{space?.name ?? ''} · {open} open{project.pinned ? ' · pinned' : ''}">
+    <TopBar wrap title={project.name} sub="{space?.name ?? ''} · {open} open{project.pinned ? ' · pinned' : ''}">
       <span class="vs" role="group" aria-label="View">
         <button class:on={!list} aria-pressed={!list} aria-label="Board" onclick={() => pickView(false)}>{@html I.board}</button>
         <button class:on={list} aria-pressed={list} aria-label="List" onclick={() => pickView(true)}>{@html I.list}</button>

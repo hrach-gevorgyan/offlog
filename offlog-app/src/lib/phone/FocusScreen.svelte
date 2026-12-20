@@ -173,7 +173,7 @@
   let sub = $derived(active ? `${doneN} of ${locked.length} done` : 'Pick up to three for today');
 </script>
 
-<TopBar panel title="Focus" {sub}>
+<TopBar title="Focus" {sub}>
   {#if active}<button class="p-tbtn" onclick={reset}>Reset</button>{/if}
 </TopBar>
 
@@ -256,8 +256,8 @@
   /* One card of rows, as in every other list. */
   .rows { border-radius: var(--r-l); overflow: hidden; }
   .lrow {
-    width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px var(--p-in); min-height: 56px;
-    font: inherit; font-size: var(--p-fs-m); color: var(--text); background: none; border: 0; text-align: left; cursor: pointer;
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px var(--p-in); min-height: var(--p-row-2);
+    font: inherit; font-size: var(--p-fs-l); color: var(--text); background: none; border: 0; text-align: left; cursor: pointer;
     transition: background var(--dur-hover) var(--ease-hover);
   }
   .lrow + .lrow { box-shadow: inset 0 1px 0 var(--line); }

@@ -110,7 +110,7 @@
   let sub = $derived(kind === 'today' ? `${shortDate(today)} · ${count} due` : kind === 'late' ? `${count} past ${count === 1 ? 'its' : 'their'} date` : `${count} pinned`);
 </script>
 
-<TopBar panel title={TITLE[kind]} {sub} {root}>
+<TopBar title={TITLE[kind]} {sub} {root}>
   {#if kind === 'late' && (movable.length || finishable.length)}<button class="ib" onclick={openAll} disabled={busyAll} aria-label="Overdue actions">{@html I.more}</button>{/if}
 </TopBar>
 {#if kind === 'today' && lateCount}

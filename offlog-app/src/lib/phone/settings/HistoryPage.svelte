@@ -134,8 +134,8 @@
 {/if}
 
 <style>
-  .p-row.entry .p-k > .desc { white-space: normal; overflow-wrap: anywhere; font-size: var(--p-fs-m); }
-  .p-row.entry { align-items: flex-start; padding-block: 9px; min-height: 48px; }
+  .p-row.entry .p-k > .desc { white-space: normal; overflow-wrap: anywhere; }
+  .p-row.entry { align-items: flex-start; padding-block: 12px; min-height: var(--p-row-2); }
   .entry .p-v { font-size: 13.5px; padding-top: 2px; }
   .static { cursor: default; }
   .p-row.static:active { background: none; }

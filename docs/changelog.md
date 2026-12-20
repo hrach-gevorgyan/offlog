@@ -58,6 +58,10 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
   Advanced → Feedback on both shells and first in GitHub's issue chooser.
 
 ### Changed
+- Android: one spacing rhythm on every screen (`--p-head`, `--p-row`, `--p-row-2`,
+  `--p-sec-top` in `phone.css`): every header is the same 64px glass panel,
+  Settings pages included (`TopBar`'s `panel` prop is gone: panel unless `bare`);
+  one-line rows 52px, two-line rows 64px, row text 16px, 24px above section labels.
 - A fresh install's starter project is **Inbox**, not Draft (`project:draft`, id
   unchanged); an untouched Draft from an older install still counts as the seed
   when pairing.

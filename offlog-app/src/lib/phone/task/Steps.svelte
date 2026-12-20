@@ -182,10 +182,10 @@
 <style>
   .step { display: flex; align-items: center; padding: 0 6px 0 0; transition: box-shadow var(--dur-small) var(--ease-decelerate); }
   .step + .step { background-image: linear-gradient(var(--line), var(--line)); background-size: calc(100% - 50px) 1px; background-position: 50px 0; background-repeat: no-repeat; }
-  .tog { transition: background var(--dur-hover) var(--ease-hover); flex-shrink: 0; display: flex; align-items: center; padding: 12px 12px 12px 16px; min-height: 48px; background: none; border: 0; cursor: pointer; }
+  .tog { transition: background var(--dur-hover) var(--ease-hover); flex-shrink: 0; display: flex; align-items: center; padding: 12px 12px 12px 16px; min-height: var(--p-row); background: none; border: 0; cursor: pointer; }
   .tog:active, .lbl:active { background: var(--col-bg); }
-  .lbl { transition: background var(--dur-hover) var(--ease-hover); flex: 1; min-width: 0; min-height: 48px; padding: 12px 0; overflow-wrap: anywhere; font: inherit; font-size: var(--p-fs-l); color: var(--text); background: none; border: 0; text-align: left; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  .edit { flex: 1; min-width: 0; min-height: 48px; box-sizing: border-box; border: 0; background: none; color: var(--text); outline: none; font: inherit; font-size: var(--p-fs-l); padding: 12px 0; box-shadow: inset 0 -2px 0 var(--accent); }
+  .lbl { transition: background var(--dur-hover) var(--ease-hover); flex: 1; min-width: 0; min-height: var(--p-row); padding: 12px 0; overflow-wrap: anywhere; font: inherit; font-size: var(--p-fs-l); color: var(--text); background: none; border: 0; text-align: left; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .edit { flex: 1; min-width: 0; min-height: var(--p-row); box-sizing: border-box; border: 0; background: none; color: var(--text); outline: none; font: inherit; font-size: var(--p-fs-l); padding: 12px 0; box-shadow: inset 0 -2px 0 var(--accent); }
   .done .lbl { color: var(--faint); text-decoration: line-through; }
   /* The step being moved lifts; a line marks where it will land. */
   .lifted { background: var(--surface); box-shadow: var(--elev-2); border-radius: 12px; position: relative; z-index: 1; }

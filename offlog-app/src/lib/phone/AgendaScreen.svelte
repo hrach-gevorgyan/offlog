@@ -141,7 +141,7 @@
   });
 </script>
 
-<TopBar panel title="Agenda" root>
+<TopBar title="Agenda" root>
   <div class="p-seg mode" bind:this={top} role="group" aria-label="Agenda view" style="--n:2;--i:{mode === 'list' ? 0 : 1}">
     <button aria-pressed={mode === 'list'} class:on={mode === 'list'} onclick={() => setMode('list')}>List</button>
     <button aria-pressed={mode === 'month'} class:on={mode === 'month'} onclick={() => setMode('month')}>Month</button>

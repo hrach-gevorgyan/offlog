@@ -397,8 +397,8 @@
   }
   .pset :global(.reveal-wrap) { display: flex; flex-direction: column; gap: 14px; }
   .pset :global(.setting-section-title) { font-size: 13px; font-weight: 600; color: var(--faint); }
-  .pset :global(.setting-row) { display: flex; align-items: center; gap: 12px; min-height: 44px; flex-wrap: wrap; }
-  .pset :global(.setting-row:has(> .toggle-btn)) { cursor: pointer; margin: 0 -16px; padding: 0 16px; min-height: 52px; transition: background var(--dur-hover) var(--ease-hover); }
+  .pset :global(.setting-row) { display: flex; align-items: center; gap: 12px; min-height: var(--p-row); flex-wrap: wrap; }
+  .pset :global(.setting-row:has(> .toggle-btn)) { cursor: pointer; margin: 0 -16px; padding: 0 16px; min-height: var(--p-row); transition: background var(--dur-hover) var(--ease-hover); }
   .pset :global(.setting-row:has(> .toggle-btn):active) { background: var(--col-bg); }
   /* A switch row already has 52px of its own; at a card's edge it needs no
      extra padding, or a one-switch card reads as half empty. */

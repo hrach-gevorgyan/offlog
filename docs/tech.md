@@ -131,7 +131,11 @@ stack of screens.
   import `MarkdownEditor.svelte` statically.
 - **Styles.** `phone.css`, scoped under `.phone-shell`/`.psheet`. Grid tokens:
   `--p-edge` 16px, `--p-in` 16px, `--p-lead` 34px; gaps `--p-gap-s/m/l`
-  8/12/16. Screen-only margins use `:not(:where(.psheet .x))` so a
+  8/12/16. Rhythm tokens, one value per role on every screen: `--p-head` 64px
+  (every TopBar is the glass panel; only the task screen's `bare` bar is not),
+  `--p-row` 52px (one-line row), `--p-row-2` 64px (a row with `.p-sub`),
+  `--p-sec-top` 24px above a section label; row titles 16px, second lines 13px.
+  Screen-only margins use `:not(:where(.psheet .x))` so a
   component's own rule wins; the `.i` icon rule stays at two classes.
 
 ## PC windows over the page

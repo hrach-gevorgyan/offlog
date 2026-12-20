@@ -70,6 +70,7 @@ Update Offlog on your computer first, then your phone. Pair your phone by scanni
 - Phone screens hold up with large text.
 - Android: a new install starts the week on the day your phone uses, and follows its 24-hour setting.
 - A new install's first project is called Inbox instead of Draft.
+- Android: calmer, even spacing everywhere; every screen has the same header, and rows and text sizes match across the app.
 - Android: Quick Add has **More details**, which adds the task and opens it for steps, files and notes.
 - Android: tags show just their name everywhere, without a #.
 - Android: the outline around the step you're typing is no longer cut off.

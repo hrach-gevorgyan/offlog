@@ -18,6 +18,12 @@
      --p-gap-m from a switch or pill row to what it controls, --p-gap-l
      between sections. */
   --p-bar: 48px; /* a screen's title row */
+  /* One rhythm for every screen, on an 8px grid: a header, a one-line row,
+     a two-line row, and the space above a section label. */
+  --p-head: 64px;
+  --p-row: 52px;
+  --p-row-2: 64px;
+  --p-sec-top: 24px;
   --p-edge: 16px;
   --p-in: 16px;
   --p-lead: 34px;
@@ -42,7 +48,7 @@
 .phone-shell .p-sec, .psheet .p-sec { font-size: var(--p-fs-s); font-weight: 600; color: var(--faint); margin: 18px 4px 8px; display: flex; gap: 8px; align-items: center; }
 .phone-shell .p-sec.late { color: var(--overdue-ink); }
 /* On a screen the label sits on the content line; in a sheet it keeps the sheet's own inset. */
-.phone-shell .p-sec:not(:where(.psheet .p-sec)) { margin: var(--p-gap-l) var(--p-in) var(--p-gap-s); }
+.phone-shell .p-sec:not(:where(.psheet .p-sec)) { margin: var(--p-sec-top) var(--p-in) var(--p-gap-s); }
 .phone-shell .p-n, .psheet .p-n { color: var(--faint); font-size: var(--p-fs-s); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* A grouped panel of rows: the desktop's glass edge and top highlight. */
@@ -52,7 +58,7 @@
 .phone-shell .p-card, .psheet .p-card { background: var(--glass-solid); border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow); }
 body.high-contrast :is(.phone-shell, .psheet) :is(.p-group, .p-card) { background: var(--surface); border: 2px solid var(--border-strong); }
 .phone-shell .p-row, .psheet .p-row {
-  width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px var(--p-in); min-height: 52px;
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px var(--p-in); min-height: var(--p-row);
   font: inherit; font-size: var(--p-fs-l); color: var(--text); background: none; border: 0; text-align: left; cursor: pointer;
   transition: background var(--dur-hover) var(--ease-hover);
 }
@@ -64,6 +70,8 @@ body.high-contrast :is(.phone-shell, .psheet) :is(.p-group, .p-card) { backgroun
 .phone-shell .home .p-row + .p-row, .phone-shell .no-lines .p-row + .p-row { border-top: 0; }
 /* A row with an icon tile: the tile already gives it height. */
 .phone-shell .p-row:has(> .ri) { padding-block: 9px; }
+/* A row with a second line is the two-line height, wherever it is. */
+.phone-shell .p-row:has(.p-sub), .psheet .p-row:has(.p-sub) { min-height: var(--p-row-2); }
 .phone-shell .p-row:active, .psheet .p-row:active { background: var(--col-bg); }
 .phone-shell .p-row:disabled, .psheet .p-row:disabled { opacity: .45; cursor: default; }
 .phone-shell .p-row .p-k, .psheet .p-row .p-k { flex: 1; min-width: 0; display: flex; flex-direction: column; }

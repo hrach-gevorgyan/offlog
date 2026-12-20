@@ -317,14 +317,14 @@
 
   /* The row is 32px for the + button, so the outer margins give back its extra
      height: the name still sits a section gap below and a label gap above. */
-  .p-sec.sec { justify-content: space-between; min-height: 32px; margin: calc(var(--p-gap-l) - 8px) var(--p-in) 0; }
+  .p-sec.sec { justify-content: space-between; min-height: 32px; margin: calc(var(--p-sec-top) - 8px) var(--p-in) 0; }
   .secadd { position: relative; width: 44px; height: 44px; margin: -6px -14px -6px 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--faint); transition: background var(--dur-hover) var(--ease-hover); }
   .secadd:active { background: var(--col-bg); }
   /* 48px touch target around the 44px visual. */
   .ibtn::before, .secadd::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
   /* Lighter than the space name it sits beside; the 44px target stays. */
   .secadd :global(svg.i) { width: 16px; height: 16px; }
-  .p-row.add { font-size: var(--p-fs-m); min-height: 48px; }
+  .p-row.add { font-size: var(--p-fs-m); }
   /* Dot and + sit in the 22px icon column, so names start on the text line. */
   .p-row > .p-dot { margin: 0 7px; }
   .plus { display: flex; width: 22px; justify-content: center; }

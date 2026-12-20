@@ -714,7 +714,7 @@
   .stbar button.on { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   /* Related rows: the line starts at the text, after the icon. */
   .p-group.vals :global(.p-row + .p-row) { border-top: 0; background-image: linear-gradient(var(--line), var(--line)); background-size: calc(100% - 50px) 1px; background-position: 50px 0; background-repeat: no-repeat; }
-  .p-group.vals :global(.p-row) { min-height: 46px; padding-block: 10px; }
+  .p-group.vals :global(.p-row) { min-height: var(--p-row); padding-block: 12px; }
   .vals :not(.add) > .p-k > span { display: flex; align-items: center; gap: 6px; }
   .vals .p-k.late, .vals .p-k.today { font-weight: 600; }
   .vals .p-k.late { color: var(--overdue-ink); }

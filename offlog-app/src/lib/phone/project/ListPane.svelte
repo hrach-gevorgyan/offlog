@@ -275,7 +275,7 @@
   .gh span { font-weight: 600; }
   .rows { border-radius: var(--r-l); overflow: hidden; }
   .rows + .rows { margin-top: 10px; }
-  .row { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 var(--p-in); min-height: 48px; font: inherit; font-size: var(--p-fs-m); color: var(--text); background: none; border: 0; text-align: left; transition: background var(--dur-hover) var(--ease-hover); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .row { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 var(--p-in); min-height: var(--p-row); font: inherit; font-size: var(--p-fs-l); color: var(--text); background: none; border: 0; text-align: left; transition: background var(--dur-hover) var(--ease-hover); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   button.row { cursor: pointer; }
   /* From the text, as on the task screen: the circles stay one clear column. */
   .rw + .rw .row::before { content: ''; position: absolute; top: 0; right: 0; left: calc(var(--p-in) + var(--p-lead)); height: 1px; background: var(--line); }
