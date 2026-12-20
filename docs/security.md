@@ -383,7 +383,7 @@ start.
   come back as new when an offline device reconnects.
 - **Conflicts over real edits are never resolved silently.** Offlog shows
   both versions and asks, because the database's own pick is arbitrary,
-  not newest. The one exception: a starter space or Draft project still
+  not newest. The one exception: a starter space or the starter project (Inbox, Draft before 7.5) still
   exactly as a fresh install made it is dropped without asking, since
   nobody wrote anything in it.
 - **Automatic local backups**, on by default: at most daily, newest seven

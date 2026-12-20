@@ -79,7 +79,7 @@ export async function wipeAndReseed(): Promise<void> {
   });
   const p = await db.put({
     _id: 'project:draft', type: 'project', space_id: 'space:unsorted',
-    name: 'Draft', position: 0, columns: DEFAULT_COLS,
+    name: 'Inbox', position: 0, columns: DEFAULT_COLS,
     default_view: 'kanban', updated_at: now(), source: currentSource(),
   });
   await setSeedMarker({ [s.id]: s.rev, [p.id]: p.rev });
@@ -118,7 +118,8 @@ export const PRISTINE_DEFAULTS: Record<string, (doc: PristineDoc) => boolean> = 
   'space:unsorted': (d) => d.name === 'Unsorted' && d.color === '#6B7280' && d.position === 0 && !d.icon,
   'space:personal': (d) => d.name === 'Personal' && d.color === '#10B981' && d.position === 1 && !d.icon,
   'space:work':     (d) => d.name === 'Work' && d.color === '#3B82F6' && d.position === 2 && !d.icon,
-  'project:draft':  (d) => d.name === 'Draft' && d.space_id === 'space:unsorted' && d.position === 0
+  // Installs before 7.5 named it Draft; an untouched one of those is still the seed.
+  'project:draft':  (d) => (d.name === 'Inbox' || d.name === 'Draft') && d.space_id === 'space:unsorted' && d.position === 0
                          && d.default_view === 'kanban' && JSON.stringify(d.columns) === JSON.stringify(DEFAULT_COLS)
                          && !d.pinned && !d.archived,
 };
@@ -150,7 +151,7 @@ export async function seedIfEmpty() {
   // One starter project
   await make({
     _id: 'project:draft', type: 'project', space_id: 'space:unsorted',
-    name: 'Draft', position: 0, columns: DEFAULT_COLS,
+    name: 'Inbox', position: 0, columns: DEFAULT_COLS,
     default_view: 'kanban', updated_at: now(), source: currentSource(),
   });
   await setSeedMarker(revs);

@@ -2164,7 +2164,7 @@ describe('retention pruning', () => {
 // that's usually empty on first launch. Exercising the same sequence headless catches anything that would
 // otherwise only surface as a blank/broken screen on a brand-new install.
 describe('bootstrap (seedIfEmpty smoke test)', () => {
-  it('seeds three default spaces and a Draft project into an empty database', async () => {
+  it('seeds three default spaces and an Inbox project into an empty database', async () => {
     await initIndexes();
     await seedIfEmpty();
 
@@ -2172,7 +2172,7 @@ describe('bootstrap (seedIfEmpty smoke test)', () => {
     expect(spaces.map(s => s.name).sort()).toEqual(['Personal', 'Unsorted', 'Work'].sort());
 
     const projects = await getProjects('space:unsorted');
-    expect(projects.map(p => p.name)).toContain('Draft');
+    expect(projects.map(p => p.name)).toContain('Inbox');
   });
 
   // A first sync cut short left the server's Draft here but no spaces: the
@@ -2663,6 +2663,25 @@ describe('clearLocalSeedBeforeFirstPair()', () => {
     await clearLocalSeedBeforeFirstPair();
     expect(await getSpaces()).toEqual([]);
     await expect(db.get('project:draft')).rejects.toThrow();
+  });
+
+  it('an untouched starter from before 7.5, still named Draft, counts as the seed too', async () => {
+    await seedIfEmpty();
+    // As an older seedIfEmpty() left it: named Draft, its revision in the marker.
+    const p = await db.get<Record<string, unknown>>('project:draft');
+    const r = await db.put({ ...p, name: 'Draft' });
+    const marker = await db.get<{ revs: Record<string, string> }>('_local/offlog_seed');
+    await db.put({ ...marker, revs: { ...marker.revs, 'project:draft': r.rev } });
+    await clearLocalSeedBeforeFirstPair();
+    await expect(db.get('project:draft')).rejects.toThrow();
+  });
+
+  it('a starter renamed to anything else is kept', async () => {
+    await seedIfEmpty();
+    const p = await db.get<Record<string, unknown>>('project:draft');
+    await db.put({ ...p, name: 'Groceries' });
+    await clearLocalSeedBeforeFirstPair();
+    await expect(db.get('project:draft')).resolves.toBeTruthy();
   });
 
   it('leaves everything alone once the device has real content', async () => {

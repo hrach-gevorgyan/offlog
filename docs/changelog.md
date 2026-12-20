@@ -58,6 +58,9 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
   Advanced → Feedback on both shells and first in GitHub's issue chooser.
 
 ### Changed
+- A fresh install's starter project is **Inbox**, not Draft (`project:draft`, id
+  unchanged); an untouched Draft from an older install still counts as the seed
+  when pairing.
 - The chosen one of several options is a solid `--pick-fill` (`--text`) fill with
   `--pick-ink` on both shells: chips, segments, status and priority pills, icon
   pickers, the Board/List and List/Month switches, calendars' chosen day, dropdown
