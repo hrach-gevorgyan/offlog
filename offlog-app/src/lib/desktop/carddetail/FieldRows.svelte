@@ -103,7 +103,7 @@
     white-space: nowrap; flex-shrink: 0;
   }
   .due-shortcut:hover { background: var(--rail-hover); color: var(--text); }
-  .due-shortcut.active { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
+  .due-shortcut.active { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   .rows { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; }
   .row + .row { background-image: linear-gradient(var(--line), var(--line)); background-size: 100% 1px; background-position: 0 0; background-repeat: no-repeat; }
@@ -121,7 +121,7 @@
   }
   .prio-opt i { width: 7px; height: 7px; border-radius: 50%; display: block; }
   .prio-opt:hover { background: var(--rail-hover); color: var(--text); }
-  .prio-opt.on, .prio-opt.on:hover { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
+  .prio-opt.on, .prio-opt.on:hover { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   /* The fill and glow barely show under High contrast and vanish under
      Windows contrast themes, so the selected pill also gets an outline. */
   :global(body.high-contrast) .prio-opt.on { outline: 2px solid var(--text); outline-offset: -2px; }

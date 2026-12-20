@@ -68,7 +68,7 @@
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .st:hover { color: var(--text); background: var(--rail-hover); }
-  .st.on, .st.on:hover { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
+  .st.on, .st.on:hover { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   /* The fill and glow barely show under High contrast and vanish under
      Windows contrast themes, so the selected pill also gets an outline. */
   :global(body.high-contrast) .st.on { outline: 2px solid var(--text); outline-offset: -2px; }

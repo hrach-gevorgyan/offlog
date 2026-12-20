@@ -319,7 +319,7 @@
   }
   /* Plain text pills, like the task window's date shortcuts. */
   .cal-chip:hover, .cal-time:hover { background: var(--hover); color: var(--text); }
-  .cal-chip.on, .cal-time.on { background: var(--sel-fill); color: var(--text); box-shadow: var(--sel-ring); }
+  .cal-chip.on, .cal-time.on { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   .cal-header { display: flex; align-items: center; justify-content: space-between; padding: 2px 0 6px; }
   .cal-nav {
     background: none; border: none; cursor: pointer; color: var(--muted);
@@ -330,7 +330,7 @@
   .cal-month-label { font-size: var(--fs-m); font-weight: 700; color: var(--text); letter-spacing: -.01em; }
 
   .cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 2px; }
-  .cal-dow span { text-align: center; font-size: var(--fs-xs); font-weight: 600; color: var(--faint); padding: 3px 0; }
+  .cal-dow span { text-align: center; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); padding: 3px 0; }
 
   .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
   .cal-day {
@@ -344,7 +344,7 @@
   }
   .cal-day:hover span { background: var(--hover); }
   .cal-day.today span { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-weight: 700; }
-  .cal-day.selected span { background: var(--sel-fill); color: var(--text); font-weight: 700; box-shadow: var(--sel-ring); }
+  .cal-day.selected span { background: var(--pick-fill); color: var(--pick-ink); font-weight: 700; box-shadow: none; }
   .cal-day-empty { height: 36px; }
 
   .cal-time-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--glass-edge); }

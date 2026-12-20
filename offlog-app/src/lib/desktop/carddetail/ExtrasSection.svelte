@@ -233,7 +233,7 @@
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover);
   }
   .extras-panel :global(.repeat-pill:hover) { border-color: var(--glass-edge-hover); color: var(--text); }
-  .extras-panel :global(.repeat-pill.active) { background: var(--sel-fill); color: var(--text); border-color: transparent; box-shadow: var(--sel-ring); }
+  .extras-panel :global(.repeat-pill.active) { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; border-color: transparent; }
   /* Customize and Skip are actions, not toggles: a firmer edge and full text, no fill, so they never read as "on". */
   .extras-panel :global(.repeat-pill-accent) { border-color: var(--glass-edge-hover); color: var(--text); }
   .extras-panel :global(.repeat-pill-accent:hover) { background: var(--hover); }

@@ -71,7 +71,7 @@
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover); }
   .day.out { color: var(--faint); }
   .day.today span { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-ink); }
-  .day.on span { background: var(--sel-fill); color: var(--text); font-weight: 700; box-shadow: var(--sel-ring); }
+  .day.on span { background: var(--pick-fill); color: var(--pick-ink); font-weight: 700; box-shadow: none; }
   .day:not(.on):active span { background: var(--col-bg); }
   @media (orientation: landscape) and (max-height: 500px) {
     .month { padding-block: 2px; }

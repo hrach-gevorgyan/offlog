@@ -546,11 +546,11 @@
        translucent fill a light/neutral space color (the default gray)
        nearly vanishes against the sidebar background. */
     border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-    opacity: .8; transition: opacity var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
+    transition: opacity var(--dur-hover) var(--ease-hover), box-shadow var(--dur-hover) var(--ease-hover);
   }
-  .space-icon-only :global(svg) { width: 15px; height: 15px; }
-  .space-icon-only:hover { opacity: 1; }
-  .space-icon-only.active { opacity: 1; box-shadow: var(--sel-ring); }
+  /* A step toward the ink, so a light space color still reads 3:1 as an icon. */
+  .space-icon-only :global(svg) { width: 15px; height: 15px; color: color-mix(in srgb, currentColor 85%, var(--text)); }
+  .space-icon-only.active { box-shadow: var(--sel-ring); }
 
   /* Drag strip along the sidebar's own right edge -- absolutely positioned
      so it takes no layout space of its own. Inside the edge: the sidebar's

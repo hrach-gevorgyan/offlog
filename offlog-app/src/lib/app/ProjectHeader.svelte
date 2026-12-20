@@ -184,8 +184,7 @@
     background: transparent; color: var(--muted);
     transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
-  /* A white pill on the rail; .is-selected adds the glow. */
-  .view-btn.active { background: var(--surface); color: var(--text); }
+  .view-btn.active { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   .view-btn:not(.active):hover { color: var(--text); background: var(--rail-hover); }
 
   /* Open notes take the width the project's name needs: the buttons give up

@@ -734,7 +734,7 @@
     font-size: var(--fs-s); font-weight: 600; cursor: pointer; transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .detail-content :global(.theme-seg-btn:hover) { background: var(--rail-hover); color: var(--text); }
-  .detail-content :global(.theme-seg-btn.active) { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
+  .detail-content :global(.theme-seg-btn.active) { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
 
   .detail-content :global(.toggle-btn) {
     width: 42px; height: 24px; border-radius: var(--r-l); border: none; cursor: pointer;

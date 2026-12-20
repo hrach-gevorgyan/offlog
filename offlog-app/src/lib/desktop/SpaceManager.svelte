@@ -347,7 +347,7 @@
     color: var(--muted); transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .icon-opt:hover { background: var(--hover); color: var(--text); }
-  .icon-opt.selected { background: var(--sel-fill); color: var(--text); box-shadow: var(--sel-ring); }
+  .icon-opt.selected { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   .icon-opt :global(svg) { width: 16px; height: 16px; }
 
   .name-btn {

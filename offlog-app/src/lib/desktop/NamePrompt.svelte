@@ -229,7 +229,7 @@
     padding: .35rem .65rem; font-size: var(--fs-s); font-weight: 600; cursor: pointer;
     border: none; border-radius: var(--r-s); background: transparent; color: var(--muted);
   }
-  .pref-toggle button.active { background: var(--surface); color: var(--text); }
+  .pref-toggle button.active { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   .notif-btn {
     padding: .35rem .75rem; border-radius: var(--radius-sm); font-size: var(--fs-s); font-weight: 600; cursor: pointer;
     border: 1px solid var(--glass-edge-hover); background: transparent; color: var(--text);

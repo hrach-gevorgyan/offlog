@@ -189,6 +189,6 @@
   .cs-panel:focus-visible { outline: none; }
   .cs-option.highlighted { background: var(--hover); }
   .cs-panel:focus-visible .cs-option.highlighted { box-shadow: inset 0 0 0 1.5px var(--accent); }
-  .cs-option.selected { background: var(--sel-fill); color: var(--text); font-weight: 600; }
-  .cs-option.selected.highlighted { background: color-mix(in srgb, var(--text) 12%, transparent); }
+  .cs-option.selected { background: var(--pick-fill); color: var(--pick-ink); font-weight: 600; }
+  .cs-option.selected.highlighted { background: color-mix(in srgb, var(--pick-fill) 86%, transparent); }
 </style>

@@ -283,7 +283,7 @@
     cursor: pointer; transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .prio-chip:hover { background: var(--rail-hover); color: var(--text); }
-  .prio-chip.active, .prio-chip.active:hover { background: var(--surface); color: var(--text); box-shadow: var(--sel-ring); }
+  .prio-chip.active, .prio-chip.active:hover { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   /* The fill and glow barely show under High contrast and vanish under
      Windows contrast themes, so the picked pill also gets an outline. */
   :global(body.high-contrast) .prio-chip.active { outline: 2px solid var(--text); outline-offset: -2px; }

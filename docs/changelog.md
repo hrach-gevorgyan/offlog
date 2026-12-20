@@ -56,6 +56,12 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
   Advanced → Feedback on both shells and first in GitHub's issue chooser.
 
 ### Changed
+- The chosen one of several options is a solid `--pick-fill` (`--text`) fill with
+  `--pick-ink` on both shells: chips, segments, status and priority pills, icon
+  pickers, the Board/List and List/Month switches, calendars' chosen day, dropdown
+  values and Focus picks. Small text that measured under 4.5:1 (filter counts, the
+  phone top bar's text buttons, the tag ×, calendar weekdays, collapsed space icons)
+  now passes.
 - Open-source licenses: an A–Z list with search (`public/licenses.json`, each text
   stored once); a row opens its license, reflowed to read on a phone.
 - The release APK is `Offlog_X_Android.apk`, named like the Setup; the site's

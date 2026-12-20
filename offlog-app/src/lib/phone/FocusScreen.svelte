@@ -221,7 +221,7 @@
         {@const on = selected.includes(s.task._id ?? '')}
         <button class="lrow" class:picked={on} aria-pressed={on} onclick={() => toggle(s.task._id ?? '')}>
           <span class="t">{s.task.title}<span class="pj">{s.task.project_name ?? ''} · <span class="why {s.reason}">{why(s)}</span></span></span>
-          <span class="add">{on ? 'Added' : 'Add'}{#if !on}{@html I.plus}{/if}</span>
+          <span class="add">{on ? 'Added' : 'Add'}{@html on ? I.check : I.plus}</span>
         </button>
       {/each}
     </div>
@@ -233,7 +233,7 @@
             {@const on = selected.includes(t._id ?? '')}
             <button class="lrow" class:picked={on} aria-pressed={on} onclick={() => toggle(t._id ?? '')}>
               <span class="t">{t.title}<span class="pj">{t.project_name ?? ''}</span></span>
-              <span class="add">{on ? 'Added' : 'Add'}{#if !on}{@html I.plus}{/if}</span>
+              <span class="add">{on ? 'Added' : 'Add'}{@html on ? I.check : I.plus}</span>
             </button>
           {/each}
         </div>
@@ -271,7 +271,8 @@
   .why.due_soon { color: var(--due-soon-ink); }
   .add { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; font-size: var(--p-fs-s); font-weight: 700; color: var(--accent-ink); }
   .add :global(svg.i) { width: 16px; height: 16px; stroke-width: 2.2; }
-  .picked .add { color: var(--faint); }
+  .picked .add { background: var(--pick-fill); color: var(--pick-ink); padding: 3px 8px 3px 10px; border-radius: 999px; }
+  .picked .pj { color: var(--muted); }
   @media (orientation: landscape) and (max-height: 500px) { .meter.meter { padding-block: 10px; margin-bottom: var(--p-gap-m); } .mt.mt { margin-bottom: 8px; } .lrow.lrow { min-height: 48px; } }
   .meter { border-radius: var(--r-l); padding: 14px var(--p-in); margin: 0 0 var(--p-gap-l); }
   .mt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: var(--p-fs-m); }

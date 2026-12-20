@@ -334,6 +334,11 @@ body {
   --ambient: linear-gradient(160deg, color-mix(in srgb, var(--accent) 3%, transparent) 0%, transparent 45%, color-mix(in srgb, var(--accent) 2%, transparent) 100%);
   --sel-fill:    color-mix(in srgb, var(--text) 8%, transparent);
   --sel-ring:    0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 6px var(--glow);
+  /* The chosen one of several options (a chip, a segment, a status): a solid
+     fill in the text color, so it reads at a glance on any card. Where you
+     are (a tab, a day, a page) stays the softer --sel-fill + --sel-ring. */
+  --pick-fill:   var(--text);
+  --pick-ink:    var(--surface);
   /* Header controls (desktop): a 34px rail on --rail-bg holding 26px
      buttons, or a lone 34px square on it; hover is --rail-hover. */
   --rail-bg:     color-mix(in srgb, var(--text) 6%, transparent);

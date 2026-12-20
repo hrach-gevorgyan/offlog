@@ -156,7 +156,7 @@
   .del { width: 44px; height: 44px; margin-left: -6px; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--faint); cursor: pointer; border-radius: 50%; }
   .del:active { background: var(--col-bg); }
   .del :global(svg.i) { width: 15px; height: 15px; }
-  .p-chip i { font-style: normal; font-size: var(--p-fs-xs); opacity: .7; }
+  .p-chip i { font-style: normal; font-size: var(--p-fs-xs); }
   .p-chip.none:not(.on) { color: var(--faint); }
   /* Stays at the sheet's bottom edge while the choices scroll. As the last
      child it stands in for the sheet's own bottom padding. */

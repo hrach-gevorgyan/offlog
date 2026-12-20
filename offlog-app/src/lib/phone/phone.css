@@ -94,11 +94,8 @@ body.high-contrast :is(.phone-shell, .psheet) :is(.p-group, .p-card) { backgroun
   padding: 7px 13px; border-radius: 999px; border: 1px solid var(--glass-edge); cursor: pointer; background: none; color: var(--muted);
   transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
 }
-/* A chosen pill's fill; in the dark it has to be lighter than the card under it. */
-.phone-shell, .psheet { --p-on: var(--surface); }
-body.dark .phone-shell, body.dark .psheet { --p-on: color-mix(in srgb, var(--surface) 86%, var(--text)); }
-/* The desktop's chosen pill: lifted, with the ring, no outline of its own. */
-.phone-shell .p-chip.on, .psheet .p-chip.on { background: var(--p-on); border-color: transparent; color: var(--text); box-shadow: var(--sel-ring); }
+/* The chosen pill: filled solid (--pick-fill), as on desktop. */
+.phone-shell .p-chip.on, .psheet .p-chip.on { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; border-color: transparent; }
 .phone-shell .p-chip svg.i, .psheet .p-chip svg.i { width: 16px; height: 16px; }
 
 /* Glass that floats over the page: the tab menu, +, messages, the select bar.
@@ -120,7 +117,7 @@ body.dark .phone-shell .p-float {
 .phone-shell .p-seg::before, .psheet .p-seg::before {
   content: ''; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; border-radius: 999px;
   width: calc((100% - 6px - (var(--n, 1) - 1) * 2px) / var(--n, 1));
-  background: var(--p-on); box-shadow: var(--sel-ring);
+  background: var(--pick-fill);
   transform: translateX(calc(var(--i, 0) * (100% + 2px)));
   transition: transform var(--dur-medium) var(--ease-standard);
 }
@@ -128,7 +125,7 @@ body.dark .phone-shell .p-float {
 .phone-shell .p-seg:not(:where(.psheet .p-seg)) { margin: -3px -3px calc(var(--p-gap-m) - 3px); }
 .phone-shell .p-seg button, .psheet .p-seg button { flex: 1; padding: 7px 0; border-radius: 999px; font: inherit; font-size: var(--p-fs-s); font-weight: 600; color: var(--muted); background: none; border: 0; cursor: pointer;
   transition: color var(--dur-medium) var(--ease-standard), background var(--dur-hover) var(--ease-hover); }
-.phone-shell .p-seg button.on, .psheet .p-seg button.on { color: var(--text); }
+.phone-shell .p-seg button.on, .psheet .p-seg button.on { color: var(--pick-ink); }
 
 /* Dates as plain words, as on desktop: no box; only overdue takes a colour. */
 .phone-shell .p-pill, .psheet .p-pill { font-size: var(--p-fs-s); font-weight: 500; color: var(--muted); white-space: nowrap; }
@@ -142,6 +139,9 @@ body.dark .phone-shell .p-float {
 .phone-shell .p-tbtn, .psheet .p-tbtn { font: inherit; color: var(--accent); font-weight: 600; font-size: var(--p-fs-m); padding: 8px 10px; border-radius: 10px; background: none; border: 0; cursor: pointer; transition: background var(--dur-hover) var(--ease-hover); }
 .phone-shell .p-tbtn:active, .psheet .p-tbtn:active { background: var(--col-bg); }
 .phone-shell .p-tbtn.danger, .psheet .p-tbtn.danger { color: var(--danger); }
+/* The top bar is tinted, so its text buttons take a step toward the ink to keep 4.5:1. */
+.phone-shell .bar .p-tbtn { color: var(--accent-ink); }
+.phone-shell .bar .p-tbtn.danger { color: color-mix(in srgb, var(--danger) 80%, var(--text)); }
 
 /* Primary full-width button and text field (mostly in sheets). */
 .phone-shell .p-go, .psheet .p-go { width: 100%; background: var(--text); color: var(--bg); border: 0; border-radius: 999px; padding: 13px; font: inherit; font-size: var(--p-fs-l); font-weight: 700; cursor: pointer; transition: filter var(--dur-hover) var(--ease-hover), opacity var(--dur-hover) var(--ease-hover); }

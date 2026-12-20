@@ -505,7 +505,7 @@
     font-size: var(--fs-s); font-weight: 600; cursor: pointer; transition: background var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
   }
   .mode-btn:hover { background: var(--rail-hover); color: var(--text); }
-  .mode-btn.active, .mode-btn.active:hover { background: var(--surface); color: var(--text); }
+  .mode-btn.active, .mode-btn.active:hover { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
 
   /* Shared by any calendar-style nav bar (currently just Month's) --
      prev/next arrows plus a centered period label. */
@@ -601,7 +601,7 @@
   }
   .month-cell.today .month-daynum, .month-cell.selected .month-daynum { border-radius: 50%; width: 20px; height: 20px; font-size: var(--fs-xs); }
   .month-cell.today .month-daynum { color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
-  .month-cell.selected .month-daynum { color: var(--text); font-weight: 700; box-shadow: none; }
+  .month-cell.selected .month-daynum { background: var(--pick-fill); color: var(--pick-ink); font-weight: 700; box-shadow: none; }
   /* Desktop: day number top-left, dots pinned to the cell's top-right
      corner. Mobile stacks them — overridden back to column in the 700px
      media query below.

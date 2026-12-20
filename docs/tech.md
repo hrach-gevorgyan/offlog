@@ -745,7 +745,8 @@ low has no hue (`--border-strong`), so green keeps meaning done.
 | `--glass-blur` | `blur(10px)`, no saturation | same | the one blur; never animated |
 | `--pop-fill` / `--pop-blur` / `--pop-edge` / `--pop-hi` / `--pop-shadow` | `--surface` 80% / `blur(16px)` / `--text` 14% / `--surface` 70% / 2px + 10px black 6% / 8% | same / same / same / `--text` 18% / same | menus and drop-downs (`.glass.pop`): frosted, brighter edge, unsaturated |
 | `--glow` | `--accent` 8% | `--accent` 9% | faint halo of a selected item |
-| `--sel-fill` / `--sel-ring` | `--text` 8% / 1px `--accent` 14% + 6px `--glow` | same | selected pill and glow where scoped rules outrank `.is-selected` |
+| `--sel-fill` / `--sel-ring` | `--text` 8% / 1px `--accent` 14% + 6px `--glow` | same | where you are (tab, day, page, field focus) where scoped rules outrank `.is-selected` |
+| `--pick-fill` / `--pick-ink` | `--text` / `--surface` | same | the chosen one of several options: chips, segments, status, priority, icon pickers, chosen calendar day, dropdown value |
 | `--rail-bg` / `--rail-hover` | `--text` 6% / 7% | same | desktop header rail (34px, 26px buttons, selected = `--surface` pill + glow); phone `.p-seg` is the same on `--col-bg` |
 | `--field-bg` | `--text` 5% | same | desktop fields and secondary buttons: soft fill, transparent 1px border (focus colors it), never an outline |
 | `--line` | `--text` 7% | same | the one divider tone; only for dense tables, menu groups, the Board card footer, pinned bars over scrolling content; never under a heading |
@@ -777,13 +778,16 @@ low has no hue (`--border-strong`), so green keeps meaning done.
   never glows.
 - **Color policy.** Primary buttons neutral (`--text` fill, `--bg` ink),
   destructive `--danger`. The + buttons are neutral glass; only toast Undo
-  is filled accent. On-states, chosen days, counts and field focus are the
+  is filled accent. The chosen one of several options (chips, segments,
+  status, priority, icons, a calendar's chosen day, a dropdown's current
+  value, a Focus pick) is solid `--pick-fill` with `--pick-ink`;
+  where you are (tab, page, counts, field focus) is the softer
   neutral pill (`--sel-fill`) with `--sel-ring`; accent is left for today's
   ring, checks and drop lines. No dashed lines.
 - **Phone floating glass** (tab menu, +, toast, select bar) is
   `.glass.pop.p-float` (`phone.css`); scrollers pad their end from
-  `--menu-end`. The select bar takes the menu's place. A chosen pill's fill
-  is `--p-on`.
+  `--menu-end`. The select bar takes the menu's place. A chosen pill is
+  `--pick-fill`.
 - **Phone cards** (`.p-card`) and groups (`.p-group`) are solid glass:
   `--glass-solid` with the edge and highlight, never see-through. Nothing
   moves behind them, so see-through only lowered text contrast.

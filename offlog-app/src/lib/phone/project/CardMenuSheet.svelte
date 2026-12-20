@@ -132,7 +132,7 @@
     transition: background var(--dur-small) var(--ease-standard), color var(--dur-small) var(--ease-standard);
   }
   .sts button::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
-  .sts button.on { background: var(--sel-fill); color: var(--text); box-shadow: var(--sel-ring); }
+  .sts button.on { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   .sts button:not(.on):active { background: var(--col-bg); }
   .sts button.last { background: color-mix(in srgb, var(--success) 14%, var(--surface)); }
   .sts button.last.on { background: color-mix(in srgb, var(--success) 30%, var(--surface)); color: var(--text); }

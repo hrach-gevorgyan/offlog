@@ -209,6 +209,6 @@
   .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; margin: 0 0 14px; }
   .icons button { height: 44px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 10px; color: var(--muted); cursor: pointer; }
   .icons button:active { background: var(--col-bg); }
-  .icons button.on { background: var(--sel-fill); color: var(--text); box-shadow: var(--sel-ring); }
+  .icons button.on { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
   .icons :global(svg) { width: 20px; height: 20px; }
 </style>

@@ -457,7 +457,7 @@
   .pset :global(.theme-seg-btn::before) { content: ''; position: absolute; inset: -7px -1px; }
   .pset :global(.setting-row:has(> .theme-segment) + .setting-row:has(> .theme-segment)) { margin-top: -10px; }
   /* Same selected look as the shell's .p-seg (Board | List, Organize tabs). */
-  .pset :global(.theme-seg-btn.active) { background: var(--p-on); color: var(--text); box-shadow: var(--sel-ring); }
+  .pset :global(.theme-seg-btn.active) { background: var(--pick-fill); color: var(--pick-ink); box-shadow: none; }
 
   .pset :global(.toggle-btn) {
     width: 42px; height: 26px; border-radius: 13px; border: 0; padding: 0; cursor: pointer; flex-shrink: 0;
