@@ -67,7 +67,7 @@ gets its own layout, with Home, Today, Agenda and Search tabs.
       <br><sub><b>Dashboard</b> — every project at a glance</sub>
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="docs/images/screenshot-board-desktop.png" alt="Board view with the sidebar collapsed">
+      <img src="docs/images/screenshot-board-collapsed-desktop.png" alt="Board view with the sidebar collapsed">
       <br><sub><b>Board</b> — sidebar folded away for more room</sub>
     </td>
   </tr>
