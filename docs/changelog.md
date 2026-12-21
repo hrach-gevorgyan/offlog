@@ -140,6 +140,13 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Windows: in-app updates install quietly (updater `installMode: quiet`, NSIS
   `/S /R`) and Offlog restarts by itself; the passive progress window is gone.
   Takes effect from the update after 7.5.0, since the running app decides.
+- Dependencies: @capacitor/local-notifications 9.0.1 (missed-reminder patch
+  still applies), @capgo/capacitor-native-biometric 9.0.2, androidx.activity
+  1.13.1, if-addrs 0.16, tokio 1.55 and other lockfile patches, four GitHub
+  Actions pins (codeql-action 4.39.7, upload-pages-artifact 5.0.1,
+  tauri-action). Held: Svelte at 5.61 (5.62 deprecates `class:`, `use:` and
+  `{@const}`; roadmap), the `windows` crate at 0.62 (webview2-com needs it),
+  jmdns at 3.5 (3.6 fails on Android).
 - Android's default blue tap highlight is off app-wide (`html`); a phone switch's
   explanation flips it and shares its press shade (`rowTaps.ts`).
 - Open tasks save on leaving, Quit and update, merged with synced changes;

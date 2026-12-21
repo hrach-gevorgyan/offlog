@@ -30,6 +30,12 @@ stays empty until real use puts something there.
 
 ## Ours to do
 
+- **Svelte 5.62+ (7.5.1).** It marks `class:` (244 uses), `use:` actions (62)
+  and runes-mode `{@const}` (48) deprecated, and the build must stay
+  warning-free, so Svelte stays on 5.61 until they move to `class={{…}}`,
+  `{@attach …}` and declarations (`npx sv migrate const` covers the last).
+  Every moved component keeps its computed styles (the fingerprint check in
+  CLAUDE.md), and Dependabot's grouped npm bump waits for this.
 - **Finish a task on the Today widget.** A tick beside each task; a tap now
   only opens it. The widget can't reach the database: note it and let
   the app finish it, as the Focus card does (`FocusCard.java`).
