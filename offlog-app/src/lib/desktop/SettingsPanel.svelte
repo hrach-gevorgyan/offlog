@@ -383,7 +383,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if __introReady}
 <div class="settings-overlay" onclick={(e) => { if (e.target === e.currentTarget) requestClose(); }} in:fade={scrimIn} out:fade={scrimOut}>
-  <div class="settings-panel" class:home={activeCategory === null} role="dialog" aria-modal="true" aria-label="Settings" bind:this={panelEl} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-label="Settings" bind:this={panelEl} use:trapFocus in:scale={centredIn} out:scale={centredOut}>
     <div class="settings-body" class:detail-open={activeCategory !== null}>
       <SettingsHome {activeCategory} {tileStatus} {needsAttention} conflictCount={sync.conflictCount} onselect={selectCategory} />
 
@@ -532,26 +532,13 @@
     width: min(640px, 92vw);
     display: flex; flex-direction: column;
     box-shadow: var(--elev-3);
-    /* Height fits content (not fixed) — a short tab like Organize or the
-       mobile category list shouldn't leave a wall of empty space just to
-       match a longer tab's height. Capped so a tab that outgrows this
-       (future settings) scrolls inside .detail-content instead of the
-       whole modal growing past a sane size. The actual tab-to-tab resize
-       is animated from selectCategory() in the script above — a plain
-       CSS `transition: height` can't animate an
-       otherwise-auto-sized element, so it's done as a measured FLIP
-       (capture old height, let Svelte re-render, measure new height,
-       animate between the two pixel values, then release back to auto).
-       This keeps the "fits content" behavior; it just makes the jump
-       smooth instead of instant. */
-    max-height: min(85vh, 640px);
+    /* One width everywhere; the height fits the home or the open topic, so a
+       short topic leaves no empty room, and a long one scrolls inside
+       .detail-content past the cap. The height change between them is a
+       measured FLIP in resize() above: `transition: height` can't animate
+       an auto height. */
+    max-height: min(88vh, 640px);
     overflow: hidden;
-  }
-  /* One steady size for every topic; the home of tiles fits its own height
-     instead, and selectCategory()'s measured transition grows it on open. */
-  @media (min-width: 641px) {
-    .settings-panel { height: min(90vh, 760px); max-height: none; width: min(760px, 92vw); }
-    .settings-panel.home { height: auto; }
   }
 
   .settings-body { display: flex; flex: 1; min-height: 0; }
@@ -610,8 +597,8 @@
       -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
     }
     .settings-panel .settings-actions { border-top: none; padding-top: .6rem; }
-    /* Open topic: the strip takes the page's own shade, so no edge shows. */
-    .settings-panel:not(.home) .settings-actions { background: var(--bg); }
+    /* The strip takes the page's own shade, so no edge shows. */
+    .settings-panel .settings-actions { background: var(--bg); }
     /* Status lines read as quiet text with a dot, not as colored boxes. */
     .settings-detail .detail-content :global(.success-hint), .settings-detail .detail-content :global(.setting-hint-warn) {
       position: relative; background: none; padding: 0 0 0 15px; border-radius: 0; font-weight: 500;

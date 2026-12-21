@@ -124,6 +124,12 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
   WebView's `Intl` missed Regional preferences and gave a Monday-first phone Sunday.
   Without a Regional preference the first day follows the time zone's country,
   not the language (English (US) in Armenia gave Sunday).
+- Windows: the same defaults come from the Regional format (`region.rs`,
+  `GetLocaleInfoEx`); WebView2's language is the display language, so an
+  English (US) Windows with a Monday, 24-hour format got Sunday and 12-hour.
+- Windows: Settings keeps one 640px width and fits its height to the home or
+  the open topic (it was 760px wide and jumped to 760px tall on every topic);
+  the home lists the topics as one card of rows, like the topics' own cards.
 - Android's default blue tap highlight is off app-wide (`html`); a phone switch's
   explanation flips it and shares its press shade (`rowTaps.ts`).
 - Open tasks save on leaving, Quit and update, merged with synced changes;
