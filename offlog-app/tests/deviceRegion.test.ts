@@ -61,6 +61,8 @@ describe("Windows' own first day and clock", () => {
     expect(config.getWeekStartsMonday()).toBe(true);
     expect(config.getTimeFormat24h()).toBe(true);
     invoke.mockResolvedValue(null);
+    localStorage.clear();
+    vi.resetModules();
     const again = await fresh();
     await again.readDeviceRegion();
     expect(again.config.getWeekStartsMonday()).toBe(again.config.localeWeekStartsMonday());
