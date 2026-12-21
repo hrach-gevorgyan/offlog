@@ -33,7 +33,10 @@ version: 2
 
 updates:
   - package-ecosystem: "npm"
-    directory: "/offlog-app"
+    # The app, and the mDNS check desktop-ci runs against the PC.
+    directories:
+      - "/offlog-app"
+      - "/offlog-desktop/mdns-browse"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5
