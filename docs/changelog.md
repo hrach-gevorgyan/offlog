@@ -137,6 +137,9 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Open-source licenses scroll in one box (at most 400px) that hands the wheel
   on to the page at its ends and comes into view on open; an open license no
   longer scrolls in a second box inside it.
+- Windows: in-app updates install quietly (updater `installMode: quiet`, NSIS
+  `/S /R`) and Offlog restarts by itself; the passive progress window is gone.
+  Takes effect from the update after 7.5.0, since the running app decides.
 - Android's default blue tap highlight is off app-wide (`html`); a phone switch's
   explanation flips it and shares its press shade (`rowTaps.ts`).
 - Open tasks save on leaving, Quit and update, merged with synced changes;

@@ -1126,7 +1126,9 @@ saves open editors and drives App Lock. Only Offlog's own pages may load
   Offlog runs as administrator (the tray switch could not remove that one).
   Release starts rewrite an enabled entry, except when Windows' Startup apps
   switch is off (`enable()` would turn it back on).
-  `markUpdateRelaunch` makes the post-update start show the window. The
+  `markUpdateRelaunch` makes the post-update start show the window. Updates
+  install with no window (updater `installMode: quiet`, NSIS `/S /R`): the
+  installer itself starts Offlog again; per-user, so no admin prompt. The
   tray checkmark is re-read from the registry each time.
 - **Window placement** (tauri-plugin-window-state) never restores
   visibility. The plugin saves only on normal exit, so `window.rs` also saves on
