@@ -1,6 +1,7 @@
 <script lang="ts">
   // Every package Offlog ships, A–Z (scripts/notices.js), read only when opened:
   // the list is far larger than the page around it. A row opens its license text.
+  import { tick } from 'svelte';
   import { showError } from '../store';
 
   type Entry = { name: string; version: string; license: string; text?: number; author?: string };
@@ -26,6 +27,9 @@
       const r = await fetch('./licenses.json');
       if (!r.ok) throw new Error(String(r.status));
       list = await r.json();
+      // The list is its own scroll box: bring all of it into sight.
+      await tick();
+      box.scrollIntoView({ block: 'nearest' });
     } catch {
       box.open = false;
       showError('Could not open the licenses. Please try again.');
@@ -69,7 +73,10 @@
     width: 100%; box-sizing: border-box; min-height: 36px; padding: 0 12px; margin-bottom: 6px;
     border: 1px solid var(--line); border-radius: var(--r-m); background: var(--field-bg); color: var(--text); font: inherit; font-size: var(--fs-m);
   }
-  .rows { list-style: none; margin: 0; padding: 0 0 8px; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
+  /* The one scroll box here, short enough to sit whole in the page around it;
+     at either end the wheel goes on to that page. An open license grows the
+     list instead of scrolling in a box of its own. */
+  .rows { list-style: none; margin: 0; padding: 0 0 8px; max-height: min(60vh, 400px); overflow-y: auto; }
   .rows li + li { border-top: 1px solid var(--line); }
   .row {
     background: none; border: 0; color: inherit; font: inherit; text-align: left; box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px 2px; cursor: pointer;
@@ -79,7 +86,7 @@
   .meta { font-size: var(--fs-s); color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .row[aria-expanded="true"] .name { font-weight: 600; }
   .text {
-    max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+    white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
     font-size: var(--fs-s); line-height: 1.45; color: var(--muted); padding: 2px 2px 12px;
   }
 </style>

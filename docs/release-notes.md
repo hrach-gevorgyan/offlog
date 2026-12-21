@@ -72,6 +72,7 @@ Update Offlog on your computer first, then your phone. Pair your phone by scanni
 - Windows: a new install starts the week and shows the time the way your Windows region format does.
 - Windows: Settings lists its topics on the left, with the one you pick beside them, and no longer changes size as you move between them.
 - Windows: in Settings, every switch and button sits level with its setting, and each explanation sits right under its name.
+- The open-source licenses list scrolls smoothly with the rest of the page.
 - A new install's first project is called Inbox instead of Draft.
 - Android: calmer, even spacing everywhere; every screen has the same header, and rows and text sizes match across the app.
 - Buttons like Add, Create and Save no longer do nothing when a field is empty: they show what to fill in.

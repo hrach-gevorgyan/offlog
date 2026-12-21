@@ -134,6 +134,9 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Windows: Appearance and Sync settings put each explanation inside its row
   (`set-text`), so the control centers on name and line together; they sat
   under a 28px row, 9px off center with a wide gap. The phone keeps its rows.
+- Open-source licenses scroll in one box (at most 400px) that hands the wheel
+  on to the page at its ends and comes into view on open; an open license no
+  longer scrolls in a second box inside it.
 - Android's default blue tap highlight is off app-wide (`html`); a phone switch's
   explanation flips it and shares its press shade (`rowTaps.ts`).
 - Open tasks save on leaving, Quit and update, merged with synced changes;
