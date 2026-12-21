@@ -30,6 +30,7 @@ const COMMANDS: &[&str] = &[
     "get_diagnostics",
     "get_start_with_windows",
     "set_start_with_windows",
+    "get_region",
 ];
 
 fn main() {

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "quickadd",
-  "description": "Quick Add's small window: events to and from the main window, its own theme and text size, and showing, sizing and hiding itself",
+  "description": "Quick Add's small window: events to and from the main window, its own theme, text size and Windows region, and showing, sizing and hiding itself",
   "windows": [
     "quickadd"
   ],
@@ -11,6 +11,7 @@
     "core:webview:allow-set-webview-zoom",
     "allow-show-quick-add",
     "allow-size-quick-add",
-    "allow-hide-quick-add"
+    "allow-hide-quick-add",
+    "allow-get-region"
   ]
 }

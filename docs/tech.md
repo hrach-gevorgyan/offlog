@@ -315,7 +315,7 @@ Windows Rust (`offlog-desktop/src-tauri/src/`): `lib.rs` (plugin setup,
 `setup()`, the command list), `window.rs` (show/hide, saved state, close to
 tray), `tray.rs` (tray menu), `autostart.rs` (the login entry, this user's
 only), `shortcuts.rs` (global hotkeys),
-`quick_add.rs` (Quick Add window), `notifications.rs` (reminder toasts),
+`quick_add.rs` (Quick Add window), `region.rs` (first day and clock), `notifications.rs` (reminder toasts),
 `open_external.rs` (links and attachments), `sidecar.rs` (NyxDB start with
 retries, supervision, teardown), `page_recovery.rs` (reload after a page crash), `sync_commands.rs` (device name, sync info and
 password, pairing offer), `sync_host.rs`, `lan_server.rs` (the small HTTP
@@ -968,6 +968,12 @@ is Rust.
   tasks, as its view filters them: `PrintSheet.svelte` replaces the app on
   paper and calls `window.print()`. Not on Android, whose WebView cannot
   print.
+- **First day and clock** (`region.rs`, `deviceRegion.ts`): WebView2 takes
+  its language from the Windows display language, while the first day and the
+  taskbar clock follow the Regional format (an English (United States) display
+  with a German format: Monday, 24-hour). Both windows ask `get_region`
+  before mounting (`GetLocaleInfoEx`, user overrides included), as on
+  Android.
 
 **Title bar.** No native frame (`decorations: false`);
 `window_state_flags()` never saves or restores `DECORATIONS`.

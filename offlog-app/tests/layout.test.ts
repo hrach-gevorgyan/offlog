@@ -38,12 +38,15 @@ describe('Windows commands', () => {
   const allowed = (file: string) => (JSON.parse(read(`capabilities/${file}.json`)).permissions as unknown[])
     .filter((p): p is string => typeof p === 'string' && p.startsWith('allow-')).map(p => p.slice(6).replace(/-/g, '_')).sort();
 
+  // Reading Windows' first day and clock changes nothing, so both windows may.
+  const shared = ['get_region'];
+
   it('are all declared, and each belongs to one window', () => {
     expect([...read('build.rs').matchAll(/^ {4}"(\w+)",$/gm)].map(m => m[1]).sort()).toEqual(commands);
-    expect([...allowed('default'), ...allowed('quickadd')].sort()).toEqual(commands);
+    expect([...allowed('default'), ...allowed('quickadd').filter(c => !shared.includes(c))].sort()).toEqual(commands);
   });
 
-  it('Quick Add may only show, size and hide itself', () => {
-    expect(allowed('quickadd')).toEqual(['hide_quick_add', 'show_quick_add', 'size_quick_add']);
+  it('Quick Add may only show, size and hide itself, and read the region', () => {
+    expect(allowed('quickadd')).toEqual(['get_region', 'hide_quick_add', 'show_quick_add', 'size_quick_add']);
   });
 });

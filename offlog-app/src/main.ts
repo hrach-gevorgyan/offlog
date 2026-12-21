@@ -10,7 +10,7 @@ import { readDeviceRegion } from './lib/deviceRegion'
 
 const isNative = window.Capacitor?.isNativePlatform?.();
 
-if (isNative) await readDeviceRegion();
+if (isNative || isTauri()) await readDeviceRegion();
 
 const app = mount(App, {
   target: document.getElementById('app')!,

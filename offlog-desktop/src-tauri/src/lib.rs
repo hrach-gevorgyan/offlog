@@ -6,6 +6,7 @@ mod open_external;
 mod page_recovery;
 mod pairing;
 mod quick_add;
+mod region;
 #[cfg(windows)]
 mod secure_storage;
 mod shortcuts;
@@ -139,7 +140,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sync_commands::get_sync_info, sync_commands::get_device_name, sync_commands::is_debug_build, sync_commands::generate_pairing_code, sync_commands::cancel_pairing_code, sidecar::reset_sync_data, sidecar::stop_sync_server, window::show_main_window, window::show_main_window_at_start, window::save_window_state, tray::quit_now, shortcuts::get_global_shortcut_enabled, shortcuts::set_global_shortcut_enabled, quick_add::open_quick_add, quick_add::show_quick_add, quick_add::size_quick_add, quick_add::hide_quick_add, notifications::send_task_notification, notifications::check_desktop_notification_setting, open_external::open_web_link, open_external::open_attachment, sidecar::get_detected_other_hosts, sidecar::get_sync_data_set_aside, sync_commands::store_sync_secret, sync_commands::get_sync_secret, snap_layout::set_snap_overlay, diagnostics::get_diagnostics, autostart::get_start_with_windows, autostart::set_start_with_windows])
+        .invoke_handler(tauri::generate_handler![sync_commands::get_sync_info, sync_commands::get_device_name, sync_commands::is_debug_build, sync_commands::generate_pairing_code, sync_commands::cancel_pairing_code, sidecar::reset_sync_data, sidecar::stop_sync_server, window::show_main_window, window::show_main_window_at_start, window::save_window_state, tray::quit_now, shortcuts::get_global_shortcut_enabled, shortcuts::set_global_shortcut_enabled, quick_add::open_quick_add, quick_add::show_quick_add, quick_add::size_quick_add, quick_add::hide_quick_add, notifications::send_task_notification, notifications::check_desktop_notification_setting, open_external::open_web_link, open_external::open_attachment, sidecar::get_detected_other_hosts, sidecar::get_sync_data_set_aside, sync_commands::store_sync_secret, sync_commands::get_sync_secret, snap_layout::set_snap_overlay, diagnostics::get_diagnostics, autostart::get_start_with_windows, autostart::set_start_with_windows, region::get_region])
         .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {

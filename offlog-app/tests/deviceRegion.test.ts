@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const native = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@capacitor/core', async (orig) => ({ ...(await orig<object>()), registerPlugin: () => native }));
 
-beforeEach(() => { localStorage.clear(); vi.resetModules(); native.get.mockReset(); });
+beforeEach(() => { localStorage.clear(); vi.resetModules(); native.get.mockReset(); delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__; });
 
 async function fresh() {
   const config = await import('../src/config');
@@ -47,5 +47,22 @@ describe("the phone's own first day and clock", () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(done).toHaveBeenCalled();
     vi.useRealTimers();
+  });
+});
+
+describe("Windows' own first day and clock", () => {
+  it('come from its Regional format, and a missing answer changes nothing', async () => {
+    const invoke = vi.fn().mockResolvedValue({ monday: true, h24: true });
+    (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = { invoke };
+    const { config, readDeviceRegion } = await fresh();
+    await readDeviceRegion();
+    expect(invoke).toHaveBeenCalledWith('get_region', undefined);
+    expect(native.get).not.toHaveBeenCalled();
+    expect(config.getWeekStartsMonday()).toBe(true);
+    expect(config.getTimeFormat24h()).toBe(true);
+    invoke.mockResolvedValue(null);
+    const again = await fresh();
+    await again.readDeviceRegion();
+    expect(again.config.getWeekStartsMonday()).toBe(again.config.localeWeekStartsMonday());
   });
 });

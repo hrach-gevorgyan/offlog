@@ -125,6 +125,7 @@
     "allow-get-diagnostics",
     "allow-get-start-with-windows",
     "allow-set-start-with-windows",
+    "allow-get-region",
     "allow-generate-pairing-code",
     "allow-cancel-pairing-code",
     "allow-reset-sync-data",
