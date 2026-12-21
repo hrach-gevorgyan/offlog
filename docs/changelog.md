@@ -127,9 +127,10 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
 - Windows: the same defaults come from the Regional format (`region.rs`,
   `GetLocaleInfoEx`); WebView2's language is the display language, so an
   English (US) Windows with a Monday, 24-hour format got Sunday and 12-hour.
-- Windows: Settings keeps one 640px width and fits its height to the home or
-  the open topic (it was 760px wide and jumped to 760px tall on every topic);
-  the home lists the topics as one card of rows, like the topics' own cards.
+- Windows: Settings lists its topics on the left with the open one beside
+  them, in one steady 880×640 window, and opens on Appearance (`SettingsHome`
+  is the side column when wide). It was a home of tiles at 760×410 that jumped
+  to 760×760 for every topic. A narrow window keeps the list-then-topic flow.
 - Android's default blue tap highlight is off app-wide (`html`); a phone switch's
   explanation flips it and shares its press shade (`rowTaps.ts`).
 - Open tasks save on leaving, Quit and update, merged with synced changes;

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { CATEGORIES, type Category } from './categories';
 
-  // Settings' home: one row per topic, each with how that topic stands now.
+  // Settings' list of topics, each with how that topic stands now: the home
+  // when narrow, the column beside the open topic when wide.
   interface Props {
     activeCategory: Category | null;
     tileStatus: Record<Category, string>;
@@ -63,30 +64,19 @@
   .tile-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .tile-status { font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
   .nav-group { display: flex; flex-direction: column; gap: .1rem; }
-  /* Desktop: the topics as one card of rows on the tinted page, the same look
-     as every topic's own cards; choosing one swaps the panel to that topic,
-     with Back to return. */
+  /* Wide: a quiet column beside the open topic. Each topic's state stays in
+     its name for screen readers; a dot still marks one that needs the user. */
   @media (min-width: 641px) {
-    .settings-nav { width: 100%; border-right: none; padding: 1.3rem 1.6rem 1rem; gap: 1rem; background: var(--bg); }
-    .nav-head { margin: 0; padding: 0; }
-    .nav-group {
-      gap: 0; padding: .25rem 0; border-radius: var(--r-l);
-      background: var(--glass-solid); border: 1px solid var(--glass-edge);
-      box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
-    }
-    .nav-item { position: relative; gap: .85rem; min-height: 58px; padding: .5rem 1.05rem; border-radius: 0; color: var(--text); }
-    .nav-item + .nav-item::before { content: ''; position: absolute; top: 0; left: 1.05rem; right: 1.05rem; border-top: 1px solid var(--line); }
-    .nav-item:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-    .nav-item > svg:first-child { width: 18px; height: 18px; color: var(--muted); }
-    .tile-label { font-size: var(--fs-m); font-weight: 600; }
-    .chevron { display: block; }
-    /* Needs the user: the status turns warm and a glowing dot sits by the arrow. */
-    .nav-item.needs .tile-status { color: var(--due-soon-ink); }
+    .settings-nav { width: 220px; padding: 1.3rem .8rem; gap: 1rem; border-right: 1px solid var(--line); background: var(--bg); }
+    .nav-head { margin: 0; padding: 0 .7rem; }
+    .nav-sub { display: none; }
+    .nav-group { gap: 2px; }
+    .nav-item { min-height: 40px; padding: .35rem .7rem; border-radius: 10px; color: var(--text); }
+    .tile-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .nav-item.needs::after {
-      content: ''; flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; order: 1;
+      content: ''; flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%;
       background: var(--due-soon-ink); box-shadow: 0 0 8px color-mix(in srgb, var(--due-soon-ink) 60%, transparent);
     }
-    .chevron { order: 2; }
     /* The conflict count already marks the row; the dot would repeat it. */
     .nav-item.needs:has(:global(.nav-badge))::after { content: none; }
   }

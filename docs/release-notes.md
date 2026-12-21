@@ -70,7 +70,7 @@ Update Offlog on your computer first, then your phone. Pair your phone by scanni
 - Phone screens hold up with large text.
 - Android: a new install starts the week the way your phone or your country does (Monday in most of the world), and follows its 24-hour setting.
 - Windows: a new install starts the week and shows the time the way your Windows region format does.
-- Windows: Settings is narrower, fits each topic without empty space, and lists its topics as rows.
+- Windows: Settings lists its topics on the left, with the one you pick beside them, and no longer changes size as you move between them.
 - A new install's first project is called Inbox instead of Draft.
 - Android: calmer, even spacing everywhere; every screen has the same header, and rows and text sizes match across the app.
 - Buttons like Add, Create and Save no longer do nothing when a field is empty: they show what to fill in.

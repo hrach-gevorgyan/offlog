@@ -100,10 +100,15 @@
   let popDetailLayer: (() => void) | null = null;
   let panelEl = $state<HTMLDivElement>()!;
 
-  onMount(() => { activeCategory = initialCategory; });
+  // Wide, the topics stay listed beside the open one: there is no home to go
+  // back to, so Settings opens on Appearance and a topic is no layer of its own.
+  const sideBySide = () => !!window.matchMedia?.('(min-width: 641px)').matches;
+
+  onMount(() => { activeCategory = initialCategory ?? (sideBySide() ? 'appearance' : null); });
 
   function selectCategory(key: Category) {
     if (key === activeCategory) return;
+    if (sideBySide()) { activeCategory = key; return; }
     resize(() => {
       activeCategory = key;
       if (!popDetailLayer) {
@@ -162,7 +167,7 @@
     // ConfirmPinGate is asking for the current PIN to change/remove it.
     if (lock.pinGateMode) { lock.pinGateMode = null; return; }
     if (lock.showPinForm) { lock.showPinForm = false; return; }
-    if (activeCategory) backToList();
+    if (activeCategory && !sideBySide()) backToList();
     else requestClose();
   }
 
@@ -532,11 +537,10 @@
     width: min(640px, 92vw);
     display: flex; flex-direction: column;
     box-shadow: var(--elev-3);
-    /* One width everywhere; the height fits the home or the open topic, so a
-       short topic leaves no empty room, and a long one scrolls inside
-       .detail-content past the cap. The height change between them is a
-       measured FLIP in resize() above: `transition: height` can't animate
-       an auto height. */
+    /* Narrow, the height fits the list or the open topic, and resize() above
+       animates the change as a measured FLIP (`transition: height` can't
+       animate an auto height). A topic longer than the cap scrolls inside
+       .detail-content. */
     max-height: min(88vh, 640px);
     overflow: hidden;
   }
@@ -567,29 +571,17 @@
     flex: 1; overflow-y: auto; padding: 1.25rem 1.4rem;
     display: flex; flex-direction: column;
   }
-  /* Holds a topic's content and carries its flex/gap. A topic is only ever
-     opened from the home tiles, so no fade of its own would play here: the
-     panel's measured resize is the motion. */
+  /* Holds a topic's content and carries its flex/gap. */
   .detail-fade {
     display: flex; flex-direction: column; gap: 1rem;
   }
 
-  /* Desktop: a home of topic tiles, each with its current state; choosing
-     one swaps the whole panel to that topic, with Back to return. */
+  /* Wide: the topics listed on the left, the open one beside them, in one
+     steady size, so switching topics never moves the window. */
   @media (min-width: 641px) {
-    .settings-detail { display: none; }
-    .settings-body.detail-open :global(.settings-nav) { display: none; }
-    .settings-body.detail-open .settings-detail { display: flex; width: 100%; }
-    .detail-head { display: flex; gap: .85rem; padding: 1.3rem 1.6rem .5rem; }
+    .settings-panel { width: min(880px, 92vw); height: min(88vh, 640px); }
+    .detail-head { display: flex; padding: 1.3rem 1.6rem .5rem; }
     .detail-title { font-size: var(--fs-xl); line-height: 1.2; }
-    .back-btn {
-      display: inline-flex; justify-content: center; flex-shrink: 0; color: var(--muted);
-      width: 34px; height: 34px; padding: 0; border-radius: 50%;
-      background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid var(--glass-edge);
-      transition: background var(--dur-hover) var(--ease-hover), border-color var(--dur-hover) var(--ease-hover), color var(--dur-hover) var(--ease-hover);
-    }
-    .back-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); border-color: var(--glass-edge-hover); color: var(--text); }
-    .back-word { display: none; }
     /* Content fades out under the footer instead of being cut by a line. */
     .detail-content {
       padding: 1rem 1.6rem 1.75rem;

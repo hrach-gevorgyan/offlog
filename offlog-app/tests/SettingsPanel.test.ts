@@ -295,6 +295,27 @@ describe('SettingsPanel Done', () => {
   });
 });
 
+describe('SettingsPanel in a wide window', () => {
+  const wide = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(min-width: 641px)' }));
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('opens on Appearance with the topics beside it, and switches without a Back step', async () => {
+    wide();
+    const { container } = render(SettingsPanel);
+    await tick();
+    expect(container.querySelector('.detail-title')!.textContent).toBe('Appearance');
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    const privacy = [...container.querySelectorAll('.nav-item')].find(b => b.textContent!.includes('Privacy'))!;
+    await fireEvent.click(privacy);
+    expect(container.querySelector('.detail-title')!.textContent).toBe('Privacy');
+    expect(privacy.getAttribute('aria-current')).toBe('page');
+    // No topic is a layer of its own: Escape closes Settings at once.
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(back).toHaveBeenCalledTimes(1);
+    await new Promise(r => setTimeout(r, 450));
+  });
+});
+
 describe('SettingsPanel Escape key', () => {
   // A manager or confirm dialog opened over Settings is its own layer; one
   // Escape must close that layer only, not Settings underneath it too.
@@ -778,13 +799,16 @@ describe('SettingsPanel Feedback', () => {
 
 // The desktop home: one tile per topic with how it stands right now; a tile
 // glows only when that topic needs the user.
+// A narrow window: the list of topics is a home, and a topic opens over it.
 describe('SettingsPanel home', () => {
+  beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false })));
   const tile = (c: HTMLElement, label: string) =>
     [...c.querySelectorAll('.nav-item')].find(b => b.querySelector('.tile-label')?.textContent === label) as HTMLButtonElement;
   const status = (c: HTMLElement, label: string) => tile(c, label).querySelector('.tile-status')!.textContent;
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     (syncState as { status: string }).status = 'idle';
     (syncState as { conflictCount?: number }).conflictCount = 0;
     backup.at = null; appLock.on = false;
