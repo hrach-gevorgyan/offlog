@@ -301,7 +301,7 @@ jobs:
       # without it tauri-action logs "No releaseId or tagName provided,
       # skipping all uploads" and latest.json is never made.
       - name: Build Tauri Windows installer
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f  # v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb  # v1
         env:
           # Required explicitly -- the job's `permissions: contents:
           # write` grants the ambient token privileges, but tauri-action
