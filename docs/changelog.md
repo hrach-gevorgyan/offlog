@@ -131,6 +131,9 @@ does not pair with a 7.3 PC (no `/prove`); a paired 7.3 PC keeps syncing.
   them, in one steady 880×640 window, and opens on Appearance (`SettingsHome`
   is the side column when wide). It was a home of tiles at 760×410 that jumped
   to 760×760 for every topic. A narrow window keeps the list-then-topic flow.
+- Windows: Appearance and Sync settings put each explanation inside its row
+  (`set-text`), so the control centers on name and line together; they sat
+  under a 28px row, 9px off center with a wide gap. The phone keeps its rows.
 - Android's default blue tap highlight is off app-wide (`html`); a phone switch's
   explanation flips it and shares its press shade (`rowTaps.ts`).
 - Open tasks save on leaving, Quit and update, merged with synced changes;

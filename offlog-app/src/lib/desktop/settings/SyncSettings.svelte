@@ -62,12 +62,11 @@
               <!-- First, so it stays put while the rest opens and closes under it. -->
               <div class="setting-group">
                 <div class="setting-row">
-                  <span class="setting-label">{isAndroid ? 'Sync this phone' : 'Sync this PC'}</span>
+                  <span class="set-text"><span class="setting-label">{isAndroid ? 'Sync this phone' : 'Sync this PC'}</span><span class="setting-hint">{syncEnabled ? 'Your devices stay in step over your own Wi-Fi.' : 'Sync is off. Everything stays on this device only.'}</span></span>
                   <button class="toggle-btn" class:on={syncEnabled} onclick={toggleSyncEnabled} aria-label={isAndroid ? 'Sync this phone' : 'Sync this PC'} role="switch" aria-checked={syncEnabled}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
-                <p class="setting-hint compact-hint">{syncEnabled ? 'Your devices stay in step over your own Wi-Fi.' : 'Sync is off. Everything stays on this device only.'}</p>
               </div>
 
               {#if conflictCount > 0 || conflictList.length > 0}

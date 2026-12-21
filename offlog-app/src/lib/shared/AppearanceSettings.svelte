@@ -41,10 +41,18 @@
   }: Props = $props();
 </script>
 
+<!-- A setting's name. On the PC its line sits under it inside the row, so the
+     control centers on both; the phone keeps the bare name (its rows and the
+     one hint it shows are shaped in PrefsPage). -->
+{#snippet name(label: string, hint: string)}
+  {#if phone}<div class="setting-label">{label}</div>
+  {:else}<span class="set-text"><span class="setting-label">{label}</span><span class="setting-hint">{hint}</span></span>{/if}
+{/snippet}
+
               <div class="setting-group">
                 <div class="setting-section-title">Display</div>
                 <div class="setting-row">
-                  <div class="setting-label">Theme</div>
+                  {@render name("Theme", "\"System\" follows your device.")}
                   <div class="theme-segment" role="radiogroup" aria-label="Theme">
                     {#each (['light', 'dark', 'system'] as ThemeMode[]) as mode}
                       <button
@@ -60,10 +68,9 @@
                     {/each}
                   </div>
                 </div>
-                {#if !phone}<p class="setting-hint">"System" follows your device.</p>{/if}
 
                 <div class="setting-row">
-                  <div class="setting-label">Week starts on</div>
+                  {@render name("Week starts on", "For Agenda's month grid and \"this week\".")}
                   <div class="theme-segment" role="radiogroup" aria-label="Week starts on">
                     <button
                       class="theme-seg-btn"
@@ -83,10 +90,9 @@
                     >Monday</button>
                   </div>
                 </div>
-                {#if !phone}<p class="setting-hint">For Agenda's month grid and "this week".</p>{/if}
 
                 <div class="setting-row">
-                  <div class="setting-label">Calendar dots</div>
+                  {@render name("Calendar dots", "Space uses each space's color from Organize.")}
                   <div class="theme-segment" role="radiogroup" aria-label="Calendar dots">
                     <button
                       class="theme-seg-btn"
@@ -106,10 +112,9 @@
                     >Space</button>
                   </div>
                 </div>
-                {#if !phone}<p class="setting-hint">Space uses each space's color from Organize.</p>{/if}
 
                 <div class="setting-row">
-                  <div class="setting-label">Time format</div>
+                  {@render name("Time format", "For every time shown in the app.")}
                   <div class="theme-segment" role="radiogroup" aria-label="Time format">
                     <button
                       class="theme-seg-btn"
@@ -129,43 +134,39 @@
                     >24h</button>
                   </div>
                 </div>
-                {#if !phone}<p class="setting-hint">For every time shown in the app.</p>{/if}
               </div>
 
               <div class="setting-group">
                 <div class="setting-section-title">Accessibility</div>
                 <div class="setting-row">
-                  <div class="setting-label">High contrast</div>
+                  {@render name("High contrast", "Stronger text and borders, in Light or Dark.")}
                   <button class="toggle-btn" class:on={highContrast} onclick={toggleHighContrast} aria-label="Toggle high contrast" role="switch" aria-checked={highContrast}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
-                <p class="setting-hint">Stronger text and borders, in Light or Dark.</p>
+                {#if phone}<p class="setting-hint">Stronger text and borders, in Light or Dark.</p>{/if}
 
                 <div class="setting-row">
-                  <div class="setting-label">Reduce motion</div>
+                  {@render name("Reduce motion", "Turns off slide and fade animations.")}
                   <button class="toggle-btn" class:on={reduceMotion} onclick={toggleReduceMotion} aria-label="Toggle reduce motion" role="switch" aria-checked={reduceMotion}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
-                {#if !phone}<p class="setting-hint">Turns off slide and fade animations.</p>{/if}
 
                 <div class="setting-row">
-                  <div class="setting-label">Reduce transparency</div>
+                  {@render name("Reduce transparency", "Makes see-through bars and panels solid.")}
                   <button class="toggle-btn" class:on={reduceTransparency} onclick={toggleReduceTransparency} aria-label="Toggle reduce transparency" role="switch" aria-checked={reduceTransparency}>
                     <span class="toggle-knob"></span>
                   </button>
                 </div>
-                {#if !phone}<p class="setting-hint">Makes see-through bars and panels solid.</p>{/if}
 
                 {#if isNativePlatform()}
                   <div class="setting-row">
-                    <div class="setting-label">Haptic feedback</div>
+                    {@render name("Haptic feedback", "Short clicks when you finish a task, hold or drag, or turn a time wheel.")}
                     <button class="toggle-btn" class:on={hapticsEnabled} onclick={toggleHaptics} aria-label="Toggle haptic feedback" role="switch" aria-checked={hapticsEnabled}>
                       <span class="toggle-knob"></span>
                     </button>
                   </div>
-                  {#if !phone}<p class="setting-hint">Short clicks when you finish a task, hold or drag, or turn a time wheel.</p>{/if}
                 {/if}
               </div>
 
