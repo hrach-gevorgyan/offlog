@@ -62,55 +62,35 @@ gets its own layout, with Home, Today, Agenda and Search tabs.
 
 <table>
   <tr>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="docs/images/screenshot-dashboard-desktop.png" alt="Dashboard view">
-      <br><sub><b>Dashboard</b> — every project at a glance, pinned and overdue tasks up front</sub>
+      <br><sub><b>Dashboard</b> — every project at a glance</sub>
     </td>
-    <td width="50%" align="center">
-      <img src="docs/images/screenshot-board-desktop.png" alt="Board view">
-      <br><sub><b>Board</b> — drag tasks between statuses; due dates, tags and checklist progress</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/images/screenshot-list-desktop.png" alt="List view">
-      <br><sub><b>List</b> — saved filters that sync, and a sort on several fields</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/images/screenshot-focus-desktop.png" alt="Focus view">
-      <br><sub><b>Focus</b> — pick up to 3 tasks for today, ranked pinned → overdue → due soon</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/images/screenshot-carddetail-desktop.png" alt="Task detail window over the Board">
-      <br><sub><b>Task detail</b> — status, date, priority and tags in one window, the rest under More details</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/images/screenshot-search-desktop.png" alt="Global search / command palette">
-      <br><sub><b>Search (Ctrl+K)</b> — one box for tasks, notes, checklist text and commands</sub>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/screenshot-board-desktop.png" alt="Board view with the sidebar collapsed">
+      <br><sub><b>Board</b> — sidebar folded away for more room</sub>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/images/screenshot-board-desktop-dark.png" alt="Board view in dark mode" width="640">
-  <br><sub>Light or dark, on every screen</sub>
+  <img src="docs/images/screenshot-carddetail-desktop-dark.png" alt="A task window over the Board, in dark mode" width="640">
+  <br><sub><b>Task window</b> — in dark, as every screen can be</sub>
 </p>
 
 <table>
   <tr>
-    <td width="33%" align="center">
+    <td width="33%" align="center" valign="top">
       <img src="docs/images/screenshot-home-phone.png" alt="The phone's Home tab">
-      <br><sub><b>Home</b> — what's left today, and every project</sub>
+      <br><sub><b>Home</b></sub>
     </td>
-    <td width="33%" align="center">
+    <td width="33%" align="center" valign="top">
       <img src="docs/images/screenshot-today-phone.png" alt="The phone's Today tab">
-      <br><sub><b>Today</b> — what's due, with overdue one tap away</sub>
+      <br><sub><b>Today</b></sub>
     </td>
-    <td width="33%" align="center">
+    <td width="33%" align="center" valign="top">
       <img src="docs/images/screenshot-task-phone.png" alt="A task on the phone">
-      <br><sub><b>Task</b> — status, date, priority, tags and steps on one screen</sub>
+      <br><sub><b>Task</b></sub>
     </td>
   </tr>
 </table>
